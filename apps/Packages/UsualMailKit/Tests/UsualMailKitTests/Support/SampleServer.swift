@@ -53,6 +53,8 @@ final class SampleServer: HTTPTransport {
         var unsubscribes: [SenderKey: Unsubscribe] = [:]
         /// What testing a new browser agent's key finds.
         var browserAgentTest = BrowserAgentSettings(service: .browserUse, state: .working)
+        /// What `GET /v1/codes/recent` answers: none unless a test gives one.
+        var recentCode: RecentCode?
     }
 
     let state: Mutex<State>
@@ -152,7 +154,9 @@ final class SampleServer: HTTPTransport {
             return values
         }
 
-        if route("GET v1/info") != nil {
+        if route("GET v1/codes/recent") != nil {
+            return .json(RecentCodeAnswer(code: state.withLock { $0.recentCode }))
+        } else if route("GET v1/info") != nil {
             let owner = state.withLock { $0.ownerInfo }
             return .json(ServerInfo(name: "usual-mail", version: "0.1.0", apiVersion: 1, owner: owner))
         } else if let reply = try ownerReply(method: method, parts: parts, body: body) {

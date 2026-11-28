@@ -79,6 +79,11 @@ public final class MailStore {
     /// What the server says it is (`/v1/info`): its version and API version, for Settings' About tab. Nil until
     /// `loadServerInfo()` hears from it. Not kept on disk.
     public internal(set) var serverInfo: ServerInfo?
+    /// The newest one-time code, for the code pill: from `GET /v1/codes/recent` at each refresh (the app
+    /// opening, coming back to the front on the iPhone, reconnecting) and from `code.changed`, and nil once it has
+    /// been shown its five minutes (`RecentCode.endsAt`). Only a person's devices get it; nil from a server older than
+    /// 0.1.6, which has no such route. Not kept on disk.
+    public internal(set) var recentCode: RecentCode?
     /// True for the sample (`MailStore.sample`), which has no server behind it.
     public internal(set) var isSample = false
     public internal(set) var isRefreshing = false
@@ -104,6 +109,10 @@ public final class MailStore {
     /// `sender.changed` and `unsubscribe.changed` events that came while the blocked senders were being fetched, to
     /// apply on top of the answer; nil while no fetch is under way.
     @ObservationIgnored var senderChangesWhileLoading: [BlockedSenderChange]?
+    /// How many `code.changed` events have come, so a fetch of the code that one overtook doesn't show an older code.
+    @ObservationIgnored var codeEvents = 0
+    /// Takes the code away when its five minutes end.
+    @ObservationIgnored var codeEnd: Task<Void, Never>?
     @ObservationIgnored let watch = RefreshWatch()
     @ObservationIgnored private var refreshAgain = false
     @ObservationIgnored private var comeBackTimer: Task<Void, Never>?
@@ -205,6 +214,7 @@ public final class MailStore {
         } while refreshAgain
         isRefreshing = false
         await reloadLists()
+        await loadRecentCode()
     }
 
     /// Opens a thread: the stored copy at once, then the server's. `nil` closes it. Opening an unread thread marks

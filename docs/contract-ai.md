@@ -5,7 +5,8 @@ the owner removed the per-inbox AI switch; amended 2026-11-18 by the owner's dec
 synced mail, that a summary aims for one line, and that a person's Settings show the AI's usage; amended 2026-11-19
 after an audit of the AI's labels: the kinds' words, what a model reads of a message, and asking the AI again once;
 and the same day by the owner's request for payment details on receipts and invoices; amended 2026-11-25 by the
-owner's decision that more kinds of mail than one-time codes skip Screening, through one more question at the gate).
+owner's decision that more kinds of mail than one-time codes skip Screening, through one more question at the gate;
+amended 2026-11-28 by the owner's request for the newest one-time code in the apps' header, found without a model).
 Shapes are in
 `core/src/ai.ts` and `core/src/ai-usage.ts`, and what leaves the server, in numbers and in the words a person is shown,
 in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail are on the contract's main page.
@@ -17,8 +18,9 @@ in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail
   results, so every device shows the same. Two jobs are built: `categorize` sets a thread's category and
   `summarize` writes its summary, or for a `receipt` or an `invoice` asks for its payment details instead, and for a
   `notification` for its summary and its event together (below; the same job for its model, settings, status,
-  pausing and usage). **Planned, not built:** a one-time code and when it
-  expires, and drafting replies. Each job has its own model.
+  pausing and usage). **Built since 0.1.6, without a job:** the newest one-time code, found in the mail by fixed
+  rules ([below](#the-newest-one-time-code)). **Planned, not built:** when a code expires, and drafting replies.
+  Each job has its own model.
 - **Settings are for a person only** (`aiSettings`, `updateAiSettings`): how models are reached, the key, which model
   each job uses, and whether the AI is `paused`. **There is no history setting** (removed 2026-11-18): the AI works
   through all the mail the server has synced that isn't done, newest first, and how much older mail that is is
@@ -636,6 +638,49 @@ A person's own `categorize` to `otp` lifts the gate as before; the check applies
 
 Decision models answer a choice among the categories; language models answer through structured output limited to
 them. Either way the server checks the answer itself.
+
+## The newest one-time code
+
+The owner's request of 2026-11-28: "Whenever I open the application, if there has been any OTP code in the last, let's
+say, five minutes, the last one should be shown on top in the header, in a liquid glass pill. … It just needs to say
+what the code is for, and then the code." Shapes are in `core/src/codes.ts`.
+
+- **The route and the event.** `GET /v1/codes/recent` (a person only; an agent is `needs_person`) answers
+  `RecentCodeAnswer`: the newest code whose mail arrived in the last five minutes (`RECENT_CODE_MS`), across every
+  inbox, or `null`. `code.changed` carries the same answer to a person's devices, never an agent's, whenever it
+  changes: a code's mail arrived, or the code shown stopped counting (below). It is worked out with the counts and sent
+  at most once a second; it has no version, and an app takes it over the answer of a fetch it overtook. Nothing is sent
+  when a code ages out: an app stops showing it `RECENT_CODE_MS` after `receivedAt`, as the route does.
+- **Which mail counts.** Threads in `otp` that aren't screened, trashed or gone, whose sender isn't blocked, in an inbox
+  that isn't paused; done threads count too (a rule may file a code away as it comes). So a stranger's mail that talked
+  the model into `otp` but failed the server's own check ([the gate](#mail-is-untrusted-input-to-a-model)) is
+  screened and never counts, while a person's own `categorize` to `otp` does. In each such thread, its newest mail that
+  someone else sent and that the thread shows (not mail a blocked sender wrote into it); a newer mail there without a
+  code shows nothing of that thread. A mail **arrived** at the earlier of its own time and when the server stored it,
+  so a first sync's old mail never counts as new.
+- **The code is found by fixed rules, never by a model** (`server/src/codes/find.ts`), so it is always in the mail word
+  for word. The rules read what the gate reads: the mail's subject (at most 1,000 characters) and its text as a model
+  reads it (at most 4,000; links cut to their site, so never a code inside a link). A code is four to eight digits, or
+  two groups of three or four digits joined by one space or hyphen (`482 913`, `4829-1375`), or one to three groups of
+  capital letters and digits joined by hyphens, four to twelve characters with at least one letter and one digit
+  (`X7K-P2M`, `G-482913`, `AB12CD`). It stands alone: no letter, digit or one of `# + $ € £ ¥ . , / : _ = ? & @ % -`
+  right before it; no letter, digit, `_`, `%` or currency sign right after it, nor one of `. , / : -` followed by a
+  letter or digit; and for digits, no group of digits joined to it by a space or hyphen on either side (a phone
+  number's parts). A four-digit year from 1900 to 2099 is never a code. It must stand within 80 characters of one of
+  the words `code`, `codes`, `passcode`, `one-time`, `otp`, `verification`, `verify`, `pin`, `2fa`, `mfa` or
+  `authentication` (whole words, any case). Of the codes that do, one in the subject comes first, then the one nearest
+  such a word, the first of equals. No word for a code, or no code near one, is no code: it never guesses. Every
+  pattern is linear and reads the mail once, under the server's lock.
+- **What it is for** (`name`): the mail's From display name, else its address's domain, on one line with control and
+  format characters taken out, at most `RECENT_CODE_NAME_MAX` (32) characters, ending in an ellipsis when cut. Plain
+  text.
+- **Kept to the person.** The code goes only to the person's own devices: never into a log, an error's words, a
+  record, the AI's usage or a notification, and no model is asked about it. The apps hold it in memory only and put it
+  on the pasteboard only when the person taps it ([apps.md](agents/apps.md)).
+- **Older servers.** A server before 0.1.6 answers the route `not_found` and never sends the event: the apps show no
+  code and no problem.
+- **Not built:** when a code expires by the mail's own words ("expires in 10 minutes"); the apps always stop showing
+  it five minutes after it came.
 
 ## Records and correcting
 

@@ -15,6 +15,8 @@ extension MailStore {
         store.firstSyncWindow = data.firstSync
         store.aiUsage = data.aiUsage
         store.blockedSenders = BlockedSenderList(data.blockedSenders)
+        // At the sample's own moment, which doesn't move, so it stays.
+        store.recentCode = data.recentCode
         store.isSample = true
         // Only looks: with no server, marking it read would be taken back at once.
         if let openThread { await store.open(threadID: openThread, markingRead: false) }

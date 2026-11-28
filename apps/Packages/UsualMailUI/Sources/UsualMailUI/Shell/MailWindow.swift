@@ -80,6 +80,15 @@
                             }
                     }
                     .frame(width: layout.center)
+                    // The newest one-time code's pill, in the window's header: centred over the card, in the room
+                    // above the row of tabs (`CodePill`, the owner's request of 2026-11-28).
+                    .overlay(alignment: .top) {
+                        Color.clear
+                            .frame(height: ControlSize.height)
+                            .codePill(store.recentCode, open: openCode)
+                            .offset(y: -(layout.top + ControlSize.height) / 2)
+                            .environment(\.railWindow, geometry.size)
+                    }
                     Color.clear.frame(width: layout.side)
                 }
                 .padding(.top, layout.top)
@@ -126,6 +135,11 @@
         /// Reads a thread in the card.
         private func read(_ threadID: String) {
             withAnimation(Motion.move) { nav.open(threadID) }
+        }
+
+        /// The code pill's "Open the mail" (`Navigation.openCode`).
+        private func openCode(_ threadID: String) {
+            withAnimation(Motion.move) { nav.openCode(threadID) }
         }
 
         /// Search's second Esc, once its field is clear: the stack as it was.

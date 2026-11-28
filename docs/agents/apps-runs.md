@@ -136,6 +136,16 @@ launch options.
     environment held nothing from an agent, and the server, its own process group and session leader, passed to
     launchd once `start` exited.
 
+- **The code pill on the sample (2026-11-28):** Debug builds as preview copies (`BUNDLE_ID_PREFIX=labs.usual.preview`
+  into a scratch DerivedData, as `make-tour.sh` builds them), opened with `-UsualMailSample YES -UsualMailPlace home`;
+  the owner's apps and their data weren't touched. iPhone 18 Pro simulator (iOS 27.0), through the device panel's
+  agent-device: the first build put "Quillpad" and "482 913" on one line, and beside "All inboxes" with its warning
+  there was room for the code only, so the name dropped out; stacked, the name over the code, both show in the 44-point
+  capsule. The simulator set to dark looked the same (the app draws its light design over the wallpaper) and was set
+  back to light. Mac: the preview copy's window at 1512 × 982, captured alone (`screencapture -l`), the pill centred
+  over the card above the tabs. Screenshots kept privately, not in this repository. Not tried: a tap (the copy and
+  "Copied"), the menu, a real code arriving live.
+
 ## Not verified
 
 - **Signing in with Google:** the owner's own sign-ins on their server (from 2026-11-17, above) are the only runs

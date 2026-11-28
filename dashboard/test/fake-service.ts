@@ -587,6 +587,8 @@ export class FakeService implements MailService {
   saveDraft = notUsed("saveDraft");
   deleteDraft = notUsed("deleteDraft");
   sendDraft = notUsed("sendDraft");
+  unsubscribe = notUsed("unsubscribe");
+  recentCode = notUsed("recentCode");
   latestBrief = notUsed("latestBrief");
   brief = notUsed("brief");
   writeBrief = notUsed("writeBrief");

@@ -207,6 +207,7 @@ export class Ctx {
   emit(event: MailEvent, { countsUnchanged = false }: { countsUnchanged?: boolean } = {}): void {
     this.host.events.publish(event);
     if (countsUnchanged) return;
-    if (event.type !== "counts.changed" && event.type !== "ai.status.changed" && event.type !== "triage.pending") this.changes.touch();
+    const notifierOwn = ["counts.changed", "ai.status.changed", "triage.pending", "code.changed"].includes(event.type);
+    if (!notifierOwn) this.changes.touch();
   }
 }

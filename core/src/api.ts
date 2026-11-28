@@ -141,6 +141,12 @@ export const ROUTES = {
   firstSyncWindow: { method: "GET", path: "/v1/first-sync", auth: "person", calls: "firstSyncWindow" },
   updateFirstSyncWindow: { method: "PATCH", path: "/v1/first-sync", auth: "person", calls: "updateFirstSyncWindow" },
 
+  /**
+   * Person only: the newest one-time code whose mail arrived in the last five minutes, across every inbox, as
+   * `RecentCodeAnswer` (docs/contract-ai.md, "The newest one-time code").
+   */
+  recentCode: { method: "GET", path: "/v1/codes/recent", auth: "person", calls: "recentCode" },
+
   latestBrief: { method: "GET", path: "/v1/briefs/latest", auth: "any", calls: "latestBrief" },
   brief: { method: "GET", path: "/v1/briefs/:id", auth: "any", calls: "brief" },
   writeBrief: { method: "POST", path: "/v1/briefs", auth: "any", calls: "writeBrief" },

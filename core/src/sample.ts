@@ -4,6 +4,7 @@
  */
 import type { AiSettings, AiStatus } from "./ai.ts";
 import type { AiUsage } from "./ai-usage.ts";
+import type { RecentCode } from "./codes.ts";
 import type { ActionRecord, Address, AttachmentMeta, BlockedSender, Brief, Counts, Draft, Inbox, IsoTime, Message, Rule, Thread } from "./domain.ts";
 import type { FirstSyncWindow } from "./first-sync.ts";
 import type { SearchAskResult } from "./search.ts";
@@ -28,6 +29,12 @@ export interface SampleData {
   aiUsage: AiUsage;
   /** As a person's device gets it: every inbox. */
   counts: Counts;
+  /**
+   * The code pill's code for the apps' sample mode, as `GET /v1/codes/recent` answers it: `thr_15`'s code, as the
+   * server finds it in its mail, but arrived two minutes before `now` so the sample has one to show (its mail is older,
+   * so a server would answer null at `now`; demo mode answers what its own store holds).
+   */
+  recentCode: RecentCode | null;
   /** As a person's device gets it from `GET /v1/senders?state=blocked`: every inbox, the newest block first. */
   blockedSenders: BlockedSender[];
   /**

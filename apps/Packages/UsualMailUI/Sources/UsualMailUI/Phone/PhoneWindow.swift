@@ -66,11 +66,12 @@
                 VStack(spacing: PhoneLayout.gap) {
                     PhoneTopBar(
                         nav: nav, inboxes: store.lists.inboxes, counts: store.counts,
-                        chooseProfile: { id in withAnimation(Motion.move) { nav.choose(profile: id) } }
-                    ) { target in
-                        withAnimation(Motion.move) { nav.press(target) }
-                        if target == .search { searchFocus += 1 }
-                    }
+                        chooseProfile: { id in withAnimation(Motion.move) { nav.choose(profile: id) } },
+                        press: { target in
+                            withAnimation(Motion.move) { nav.press(target) }
+                            if target == .search { searchFocus += 1 }
+                        }, code: store.recentCode, openCode: openCode
+                    )
                     .padding(.horizontal, PhoneLayout.topMargin)
                     PhoneCard {
                         Pages(
@@ -123,6 +124,11 @@
         /// Reads a thread in the card.
         private func read(_ threadID: String) {
             withAnimation(Motion.move) { nav.open(threadID) }
+        }
+
+        /// The code pill's "Open the mail" (`Navigation.openCode`).
+        private func openCode(_ threadID: String) {
+            withAnimation(Motion.move) { nav.openCode(threadID) }
         }
 
         /// Search's way out once its field is clear: the stack as it was.

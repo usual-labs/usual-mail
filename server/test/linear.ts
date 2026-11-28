@@ -7,6 +7,7 @@ import { isMainThread, parentPort, Worker, workerData } from "node:worker_thread
 import { SHIPPED_SUFFIXES } from "../src/avatars/shipped.ts";
 import { EVIDENCE, holdsLink } from "../src/ai/gate-evidence.ts";
 import { askableKinds, gateCheck, holdsCode } from "../src/ai/gate.ts";
+import { codeName, findCode, pickCode } from "../src/codes/find.ts";
 import { acceptPass, passRequest } from "../src/ai/pass-prompt.ts";
 import { categorizeRequest, detailsRequest, eventRequest, summarizeRequest, withoutAddresses } from "../src/ai/prompt.ts";
 import { modelText, readingText, snippetText } from "../src/ai/text.ts";
@@ -51,6 +52,9 @@ export const BODIES: Record<string, string> = {
   "an amount with separators between its digits": `€1${". ".repeat(MB / 2)}1`,
   "comments closed by \"-->\" only": "<!--a-->".repeat(MB / 8),
   "comments closed by \"--!>\" only": "<!--a--!>".repeat(MB / 9),
+  "capital codes joined by hyphens": "A1-".repeat(MB / 3),
+  "codes beside code words": "code 482913 X7K-P2M ".repeat(MB / 20),
+  "capitals without digits": "ABCDEFGH-".repeat(MB / 9),
 };
 
 /** What reads a message under the server's lock: the one-time code check, the requests and snippets, the answers. */
@@ -75,6 +79,11 @@ const WORK = {
     holdsCode(body);
     // Codes, then a gap, then the words: no code near any word, so each code met every word before 0.1.3.
     holdsCode(`${" 482913".repeat(body.length / 14)}${" x".repeat(50)}${"code ".repeat(body.length / 10)}`);
+    // The code pill's reader (codes/find.ts), on the whole body uncut, and as it reads a message.
+    pickCode(body, body.length / 2);
+    pickCode(`${" 482913 X7K-P2M".repeat(body.length / 30)}${" x".repeat(50)}${"code ".repeat(body.length / 10)}`, 0);
+    findCode(body, body, body);
+    codeName({ name: body, email: body });
     modelText(body, null);
     modelText(null, body);
   },

@@ -1,3 +1,4 @@
+import Foundation
 import Observation
 
 #if os(macOS)
@@ -15,6 +16,24 @@ enum Pasteboard {
             NSPasteboard.general.setString(text, forType: .string)
         #else
             UIPasteboard.general.string = text
+        #endif
+    }
+
+    /// Puts a one-time code on the pasteboard as a secret that ends: on the iPhone for this device only (not Universal
+    /// Clipboard), gone at `end`; on the Mac marked concealed and transient (nspasteboard.org's types), so clipboard
+    /// managers and history keep no copy. The Mac's pasteboard has no end of its own.
+    @MainActor
+    static func copySecret(_ code: String, until end: Date) {
+        #if os(macOS)
+            let item = NSPasteboardItem()
+            item.setString(code, forType: .string)
+            item.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
+            item.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
+            NSPasteboard.general.clearContents()
+            NSPasteboard.general.writeObjects([item])
+        #else
+            UIPasteboard.general.setItems(
+                [["public.utf8-plain-text": code]], options: [.localOnly: true, .expirationDate: end])
         #endif
     }
 }
@@ -44,6 +63,11 @@ final class CopyFeedback {
     /// Copies `text`, then says so for a moment.
     func copy(_ text: String) async {
         put(text)
+        await show()
+    }
+
+    /// Says "Copied" for a moment, for words the caller put on the pasteboard its own way (`Pasteboard.copySecret`).
+    func show() async {
         copies += 1
         let mine = copies
         copied = true

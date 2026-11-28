@@ -2677,6 +2677,13 @@
     ],
     "version": 213
   },
+  "recentCode": {
+    "code": "482 913",
+    "name": "Quillpad",
+    "threadId": "thr_15",
+    "inboxId": "inb_northwind",
+    "receivedAt": "2026-11-16T09:28:00Z"
+  },
   "blockedSenders": [
     {
       "inboxId": "inb_harbor",

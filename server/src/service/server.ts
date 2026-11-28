@@ -17,6 +17,7 @@ import {
   type AiSettingsPatch,
   type AiStatus,
   type AiUsage,
+  type RecentCodeAnswer,
   type AiUsageQuery,
   type FirstSyncWindow,
   type FirstSyncWindowPatch,
@@ -77,6 +78,7 @@ import { AiRunner } from "../ai/runner.ts";
 import * as ai from "../ai/settings.ts";
 import { readUsage, startUsage } from "../ai/usage.ts";
 import { Avatars, suffixListOf, type AvatarOptions } from "../avatars/service.ts";
+import { recentCode } from "../codes/recent.ts";
 import { attachments, messages } from "../db/index.ts";
 import type { GoogleOptions } from "../google/config.ts";
 import * as googleClient from "../google/setup.ts";
@@ -95,7 +97,7 @@ import * as remote from "../search/remote.ts";
 import { sentKey } from "../sync/identity.ts";
 import { errorMessage } from "../util.ts";
 import * as acting from "./act.ts";
-import { canSee, isPerson, loadAccessCache, mayRead } from "./access.ts";
+import { canSee, isPerson, loadAccessCache, mayRead, requirePerson } from "./access.ts";
 import * as briefs from "./briefs.ts";
 import { ChangeNotifier } from "./changes.ts";
 import { Ctx, type ServiceOptions } from "./context.ts";
@@ -597,6 +599,13 @@ export class MailServer implements MailService {
     return this.#ctx.lock.run(() => devices.requestRecoveryCode(this.#ctx));
   }
 
+  // --- One-time codes -----------------------------------------------------------------------------------
+
+  async recentCode(caller: Caller): Promise<RecentCodeAnswer> {
+    requirePerson(caller, "see one-time codes");
+    return this.#ctx.lock.run(async () => ({ code: await recentCode(this.#ctx) }));
+  }
+
   // --- Events --------------------------------------------------------------------------------------------
 
   subscribe(caller: Caller, onEvent: (event: MailEvent) => void): () => void {
@@ -615,6 +624,7 @@ export class MailServer implements MailService {
       case "ai.status.changed":
         return true;
       case "ai.settings.changed":
+      case "code.changed":
         return isPerson(caller);
       case "sender.changed":
         return isPerson(caller) && canSee(ctx, caller, event.inboxId);

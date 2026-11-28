@@ -22,6 +22,9 @@ public struct SampleData: Codable, Sendable {
     public var aiUsage: AiUsage
     /// As a person's device gets them: every inbox.
     public var counts: Counts
+    /// The code pill's code as `GET /v1/codes/recent` answers it: `thr_15`'s code, arrived two minutes before `now` so
+    /// the sample has one to show.
+    public var recentCode: RecentCode?
     /// As a person's device gets them from `GET /v1/senders?state=blocked`: every inbox, the newest block first.
     public var blockedSenders: [BlockedSender]
     /// Mail a Gmail inbox's mailbox holds from before its first sync's window, which the server doesn't hold: what the

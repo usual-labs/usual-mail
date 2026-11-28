@@ -205,6 +205,13 @@ struct Navigation: Equatable, Sendable {
         }
     }
 
+    /// The code pill's "Open the mail": the mail in the stack showing, or from Settings, which has no mail, in the mail
+    /// stack.
+    mutating func openCode(_ threadID: String) {
+        if search == nil && destination == .settings { go(to: .mail) }
+        open(threadID)
+    }
+
     /// The mail page's back, Esc and search's capsule: closes the open mail, back to the list it came from; else on
     /// search, leaves it. Nothing otherwise: a stack has no way back.
     mutating func back() {

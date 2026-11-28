@@ -2,8 +2,9 @@
     import UsualMailKit
 
     /// The sample as the onboarding tour's clips show it (`-UsualMailTour YES`, made by `apps/scripts/make-tour.sh`):
-    /// every inbox syncing well, nothing left for the AI, and a summary on every mail, so no warning, note or opening
-    /// words take the eye from the feature a clip shows. Debug builds only; the sample itself stays as core has it.
+    /// every inbox syncing well, nothing left for the AI, a summary on every mail and no code pill, so no warning,
+    /// note, pill or opening words take the eye from the feature a clip shows. Debug builds only; the sample itself
+    /// stays as core has it.
     extension SampleData {
         static var tour: SampleData {
             var data = SampleData.bundled
@@ -14,6 +15,7 @@
                 data.inboxes[index].firstSync = nil
             }
             data.aiStatus.pending = 0
+            data.recentCode = nil
             for index in data.threads.indices where (data.threads[index].summary ?? "").isEmpty {
                 data.threads[index].summary = tourSummaries[data.threads[index].id]
             }

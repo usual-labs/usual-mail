@@ -6,12 +6,13 @@
     /// The iPhone's top row, over the wallpaper: the switcher at the left, search at the right, nothing between (the
     /// owner's words of 2026-11-25, "move the search control to the right side and then the drop down menu to the left
     /// side. So center will be empty"; the concept of 2026-11-20 had search at the left, the switcher in the middle and
-    /// settings at the right). Together they are the Mac's rail: search opens over the stack showing; the switcher's
-    /// menu goes to a profile's mail, to To reply, Pinned, Snoozed or the Inbox page, or to Settings, each a stack kept
-    /// as it was left (`Navigation`). The glass is the Mac's (`GlassControl`), at the iPhone's
-    /// size, 44 points with 20-point icons and 14-point words (`ControlSize`; the owner's words of 2026-11-25, "make
-    /// the header liquid glass controls size bigger"), a finger's size, so nothing takes touches beyond it. Its ink
-    /// follows the wallpaper under it as the rail's does (`RailTone`).
+    /// settings at the right) but the newest one-time code's pill while there is one, over whichever page shows
+    /// (`CodePill`, the owner's request of 2026-11-28), centred in the room between them. Together they are the Mac's
+    /// rail: search opens over the stack showing; the switcher's menu goes to a profile's mail, to To reply, Pinned,
+    /// Snoozed or the Inbox page, or to Settings, each a stack kept as it was left (`Navigation`). The glass is the
+    /// Mac's (`GlassControl`), at the iPhone's size, 44 points with 20-point icons and 14-point words (`ControlSize`;
+    /// the owner's words of 2026-11-25, "make the header liquid glass controls size bigger"), a finger's size, so
+    /// nothing takes touches beyond it. Its ink follows the wallpaper under it as the rail's does (`RailTone`).
     struct PhoneTopBar: View {
         let nav: Navigation
         let inboxes: [Inbox]
@@ -21,11 +22,19 @@
         let chooseProfile: (String?) -> Void
         /// Search, Settings or one of the menu's pages was pressed.
         let press: (Place) -> Void
+        /// The newest one-time code, while there is one (`MailStore.recentCode`).
+        var code: RecentCode? = nil
+        /// The pill's "Open the mail".
+        var openCode: (String) -> Void = { _ in }
         var body: some View {
             GlassEffectContainer(spacing: ControlSize.spacing) {
-                HStack(spacing: 0) {
+                // 12 apart, more than the container's 8, so the pill's glass never runs into its neighbours'.
+                HStack(spacing: 12) {
                     switcher
-                    Spacer(minLength: 12)
+                        .layoutPriority(1)
+                    Color.clear
+                        .frame(maxWidth: .infinity, maxHeight: ControlSize.height)
+                        .codePill(code, open: openCode)
                     round(.search)
                 }
             }

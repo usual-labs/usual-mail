@@ -7,6 +7,7 @@ import type { AiConnection, AiSettings, AiSettingsPatch, AiStatus } from "./ai.t
 import type { AiUsage, AiUsageQuery } from "./ai-usage.ts";
 import type { AiDisclosure } from "./ai-words.ts";
 import type { Unsubscribe } from "./unsubscribe.ts";
+import type { RecentCodeAnswer } from "./codes.ts";
 import type {
   BlockedSender,
   ActionInput,
@@ -394,6 +395,12 @@ export interface MailService {
    * where the host keeps no settings (`changeable` false). The same number changes nothing.
    */
   updateFirstSyncWindow(caller: Caller, patch: FirstSyncWindowPatch): Promise<FirstSyncWindow>;
+
+  /**
+   * The newest one-time code whose mail arrived in the last `RECENT_CODE_MS`, across every inbox, found in the mail by
+   * fixed rules (docs/contract-ai.md, "The newest one-time code"). Person only.
+   */
+  recentCode(caller: Caller): Promise<RecentCodeAnswer>;
 
   // Briefs.
   latestBrief(caller: Caller): Promise<Brief | null>;

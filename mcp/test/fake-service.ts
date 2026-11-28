@@ -526,6 +526,18 @@ export class FakeMailService implements MailService {
     throw new ServiceError("invalid", "The fake doesn't send.");
   }
 
+  // Person only, and not an agent's to call: the connector has no tool for either.
+  async unsubscribe(caller: Caller, id: Id): Promise<never> {
+    this.enter("unsubscribe", caller, [id]);
+    this.personOnly(caller, "unsubscribe");
+    throw new ServiceError("invalid", "The fake doesn't unsubscribe.");
+  }
+  async recentCode(caller: Caller): Promise<never> {
+    this.enter("recentCode", caller, []);
+    this.personOnly(caller, "see one-time codes");
+    throw new ServiceError("invalid", "The fake holds no codes.");
+  }
+
   async latestBrief(caller: Caller) {
     this.enter("latestBrief", caller, []);
     const brief = [...this.briefs].reverse().find((item) => item.sections.some((s) => this.sees(caller, s.inboxId)));

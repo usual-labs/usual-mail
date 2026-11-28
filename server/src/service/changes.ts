@@ -1,10 +1,14 @@
 // Counts, the AI's status and the triage queues as clients copy them. Each change raises a version (kept in the
 // store, so it never goes back after a restart), and clients hear the latest at most once a second:
-// `counts.changed` (each receiver getting the inboxes it may see), `ai.status.changed` and `triage.pending`.
+// `counts.changed` (each receiver getting the inboxes it may see), `ai.status.changed` and `triage.pending`. With them,
+// the newest one-time code (`code.changed`, a person's devices only): worked out again at each, and sent when it isn't
+// the one sent last. It carries no version: an app takes the event over the answer of a fetch it overtook. A code that
+// ages out sends nothing; the apps hide it themselves.
 
 import type { AiStatus, InboxCounts } from "@usualmail/core";
 import { loadState, saveState } from "../ai/state.ts";
 import { currentStatus } from "../ai/status.ts";
+import { recentCode } from "../codes/recent.ts";
 import type { Changes, Ctx } from "./context.ts";
 import { computeCounts, totalCounts } from "./counts.ts";
 import { triageCounts } from "./views.ts";
@@ -28,6 +32,8 @@ export class ChangeNotifier implements Changes {
   #sentCounts = 0;
   #sentStatus = 0;
   readonly #sentTriage = new Map<string, number>();
+  /** The newest code as last sent (`code.changed`), as JSON. */
+  #sentCode = "null";
 
   constructor(ctx: Ctx, track: (work: Promise<unknown>) => void) {
     this.#ctx = ctx;
@@ -43,6 +49,7 @@ export class ChangeNotifier implements Changes {
       this.#sentCounts = counts.version;
       this.#sentStatus = status.version;
       for (const [inboxId, count] of await triageCounts(this.#ctx, status.state === "working")) this.#sentTriage.set(inboxId, count);
+      this.#sentCode = JSON.stringify(await recentCode(this.#ctx));
     });
     this.#started = true;
   }
@@ -93,10 +100,11 @@ export class ChangeNotifier implements Changes {
 
   async #flush(): Promise<void> {
     const ctx = this.#ctx;
-    const { counts, status, triage } = await ctx.lock.run(async () => {
+    const { counts, status, triage, code } = await ctx.lock.run(async () => {
       const counts = await this.counts();
       const status = await this.status();
-      return { counts, status, triage: await triageCounts(ctx, status.state === "working") };
+      const triage = await triageCounts(ctx, status.state === "working");
+      return { counts, status, triage, code: await recentCode(ctx) };
     });
     if (!this.#started) return;
     let sent = false;
@@ -116,6 +124,12 @@ export class ChangeNotifier implements Changes {
       if ((this.#sentTriage.get(inboxId) ?? 0) === count) continue;
       this.#sentTriage.set(inboxId, count);
       if (ctx.agentAccess.has(inboxId)) ctx.emit({ type: "triage.pending", inboxId, count });
+      sent = true;
+    }
+    const codeJson = JSON.stringify(code);
+    if (codeJson !== this.#sentCode) {
+      this.#sentCode = codeJson;
+      ctx.emit({ type: "code.changed", code });
       sent = true;
     }
     if (sent) this.#lastSentAt = ctx.now();

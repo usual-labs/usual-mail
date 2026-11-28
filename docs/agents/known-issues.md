@@ -760,8 +760,18 @@ against the test server with memory mailboxes) and the proposed fix; none is bui
   the server restarts while an inbox is paused, they are gone; when the inbox is resumed the repair pass sends the
   differences instead, but a refusal then is only logged instead of failing the records.
 
+- **The code pill hasn't met a real code** (apps and server, 2026-11-28). The rules are tested on made-up mail and the
+  pill was seen on the sample only: no real service's code mail has been read, so a code written another way (a
+  six-letter word code, a code split by dots, a code more than 80 characters from any word for one) shows no pill. Not
+  tried by hand either: a tap's copy and "Copied", the menu, a code arriving while the app is open, and whether
+  clipboard managers on the Mac honour the concealed and transient types.
+
 ## Fixed
 
+- **The dashboard's and the connector's test fakes didn't type-check** (2026-11-28, found adding the code route):
+  `FakeService` and `FakeMailService` lacked `unsubscribe`, added to `MailService` on 2026-11-27, so `npm run check`
+  stopped at `tsc -p tsconfig.test.json` (dashboard) and `-p tsconfig.node.json` (mcp); their tests alone still passed,
+  since Node runs them without the types. Both fakes now have it and `recentCode`; both checks pass.
 - **Changing tabs and scrolling lagged on the iPhone with a large copy** (apps, the owner's report of 2026-11-27,
   "sometimes lags on tab change and also scrolls"; fixed by 2026-11-28 in `96d5692`, in the iPhone build 202611280805
   and the Mac build 202611280809). Home, the

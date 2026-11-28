@@ -74,6 +74,12 @@ the guided Google set-up of 2026-11-21):**
 
 ## Implemented today
 
+- **The newest one-time code** (2026-11-28, the owner's request, for 0.1.6;
+  [the contract](../contract-ai.md#the-newest-one-time-code)): the server finds the code in the newest mail of an `otp`
+  thread by fixed rules, never a model, and gives the newest from the last five minutes across every inbox to a
+  person's devices only (`GET /v1/codes/recent`, `code.changed`). Both apps show it in a Liquid Glass pill in the
+  header (the iPhone's top row, above the Mac's card): what it is for and the code; a tap copies it as a secret that
+  ends. Seen in the simulator and the Mac on the sample only.
 - **Unsubscribing from a sender** (2026-11-27, the owner's request and plan; [unsubscribing](../contract.md#unsubscribing),
   [server-unsubscribe.md](server-unsubscribe.md)): `POST /v1/threads/:id/unsubscribe` asks the sender to stop, in the
   background, the cheapest way their mail offers: its one-click link, an email to its unsubscribe address, or its page,

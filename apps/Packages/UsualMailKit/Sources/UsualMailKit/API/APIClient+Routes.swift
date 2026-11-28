@@ -339,6 +339,13 @@ extension APIClient {
 
     // MARK: Briefs
 
+    /// `GET /v1/codes/recent`: the newest one-time code whose mail arrived in the last five minutes, or nil. Person
+    /// only. A server from before 0.1.6 answers `not_found`.
+    public func recentCode() async throws -> RecentCode? {
+        let answer: RecentCodeAnswer = try await send(request(.get, "/v1/codes/recent"))
+        return answer.code
+    }
+
     public func latestBrief() async throws -> Brief? {
         try await sendOptional(request(.get, "/v1/briefs/latest"))
     }

@@ -971,3 +971,34 @@ then set it up ... give out a browser use API key ... the cheapest way possible 
 - **Its key in the AI's settings** (the owner's "in the AI section"), apart from the AI's key: optional, tested on
   saving, sealed, never shown.
 
+## 2026-11-28: the newest one-time code in the apps' header
+
+The owner's words: "OTP code announcement in both applications. Whenever I open the application, if there has been any
+OTP code in the last, let's say, five minutes, the last one should be shown on top in the header, in a liquid glass
+pill. So whenever I'm getting an OTP, I can quickly open the application, see that code on top and do my job. It just
+needs to say what the code is for, and then the code." The coordinator's design, kept as given
+([the contract](../contract-ai.md#the-newest-one-time-code)):
+
+- **Fixed rules, no model:** a model could make a code up; a pattern can only take what the mail holds, and shows it
+  word for word. It takes more than the gate does (four and five digits, capital letters and digits, a few more words
+  for a code), since it only reads mail already sorted as a code and only shows it, but still needs a word for a code
+  within 80 characters, and a mail without one shows nothing. A four-digit year is never taken.
+- **Which mail:** only `otp` threads out of Screening, from senders not blocked, in inboxes not paused, so a stranger's
+  mail that talked the model into `otp` but failed the gate never reaches the pill. Done threads count, since a rule
+  may file codes away as they come; trashed ones don't, since the person threw them away.
+- **When it arrived** is the earlier of the mail's own time and when the server stored it: the mail's own time alone is
+  the sender's to set (the parser allows a little future), and the stored time alone would make a first sync's old
+  codes new.
+- **A small person-only route and an event,** not a field on an existing answer: the counts go to agents too, and
+  `GET /v1/codes/recent` keeps the code off every list an agent can read. The event comes from the change notifier, so
+  every way a code starts or stops counting (sorting, blocking, trashing, pausing) is caught by working it out again,
+  not by listing those ways. It has no version: the code is worked out whole each time, and an app keeps the event
+  over a fetch it overtook. Ageing out sends nothing; each app ends it by its own clock, as the route does.
+- **The pill's place:** the iPhone's top row had its middle empty since the owner's words of 2026-11-25; the Mac's
+  window has room above the row of tabs. On the iPhone the name sits over the code, since one line didn't fit beside
+  the switcher (seen in the simulator).
+- **The pasteboard:** the coordinator's flags as given. The iPhone's copy is this device's only and ends with the five
+  minutes; the Mac's has no end, so it is marked concealed and transient for clipboard managers.
+- **The sample** gets a `recentCode` that arrived two minutes before its moment, rather than moving thr_15's mail,
+  whose time other lists' tests and the tour's order rely on. Demo mode shows none at start: its code mail is 18
+  minutes old then.

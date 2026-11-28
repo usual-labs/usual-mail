@@ -217,6 +217,7 @@ function routeHandlers(server: MailServer, options: RestOptions): Record<RouteNa
     firstSyncWindow: async ({ c, caller }) => c.json(await server.firstSyncWindow(caller)),
     updateFirstSyncWindow: async ({ c, caller }) => c.json(await server.updateFirstSyncWindow(caller, await body<FirstSyncWindowPatch>(c))),
 
+    recentCode: async ({ c, caller }) => c.json(await server.recentCode(caller)),
     latestBrief: async ({ c, caller }) => c.json(await server.latestBrief(caller)),
     brief: async ({ c, caller }) => c.json(await server.brief(caller, c.req.param("id")!)),
     writeBrief: async ({ c, caller }) => c.json(await server.writeBrief(caller, await body<BriefInput>(c))),

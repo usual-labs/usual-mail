@@ -77,6 +77,23 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   a square with a badge dot, so it isn't taken for Snoozed's bell), shown only in the mail stack (see Navigation);
   glass capsules 32 high, the selected one lit (see Navigation) and named, the others icons with the name on hover; at the right the
   screening queue with how many wait (`counts.screened`, or the copy's screening list before the first counts).
+- **The code pill** (`Pieces/CodePill.swift`; the owner's request of 2026-11-28, "if there has been any OTP code in
+  the last, let's say, five minutes, the last one should be shown on top in the header, in a liquid glass pill… It
+  just needs to say what the code is for, and then the code"): the newest one-time code (`MailStore.recentCode`,
+  [the contract](../contract-ai.md#the-newest-one-time-code)) in a Liquid Glass capsule (`glassControl`), what it is
+  for, then the code in the system's monospace, semibold, larger than the controls' words, toned to the wallpaper
+  under it as the rail's icons are (`RailTone`). On the Mac one line ("Quillpad  482 913", the name at 12 points and 60%
+  ink, the code at 15), centred over the card in the room above the row of tabs (`MailWindow`), on every stack; on the
+  iPhone in the top row ([apps-phone.md](apps-phone.md)). It pops in and out with the code (scale and fade,
+  `Motion.move`), whatever page shows, and goes five minutes after the mail arrived. **A tap copies the code** as a
+  secret that ends (`Pasteboard.copySecret`): on the iPhone `UIPasteboard` with `.localOnly` (not Universal
+  Clipboard) and `.expirationDate` at the end of its five minutes; on the Mac `NSPasteboard` with
+  `org.nspasteboard.ConcealedType` and `TransientType` beside the text, so clipboard managers and history skip it
+  (the Mac's pasteboard has no end of its own). "Copied" takes the name's place for two seconds (`CopyFeedback.show`).
+  Its context menu copies or opens the mail (`Navigation.openCode`: in the stack showing, from Settings in the mail
+  stack, over search in search). VoiceOver reads "Quillpad code: 4 8 2 9 1 3", a character at a time, with "Open the
+  mail" as an action. Nothing more (the coordinator's YAGNI). Seen in the simulator and the Mac's preview copy on the
+  sample, 2026-11-28 ([apps-runs.md](apps-runs.md)); never with a real code.
 - **Navigation** (`Shell/Navigation.swift`, `ScrollPlaces.swift`; the owner's words of 2026-11-20, "the stuff from
   sidebar will each be their own stack", which replaced their earlier request the same day for one "← {previous}"
   capsule on the rail pages): six stacks, `Destination`: mail (the switcher's profiles), To reply, Pinned, Snoozed,

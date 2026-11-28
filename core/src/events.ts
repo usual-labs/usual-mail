@@ -4,6 +4,7 @@
  * version may rise by more than one. An inbox whose `lastSyncedAt` alone moved sends no event.
  */
 import type { AiSettings, AiStatus } from "./ai.ts";
+import type { RecentCode } from "./codes.ts";
 import type { ActionRecord, BlockedSender, Counts, Draft, Id, Inbox, Rule, Thread } from "./domain.ts";
 import type { Unsubscribe } from "./unsubscribe.ts";
 
@@ -37,6 +38,13 @@ export type MailEvent =
   | { type: "ai.status.changed"; status: AiStatus }
   /** The AI's settings changed. Sent to people's devices only; never carries the key. */
   | { type: "ai.settings.changed"; settings: AiSettings }
-  | { type: "brief.ready"; briefId: Id };
+  | { type: "brief.ready"; briefId: Id }
+  /**
+   * The newest one-time code changed (`GET /v1/codes/recent`): a code's mail arrived, or the code shown stopped
+   * counting (its thread screened, trashed or out of `otp`, its sender blocked, its inbox paused). Carries the code as
+   * the route would answer it now, or null. Nothing is sent when a code simply ages out: an app hides it itself,
+   * `RECENT_CODE_MS` after `receivedAt`. Sent at most once a second, to people's devices only.
+   */
+  | { type: "code.changed"; code: RecentCode | null };
 
 export type MailEventType = MailEvent["type"];
