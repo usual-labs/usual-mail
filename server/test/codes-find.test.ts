@@ -64,9 +64,22 @@ describe("a code the pill shows", () => {
 
   test("an ISO code that is also a word is an amount only when it reads as one", () => {
     assert.equal(code("Your code", "Your code 4829 TRY"), null);
-    assert.equal(code("Your code", "Your code is 4829 TRY again if it fails."), "4829");
     assert.equal(code("Your code", "Your code is 4829 ALL in capitals."), "4829");
     assert.equal(code("Your code", "Your code is 4829 TOP secret."), "4829");
+    // A real currency after an amount stays one, whatever word follows (the re-check of 2026-11-28).
+    assert.equal(code("Your code", "Your Acme Bank code for the 2500 CAD transfer to J. Doe is 7310."), "7310");
+    assert.equal(code("Tu código", "Tu código de verificación para la compra de 150000 COP en Acme: 482913"), "482913");
+  });
+
+  test("a bold label before a four-digit code is no mask (the re-check of 2026-11-28)", () => {
+    assert.equal(code("Sign in (ticket 48213)", "**Code:** 4829"), "4829");
+    assert.equal(code("Sign in", "**Your PIN:** 4829\nRequest ID 7731"), "4829");
+    assert.equal(code("TAN", "**Ihre TAN:** 4829"), "4829");
+  });
+
+  test("a masked card or account number is no code (the re-check of 2026-11-28)", () => {
+    assert.equal(code("Transaction alert", "OTP for transaction of Rs.500.00 on Kotak Card XX1234 at Merchant is 482913."), "482913");
+    assert.equal(code("OTP", "Your OTP for a/c XX4242 login is 482913"), "482913");
   });
 
   test("a code no longer good names none: the new one wins over the old", () => {

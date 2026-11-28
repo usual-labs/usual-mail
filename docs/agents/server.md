@@ -270,9 +270,10 @@ rules that let another inbox's address and a colleague at the inbox's own domain
   `code.changed` from the change notifier, and `src/codes/` (above). No store change and no migration: it reads
   `messages` and `threads` as they are, the arrival being `min(messages.date, messages.created_at)`. Tests:
   `codes-find` (the rules: forms, the subject first, the nearest, HTML, links, years, amounts, dates, times, phone
-  numbers, the review's bank mails, Markdown's bold against card masks, ISO codes that are words, an old code against
-  a new one, other languages' words and the codes that are no one-time code, ASCII digits, the sample's code and
-  sender, the domain (cut in the middle, without direction characters) and the name; 21) and `codes-recent` (the route
+  numbers, the review's bank mails, Markdown's bold against card masks and bold labels, ISO codes that are words and
+  real currencies after amounts, X-masked card and account numbers, an old code against a new one, other languages'
+  words and the codes that are no one-time code, ASCII digits, the sample's code and sender, the domain (cut in the
+  middle, without direction characters) and the name; 23) and `codes-recent` (the route
   over the service and REST, the domain beside a stranger's name, a mail dated ahead, many mails in one thread, the
   query plan with no scan of messages or threads, a tie in one millisecond, a newer reading changing a mail's words,
   five minutes, across inboxes, the gate, leaving `otp`, trash, blocking, pausing, a first sync's old mail, agents, the

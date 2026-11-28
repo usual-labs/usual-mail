@@ -65,16 +65,26 @@ const YEAR = /^(?:19|20)\d\d$/;
 
 /** What comes right before a number that is a card's or an amount's, not a code. */
 const CARD_BEFORE = /(?:ending(?:\s+in)?|endet\s+(?:auf|mit)|last\s+(?:4|four)(?:\s+digits)?|x{3,})[\s:.,#-]*$/iu;
-/** A masked card number before four digits (`•••• 4242`, `**** 4242`); `**482913**` is Markdown's bold, not a mask. */
-const MASK_BEFORE = /[•*·]{2,}[\s:.,#-]*$/u;
-/** ISO currency codes that are English words too, so a capital "TRY" or "TOP" after a code is no amount by itself. */
-const WORD_CURRENCIES = new Set(["ALL", "BAM", "BOB", "CAD", "COP", "CUP", "DOP", "GEL", "MAD", "MOP", "NAD", "PEN", "SOS", "TOP", "TRY"]);
+/**
+ * A masked card number before four digits (`•••• 4242`, `**** 4242`): bullets or middle dots, or three stars or more,
+ * since two are Markdown's bold (`**482913**`, `**Code:** 4829`, the re-checks of 2026-11-28).
+ */
+const MASK_BEFORE = /(?:[•·]{2,}|\*{3,})[\s:.,#-]*$/u;
+/**
+ * ISO currency codes that are mostly English words in capitals ("ALL", "TOP"), so after a code with a lower-case word
+ * after them they are no amount. Not CAD, TRY, COP and the like: after a number they are an amount, whatever follows
+ * ("the 2500 CAD transfer", the re-check of 2026-11-28).
+ */
+const WORD_CURRENCIES = new Set(["ALL", "TOP"]);
 const SYMBOL_BEFORE = /[$€£¥₹₽₩₺₪฿₫]\s*$/u;
 const CODE_BEFORE = /(?<![\p{L}\p{N}])([A-Z]{3})\s*$/u;
 const AFTER_AMOUNT = /^\s*(?:[$€£¥₹₽₩₺₪฿₫]|([A-Z]{3})(?![\p{L}\p{N}])(\s+\p{Ll})?)/u;
 
-/** Between a word for a code and the code that follows it: "code: 482913", "code is 482913", "Code lautet 482913". */
-const FOLLOWS = /^[\s:=\-–—]*(?:(?:is|was|ist|lautet|est|es)[\s:=\-–—]*)?$/iu;
+/**
+ * Between a word for a code and the code that follows it: "code: 482913", "code is 482913", "Code lautet 482913", and
+ * Markdown's bold around the word ("**Code:** 4829", the re-check of 2026-11-28).
+ */
+const FOLLOWS = /^[\s:=\-–—*]*(?:(?:is|was|ist|lautet|est|es)[\s:=\-–—*]*)?$/iu;
 
 /** How much of the text before a code or a word is read to tell what it is. */
 const LOOK = 24;
@@ -162,6 +172,8 @@ function candidates(reading: string): Span[] {
   for (const match of reading.matchAll(MIXED)) {
     const characters = match[0].replaceAll("-", "");
     if (characters.length < 4 || characters.length > 12 || !/[A-Z]/.test(characters) || !/[0-9]/.test(characters)) continue;
+    // A masked card or account number ("Card XX1234", "a/c XX4242"), not a code.
+    if (/^X+[0-9]{3,}$/.test(characters)) continue;
     found.push({ start: match.index, end: match.index + match[0].length });
   }
   found.sort((a, b) => a.start - b.start || b.end - a.end);
@@ -187,7 +199,7 @@ function cardOrAmount(reading: string, start: number, end: number): boolean {
   const before = reading.slice(Math.max(0, start - LOOK), start);
   if (CARD_BEFORE.test(before) || SYMBOL_BEFORE.test(before)) return true;
   // The re-check of 2026-11-28: Markdown's bold (`**482913**`) isn't a mask.
-  if (MASK_BEFORE.test(before) && end - start === 4 && !/^[•*·]/u.test(reading.slice(end, end + 1))) return true;
+  if (MASK_BEFORE.test(before) && end - start === 4 && !/^\s*[•*·]/u.test(reading.slice(end, end + LOOK))) return true;
   const code = CODE_BEFORE.exec(before)?.[1];
   if (code && ISO_4217_MINOR_UNITS.has(code)) return true;
   const after = AFTER_AMOUNT.exec(reading.slice(end, end + 12));

@@ -680,9 +680,11 @@ through its indexes.
   letter or digit; and for digits, no group of digits joined to it by a space or hyphen on either side (a phone
   number's parts). Digits are passed over when they are a four-digit year from 1900 to 2099, look like a card's last
   digits (right after "ending", "ending in", "endet auf", "last 4" or "last four digits"; or four digits right after a
-  mask such as `••••` or `****` with no mask after them, since `**482913**` is Markdown's bold), or look like an amount
-  (next to a currency's symbol or ISO code, across a space: `EUR 1500`, `1500 EUR`, `€ 1500`; an ISO code that is also
-  an English word, such as `TRY`, `TOP` or `ALL`, counts after the digits only when no lower-case word follows it).
+  mask of bullets, middle dots or three stars or more, such as `••••` or `****`, with no mask after them, since two
+  stars are Markdown's bold: `**482913**`, `**Code:** 4829`), or look like an amount (next to a currency's symbol or
+  ISO code, across a space: `EUR 1500`, `1500 EUR`, `€ 1500`, `2500 CAD`; only `ALL` and `TOP`, words in capitals,
+  count after the digits only when no lower-case word follows them). Capital letters and digits that are an X-masked
+  card or account number (`XX1234`) are no code either.
 - **Near a word for a code.** A code must stand within 80 characters of such a word, whole, in any case: `code`,
   `codes`, any word ending in "code" (`passcode`, `Bestätigungscode`, `Sicherheitscode`), `one-time`, `otp`,
   `verification`, `verify`, `pin`, `2fa`, `mfa`, `authentication`, `password`, `Passwort`, `Einmalpasswort`,
@@ -693,8 +695,8 @@ through its indexes.
   colour, color, dial, old, previous, former, alte(r/n), vorherige(r/n) or anterior (and encode, decode, Unicode,
   geocode, opcode); and "code of conduct", "of practice", "of ethics". The gate's own list is narrower
   (`code`, `codes`, `passcode`, `one-time`, `otp`, `verification`, `verify`): these words only choose what is shown.
-- **Among several, the best** by, in turn: following its word directly (only spaces, `:`, `=`, a dash or "is", "was",
-  "ist", "lautet", "est", "es" between: "code: 482913", "code is 482913"); six characters or more; in the subject;
+- **Among several, the best** by, in turn: following its word directly (only spaces, `:`, `=`, a dash, Markdown's `*` or
+  "is", "was", "ist", "lautet", "est", "es" between: "code: 482913", "code is 482913", "**Code:** 4829"); six characters or more; in the subject;
   nearest a word for a code; first. So a reference in the subject never beats a code in the text, four digits never
   beat six, and a number before its word loses to one after it. No word for a code, or no code near one, is no code:
   it never guesses. Every pattern is linear and reads the mail once.
