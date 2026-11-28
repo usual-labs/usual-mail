@@ -4,34 +4,65 @@
 // thread is hidden there (`shownIn`), so it is skipped here too. Each thread counts by its newest mail shown only: a
 // newer mail there without a code shows nothing of that thread. "Arrived" is the earlier of the mail's own time and when
 // the server stored it, so a first sync's old mail never counts. Done threads count: a rule may file a code away as it
-// comes. Bounded: it reads at most `READ` mails, each as far as the gate reads.
+// comes.
+//
+// It runs under the server's lock at every change (the change notifier), so it never walks the messages: the threads
+// are chosen from the threads table, their messages reached through `messages_thread` (thread, date), and only light
+// columns read, one row per thread. A mail's words are read once while it is recent: what was found in it is kept by
+// its id (its words never change). The review of 2026-11-28 measured the first version scanning every message's body
+// (4.9 s on 20,000 messages with a cold cache); `codes-recent.test.ts` checks the query plan.
 
 import { RECENT_CODE_MS, type RecentCode } from "@usualmail/core";
-import { and, desc, eq, gt, gte, sql } from "drizzle-orm";
+import { and, eq, gt, inArray, sql } from "drizzle-orm";
 import { inboxes, messages, senders, threads } from "../db/index.ts";
 import type { Ctx } from "../service/context.ts";
 import { blockedSenders } from "../service/store.ts";
 import { iso } from "../util.ts";
-import { codeName, findCode } from "./find.ts";
+import { codeSender, findCode } from "./find.ts";
 
-/** The most mails read for one answer, newest first. */
-const READ = 20;
+/** The most threads whose newest mail is read for one answer, newest first. */
+const READ_THREADS = 20;
+
+/** What was found in each recent mail, by its id: kept from one answer to the next, for the mails still in it. */
+const found = new WeakMap<object, Map<string, string | null>>();
 
 export async function recentCode(ctx: Ctx): Promise<RecentCode | null> {
-  const now = ctx.now();
-  const since = now - RECENT_CODE_MS;
-  const arrived = sql<number>`min(${messages.date}, ${messages.createdAt})`;
-  const blocked = sql`exists (select 1 from ${senders} where ${senders.inboxId} = ${threads.inboxId} and ${senders.email} = ${threads.sender} and ${senders.status} = 'blocked')`;
-  const rows = await ctx.db.select({
-    threadId: messages.threadId,
-    inboxId: messages.inboxId,
-    subject: messages.subject,
-    text: messages.text,
-    html: messages.html,
-    from: messages.from,
-    arrived,
-  }).from(messages)
-    .innerJoin(threads, eq(threads.id, messages.threadId))
+  const since = ctx.now() - RECENT_CODE_MS;
+  const rows = await recentMail(ctx, since).all();
+  const before = found.get(ctx) ?? new Map<string, string | null>();
+  const kept = new Map<string, string | null>();
+  found.set(ctx, kept);
+  const blockedIn = new Map<string, Set<string>>();
+  for (const row of rows) {
+    let blocked = blockedIn.get(row.inboxId);
+    if (!blocked) blockedIn.set(row.inboxId, blocked = await blockedSenders(ctx, row.inboxId));
+    // The query leaves these out already; SQL's lower() knows ASCII only, so this says it in JavaScript's terms too.
+    if (blocked.has(row.from.email.toLowerCase())) continue;
+    let code = before.get(row.id);
+    if (code === undefined) {
+      const words = await ctx.db.select({ subject: messages.subject, text: messages.text, html: messages.html })
+        .from(messages).where(eq(messages.id, row.id)).get();
+      code = words ? findCode(words.subject, words.text, words.html) : null;
+    }
+    kept.set(row.id, code);
+    if (code) {
+      const { name, domain } = codeSender(row.from, ctx.avatars?.suffixes ?? null);
+      return { code, name, domain, threadId: row.threadId, inboxId: row.inboxId, receivedAt: iso(row.arrived) };
+    }
+  }
+  return null;
+}
+
+/**
+ * Each thread that may hold the code, with its newest mail someone else sent that arrived after `since` and the thread
+ * shows, newest first, at most `READ_THREADS`: light columns only. SQLite takes the other columns of a group from the
+ * row its one `max()` found. Exported for the query plan's test.
+ */
+export function recentMail(ctx: Pick<Ctx, "db">, since: number) {
+  const latest = sql<number>`max(min(${messages.date}, ${messages.createdAt}))`;
+  const threadSenderBlocked = sql`exists (select 1 from ${senders} where ${senders.inboxId} = ${threads.inboxId} and ${senders.email} = ${threads.sender} and ${senders.status} = 'blocked')`;
+  const mailSenderBlocked = sql`exists (select 1 from ${senders} where ${senders.inboxId} = ${messages.inboxId} and ${senders.email} = lower(json_extract(${messages.from}, '$.email')) and ${senders.status} = 'blocked')`;
+  const codeThreads = ctx.db.select({ id: threads.id }).from(threads)
     .innerJoin(inboxes, eq(inboxes.id, threads.inboxId))
     .where(and(
       eq(threads.category, "otp"),
@@ -39,26 +70,23 @@ export async function recentCode(ctx: Ctx): Promise<RecentCode | null> {
       eq(threads.trashed, false),
       eq(threads.removed, false),
       eq(inboxes.paused, false),
+      // A mail's own time is no later than its thread's newest, so this keeps to threads with recent mail.
+      gt(threads.lastMessageAt, since),
+      sql`not ${threadSenderBlocked}`,
+    ));
+  return ctx.db.select({ id: messages.id, threadId: messages.threadId, inboxId: messages.inboxId, from: messages.from, arrived: latest })
+    .from(messages)
+    .where(and(
+      inArray(messages.threadId, codeThreads),
       eq(messages.outgoing, false),
-      // Its own time is no later than the thread's newest, so this keeps the reading to recent threads.
-      gte(threads.lastMessageAt, since),
-      // Shown until five minutes after it came, not at that moment (`RecentCode.isShown` in the apps).
-      gt(arrived, since),
-      sql`not ${blocked}`,
+      // Arrived after `since`, both ways (shown until five minutes after it came, not at that moment); the first
+      // reaches the index.
+      gt(messages.date, since),
+      gt(messages.createdAt, since),
+      sql`not ${mailSenderBlocked}`,
     ))
-    .orderBy(desc(arrived), desc(messages.date), desc(messages.id))
-    .limit(READ)
-    .all();
-  const seen = new Set<string>();
-  const blockedIn = new Map<string, Set<string>>();
-  for (const row of rows) {
-    let blocked = blockedIn.get(row.inboxId);
-    if (!blocked) blockedIn.set(row.inboxId, blocked = await blockedSenders(ctx, row.inboxId));
-    if (blocked.has(row.from.email.toLowerCase()) || seen.has(row.threadId)) continue;
-    seen.add(row.threadId);
-    const code = findCode(row.subject, row.text, row.html);
-    if (!code) continue;
-    return { code, name: codeName(row.from), threadId: row.threadId, inboxId: row.inboxId, receivedAt: iso(row.arrived) };
-  }
-  return null;
+    .groupBy(messages.threadId)
+    // Of two that came in the same millisecond, the later stored (ids rise with time).
+    .orderBy(sql`${latest} desc`, sql`${messages.id} desc`)
+    .limit(READ_THREADS);
 }

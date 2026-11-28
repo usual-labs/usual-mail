@@ -164,10 +164,12 @@ src/avatars/         sender pictures, host-neutral: the suffix list, discovery, 
                      the sites table, settling threads' pictures, the fetch queue, the backfill, the service
                      (server-avatars.md)
 src/codes/           the newest one-time code (docs/contract-ai.md, "The newest one-time code"; 2026-11-28)
-  find.ts            the code in one mail by fixed rules (no model), near a word for one, a code in the subject first,
-                     then the nearest; what it is for (`codeName`); linear, as the gate's reading is
+  find.ts            the code in one mail by fixed rules (no model), near a word for one, the best by following its
+                     word, length, the subject, nearness; cards and amounts never; who it is from (`codeSender`: the
+                     registrable domain, and the display name when it says more); linear, as the gate's reading is
   recent.ts          which mail counts (`otp`, not screened, trashed or gone, sender not blocked, inbox not paused;
-                     each thread's newest mail shown, arrived in the last five minutes), at most 20 read per answer
+                     each thread's newest mail shown, arrived in the last five minutes): threads first, messages through
+                     `messages_thread`, light columns, 20 threads at most, each body read once while recent
 src/pictures/        pictures from the web, host-neutral
   present.ts         one message's plan: trackers (the list, tiny or hidden) taken out, the rest pointed at the
                      route (at most 100) or held back; `Message.remotePictures`; a picture id (SHA-256 of the address,
@@ -266,9 +268,12 @@ rules that let another inbox's address and a colleague at the inbox's own domain
   `code.changed` from the change notifier, and `src/codes/` (above). No store change and no migration: it reads
   `messages` and `threads` as they are, the arrival being `min(messages.date, messages.created_at)`. Tests:
   `codes-find` (the rules: forms, the subject first, the nearest, HTML, links, years, amounts, dates, times, phone
-  numbers, the sample's code and name; 10) and `codes-recent` (the route over the service and REST, five minutes,
-  across inboxes, the gate, leaving `otp`, trash, blocking, pausing, a first sync's old mail, agents, the event, nothing
-  in logs, records or usage; 9); `ai-linear`'s gate sweep reads every 1 MB body with the code's reader too, uncut.
+  numbers, the review's bank mails, other languages' words and the codes that are no one-time code, ASCII digits, the
+  sample's code and sender, the domain and the name; 17) and `codes-recent` (the route over the service and REST, the
+  domain beside a stranger's name, a mail dated ahead, many mails in one thread, the query plan, five minutes, across
+  inboxes, the gate, leaving `otp`, trash, blocking, pausing, a first sync's old mail, agents, the event once per code
+  and at most once a second, nothing in logs, records or usage; 15); `ai-linear`'s gate sweep reads every 1 MB body
+  with the code's reader too, uncut.
 - **Unsubscribing from a sender** (2026-11-27): the `unsubscribe` route, its queue and the browser agent's key are in
   [server-unsubscribe.md](server-unsubscribe.md); the store gained `unsubscribes`, `messages.list_unsubscribe_post` and
   the browser agent's fields on `server_state` (migration 0023).

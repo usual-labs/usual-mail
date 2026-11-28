@@ -5,7 +5,7 @@
  */
 import type { AiSettings, AiStatus } from "./ai.ts";
 import type { RecentCode } from "./codes.ts";
-import type { ActionRecord, BlockedSender, Counts, Draft, Id, Inbox, Rule, Thread } from "./domain.ts";
+import type { ActionRecord, BlockedSender, Counts, Draft, Id, Inbox, IsoTime, Rule, Thread } from "./domain.ts";
 import type { Unsubscribe } from "./unsubscribe.ts";
 
 export type MailEvent =
@@ -42,9 +42,10 @@ export type MailEvent =
   /**
    * The newest one-time code changed (`GET /v1/codes/recent`): a code's mail arrived, or the code shown stopped
    * counting (its thread screened, trashed or out of `otp`, its sender blocked, its inbox paused). Carries the code as
-   * the route would answer it now, or null. Nothing is sent when a code simply ages out: an app hides it itself,
-   * `RECENT_CODE_MS` after `receivedAt`. Sent at most once a second, to people's devices only.
+   * the route would answer it now, or null, with the server's time as it was sent (`RecentCodeAnswer.now`). Nothing is
+   * sent when a code simply ages out: an app hides it itself, `RECENT_CODE_MS` after `receivedAt`. Sent at most once a
+   * second, to people's devices only.
    */
-  | { type: "code.changed"; code: RecentCode | null };
+  | { type: "code.changed"; code: RecentCode | null; now: IsoTime };
 
 export type MailEventType = MailEvent["type"];

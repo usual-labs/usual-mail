@@ -760,6 +760,17 @@ against the test server with memory mailboxes) and the proposed fix; none is bui
   the server restarts while an inbox is paused, they are gone; when the inbox is resumed the repair pass sends the
   differences instead, but a refusal then is only logged instead of failing the records.
 
+- **The code pill's sender name isn't verified, and on IMAP neither is its domain** (server and apps, 2026-11-28, the
+  review of `12b104a`). A stranger's code mail reaches the pill once the gate lets it out of Screening: on Gmail from
+  any domain whose DKIM the provider proved, which any domain owner can do; on IMAP with no proof at all. The display
+  name is theirs to write ("WhatsApp"), so the pill always shows the From address's registrable domain beside it
+  ("WhatsApp · attacker.example"); on IMAP that domain is only what the From header says.
+- **The gate knows fewer words for a code than the pill** (server, 2026-11-28). The screening gate's code check takes
+  only `code`, `codes`, `passcode`, `one-time`, `otp`, `verification` and `verify`, near six to eight digits or the
+  grouped forms; the pill's finder also takes any word ending in "code" ("Bestätigungscode"), `pin`, `2fa`, `mfa`,
+  `authentication`, `password`, `Passwort`, `Kennwort`, `código`, `verificación` and `TAN`, and four or five digits or
+  capital letters with digits. So a German or Spanish code from a stranger waits in Screening, and shows in the pill
+  only once the person lets it out.
 - **The code pill hasn't met a real code** (apps and server, 2026-11-28). The rules are tested on made-up mail and the
   pill was seen on the sample only: no real service's code mail has been read, so a code written another way (a
   six-letter word code, a code split by dots, a code more than 80 characters from any word for one) shows no pill. Not
@@ -768,6 +779,14 @@ against the test server with memory mailboxes) and the proposed fix; none is bui
 
 ## Fixed
 
+- **The code pill's query read every message under the lock** (server, the review of `12b104a`, 2026-11-28; fixed
+  before release). SQLite, never given `ANALYZE`, planned `SCAN m` over `messages`, whose `outgoing` and `created_at`
+  sit after `text` and `html`, so each call walked every body: the reviewer measured 4.9 s with a cold cache and 64 ms
+  warm on 20,000 messages (480 MB, 120,245 of 120,792 pages per call), at every change; on Cloudflare every message a
+  row read. Now the threads are chosen from `threads` and their messages reached through `messages_thread` (thread and
+  date), one row of light columns per thread, and a mail's body is read once while it is recent. On the reviewer's
+  database the plan is `SEARCH messages USING INDEX messages_thread (thread_id=? AND date>?)`, the first call 22.5 ms
+  and later ones 0.5 ms (not measured with an emptied cache). `codes-recent.test.ts` fails on any scan of `messages`.
 - **The dashboard's and the connector's test fakes didn't type-check** (2026-11-28, found adding the code route):
   `FakeService` and `FakeMailService` lacked `unsubscribe`, added to `MailService` on 2026-11-27, so `npm run check`
   stopped at `tsc -p tsconfig.test.json` (dashboard) and `-p tsconfig.node.json` (mcp); their tests alone still passed,

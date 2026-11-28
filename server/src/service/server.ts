@@ -95,7 +95,7 @@ import { SearchIndex } from "../search/indexer.ts";
 import { searchLocal } from "../search/local.ts";
 import * as remote from "../search/remote.ts";
 import { sentKey } from "../sync/identity.ts";
-import { errorMessage } from "../util.ts";
+import { errorMessage, iso } from "../util.ts";
 import * as acting from "./act.ts";
 import { canSee, isPerson, loadAccessCache, mayRead, requirePerson } from "./access.ts";
 import * as briefs from "./briefs.ts";
@@ -603,7 +603,7 @@ export class MailServer implements MailService {
 
   async recentCode(caller: Caller): Promise<RecentCodeAnswer> {
     requirePerson(caller, "see one-time codes");
-    return this.#ctx.lock.run(async () => ({ code: await recentCode(this.#ctx) }));
+    return this.#ctx.lock.run(async () => ({ code: await recentCode(this.#ctx), now: iso(this.#ctx.now()) }));
   }
 
   // --- Events --------------------------------------------------------------------------------------------

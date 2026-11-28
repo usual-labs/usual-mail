@@ -7,7 +7,7 @@ import { isMainThread, parentPort, Worker, workerData } from "node:worker_thread
 import { SHIPPED_SUFFIXES } from "../src/avatars/shipped.ts";
 import { EVIDENCE, holdsLink } from "../src/ai/gate-evidence.ts";
 import { askableKinds, gateCheck, holdsCode } from "../src/ai/gate.ts";
-import { codeName, findCode, pickCode } from "../src/codes/find.ts";
+import { codeSender, findCode, pickCode } from "../src/codes/find.ts";
 import { acceptPass, passRequest } from "../src/ai/pass-prompt.ts";
 import { categorizeRequest, detailsRequest, eventRequest, summarizeRequest, withoutAddresses } from "../src/ai/prompt.ts";
 import { modelText, readingText, snippetText } from "../src/ai/text.ts";
@@ -55,6 +55,8 @@ export const BODIES: Record<string, string> = {
   "capital codes joined by hyphens": "A1-".repeat(MB / 3),
   "codes beside code words": "code 482913 X7K-P2M ".repeat(MB / 20),
   "capitals without digits": "ABCDEFGH-".repeat(MB / 9),
+  "words ending in code": "postcode zipcode 4242 ".repeat(MB / 22),
+  "card and currency words before numbers": "ending in EUR 1500 •••• 4242 code ".repeat(MB / 35),
 };
 
 /** What reads a message under the server's lock: the one-time code check, the requests and snippets, the answers. */
@@ -83,7 +85,7 @@ const WORK = {
     pickCode(body, body.length / 2);
     pickCode(`${" 482913 X7K-P2M".repeat(body.length / 30)}${" x".repeat(50)}${"code ".repeat(body.length / 10)}`, 0);
     findCode(body, body, body);
-    codeName({ name: body, email: body });
+    codeSender({ name: body, email: body }, SHIPPED_SUFFIXES);
     modelText(body, null);
     modelText(null, body);
   },

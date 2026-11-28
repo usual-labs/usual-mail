@@ -22,8 +22,9 @@
         let chooseProfile: (String?) -> Void
         /// Search, Settings or one of the menu's pages was pressed.
         let press: (Place) -> Void
-        /// The newest one-time code, while there is one (`MailStore.recentCode`).
+        /// The newest one-time code, while there is one (`MailStore.recentCode`), and when it ends (`recentCodeEnd`).
         var code: RecentCode? = nil
+        var codeEnds: Date? = nil
         /// The pill's "Open the mail".
         var openCode: (String) -> Void = { _ in }
         var body: some View {
@@ -34,7 +35,7 @@
                         .layoutPriority(1)
                     Color.clear
                         .frame(maxWidth: .infinity, maxHeight: ControlSize.height)
-                        .codePill(code, open: openCode)
+                        .codePill(code, ends: codeEnds, open: openCode)
                     round(.search)
                 }
             }

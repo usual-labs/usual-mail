@@ -259,10 +259,12 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
   opening a new one, as signing out does. Found pairing again with a reset demo server: the old copy's higher versions
   would have outranked the new store's (`pairingAgainStartsAFreshCopy` failed first).
 - **The newest one-time code** (2026-11-28, `Models/RecentCode.swift`, `Store/MailStore+Codes.swift`):
-  `MailStore.recentCode`, from `GET /v1/codes/recent` at the end of every refresh (opening, reconnecting, the iPhone
-  coming back to the front) and from `code.changed`, which wins over a fetch it overtook (`codeEvents`). It is shown
-  until five minutes after `receivedAt` (`RecentCode.endsAt`, `isShown(at:)` with the store's clock), then a timer sets
-  it to nil; one already over is never shown. Offline, the code shown stays until its end; any other failure,
+  `MailStore.recentCode`, from `GET /v1/codes/recent` in its own task at the start of every refresh (opening,
+  reconnecting, the iPhone coming back to the front; it doesn't wait for the lists, the review of 2026-11-28) and from
+  `code.changed`, which wins over a fetch it overtook (`codeEvents`). It is shown until five minutes after `receivedAt`
+  by the server's clock: `recentCodeEnd`, the end moved by how far the store's clock is from the server's `now` sent
+  with it, so a device minutes fast or slow still shows it; then a timer sets both to nil; one already over is never
+  shown. Offline, the code shown stays until its end; any other failure,
   `not_found` from a server before 0.1.6 among them, shows none and reports no problem. Never kept on disk, logged or
   put in a problem's words. The sample (`MailStore.sample`) shows `sample.json`'s `recentCode` (thr_15's code, made
   to have arrived two minutes before the sample's moment, which doesn't move, so it stays); the tour's sample has none.

@@ -143,8 +143,9 @@ launch options.
   there was room for the code only, so the name dropped out; stacked, the name over the code, both show in the 44-point
   capsule. The simulator set to dark looked the same (the app draws its light design over the wallpaper) and was set
   back to light. Mac: the preview copy's window at 1512 × 982, captured alone (`screencapture -l`), the pill centred
-  over the card above the tabs. Screenshots kept privately, not in this repository. Not tried: a tap (the copy and
-  "Copied"), the menu, a real code arriving live.
+  over the card above the tabs. Screenshots kept privately, not in this repository. Taken again after the review's
+  fixes the same day, the same way: the pill says "quillpad.example" with "482 913" (the sample's name only repeats
+  its domain). Not tried: a tap (the copy and "Copied"), the menu, a real code arriving live.
 
 ## Not verified
 

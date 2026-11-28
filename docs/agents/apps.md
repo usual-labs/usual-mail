@@ -80,19 +80,23 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
 - **The code pill** (`Pieces/CodePill.swift`; the owner's request of 2026-11-28, "if there has been any OTP code in
   the last, let's say, five minutes, the last one should be shown on top in the header, in a liquid glass pill… It
   just needs to say what the code is for, and then the code"): the newest one-time code (`MailStore.recentCode`,
-  [the contract](../contract-ai.md#the-newest-one-time-code)) in a Liquid Glass capsule (`glassControl`), what it is
-  for, then the code in the system's monospace, semibold, larger than the controls' words, toned to the wallpaper
-  under it as the rail's icons are (`RailTone`). On the Mac one line ("Quillpad  482 913", the name at 12 points and 60%
-  ink, the code at 15), centred over the card in the room above the row of tabs (`MailWindow`), on every stack; on the
-  iPhone in the top row ([apps-phone.md](apps-phone.md)). It pops in and out with the code (scale and fade,
-  `Motion.move`), whatever page shows, and goes five minutes after the mail arrived. **A tap copies the code** as a
-  secret that ends (`Pasteboard.copySecret`): on the iPhone `UIPasteboard` with `.localOnly` (not Universal
-  Clipboard) and `.expirationDate` at the end of its five minutes; on the Mac `NSPasteboard` with
-  `org.nspasteboard.ConcealedType` and `TransientType` beside the text, so clipboard managers and history skip it
-  (the Mac's pasteboard has no end of its own). "Copied" takes the name's place for two seconds (`CopyFeedback.show`).
-  Its context menu copies or opens the mail (`Navigation.openCode`: in the stack showing, from Settings in the mail
-  stack, over search in search). VoiceOver reads "Quillpad code: 4 8 2 9 1 3", a character at a time, with "Open the
-  mail" as an action. Nothing more (the coordinator's YAGNI). Seen in the simulator and the Mac's preview copy on the
+  [the contract](../contract-ai.md#the-newest-one-time-code)) in a Liquid Glass capsule (`glassControl`), who it is
+  from, then the code in the system's monospace, semibold, larger than the controls' words, toned to the wallpaper
+  under it as the rail's icons are (`RailTone`). Who it is from is the sender's name with the domain the mail came
+  from ("Luma · lu.ma"), or the domain alone ("quillpad.example", the sample's): the name is the sender's own to
+  write, so the domain is always there (the review of 2026-11-28), and where room is short the name gives way first
+  and a domain keeps its end. On the Mac one line (who at 12 points and 60% ink, the code at 15), centred over the
+  card in the room above the row of tabs (`MailWindow`), on every stack; on the iPhone in the top row
+  ([apps-phone.md](apps-phone.md)). It pops in and out with the code (scale and fade, `Motion.move`), whatever page
+  shows, and goes five minutes after the mail arrived by the server's clock (`MailStore.recentCodeEnd`). **A tap
+  copies the code** as a secret for this device only (`Pasteboard.copySecret`): on the iPhone `UIPasteboard` with
+  `.localOnly` (not Universal Clipboard) and `.expirationDate` at the pill's end, or two minutes on if that is later
+  (`CodePillWords.copyEnd`, so a late tap leaves time to paste); on the Mac `NSPasteboard` prepared with
+  `.currentHostOnly` (not Universal Clipboard) and `org.nspasteboard.ConcealedType` and `TransientType` beside the
+  text, so clipboard managers and history skip it (the Mac's pasteboard has no end of its own). "Copied" takes the
+  sender's place for two seconds (`CopyFeedback.show`). Its context menu copies or opens the mail
+  (`Navigation.openCode`: in the stack showing, from Settings in the mail stack, over search in search). VoiceOver
+  reads "Code from Luma, lu.ma: 4 8 2 9 1 3", the code a character at a time, with "Open the mail" as an action. Nothing more (the coordinator's YAGNI). Seen in the simulator and the Mac's preview copy on the
   sample, 2026-11-28 ([apps-runs.md](apps-runs.md)); never with a real code.
 - **Navigation** (`Shell/Navigation.swift`, `ScrollPlaces.swift`; the owner's words of 2026-11-20, "the stuff from
   sidebar will each be their own stack", which replaced their earlier request the same day for one "← {previous}"

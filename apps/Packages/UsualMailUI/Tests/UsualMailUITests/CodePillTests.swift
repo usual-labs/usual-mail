@@ -8,14 +8,22 @@ import UsualMailKit
 @MainActor
 struct CodePillTests {
     let code = RecentCode(
-        code: "482 913", name: "Quillpad", threadId: "thr_15", inboxId: "inb_northwind",
+        code: "482 913", name: "Luma", domain: "lu.ma", threadId: "thr_15", inboxId: "inb_northwind",
         receivedAt: SampleData.bundled.now)
 
-    @Test func voiceOverSaysWhatItIsForAndTheCodeACharacterAtATime() {
-        #expect(CodePillWords.spoken(code) == "Quillpad code: 4 8 2 9 1 3")
+    @Test func voiceOverSaysWhoItIsFromAndTheCodeACharacterAtATime() {
+        #expect(CodePillWords.spoken(code) == "Code from Luma, lu.ma: 4 8 2 9 1 3")
         var letters = code
         letters.code = "X7K-P2M"
-        #expect(CodePillWords.spoken(letters) == "Quillpad code: X 7 K P 2 M")
+        letters.name = ""
+        #expect(CodePillWords.spoken(letters) == "Code from lu.ma: X 7 K P 2 M")
+    }
+
+    @Test func aCopyLastsUntilThePillEndsAndAtLeastTwoMinutes() {
+        let now = SampleData.bundled.now
+        // A tap five seconds before the end still leaves two minutes to paste.
+        #expect(CodePillWords.copyEnd(ends: now.addingTimeInterval(5), now: now) == now.addingTimeInterval(120))
+        #expect(CodePillWords.copyEnd(ends: now.addingTimeInterval(200), now: now) == now.addingTimeInterval(200))
     }
 
     @Test func openingTheMailFromAListOpensItThere() {

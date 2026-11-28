@@ -7,9 +7,11 @@
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import { RECENT_CODE_MS, type Inbox, type MailEvent, type RecentCode } from "@usualmail/core";
+import { sql } from "drizzle-orm";
+import { recentMail } from "../src/codes/recent.ts";
 import { createApp } from "../src/rest/app.ts";
 import type { DeliverInput } from "../src/testing/index.ts";
-import { at, DAY, historyFromKnown, listen, makeServer, type TestServer } from "./helpers.ts";
+import { at, DAY, HOUR, historyFromKnown, listen, makeServer, type TestServer } from "./helpers.ts";
 
 let t: TestServer;
 beforeEach(async () => {
@@ -50,9 +52,55 @@ describe("the newest code", () => {
     await aiSaysCode();
     const thread = await t.receive(box, CODE);
     assert.deepEqual([thread.category, thread.screened], ["otp", false]);
-    assert.deepEqual(await recent(), {
-      code: "482 913", name: "Quillpad", threadId: thread.id, inboxId: box.id, receivedAt: "2026-11-16T09:30:00Z",
-    } satisfies RecentCode);
+    // "Quillpad" only repeats quillpad.example, so the domain alone says who it is from.
+    assert.deepEqual(await t.server.recentCode(t.person), {
+      code: {
+        code: "482 913", name: "", domain: "quillpad.example", threadId: thread.id, inboxId: box.id,
+        receivedAt: "2026-11-16T09:30:00Z",
+      } satisfies RecentCode,
+      now: "2026-11-16T09:30:00Z",
+    });
+  });
+
+  test("a stranger's chosen name comes with the domain the mail came from (the review of 2026-11-28)", async () => {
+    const box = await inbox();
+    await aiSaysCode();
+    await t.receive(box, { ...CODE, from: { name: "WhatsApp", email: "link@attacker.example" }, fromCheck: proved("attacker.example"), text: "Your WhatsApp code: 482-913" });
+    assert.deepEqual([(await recent())?.code, (await recent())?.name, (await recent())?.domain], ["482-913", "WhatsApp", "attacker.example"]);
+  });
+
+  test("a mail dated ahead counts from when it was stored, and ends five minutes after that", async () => {
+    const box = await inbox();
+    await aiSaysCode();
+    await t.receive(box, { ...CODE, date: at(HOUR) });
+    assert.equal((await recent())?.receivedAt, "2026-11-16T09:30:00Z");
+    await t.tick(RECENT_CODE_MS);
+    assert.equal(await recent(), null);
+  });
+
+  test("a thread's many recent mails don't hide another thread's code", async () => {
+    const box = await inbox();
+    await aiSaysCode();
+    const other = await t.receive(box, { ...CODE, threadKey: "other", subject: "Your Lumen code", text: "Your verification code is 731 204." });
+    // Thirty newer mails in one code thread, the newest without a code: that thread shows nothing.
+    const mailbox = t.mailboxes.get(box.address)!;
+    for (let i = 0; i < 30; i++) {
+      await t.tick(1_000);
+      mailbox.deliver({ ...CODE, threadKey: "busy", subject: "Your Quillpad sign-in code", text: i === 29 ? "Thanks for signing in." : `Your sign-in code is ${100000 + i}.` });
+    }
+    await t.sync(box);
+    assert.equal((await recent())?.threadId, other.id);
+    assert.equal((await recent())?.code, "731 204");
+  });
+
+  test("the query reaches the messages through their index, never by a scan (the review of 2026-11-28)", async () => {
+    const box = await inbox();
+    await aiSaysCode();
+    await t.receive(box, CODE);
+    const query = recentMail({ db: t.host.db }, t.clock.now() - RECENT_CODE_MS);
+    const plan = (await t.host.db.all<{ detail: string }>(sql`explain query plan ${query.getSQL()}`)).map((row) => row.detail);
+    assert.ok(plan.some((step) => /SEARCH messages USING INDEX messages_thread/.test(step)), plan.join("\n"));
+    assert.ok(!plan.some((step) => /SCAN messages\b/.test(step)), plan.join("\n"));
   });
 
   test("shown for five minutes after its mail arrived, then no longer", async () => {
@@ -153,6 +201,7 @@ describe("code.changed", () => {
     await t.tick(1_000);
     assert.deepEqual(codeEvents(person.events), ["482 913", null]);
     assert.deepEqual(codeEvents(agents.events), []);
+    assert.ok(person.events.every((event) => event.type !== "code.changed" || event.now === "2026-11-16T09:30:01Z" || event.now === "2026-11-16T09:30:02Z"), "with the server's time");
     assert.ok(agents.events.some((event) => event.type === "thread.changed"), "the agent hears the thread itself");
     person.stop();
     agents.stop();
@@ -170,5 +219,35 @@ describe("code.changed", () => {
     const written = JSON.stringify([t.infos, t.errors, handled.items.map((item) => item.record), usage]);
     assert.ok(!written.includes("482 913") && !written.includes("482913"), "no code in logs, records or usage");
     assert.equal(thread.summary, undefined, "never summarized");
+  });
+
+  test("sent once for a code: other changes don't send it again", async () => {
+    const box = await inbox();
+    const person = listen(t);
+    await aiSaysCode();
+    const thread = await t.receive(box, CODE);
+    await t.tick(1_000);
+    await t.server.act(t.person, { threadIds: [thread.id], action: { kind: "read" } });
+    await t.tick(1_000);
+    await t.receive(box, { ...CODE, threadKey: "x", subject: "Welcome", text: "Thanks for joining." });
+    await t.tick(1_000);
+    assert.deepEqual(codeEvents(person.events), ["482 913"]);
+    person.stop();
+  });
+
+  test("at most once a second: a code that follows at once waits for the second to end", async () => {
+    const box = await inbox();
+    const person = listen(t);
+    await aiSaysCode();
+    await t.receive(box, CODE);
+    await t.tick(0);
+    assert.deepEqual(codeEvents(person.events), ["482 913"]);
+    await t.tick(500);
+    await t.receive(box, { ...CODE, threadKey: "second", subject: "Your second code", text: "Your verification code is 100 200." });
+    await t.tick(499);
+    assert.deepEqual(codeEvents(person.events), ["482 913"], "not within the same second");
+    await t.tick(1);
+    assert.deepEqual(codeEvents(person.events), ["482 913", "100 200"]);
+    person.stop();
   });
 });

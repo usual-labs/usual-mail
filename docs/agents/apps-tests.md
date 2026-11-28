@@ -4,10 +4,13 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
 [apps.md](apps.md); `apps/scripts/check.sh` runs them all.
 
 - `RecentCodeTests` (Kit) and `CodePillTests` (UI), 2026-11-28: `code.changed` with a code and with `null`, and the
-  route, as core has them; the sample's code; a refresh showing the server's and taking it away; a server without the
-  route showing none and no problem; an event winning over a fetch it overtook; a code ending five minutes after its
-  mail arrived (and one already over never shown); VoiceOver's words; "Open the mail" from a list, from Settings (to
-  the mail stack) and from search; the tour without a code. The pill's look and the pasteboard's flags aren't tested.
+  route, with the server's `now`, as core has them; who it is from ("Luma · lu.ma", the domain alone); the sample's
+  code; a refresh showing the server's and taking it away; the code showing while the lists are still on their way; a
+  server without the route showing none and no problem; an event winning over a fetch it overtook; a code ending five
+  minutes after its mail arrived (and one already over never shown); a device clock six minutes ahead still showing
+  it, by the server's `now`; VoiceOver's words; a copy lasting until the pill's end and at least two minutes;
+  "Open the mail" from a list, from Settings (to the mail stack) and from search; the tour without a code. The pill's
+  look and the pasteboard's flags aren't tested.
 - `SwipeActionTests` (UI, 2026-11-25): Home's swipes on the iPhone, left marking seen and right snoozing unless
   Settings says otherwise; seen following New and Seen (read, or unread again), snooze asking when first, reply
   later, pin and archive doing what the mail page's buttons do, the way back for a mail already there. Since

@@ -84,6 +84,9 @@ public final class MailStore {
     /// been shown its five minutes (`RecentCode.endsAt`). Only a person's devices get it; nil from a server older than
     /// 0.1.6, which has no such route. Not kept on disk.
     public internal(set) var recentCode: RecentCode?
+    /// When `recentCode` stops being shown, by this device's clock: five minutes after its mail arrived by the
+    /// server's, moved by how far the two clocks are apart. Nil while there is no code.
+    public internal(set) var recentCodeEnd: Date?
     /// True for the sample (`MailStore.sample`), which has no server behind it.
     public internal(set) var isSample = false
     public internal(set) var isRefreshing = false
@@ -179,6 +182,9 @@ public final class MailStore {
     /// fetched isn't removed for being missing from its lists (`RefreshWatch`). A refresh asked for while one runs
     /// makes it run again.
     public func refresh() async {
+        // The code at once, on its own: it is wanted the moment the app opens, not after the lists (`codeEvents` keeps
+        // an older answer from replacing an event).
+        Task { await loadRecentCode() }
         if isRefreshing {
             refreshAgain = true
             return
@@ -214,7 +220,6 @@ public final class MailStore {
         } while refreshAgain
         isRefreshing = false
         await reloadLists()
-        await loadRecentCode()
     }
 
     /// Opens a thread: the stored copy at once, then the server's. `nil` closes it. Opening an unread thread marks

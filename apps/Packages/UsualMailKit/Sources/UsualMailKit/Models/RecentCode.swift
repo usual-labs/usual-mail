@@ -7,16 +7,20 @@ import Foundation
 public struct RecentCode: Codable, Hashable, Sendable {
     /// The code as the mail has it: "482913", "482 913", "X7K-P2M".
     public var code: String
-    /// What it is for: its sender's name, one line, at most 32 characters.
+    /// The sender's display name, one line, at most 32 characters; empty when there is none or it only repeats the
+    /// domain. Not verified: the sender writes it, so it is always shown with `domain`.
     public var name: String
+    /// The registrable domain the mail came from ("lu.ma"), at most 40 characters.
+    public var domain: String
     public var threadId: String
     public var inboxId: String
     /// When its mail arrived, by the server's clock.
     public var receivedAt: Date
 
-    public init(code: String, name: String, threadId: String, inboxId: String, receivedAt: Date) {
+    public init(code: String, name: String, domain: String, threadId: String, inboxId: String, receivedAt: Date) {
         self.code = code
         self.name = name
+        self.domain = domain
         self.threadId = threadId
         self.inboxId = inboxId
         self.receivedAt = receivedAt
@@ -25,14 +29,15 @@ public struct RecentCode: Codable, Hashable, Sendable {
     /// How long after its mail arrived a code is shown (`RECENT_CODE_MS`).
     public static let shownFor: TimeInterval = 5 * 60
 
-    /// When it stops being shown, and its copy on the pasteboard ends.
+    /// When it stops being shown, by the server's clock.
     public var endsAt: Date { receivedAt.addingTimeInterval(Self.shownFor) }
 
-    /// Whether it is still shown at `now`.
-    public func isShown(at now: Date) -> Bool { now < endsAt }
+    /// Who it is from, as the pill says it: "Luma · lu.ma", or the domain alone.
+    public var from: String { name.isEmpty ? domain : "\(name) · \(domain)" }
 }
 
-/// `GET /v1/codes/recent`'s answer.
+/// `GET /v1/codes/recent`'s answer, with the server's time as it answered.
 struct RecentCodeAnswer: Codable, Sendable {
     var code: RecentCode?
+    var now: Date?
 }

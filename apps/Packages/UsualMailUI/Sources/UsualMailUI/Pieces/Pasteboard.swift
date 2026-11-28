@@ -19,9 +19,9 @@ enum Pasteboard {
         #endif
     }
 
-    /// Puts a one-time code on the pasteboard as a secret that ends: on the iPhone for this device only (not Universal
-    /// Clipboard), gone at `end`; on the Mac marked concealed and transient (nspasteboard.org's types), so clipboard
-    /// managers and history keep no copy. The Mac's pasteboard has no end of its own.
+    /// Puts a one-time code on the pasteboard as a secret: for this device only (not Universal Clipboard), on the iPhone
+    /// gone at `end`; on the Mac also marked concealed and transient (nspasteboard.org's types), so clipboard managers
+    /// and history keep no copy. The Mac's pasteboard has no end of its own.
     @MainActor
     static func copySecret(_ code: String, until end: Date) {
         #if os(macOS)
@@ -29,7 +29,8 @@ enum Pasteboard {
             item.setString(code, forType: .string)
             item.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
             item.setString("", forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
-            NSPasteboard.general.clearContents()
+            // Clears it, and keeps what follows on this Mac (the review of 2026-11-28).
+            NSPasteboard.general.prepareForNewContents(with: .currentHostOnly)
             NSPasteboard.general.writeObjects([item])
         #else
             UIPasteboard.general.setItems(

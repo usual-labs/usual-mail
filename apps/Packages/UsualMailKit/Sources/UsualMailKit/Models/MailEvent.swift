@@ -26,14 +26,15 @@ public enum MailEvent: Codable, Hashable, Sendable {
     case senderChanged(SenderChange)
     /// Unsubscribing from a sender began or moved on (docs/contract.md, "Unsubscribing"). People's devices only.
     case unsubscribeChanged(Unsubscribe)
-    /// The newest one-time code changed: the code as `GET /v1/codes/recent` answers now, or nil. People's devices only.
-    case codeChanged(RecentCode?)
+    /// The newest one-time code changed: the code as `GET /v1/codes/recent` answers now, or nil, with the server's time
+    /// as it sent it. People's devices only.
+    case codeChanged(RecentCode?, now: Date?)
     /// A type a newer server sends. The app ignores it.
     case unknown(type: String)
 
     private enum Key: String, CodingKey {
         case type, inbox, inboxId, thread, threadId, record, draft, draftId, rule, ruleId, count, counts, status
-        case settings, briefId, address, blocked, sender, unsubscribe, code
+        case settings, briefId, address, blocked, sender, unsubscribe, code, now
     }
 
     /// The `type` in the JSON, which is also the SSE `event:` name.
@@ -98,7 +99,10 @@ public enum MailEvent: Codable, Hashable, Sendable {
                     sender: try c.decodeIfPresent(BlockedSender.self, forKey: .sender)))
         case "unsubscribe.changed":
             self = .unsubscribeChanged(try c.decode(Unsubscribe.self, forKey: .unsubscribe))
-        case "code.changed": self = .codeChanged(try c.decodeIfPresent(RecentCode.self, forKey: .code))
+        case "code.changed":
+            self = .codeChanged(
+                try c.decodeIfPresent(RecentCode.self, forKey: .code),
+                now: try c.decodeIfPresent(Date.self, forKey: .now))
         default: self = .unknown(type: type)
         }
     }
@@ -135,7 +139,9 @@ public enum MailEvent: Codable, Hashable, Sendable {
             try c.encode(change.blocked, forKey: .blocked)
             try c.encodeIfPresent(change.sender, forKey: .sender)
         case .unsubscribeChanged(let unsubscribe): try c.encode(unsubscribe, forKey: .unsubscribe)
-        case .codeChanged(let code): try c.encode(code, forKey: .code)
+        case .codeChanged(let code, let now):
+            try c.encode(code, forKey: .code)
+            try c.encodeIfPresent(now, forKey: .now)
         case .unknown: break
         }
     }

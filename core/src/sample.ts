@@ -30,9 +30,10 @@ export interface SampleData {
   /** As a person's device gets it: every inbox. */
   counts: Counts;
   /**
-   * The code pill's code for the apps' sample mode, as `GET /v1/codes/recent` answers it: `thr_15`'s code, as the
-   * server finds it in its mail, but arrived two minutes before `now` so the sample has one to show (its mail is older,
-   * so a server would answer null at `now`; demo mode answers what its own store holds).
+   * The code pill's code for the apps' sample mode, as `GET /v1/codes/recent` answers it: `thr_15`'s code and sender,
+   * as the server finds them in its mail (the name only repeats the domain, so it is ""), but arrived two minutes before
+   * `now` so the sample has one to show (its mail is older, so a server would answer null at `now`; demo mode answers
+   * what its own store holds).
    */
   recentCode: RecentCode | null;
   /** As a person's device gets it from `GET /v1/senders?state=blocked`: every inbox, the newest block first. */

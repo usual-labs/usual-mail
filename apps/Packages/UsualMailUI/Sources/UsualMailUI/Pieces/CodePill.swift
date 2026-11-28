@@ -3,14 +3,19 @@ import UsualMailKit
 
 /// The newest one-time code, in a Liquid Glass pill in the header (the owner's request of 2026-11-28: "if there has
 /// been any OTP code in the last, let's say, five minutes, the last one should be shown on top in the header, in a
-/// liquid glass pill… It just needs to say what the code is for, and then the code"): what it is for, then the code,
-/// large and monospaced. On the Mac one line above the card ("Quillpad  482 913", `MailWindow`); on the iPhone between
-/// the switcher and search (`PhoneTopBar`), the name small over the code, since one line of both doesn't fit beside
-/// the switcher on a 402-point screen (seen in the simulator, 2026-11-28), a long name cut to the room there is. It shows while the store has a code (`MailStore.recentCode`, which ends five
-/// minutes after the mail arrived) and pops in and out with it. A tap copies the code as a secret that ends with it
-/// (`Pasteboard.copySecret`), "Copied" taking the name's place for a moment; its menu also opens the mail.
+/// liquid glass pill… It just needs to say what the code is for, and then the code"): who it is from, then the code,
+/// large and monospaced. Who it is from is the sender's name with the domain the mail came from ("Luma · lu.ma"), or
+/// the domain alone: a name is the sender's own to write, so a stranger signing as "WhatsApp" still shows their own
+/// domain (the review of 2026-11-28). On the Mac one line above the card (`MailWindow`); on the iPhone between the
+/// switcher and search (`PhoneTopBar`), who it is from small over the code, since one line of both doesn't fit beside
+/// the switcher on a 402-point screen (seen in the simulator, 2026-11-28): the name gives way to the domain, and a
+/// domain too long keeps its end. It shows while the store has a code (`MailStore.recentCode`, which ends five minutes
+/// after the mail arrived) and pops in and out with it. A tap copies the code as a secret that ends
+/// (`Pasteboard.copySecret`), "Copied" taking the sender's place for a moment; its menu also opens the mail.
 struct CodePill: View {
     let code: RecentCode
+    /// When the store stops showing it, by this device's clock (`MailStore.recentCodeEnd`).
+    let ends: Date
     /// Opens the code's mail.
     let open: (String) -> Void
     @State private var feedback = CopyFeedback(put: { _ in })
@@ -44,13 +49,13 @@ struct CodePill: View {
     @ViewBuilder private func label(tint: Color?) -> some View {
         #if os(iOS)
             VStack(spacing: 0) {
-                name(tint: tint)
+                sender(tint: tint)
                 codeText(tint: tint)
             }
             .padding(.horizontal, 16)
         #else
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                name(tint: tint)
+                sender(tint: tint)
                 codeText(tint: tint)
             }
             .padding(.horizontal, ControlSize.inset + 2)
@@ -58,14 +63,34 @@ struct CodePill: View {
         #endif
     }
 
-    /// What the code is for, or "Copied" for a moment after a tap.
-    private func name(tint: Color?) -> some View {
-        Text(verbatim: feedback.copied ? "Copied" : code.name)
-            .font(Theme.sans(CodePillWords.nameSize, weight: feedback.copied ? .medium : .regular))
-            .foregroundStyle((tint ?? Theme.ink).opacity(feedback.copied ? 1 : 0.6))
-            .lineLimit(1)
-            .truncationMode(.tail)
-            .contentTransition(.opacity)
+    /// Who the code is from, the name giving way before the domain does, or "Copied" for a moment after a tap.
+    @ViewBuilder private func sender(tint: Color?) -> some View {
+        let ink = (tint ?? Theme.ink).opacity(0.6)
+        let font = Theme.sans(CodePillWords.nameSize)
+        if feedback.copied {
+            Text("Copied")
+                .font(Theme.sans(CodePillWords.nameSize, weight: .medium))
+                .foregroundStyle(tint ?? Theme.ink)
+                .lineLimit(1)
+                .transition(.opacity)
+        } else {
+            HStack(spacing: 0) {
+                if !code.name.isEmpty {
+                    Text(verbatim: code.name)
+                        .lineLimit(1)
+                        .truncationMode(.tail)
+                    Text(verbatim: " · ")
+                        .fixedSize()
+                }
+                Text(verbatim: code.domain)
+                    .lineLimit(1)
+                    .truncationMode(.head)
+                    .layoutPriority(1)
+            }
+            .font(font)
+            .foregroundStyle(ink)
+            .transition(.opacity)
+        }
     }
 
     private func codeText(tint: Color?) -> some View {
@@ -76,8 +101,10 @@ struct CodePill: View {
             .fixedSize()
     }
 
+    /// Copies the code until the pill's end, and at least two minutes from now, so a tap just before the end still
+    /// leaves time to paste (the review of 2026-11-28).
     private func copy() {
-        Pasteboard.copySecret(code.code, until: code.endsAt)
+        Pasteboard.copySecret(code.code, until: CodePillWords.copyEnd(ends: ends, now: Date()))
         Task { await feedback.show() }
     }
 }
@@ -94,29 +121,41 @@ enum CodePillWords {
         static let nameSize: CGFloat = 12
     #endif
 
-    /// What VoiceOver says: "Quillpad code: 4 8 2 9 1 3", a character at a time, so the digits aren't read as a number.
+    /// The least time a copied code stays on the iPhone's pasteboard.
+    static let leastCopy: TimeInterval = 2 * 60
+
+    /// When a code copied at `now` leaves the iPhone's pasteboard: when the pill ends, or two minutes on if that is
+    /// later.
+    static func copyEnd(ends: Date, now: Date) -> Date {
+        max(ends, now.addingTimeInterval(leastCopy))
+    }
+
+    /// What VoiceOver says: "Code from Luma, lu.ma: 4 8 2 9 1 3", the code a character at a time, so the digits aren't
+    /// read as a number.
     static func spoken(_ code: RecentCode) -> String {
         let characters = code.code.filter { !$0.isWhitespace && $0 != "-" }.map(String.init).joined(separator: " ")
-        return "\(code.name) code: \(characters)"
+        let from = code.name.isEmpty ? code.domain : "\(code.name), \(code.domain)"
+        return "Code from \(from): \(characters)"
     }
 }
 
 extension View {
-    /// The code pill while the store has a code, popping in and out with it.
-    func codePill(_ code: RecentCode?, open: @escaping (String) -> Void) -> some View {
-        modifier(CodePillSlot(code: code, open: open))
+    /// The code pill while the store has a code, popping in and out with it; `ends` is when the store stops showing it.
+    func codePill(_ code: RecentCode?, ends: Date?, open: @escaping (String) -> Void) -> some View {
+        modifier(CodePillSlot(code: code, ends: ends, open: open))
     }
 }
 
 /// Where the pill shows: the view it is applied to holds it, or nothing.
 private struct CodePillSlot: ViewModifier {
     let code: RecentCode?
+    let ends: Date?
     let open: (String) -> Void
 
     func body(content: Content) -> some View {
         content.overlay {
             if let code {
-                CodePill(code: code, open: open)
+                CodePill(code: code, ends: ends ?? code.endsAt, open: open)
                     .id(code)
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
             }

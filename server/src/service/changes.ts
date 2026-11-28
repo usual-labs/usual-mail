@@ -9,6 +9,7 @@ import type { AiStatus, InboxCounts } from "@usualmail/core";
 import { loadState, saveState } from "../ai/state.ts";
 import { currentStatus } from "../ai/status.ts";
 import { recentCode } from "../codes/recent.ts";
+import { iso } from "../util.ts";
 import type { Changes, Ctx } from "./context.ts";
 import { computeCounts, totalCounts } from "./counts.ts";
 import { triageCounts } from "./views.ts";
@@ -129,7 +130,7 @@ export class ChangeNotifier implements Changes {
     const codeJson = JSON.stringify(code);
     if (codeJson !== this.#sentCode) {
       this.#sentCode = codeJson;
-      ctx.emit({ type: "code.changed", code });
+      ctx.emit({ type: "code.changed", code, now: iso(ctx.now()) });
       sent = true;
     }
     if (sent) this.#lastSentAt = ctx.now();

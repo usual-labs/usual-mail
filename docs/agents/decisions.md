@@ -1002,3 +1002,12 @@ needs to say what the code is for, and then the code." The coordinator's design,
 - **The sample** gets a `recentCode` that arrived two minutes before its moment, rather than moving thr_15's mail,
   whose time other lists' tests and the tour's order rely on. Demo mode shows none at start: its code mail is 18
   minutes old then.
+- **After the independent review (the same day, NO-GO on `12b104a`):** the query read every message's body under the
+  lock at every change (4.9 s with a cold cache on 20,000 messages), so threads are chosen first and messages reached
+  through `messages_thread`, one light row per thread, a body read once while recent (a test reads the query plan).
+  The display name is the sender's to write and a stranger can reach the pill (any DKIM-proved domain on Gmail, no
+  proof on IMAP), so the domain is always shown beside it, and a name that only repeats the domain is left out. Among
+  several numbers the code following its word wins, then six characters or more, then the subject; cards' last digits
+  and amounts are never codes (the reviewer's bank mails). ASCII digits only. More words for a code, for display
+  only. The server sends its time with the code, so a device clock that is off still shows it five minutes. A copy
+  lasts at least two minutes on the iPhone, and the Mac's stays on that Mac.
