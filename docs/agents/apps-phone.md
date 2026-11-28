@@ -321,6 +321,10 @@ Welcome, its copy untouched (seen 2026-11-24). Signed again, it opens on Home; d
   bump), each after its `--check`: iPhone 202611280805 and Mac 202611280809, both valid in App Store Connect. They
   build the lists lazily (the lag on changing tabs and scrolling, known-issues.md, Fixed), keep each list's place by
   the row at its top, and swipe on Receipts. Version 0.1.0, as before.
+- **The builds with 0.1.6** (2026-11-28, the owner's "ship it once the review passes"), from `ea4a735` on `main`
+  (`v0.1.6`), each after its `--check` (the Mac's signature check passed): iPhone 202611281531 and Mac 202611281535,
+  both valid in App Store Connect. They show the newest one-time code in the header's glass pill
+  ([apps.md](apps.md)); against a server older than 0.1.6 they show none. Version 0.1.0, as before.
 
 ## How to check
 

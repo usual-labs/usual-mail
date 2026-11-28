@@ -448,11 +448,13 @@ Notifications and the Feed, dot the tabs with unseen mail and go back from a mai
 ([apps-phone.md](apps-phone.md)). The apps' builds of 2026-11-28 (iPhone 202611280805, Mac 202611280809, from
 `96d5692`; no server release) build the lists lazily, so a long copy no longer lags on changing tabs, keep each list's
 place by the row at its top, and swipe on Receipts.
-0.1.6 (2026-11-28, released as `v0.1.6`) bumps the same places (the README no longer names a version) and the
+0.1.6 (2026-11-28, released as `v0.1.6`, `ea4a735` on `main`; its image `sha256:b5cfce2e…ea11` for amd64 and arm64,
+tagged `0.1.6`, `0.1` and `latest`, its provenance verified with `gh attestation verify`) bumps the same places (the README no longer names a version) and the
 deploy templates' release (`deploy/aws`, `deploy/azure`, `deploy/railway`), for the newest one-time code
 ([the contract](../contract-ai.md#the-newest-one-time-code)): `GET /v1/codes/recent` and `code.changed`, the code
 found by fixed rules, and the apps' glass pill in the header; no migration. Reviewed independently three times before
-it shipped (known-issues.md, Fixed). It also carries the self-hosting changes of PR #1 (`ad58bd6`).
+it shipped (known-issues.md, Fixed). It also carries the self-hosting changes of PR #1 (`ad58bd6`). The apps' builds
+that came with it (iPhone 202611281531, Mac 202611281535) show the pill ([apps-phone.md](apps-phone.md)).
 
 ## Layout
 
