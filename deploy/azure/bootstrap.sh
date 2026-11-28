@@ -26,7 +26,7 @@ apt-get -o Acquire::Retries=3 install -y ca-certificates curl docker.io docker-c
 cd /opt/usual-mail
 umask 077
 printf 'USUAL_MAIL_DOMAIN=%s\nUSUAL_MAIL_OWNER_EMAIL=%s\n' '__DOMAIN__' "$owner" > .env
-release=0.1.5
+release=0.1.6
 curl --retry 5 -fsSLo compose.release.yaml "https://raw.githubusercontent.com/usual-labs/usual-mail/v$release/compose.caddy.yaml"
 sed "s|ghcr.io/usual-labs/usual-mail:latest|ghcr.io/usual-labs/usual-mail:$release|" compose.release.yaml > compose.yaml
 rm compose.release.yaml

@@ -1,7 +1,7 @@
 # Import this file into an empty Railway project. Review the staged settings before deploying.
 services:
   usual-mail:
-    image: ghcr.io/usual-labs/usual-mail:0.1.5
+    image: ghcr.io/usual-labs/usual-mail:0.1.6
     volumes:
       - mail-data:/data
     environment:
