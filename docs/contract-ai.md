@@ -664,10 +664,12 @@ through its indexes.
   thread shows (not mail a blocked sender wrote into it); a newer mail there without a code shows nothing of that
   thread. A mail **arrived** at the earlier of its own time and when the server stored it, so a first sync's old mail
   never counts as new and a mail dated ahead counts from when it was stored.
-- **Read through the store's indexes.** It runs at every change, under the server's lock, so it never walks the
-  messages: the threads are chosen from the threads table, their messages reached through their thread and date
-  index, one row of light columns per thread, the 20 newest threads at most; a mail's words are read once while it is
-  recent. A test reads the query plan and fails on any scan of the messages.
+- **Read through the store's indexes.** It runs at every change, under the server's lock, so it walks neither the
+  messages nor the threads: the threads are chosen through their inbox and category index (paused inboxes by a
+  subquery), their messages reached through their thread and date index, one row of light columns per thread (its
+  newest by arrival, then by its own time, then the later stored), the 20 newest threads at most. A mail's words are
+  read once while it is recent, and again when a newer reading of the mail changes them. A test reads the query plan
+  and fails on any scan of the messages or the threads.
 - **The code is found by fixed rules, never by a model** (`server/src/codes/find.ts`), so it is always in the mail word
   for word. The rules read what the gate reads: the mail's subject (at most 1,000 characters) and its text as a model
   reads it (at most 4,000; links cut to their site, so never a code inside a link). A code is four to eight ASCII
@@ -676,24 +678,30 @@ through its indexes.
   (`X7K-P2M`, `G-482913`, `AB12CD`). It stands alone: no letter, digit or one of `# + $ € £ ¥ . , / : _ = ? & @ % -`
   right before it; no letter, digit, `_`, `%` or currency sign right after it, nor one of `. , / : -` followed by a
   letter or digit; and for digits, no group of digits joined to it by a space or hyphen on either side (a phone
-  number's parts). Digits are never a code when they are a four-digit year from 1900 to 2099, a card's last digits
-  (right after "ending", "ending in", "last 4", "last four digits" or a masked number such as `••••`), or an amount
-  (next to a currency's symbol or ISO code, across a space: `EUR 1500`, `1500 EUR`, `€ 1500`).
+  number's parts). Digits are passed over when they are a four-digit year from 1900 to 2099, look like a card's last
+  digits (right after "ending", "ending in", "endet auf", "last 4" or "last four digits"; or four digits right after a
+  mask such as `••••` or `****` with no mask after them, since `**482913**` is Markdown's bold), or look like an amount
+  (next to a currency's symbol or ISO code, across a space: `EUR 1500`, `1500 EUR`, `€ 1500`; an ISO code that is also
+  an English word, such as `TRY`, `TOP` or `ALL`, counts after the digits only when no lower-case word follows it).
 - **Near a word for a code.** A code must stand within 80 characters of such a word, whole, in any case: `code`,
   `codes`, any word ending in "code" (`passcode`, `Bestätigungscode`, `Sicherheitscode`), `one-time`, `otp`,
-  `verification`, `verify`, `pin`, `2fa`, `mfa`, `authentication`, `password`, `Passwort`, `Kennwort`, `código`,
-  `verificación`, and `TAN` in capitals. A "code" that names another kind is no such word: a word ending in "code" or
-  the word before "code" being one of zip, post, postal, area, country, promo, discount, voucher, coupon, gift,
-  Gutschein, Rabatt, Aktions, QR, bar, dress, source, error, Fehler, status, tax, sort, invite, referral, tracking,
-  product, colour, color or dial (and encode, decode, Unicode, geocode, opcode). The gate's own list is narrower
+  `verification`, `verify`, `pin`, `2fa`, `mfa`, `authentication`, `password`, `Passwort`, `Einmalpasswort`,
+  `Kennwort`, `Einmalkennwort`, `código`, `verificación`, and `TAN`, `mTAN`, `pushTAN` (with "TAN" in capitals). A
+  "code" that names another kind, or one no longer good, is no such word: a word ending in "code" or the word before
+  "code" being one of zip, post, postal, area, country, promo, discount, voucher, coupon, gift, Gutschein, Rabatt,
+  Aktions, QR, bar, Strich, short, dress, source, error, Fehler, status, tax, sort, invite, referral, tracking, product,
+  colour, color, dial, old, previous, former, alte(r/n), vorherige(r/n) or anterior (and encode, decode, Unicode,
+  geocode, opcode); and "code of conduct", "of practice", "of ethics". The gate's own list is narrower
   (`code`, `codes`, `passcode`, `one-time`, `otp`, `verification`, `verify`): these words only choose what is shown.
 - **Among several, the best** by, in turn: following its word directly (only spaces, `:`, `=`, a dash or "is", "was",
   "ist", "lautet", "est", "es" between: "code: 482913", "code is 482913"); six characters or more; in the subject;
   nearest a word for a code; first. So a reference in the subject never beats a code in the text, four digits never
   beat six, and a number before its word loses to one after it. No word for a code, or no code near one, is no code:
   it never guesses. Every pattern is linear and reads the mail once.
-- **Who it is from:** `domain`, the registrable domain of the From address (by the Public Suffix List; `lu.ma` for
-  `hello@mail.lu.ma`), at most `RECENT_CODE_DOMAIN_MAX` (40) characters, keeping its end; and `name`, the mail's display
+- **Who it is from:** `domain`, the registrable domain of the From address (by the Public Suffix List; `lumen.example`
+  for `hello@mail.lumen.example`, `example.co.uk` for `verify@notify.example.co.uk`; the host itself without one, with
+  control and format characters taken out), at most `RECENT_CODE_DOMAIN_MAX` (40) characters, cut in the middle so its
+  start and its suffix both show; and `name`, the mail's display
   name on one line with control and direction characters taken out, at most `RECENT_CODE_NAME_MAX` (32) characters, cut
   by whole characters with an ellipsis, or `""` when there is none or it only repeats the domain, ignoring case and
   spaces ("Quillpad" from `quillpad.example`). Plain text. **The display name isn't verified:** the sender writes it,

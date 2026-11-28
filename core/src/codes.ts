@@ -12,7 +12,7 @@ export const RECENT_CODE_MS = 5 * 60_000;
 /** The longest `RecentCode.name`, in characters (whole ones, as a person sees them): a longer one ends in "…". */
 export const RECENT_CODE_NAME_MAX = 32;
 
-/** The longest `RecentCode.domain`, in characters: a longer one keeps its end and starts with "…". */
+/** The longest `RecentCode.domain`, in characters: a longer one is cut in the middle ("…"), keeping start and suffix. */
 export const RECENT_CODE_DOMAIN_MAX = 40;
 
 export interface RecentCode {
@@ -25,7 +25,7 @@ export interface RecentCode {
    */
   name: string;
   /**
-   * The registrable domain of its From address (`lu.ma`, `quillpad.example`), at most `RECENT_CODE_DOMAIN_MAX`
+   * The registrable domain of its From address (`lumen.example`, `quillpad.example`), at most `RECENT_CODE_DOMAIN_MAX`
    * characters. Proved only where the screening gate proved it (a Gmail inbox's code from a sender who isn't let in);
    * otherwise, and always on IMAP, it is what the From address says.
    */

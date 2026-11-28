@@ -8,15 +8,15 @@ import UsualMailKit
 @MainActor
 struct CodePillTests {
     let code = RecentCode(
-        code: "482 913", name: "Luma", domain: "lu.ma", threadId: "thr_15", inboxId: "inb_northwind",
+        code: "482 913", name: "Lumen Bank", domain: "lumen.example", threadId: "thr_15", inboxId: "inb_northwind",
         receivedAt: SampleData.bundled.now)
 
     @Test func voiceOverSaysWhoItIsFromAndTheCodeACharacterAtATime() {
-        #expect(CodePillWords.spoken(code) == "Code from Luma, lu.ma: 4 8 2 9 1 3")
+        #expect(CodePillWords.spoken(code) == "Code from Lumen Bank, lumen.example: 4 8 2 9 1 3")
         var letters = code
         letters.code = "X7K-P2M"
         letters.name = ""
-        #expect(CodePillWords.spoken(letters) == "Code from lu.ma: X 7 K P 2 M")
+        #expect(CodePillWords.spoken(letters) == "Code from lumen.example: X 7 K P 2 M")
     }
 
     @Test func aCopyLastsUntilThePillEndsAndAtLeastTwoMinutes() {

@@ -11,6 +11,7 @@ import { retireUndo } from "../service/records.ts";
 import { BY_MAILBOX, inInboxCategory, NO_COME_BACK, sameIn, waiting, type Group, type ThreadState } from "../service/state.ts";
 import { getThread, saveThreadState, threadState } from "../service/store.ts";
 import { belongsAt } from "./writeback.ts";
+import { forgetFoundCode } from "../codes/recent.ts";
 
 /** A stack the provider reports: the stack, null for none, or undefined when the mailbox can't keep stacks. */
 function stackOf(placement: Pick<ProviderPlacement, "stack">) {
@@ -63,6 +64,8 @@ export async function takeProviderState(
   if (JSON.stringify(existing.placement) !== JSON.stringify(reported.placement)) patch.placement = reported.placement;
   if (Object.keys(patch).length === 0) return false;
   await ctx.db.update(messages).set(patch).where(eq(messages.id, existing.id));
+  // New words: the code pill finds its code in them again (codes/recent.ts).
+  if ("subject" in content || "text" in content || "html" in content) forgetFoundCode(ctx, existing.id);
   if (seenChanged && !existing.outgoing) await retireUndo(ctx, [existing.threadId], ["unread"]);
   if (moved && !existing.outgoing) await movedAtProvider(ctx, existing.threadId, existing.placement, reported.placement);
   return Object.keys(patch).some((key) => key !== "listed" && key !== "placement") || moved;

@@ -83,9 +83,9 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   [the contract](../contract-ai.md#the-newest-one-time-code)) in a Liquid Glass capsule (`glassControl`), who it is
   from, then the code in the system's monospace, semibold, larger than the controls' words, toned to the wallpaper
   under it as the rail's icons are (`RailTone`). Who it is from is the sender's name with the domain the mail came
-  from ("Luma · lu.ma"), or the domain alone ("quillpad.example", the sample's): the name is the sender's own to
+  from ("Lumen Bank · lumen.example"), or the domain alone ("quillpad.example", the sample's): the name is the sender's own to
   write, so the domain is always there (the review of 2026-11-28), and where room is short the name gives way first
-  and a domain keeps its end. On the Mac one line (who at 12 points and 60% ink, the code at 15), centred over the
+  and a domain shrinks, then loses its middle, never its start (the re-check of 2026-11-28). On the Mac one line (who at 12 points and 60% ink, the code at 15), centred over the
   card in the room above the row of tabs (`MailWindow`), on every stack; on the iPhone in the top row
   ([apps-phone.md](apps-phone.md)). It pops in and out with the code (scale and fade, `Motion.move`), whatever page
   shows, and goes five minutes after the mail arrived by the server's clock (`MailStore.recentCodeEnd`). **A tap
@@ -96,7 +96,7 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   text, so clipboard managers and history skip it (the Mac's pasteboard has no end of its own). "Copied" takes the
   sender's place for two seconds (`CopyFeedback.show`). Its context menu copies or opens the mail
   (`Navigation.openCode`: in the stack showing, from Settings in the mail stack, over search in search). VoiceOver
-  reads "Code from Luma, lu.ma: 4 8 2 9 1 3", the code a character at a time, with "Open the mail" as an action. Nothing more (the coordinator's YAGNI). Seen in the simulator and the Mac's preview copy on the
+  reads "Code from Lumen Bank, lumen.example: 4 8 2 9 1 3", the code a character at a time, with "Open the mail" as an action. Nothing more (the coordinator's YAGNI). Seen in the simulator and the Mac's preview copy on the
   sample, 2026-11-28 ([apps-runs.md](apps-runs.md)); never with a real code.
 - **Navigation** (`Shell/Navigation.swift`, `ScrollPlaces.swift`; the owner's words of 2026-11-20, "the stuff from
   sidebar will each be their own stack", which replaced their earlier request the same day for one "← {previous}"

@@ -13,7 +13,7 @@ struct RecentCodeTests {
     /// A code whose mail arrived `ago` before the sample's moment.
     func code(_ value: String = "482 913", ago: TimeInterval = 60) -> RecentCode {
         RecentCode(
-            code: value, name: "Luma", domain: "lu.ma", threadId: "thr_15", inboxId: "inb_northwind",
+            code: value, name: "Lumen Bank", domain: "lumen.example", threadId: "thr_15", inboxId: "inb_northwind",
             receivedAt: sample.now.addingTimeInterval(-ago))
     }
 
@@ -43,7 +43,7 @@ struct RecentCodeTests {
     }
 
     @Test func whoItIsFromIsTheNameWithTheDomainOrTheDomainAlone() {
-        #expect(code().from == "Luma · lu.ma")
+        #expect(code().from == "Lumen Bank · lumen.example")
         #expect(sample.recentCode?.from == "quillpad.example")
     }
 
@@ -124,7 +124,7 @@ struct RecentCodeTests {
         let store = try await makeStore(SampleServer())
         let serverNow = sample.now.addingTimeInterval(-6 * 60)
         let late = RecentCode(
-            code: "482 913", name: "", domain: "lu.ma", threadId: "thr_15", inboxId: "inb_northwind",
+            code: "482 913", name: "", domain: "lumen.example", threadId: "thr_15", inboxId: "inb_northwind",
             receivedAt: serverNow.addingTimeInterval(-60))
         await store.receive(.codeChanged(late, now: serverNow))
         #expect(store.recentCode == late)

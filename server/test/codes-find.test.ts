@@ -32,7 +32,7 @@ describe("a code the pill shows", () => {
   });
 
   test("a code in the subject comes first among equals, then the one nearest a word for one", () => {
-    assert.equal(code("Your Luma code: 111222", "Your code is 333444."), "111222");
+    assert.equal(code("Your Quillpad code: 111222", "Your code is 333444."), "111222");
     assert.equal(code("Your code", "Order 555666 shipped. Your verification code is 333444."), "333444");
   });
 
@@ -48,6 +48,32 @@ describe("a code the pill shows", () => {
     assert.equal(code("Your code", "Code for $ 1500 or € 2500 at the last 4 digits 4242."), null);
   });
 
+  test("Markdown's bold is no card mask: a code in bold is the code (the re-check of 2026-11-28)", () => {
+    assert.equal(code("Your code", "Your verification code is **482913**. Request ID 7731."), "482913");
+    assert.equal(code("Your code (Ticket 48213)", "code: **482913**"), "482913");
+    assert.equal(code("Your code", "Your code is **482913**"), "482913");
+    assert.equal(code("Your PIN", "Your PIN is **4829**."), "4829");
+    // A masked card number's last four still isn't the code, however it is masked.
+    assert.equal(code("Your code", "Card **** 4242: your code is 7310."), "7310");
+    assert.equal(code("Your code", "Card •••• 4242: your code is 7310."), "7310");
+    assert.equal(code("Your code", "Card ··4242, your code: 7310"), "7310");
+    // And an amount isn't either.
+    assert.equal(code("Your code", "Pay EUR 1500 with your code 7310."), "7310");
+    assert.equal(code("Your code", "Pay $ 1500 with your code 7310."), "7310");
+  });
+
+  test("an ISO code that is also a word is an amount only when it reads as one", () => {
+    assert.equal(code("Your code", "Your code 4829 TRY"), null);
+    assert.equal(code("Your code", "Your code is 4829 TRY again if it fails."), "4829");
+    assert.equal(code("Your code", "Your code is 4829 ALL in capitals."), "4829");
+    assert.equal(code("Your code", "Your code is 4829 TOP secret."), "4829");
+  });
+
+  test("a code no longer good names none: the new one wins over the old", () => {
+    assert.equal(code("Your new code", "Your old code 111222 no longer works. Your new code is 482913."), "482913");
+    assert.equal(code("Ihr neuer Code", "Der alte Code 111222 gilt nicht mehr. Ihr neuer Code lautet 482913."), "482913");
+  });
+
   test("words for a code in other languages, and passwords and TANs", () => {
     assert.equal(code("Ihr Code", "Ihr Bestätigungscode lautet 482913."), "482913");
     assert.equal(code("Anmeldung", "Ihr Sicherheitscode: 482913"), "482913");
@@ -55,6 +81,11 @@ describe("a code the pill shows", () => {
     assert.equal(code("Online-Banking", "Ihre TAN: 482913"), "482913");
     assert.equal(code("Sign in", "Your one-time password is 482913."), "482913");
     assert.equal(code("Sign in", "Your Kennwort: 482913"), "482913");
+    assert.equal(code("Online-Banking", "Ihre mTAN lautet 482913"), "482913");
+    assert.equal(code("Online-Banking", "Ihre pushTAN: 482913"), "482913");
+    assert.equal(code("Anmeldung", "Ihr Einmalkennwort: 48291375"), "48291375");
+    assert.equal(code("Anmeldung", "Ihr Einmalpasswort: 48291375"), "48291375");
+    assert.equal(code("Summer", "A mtan of 4829 or a Pushtan 4829."), null);
   });
 
   test("codes that are no one-time code name none: postcodes, QR codes, promo and error codes, a tan", () => {
@@ -63,6 +94,9 @@ describe("a code the pill shows", () => {
     assert.equal(code("Scan it", "Scan the QR-Code 4829 at the door."), null);
     assert.equal(code("Sale", "Use promo code 4829 for 10% off."), null);
     assert.equal(code("Problem", "Error code 5001 occurred."), null);
+    assert.equal(code("Text us", "Reply STOP to shortcode 48291 to unsubscribe."), null);
+    assert.equal(code("Lieferung", "Strichcode 48291375 an der Kasse zeigen."), null);
+    assert.equal(code("Welcome", "Read our code of conduct, section 1234."), null);
     assert.equal(code("Summer", "Get a tan in 2 weeks, offer 4829."), null);
     // Beside a real code they don't take its place.
     assert.equal(code("Your code", "Your code is 4829. Our office: Hauptstr. 1, Postcode 10115."), "4829");
@@ -106,15 +140,15 @@ describe("who a code is from", () => {
   const sender = (name: string | undefined, email: string) => codeSender({ ...(name !== undefined && { name }), email }, SHIPPED_SUFFIXES);
 
   test("the registrable domain always, and the display name beside it when it says more", () => {
-    assert.deepEqual(sender("Luma", "hello@mail.lu.ma"), { name: "Luma", domain: "lu.ma" });
-    assert.deepEqual(sender("Lumen Bank", "verify@notify.lumen-bank.co.uk"), { name: "Lumen Bank", domain: "lumen-bank.co.uk" });
+    assert.deepEqual(sender("Lumen Bank", "hello@mail.lumen.example"), { name: "Lumen Bank", domain: "lumen.example" });
+    assert.deepEqual(sender("Lumen Bank", "verify@notify.example.co.uk"), { name: "Lumen Bank", domain: "example.co.uk" });
     assert.deepEqual(sender(undefined, "no-reply@quillpad.example"), { name: "", domain: "quillpad.example" });
     assert.deepEqual(sender("  ", "no-reply@quillpad.example"), { name: "", domain: "quillpad.example" });
   });
 
   test("a name that only repeats the domain is left out", () => {
     assert.deepEqual(sender("Quillpad", "no-reply@quillpad.example"), { name: "", domain: "quillpad.example" });
-    assert.deepEqual(sender("lu.ma", "hello@lu.ma"), { name: "", domain: "lu.ma" });
+    assert.deepEqual(sender("lumen.example", "hello@lumen.example"), { name: "", domain: "lumen.example" });
   });
 
   test("a stranger's chosen name never hides where the mail came from", () => {
@@ -124,7 +158,7 @@ describe("who a code is from", () => {
   });
 
   test("one line, without control or direction characters, cut by whole characters", () => {
-    assert.equal(sender("Quill\npad‮ Security", "a@b.example").name, "Quill pad Security");
+    assert.equal(sender("Quill\npad\u202e Security", "a@b.example").name, "Quill pad Security");
     const long = sender("Northwind Traders Security and Sign-in Team", "a@b.example").name;
     assert.equal(long, "Northwind Traders Security and…");
     // A family emoji (joined by U+200D) stays whole, and the cut doesn't split it.
@@ -134,8 +168,14 @@ describe("who a code is from", () => {
     assert.equal(cut, `${"a".repeat(30)}…`);
   });
 
-  test("a long domain keeps its end", () => {
-    const domain = sender(undefined, `x@${"verification-".repeat(4)}team.example`).domain;
-    assert.ok(domain.startsWith("…") && domain.endsWith("team.example") && [...domain].length === 40, domain);
+  test("a domain that isn't a host name loses its direction and control characters (the re-check of 2026-11-28)", () => {
+    const domain = sender("WhatsApp", "x@\u202emoc.ppastahw").domain;
+    assert.ok(!/[\p{Cc}\p{Cf}]/u.test(domain), JSON.stringify(domain));
+  });
+
+  test("a long domain is cut in the middle: its start and its suffix both show", () => {
+    const domain = sender(undefined, `x@evil-whatsapp-${"verification-".repeat(4)}team.example`).domain;
+    assert.ok(domain.startsWith("evil-whatsapp") && domain.endsWith("team.example") && domain.includes("…"), domain);
+    assert.equal([...domain].length, 40);
   });
 });

@@ -767,10 +767,12 @@ against the test server with memory mailboxes) and the proposed fix; none is bui
   ("WhatsApp · attacker.example"); on IMAP that domain is only what the From header says.
 - **The gate knows fewer words for a code than the pill** (server, 2026-11-28). The screening gate's code check takes
   only `code`, `codes`, `passcode`, `one-time`, `otp`, `verification` and `verify`, near six to eight digits or the
-  grouped forms; the pill's finder also takes any word ending in "code" ("Bestätigungscode"), `pin`, `2fa`, `mfa`,
-  `authentication`, `password`, `Passwort`, `Kennwort`, `código`, `verificación` and `TAN`, and four or five digits or
-  capital letters with digits. So a German or Spanish code from a stranger waits in Screening, and shows in the pill
-  only once the person lets it out.
+  grouped forms; the pill's finder also takes the other words ending in "code" ("Bestätigungscode", "Sicherheitscode"),
+  `pin`, `2fa`, `mfa`, `authentication`, `password`, `Passwort`, `Kennwort`, `código`, `verificación` and the TANs,
+  and four or five digits or capital letters with digits. So a stranger's code mail that names its code only in one
+  of those ("Ihr Bestätigungscode lautet 482913", "Tu código es 482913", "Ihre TAN: 482913") waits in Screening, and
+  shows in the pill only once the person lets it out; one that uses "Code" itself ("Ihr Code lautet 482913") passes
+  the gate as an English one does.
 - **The code pill hasn't met a real code** (apps and server, 2026-11-28). The rules are tested on made-up mail and the
   pill was seen on the sample only: no real service's code mail has been read, so a code written another way (a
   six-letter word code, a code split by dots, a code more than 80 characters from any word for one) shows no pill. Not
@@ -786,7 +788,10 @@ against the test server with memory mailboxes) and the proposed fix; none is bui
   row read. Now the threads are chosen from `threads` and their messages reached through `messages_thread` (thread and
   date), one row of light columns per thread, and a mail's body is read once while it is recent. On the reviewer's
   database the plan is `SEARCH messages USING INDEX messages_thread (thread_id=? AND date>?)`, the first call 22.5 ms
-  and later ones 0.5 ms (not measured with an emptied cache). `codes-recent.test.ts` fails on any scan of `messages`.
+  and later ones 0.5 ms (not measured with an emptied cache). The re-check then found the join to `inboxes` making
+  SQLite scan `threads` (every thread a row read at every change on Cloudflare): paused inboxes are now a subquery, and
+  the plan says `SEARCH threads USING INDEX threads_lists (inbox_id=? AND category=?)` (18.3 ms first, 0.4 ms after).
+  `codes-recent.test.ts` fails on any scan of `messages` or `threads`.
 - **The dashboard's and the connector's test fakes didn't type-check** (2026-11-28, found adding the code route):
   `FakeService` and `FakeMailService` lacked `unsubscribe`, added to `MailService` on 2026-11-27, so `npm run check`
   stopped at `tsc -p tsconfig.test.json` (dashboard) and `-p tsconfig.node.json` (mcp); their tests alone still passed,

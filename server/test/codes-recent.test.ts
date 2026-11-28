@@ -100,7 +100,34 @@ describe("the newest code", () => {
     const query = recentMail({ db: t.host.db }, t.clock.now() - RECENT_CODE_MS);
     const plan = (await t.host.db.all<{ detail: string }>(sql`explain query plan ${query.getSQL()}`)).map((row) => row.detail);
     assert.ok(plan.some((step) => /SEARCH messages USING INDEX messages_thread/.test(step)), plan.join("\n"));
-    assert.ok(!plan.some((step) => /SCAN messages\b/.test(step)), plan.join("\n"));
+    assert.ok(plan.some((step) => /SEARCH threads USING INDEX threads_lists/.test(step)), plan.join("\n"));
+    // Neither table is walked: every thread would be a row read at every change (the re-check of 2026-11-28).
+    assert.ok(!plan.some((step) => /SCAN (?:messages|threads)\b/.test(step)), plan.join("\n"));
+  });
+
+  test("of two mails of a thread that arrived in the same millisecond, the later by its own time", async () => {
+    const box = await inbox();
+    await aiSaysCode();
+    const mailbox = t.mailboxes.get(box.address)!;
+    // Both dated ahead, so both arrived when stored; the later-dated is delivered first, so it is stored first too.
+    mailbox.deliver({ ...CODE, threadKey: "tie", date: at(2 * 60_000), text: "Your verification code is 333 444." });
+    mailbox.deliver({ ...CODE, threadKey: "tie", date: at(60_000), text: "Your verification code is 111 222." });
+    await t.sync(box);
+    assert.equal((await recent())?.code, "333 444");
+  });
+
+  test("a newer reading of a mail that changes its words is read again (the re-check of 2026-11-28)", async () => {
+    const box = await inbox();
+    await aiSaysCode();
+    await t.receive(box, { ...CODE, ref: "code-1", messageId: "code-1@quillpad.example", threadKey: "words" });
+    assert.equal((await recent())?.code, "482 913");
+    // The provider reports the same message again, its words changed (a fuller reading of it).
+    // Where the server filed it stays as it is: only its words change.
+    const mailbox = t.mailboxes.get(box.address)!;
+    const { placement, seen } = mailbox.get("code-1")!;
+    mailbox.deliver({ ...CODE, ref: "code-1", messageId: "code-1@quillpad.example", threadKey: "words", placement, seen, text: "Your verification code is 731 204." });
+    await t.sync(box);
+    assert.equal((await recent())?.code, "731 204");
   });
 
   test("shown for five minutes after its mail arrived, then no longer", async () => {

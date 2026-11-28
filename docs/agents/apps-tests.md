@@ -4,7 +4,7 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
 [apps.md](apps.md); `apps/scripts/check.sh` runs them all.
 
 - `RecentCodeTests` (Kit) and `CodePillTests` (UI), 2026-11-28: `code.changed` with a code and with `null`, and the
-  route, with the server's `now`, as core has them; who it is from ("Luma · lu.ma", the domain alone); the sample's
+  route, with the server's `now`, as core has them; who it is from ("Lumen Bank · lumen.example", the domain alone); the sample's
   code; a refresh showing the server's and taking it away; the code showing while the lists are still on their way; a
   server without the route showing none and no problem; an event winning over a fetch it overtook; a code ending five
   minutes after its mail arrived (and one already over never shown); a device clock six minutes ahead still showing

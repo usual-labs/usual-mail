@@ -18,19 +18,21 @@ import type { SuffixList } from "../avatars/suffixes.ts";
 /**
  * The words that name a code, whole, in any case: the gate's ("code", "codes", "passcode", "one-time", "otp",
  * "verification", "verify"), any word ending in "code" ("Bestätigungscode", "Sicherheitscode"), and "pin", "2fa",
- * "mfa", "authentication", "password", "Passwort", "Kennwort", "TAN" (in capitals only), "código", "verificación".
- * Display only: the gate's own list is narrower.
+ * "mfa", "authentication", "password", "Passwort", "Kennwort" (and "Einmalpasswort", "Einmalkennwort"), "TAN",
+ * "mTAN", "pushTAN" (with "TAN" in capitals only), "código", "verificación". Display only: the gate's list is narrower.
  */
-const CODE_WORD = /(?<![\p{L}\p{N}])(?:\p{L}*codes?|one-time|otp|verification|verificaci[oó]n|verify|pin|2fa|mfa|authentication|password|passwort|kennwort|c[oó]digos?|tan)(?![\p{L}\p{N}])/giu;
+const CODE_WORD = /(?<![\p{L}\p{N}])(?:\p{L}*codes?|one-time|otp|verification|verificaci[oó]n|verify|pin|2fa|mfa|authentication|password|(?:einmal)?passwort|(?:einmal)?kennwort|c[oó]digos?|(?:m|push|sms|chip|photo)?tan)(?![\p{L}\p{N}])/giu;
 
 /**
- * Codes that are no one-time code, as a word ending in "code" ("postcode") or the word before "code" ("zip code",
- * "QR-Code", "promo code", "error code"): such a "code" names nothing here.
+ * Codes that are no one-time code, as a word ending in "code" ("postcode", "Strichcode") or the word before "code"
+ * ("zip code", "QR-Code", "promo code", "error code"), and a code no longer good ("old code", "previous code"): such a
+ * "code" names nothing here.
  */
 const OTHER_CODES = new Set([
   "zip", "post", "postal", "area", "country", "promo", "discount", "voucher", "coupon", "gift", "gutschein", "rabatt",
-  "aktions", "qr", "bar", "dress", "source", "en", "de", "uni", "geo", "op", "error", "fehler", "status", "tax", "sort",
-  "invite", "referral", "tracking", "product", "colour", "color", "dial",
+  "aktions", "qr", "bar", "strich", "short", "dress", "source", "en", "de", "uni", "geo", "op", "error", "fehler",
+  "status", "tax", "sort", "invite", "referral", "tracking", "product", "colour", "color", "dial", "old", "previous",
+  "former", "alter", "alte", "alten", "vorherige", "vorheriger", "vorherigen", "anterior",
 ]);
 
 /** Nothing a code stands next to: a letter or digit, or a sign that makes it part of an amount, a link or a number. */
@@ -62,10 +64,14 @@ const SUBJECT_READ = 1_000;
 const YEAR = /^(?:19|20)\d\d$/;
 
 /** What comes right before a number that is a card's or an amount's, not a code. */
-const CARD_BEFORE = /(?:ending(?:\s+in)?|endet\s+(?:auf|mit)|last\s+(?:4|four)(?:\s+digits)?|[•*·]{2,}|x{3,})[\s:.,#-]*$/iu;
+const CARD_BEFORE = /(?:ending(?:\s+in)?|endet\s+(?:auf|mit)|last\s+(?:4|four)(?:\s+digits)?|x{3,})[\s:.,#-]*$/iu;
+/** A masked card number before four digits (`•••• 4242`, `**** 4242`); `**482913**` is Markdown's bold, not a mask. */
+const MASK_BEFORE = /[•*·]{2,}[\s:.,#-]*$/u;
+/** ISO currency codes that are English words too, so a capital "TRY" or "TOP" after a code is no amount by itself. */
+const WORD_CURRENCIES = new Set(["ALL", "BAM", "BOB", "CAD", "COP", "CUP", "DOP", "GEL", "MAD", "MOP", "NAD", "PEN", "SOS", "TOP", "TRY"]);
 const SYMBOL_BEFORE = /[$€£¥₹₽₩₺₪฿₫]\s*$/u;
 const CODE_BEFORE = /(?<![\p{L}\p{N}])([A-Z]{3})\s*$/u;
-const AFTER_AMOUNT = /^\s*(?:[$€£¥₹₽₩₺₪฿₫]|([A-Z]{3})(?![\p{L}\p{N}]))/u;
+const AFTER_AMOUNT = /^\s*(?:[$€£¥₹₽₩₺₪฿₫]|([A-Z]{3})(?![\p{L}\p{N}])(\s+\p{Ll})?)/u;
 
 /** Between a word for a code and the code that follows it: "code: 482913", "code is 482913", "Code lautet 482913". */
 const FOLLOWS = /^[\s:=\-–—]*(?:(?:is|was|ist|lautet|est|es)[\s:=\-–—]*)?$/iu;
@@ -131,13 +137,15 @@ function codeWords(reading: string): Span[] {
   for (const match of reading.matchAll(CODE_WORD)) {
     const word = match[0];
     const lower = word.toLowerCase();
-    if (lower === "tan" && word !== "TAN") continue;
+    if (lower.endsWith("tan") && !word.endsWith("TAN")) continue;
     const kind = /^(.*?)codes?$/u.exec(lower);
     if (kind) {
       const prefix = kind[1]!.replace(/-$/u, "");
       if (prefix && OTHER_CODES.has(prefix)) continue;
       const previous = /(\p{L}+)[\s-]*$/u.exec(reading.slice(Math.max(0, match.index - LOOK), match.index));
       if (!prefix && previous && OTHER_CODES.has(previous[1]!.toLowerCase())) continue;
+      // A code of conduct, practice or ethics.
+      if (/^\s+of\s+(?:conduct|practice|ethics)(?![\p{L}])/iu.test(reading.slice(match.index + word.length, match.index + word.length + LOOK))) continue;
     }
     words.push({ start: match.index, end: match.index + word.length });
   }
@@ -170,16 +178,22 @@ function candidates(reading: string): Span[] {
 }
 
 /**
- * Whether the digits are a card's last four or an amount: right after "ending (in)", "last 4" or a masked card number,
- * or next to a currency's symbol or ISO code ("EUR 1500", "1500 EUR"), across a space.
+ * Whether the digits are a card's last four or an amount: right after "ending (in)", "last 4", or a masked card number
+ * when they are four digits with no mask after them; or next to a currency's symbol or ISO code ("EUR 1500",
+ * "1500 EUR"), across a space, though not an ISO code that is also an English word with a lower-case word after it
+ * ("4829 TRY again").
  */
 function cardOrAmount(reading: string, start: number, end: number): boolean {
   const before = reading.slice(Math.max(0, start - LOOK), start);
   if (CARD_BEFORE.test(before) || SYMBOL_BEFORE.test(before)) return true;
+  // The re-check of 2026-11-28: Markdown's bold (`**482913**`) isn't a mask.
+  if (MASK_BEFORE.test(before) && end - start === 4 && !/^[•*·]/u.test(reading.slice(end, end + 1))) return true;
   const code = CODE_BEFORE.exec(before)?.[1];
   if (code && ISO_4217_MINOR_UNITS.has(code)) return true;
-  const after = AFTER_AMOUNT.exec(reading.slice(end, end + 6));
-  return after !== null && (after[1] === undefined || ISO_4217_MINOR_UNITS.has(after[1]));
+  const after = AFTER_AMOUNT.exec(reading.slice(end, end + 12));
+  if (!after) return false;
+  if (after[1] === undefined) return true;
+  return ISO_4217_MINOR_UNITS.has(after[1]) && !(WORD_CURRENCIES.has(after[1]) && after[2] !== undefined);
 }
 
 /** Whole characters as a person sees them (grapheme clusters), so an emoji or an accent is never cut in two. */
@@ -191,7 +205,8 @@ const FORMAT = /(?![‌‍])\p{Cf}/gu;
 
 /**
  * Who a code is from: `domain`, the registrable domain of its From address (by the Public Suffix List; the host itself
- * without one), at most `RECENT_CODE_DOMAIN_MAX` characters, keeping its end; and `name`, its display name on one line,
+ * without one, with control and format characters taken out), at most `RECENT_CODE_DOMAIN_MAX` characters, cut in the
+ * middle so its start and its suffix both show; and `name`, its display name on one line,
  * at most `RECENT_CODE_NAME_MAX` characters, or "" when it gives none or only repeats the domain ("Quillpad" from
  * quillpad.example). Neither is proved here: the display name is the sender's own to write, and the domain is proved
  * only where the gate proved it (a Gmail inbox's code that skipped Screening).
@@ -199,11 +214,15 @@ const FORMAT = /(?![‌‍])\p{Cf}/gu;
 export function codeSender(from: Address, suffixes: SuffixList | null): { name: string; domain: string } {
   const email = from.email.trim().toLowerCase();
   const host = email.slice(email.lastIndexOf("@") + 1);
-  const full = suffixes?.registrableDomain(host) ?? asciiHost(host) ?? host;
+  const full = suffixes?.registrableDomain(host) ?? asciiHost(host) ?? host.replace(/[\p{Cc}\p{Cf}\s]/gu, "");
   const domainCharacters = graphemes(full);
-  const domain = domainCharacters.length <= RECENT_CODE_DOMAIN_MAX ? full : `…${domainCharacters.slice(-(RECENT_CODE_DOMAIN_MAX - 1)).join("")}`;
+  // Never its start alone nor its end alone: "evil-whatsapp.example" must not read as "…whatsapp.example".
+  const head = Math.floor((RECENT_CODE_DOMAIN_MAX - 1) / 2);
+  const domain = domainCharacters.length <= RECENT_CODE_DOMAIN_MAX
+    ? full
+    : `${domainCharacters.slice(0, head).join("")}…${domainCharacters.slice(-(RECENT_CODE_DOMAIN_MAX - 1 - head)).join("")}`;
   const name = (from.name ?? "").replace(/\p{Cc}/gu, " ").replace(FORMAT, "").replace(/\s+/gu, " ").trim();
-  // The same but for case and spaces: "Quillpad" repeats quillpad.example, "Luma" doesn't repeat lu.ma.
+  // The same but for case and spaces: "Quillpad" repeats quillpad.example, "Lumen Bank" doesn't repeat lumen.example.
   const bare = (value: string) => value.toLowerCase().replace(/\s/gu, "");
   if (!name || [full, host, full.split(".")[0]!].some((part) => bare(part) === bare(name))) return { name: "", domain };
   const characters = graphemes(name);

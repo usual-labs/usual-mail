@@ -4,12 +4,12 @@ import UsualMailKit
 /// The newest one-time code, in a Liquid Glass pill in the header (the owner's request of 2026-11-28: "if there has
 /// been any OTP code in the last, let's say, five minutes, the last one should be shown on top in the header, in a
 /// liquid glass pill… It just needs to say what the code is for, and then the code"): who it is from, then the code,
-/// large and monospaced. Who it is from is the sender's name with the domain the mail came from ("Luma · lu.ma"), or
+/// large and monospaced. Who it is from is the sender's name with the domain the mail came from ("Lumen Bank · lumen.example"), or
 /// the domain alone: a name is the sender's own to write, so a stranger signing as "WhatsApp" still shows their own
 /// domain (the review of 2026-11-28). On the Mac one line above the card (`MailWindow`); on the iPhone between the
 /// switcher and search (`PhoneTopBar`), who it is from small over the code, since one line of both doesn't fit beside
 /// the switcher on a 402-point screen (seen in the simulator, 2026-11-28): the name gives way to the domain, and a
-/// domain too long keeps its end. It shows while the store has a code (`MailStore.recentCode`, which ends five minutes
+/// domain too long shrinks, then loses its middle, never its start. It shows while the store has a code (`MailStore.recentCode`, which ends five minutes
 /// after the mail arrived) and pops in and out with it. A tap copies the code as a secret that ends
 /// (`Pasteboard.copySecret`), "Copied" taking the sender's place for a moment; its menu also opens the mail.
 struct CodePill: View {
@@ -82,9 +82,12 @@ struct CodePill: View {
                     Text(verbatim: " · ")
                         .fixedSize()
                 }
+                // Never cut from its start: "evil-whatsapp.example" must not read "…whatsapp.example" (the re-check
+                // of 2026-11-28). It shrinks first, and only then loses its middle, keeping its start and suffix.
                 Text(verbatim: code.domain)
                     .lineLimit(1)
-                    .truncationMode(.head)
+                    .minimumScaleFactor(0.7)
+                    .truncationMode(.middle)
                     .layoutPriority(1)
             }
             .font(font)
@@ -130,7 +133,7 @@ enum CodePillWords {
         max(ends, now.addingTimeInterval(leastCopy))
     }
 
-    /// What VoiceOver says: "Code from Luma, lu.ma: 4 8 2 9 1 3", the code a character at a time, so the digits aren't
+    /// What VoiceOver says: "Code from Lumen Bank, lumen.example: 4 8 2 9 1 3", the code a character at a time, so the digits aren't
     /// read as a number.
     static func spoken(_ code: RecentCode) -> String {
         let characters = code.code.filter { !$0.isWhitespace && $0 != "-" }.map(String.init).joined(separator: " ")

@@ -10,7 +10,7 @@ public struct RecentCode: Codable, Hashable, Sendable {
     /// The sender's display name, one line, at most 32 characters; empty when there is none or it only repeats the
     /// domain. Not verified: the sender writes it, so it is always shown with `domain`.
     public var name: String
-    /// The registrable domain the mail came from ("lu.ma"), at most 40 characters.
+    /// The registrable domain the mail came from ("lumen.example"), at most 40 characters.
     public var domain: String
     public var threadId: String
     public var inboxId: String
@@ -32,7 +32,7 @@ public struct RecentCode: Codable, Hashable, Sendable {
     /// When it stops being shown, by the server's clock.
     public var endsAt: Date { receivedAt.addingTimeInterval(Self.shownFor) }
 
-    /// Who it is from, as the pill says it: "Luma · lu.ma", or the domain alone.
+    /// Who it is from, as the pill says it: "Lumen Bank · lumen.example", or the domain alone.
     public var from: String { name.isEmpty ? domain : "\(name) · \(domain)" }
 }
 

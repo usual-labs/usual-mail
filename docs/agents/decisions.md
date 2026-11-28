@@ -1011,3 +1011,9 @@ needs to say what the code is for, and then the code." The coordinator's design,
   and amounts are never codes (the reviewer's bank mails). ASCII digits only. More words for a code, for display
   only. The server sends its time with the code, so a device clock that is off still shows it five minutes. A copy
   lasts at least two minutes on the iPhone, and the Mac's stays on that Mac.
+- **After the re-check (NO-GO on `87cb962`):** the card mask took Markdown's bold (`**482913**`) for a masked card, so a
+  mask now counts only before exactly four digits with no mask after them; the join to `inboxes` made SQLite scan the
+  threads, so paused inboxes are a subquery; a tie within a thread goes to the later-dated mail; a newer reading that
+  changes a mail's words forgets what was found in it; a long domain is cut in the middle, never from its start, on the
+  server and in the pill; ISO codes that are words count as amounts only where they read as one; "old code" and "code
+  of conduct" name no code; examples use `.example` domains.
