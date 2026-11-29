@@ -247,8 +247,9 @@ points since 2026-11-25, below).
   - The Inbox page's and search's one-line rows left the subject a few letters: `MailLine` (`Pieces/`) lays the same
     parts out on two lines on the iPhone and as before on the Mac.
   - The card stopped at the keyboard: its ground now runs under it.
-- **Seen and left:** in the switcher's menu the Personal inbox's person icon draws solid (its grey fill, as a
-  template); an inbox's address didn't show under its name there (left so: the owner hid it on 2026-11-25); no
+- **Seen and left:** in the switcher's menu the Personal inbox's person icon drew solid (its grey fill, as a
+  template; since 2026-11-29 each pixel's darkness becomes its alpha first, `Icon.menuTemplateAlpha`, so it is an
+  outline like the others); an inbox's address didn't show under its name there (left so: the owner hid it on 2026-11-25); no
   badges showed (the sample's counts weren't checked). The pairing card was centred and didn't move for the keyboard
   (since 2026-11-24 it sits at the foot and rises above it).
 - **Not seen on the sample:** the undo strip (the sample takes actions back and shows none; seen later on the

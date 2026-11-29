@@ -102,6 +102,16 @@ enum Icon: String, CaseIterable, Sendable {
         }
     }
 
+    /// The alpha a menu's template keeps for a pixel of a drawing (unpremultiplied colour): its darkness. The icons'
+    /// stroke (#141B34) stays whole, light greys such as the person's fill (#D9D9D9) go, and edges between them keep
+    /// what share of dark they hold. A template is drawn from alpha alone, so without this the iPhone switcher's menu
+    /// drew the person as a solid shape among the others' outlines (seen 2026-11-28).
+    static func menuTemplateAlpha(red: UInt8, green: UInt8, blue: UInt8, alpha: UInt8) -> UInt8 {
+        let luminance = (0.2126 * Double(red) + 0.7152 * Double(green) + 0.0722 * Double(blue)) / 255
+        let darkness = min(1, max(0, (0.7 - luminance) / 0.6))
+        return UInt8((Double(alpha) * darkness).rounded())
+    }
+
     /// The asset catalog the icon is in, under its `rawValue`.
     var catalog: Bundle { designed == nil ? Icon.bundle : .usualMailDesign }
 
