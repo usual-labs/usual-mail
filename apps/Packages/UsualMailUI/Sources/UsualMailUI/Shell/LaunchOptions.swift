@@ -29,6 +29,9 @@ import UsualMailKit
 ///   on it, so its open state can be captured.
 /// - `-UsualMailWindowSize <width>x<height>`: the window opens at that content size.
 /// - `-UsualMailShowTooltips YES`: every icon's tooltip shows without hovering, to capture where they sit.
+/// - `-UsualMailRead thr_8,thr_4`: with the sample, those threads already read, as if read elsewhere, so a list can be
+///   shown with nothing new (the Feed's marker at the top): the sample mode has no server, so marking them in the app
+///   is taken back.
 public struct LaunchOptions: Sendable {
     private let lookup: @Sendable (String) -> String?
 
@@ -50,6 +53,18 @@ public struct LaunchOptions: Sendable {
         public var sample: Bool { flag("UsualMailSample") || tour }
         /// `-UsualMailTour YES`: the sample as the onboarding tour's clips show it (`SampleData.tour`).
         var tour: Bool { flag("UsualMailTour") }
+
+        /// `-UsualMailRead <ids>`: the sample's threads to show read, comma separated.
+        var readThreads: Set<String> {
+            Set(
+                (value("UsualMailRead") ?? "").split(separator: ",")
+                    .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty })
+        }
+
+        /// The sample the window shows: core's, or the tour's, with the threads asked for read.
+        var sampleData: SampleData {
+            (tour ? SampleData.tour : SampleData.bundled).reading(readThreads)
+        }
 
         /// The server's address and a pairing code to pair with at launch, when both are given.
         var pairing: (address: String, code: String)? {
@@ -164,7 +179,7 @@ public struct LaunchOptions: Sendable {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .task {
                         do {
-                            store = try await MailStore.sample(LaunchOptions.current.tour ? .tour : .bundled)
+                            store = try await MailStore.sample(LaunchOptions.current.sampleData)
                         } catch {
                             problem = "Couldn't load the sample: \(error.localizedDescription)"
                         }

@@ -11,10 +11,14 @@
     struct MailWindow: View {
         let session: AppSession
         @Environment(MailStore.self) private var store
+        /// The window is the key window of the app in front.
+        @Environment(\.appearsActive) private var appearsActive
         /// The stack showing, what each holds (the mail stack's profile among it), and search over it.
         @State private var nav = LaunchOptions.current.navigation
         /// The Feed's posts' messages, kept while the window is open.
         @State private var feed = FeedPosts()
+        /// What the Feed shows as new and as seen, kept while the window is open, so it comes back from a mail as it was.
+        @State private var feedSeen = FeedSeen()
         /// The notification groups shown expanded, kept while the window is open, so coming back from a mail finds them so.
         @State private var expandedGroups = ExpandedGroups()
         /// Where each stack's list was scrolled to, so coming back to it or from a mail finds it there.
@@ -118,8 +122,19 @@
             }
             // Another tab or profile in the mail stack starts its list at the top, as before; the other lists stay where
             // they were left (`ScrollPlaces`).
-            .onChange(of: nav.mailPlace) { old, _ in scrolls.forget(scrollKey(old, profile: nav.profile)) }
-            .onChange(of: nav.profile) { old, _ in scrolls.forget(scrollKey(nav.mailPlace, profile: old)) }
+            .onChange(of: nav.mailPlace) { old, _ in
+                scrolls.forget(scrollKey(old, profile: nav.profile))
+                // The Feed chosen again is shown afresh, as it starts at the top.
+                feedSeen.newShowing()
+            }
+            .onChange(of: nav.profile) { old, _ in
+                scrolls.forget(scrollKey(nav.mailPlace, profile: old))
+                feedSeen.newShowing()
+            }
+            // Back in front, the Feed is shown afresh.
+            .onChange(of: appearsActive) { was, now in
+                if !was && now { feedSeen.newShowing() }
+            }
             .onChange(of: nav.reading) { _, id in
                 if id == nil { Task { await store.open(threadID: nil) } }
             }
@@ -189,9 +204,10 @@
         /// The card's content (`Pages`).
         private var content: some View {
             Pages(
-                session: session, nav: nav, feed: feed, expandedGroups: $expandedGroups, kept: kept, search: search,
-                searchFocus: searchFocus, read: read, leaveSearch: leaveSearch, openAISettings: openAISettings,
-                fixSync: fixSync, accountsSignInStarted: { nav.accountsSignInStarted() })
+                session: session, nav: nav, feed: feed, feedSeen: feedSeen, expandedGroups: $expandedGroups, kept: kept,
+                search: search, searchFocus: searchFocus, read: read, leaveSearch: leaveSearch,
+                openAISettings: openAISettings, fixSync: fixSync, accountsSignInStarted: { nav.accountsSignInStarted() }
+            )
         }
 
         /// The sync notice's button: Settings' Accounts tab, signing a Gmail inbox in again at once.

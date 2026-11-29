@@ -3,10 +3,16 @@ import UsualMailKit
 
 /// A tab of categories as a list (Receipts: invoices and receipts, owner's request of 2026-11-18; Feed shows its
 /// newsletters as posts instead, `FeedView`, and Notifications its notifications in sections, `NotificationsView`): its
-/// mail as one list, newest first, with Home's row and Home's look; Receipts' rows say how much, to or from whom and
-/// what for (`PaymentWords`). The Figma frames for these tabs ("MacBook Pro 14" - 2 and - 4) show only the tab chosen
-/// over Home's card, so Home's layout stands. Clicking a row opens the mail page. On the iPhone a row swiped either way
-/// does what Settings says for the tab (`SwipeList(tab)`; Receipts: by default left marks it seen, right archives it).
+/// mail with Home's row and Home's look; Receipts' rows say how much, to or from whom and what for (`PaymentWords`). The
+/// Figma frames for these tabs ("MacBook Pro 14" - 2 and - 4) show only the tab chosen over Home's card, so Home's
+/// layout stands. Clicking a row opens the mail page. On the iPhone a row swiped either way does what Settings says for
+/// the tab (`SwipeList(tab)`; Receipts: by default left marks it seen, right archives it).
+///
+/// What is new and what has been seen (the owner's words of 2026-11-29: "first we will bring everything which is not
+/// read, sorted by date, and then … all the stuff which are read, but sorted by date"): the unread rows under Home's
+/// "New", then the read ones under "Seen", each newest first, an empty section left out, as Home's. A read row is
+/// dimmed as a seen Notifications row is (`HomeItem`'s `dimsWhenRead`), without the seen tick. Marking a row seen or
+/// unseen (a swipe, the menu, reading the mail) moves it to the other section at once: the person did it.
 struct CategoryListView: View {
     let tab: Tab
     /// The inbox the profile switch picked, or nil for every inbox.
@@ -17,18 +23,19 @@ struct CategoryListView: View {
     var body: some View {
         // At the store's now: a snoozed thread comes back when the store re-reads the copy at its time.
         let list = CategoryList(store.lists, tab: tab, inbox: inboxId, now: store.now)
+        let split = list.split
+        let rows = TitledRows([(title: "New", rows: split.new), (title: "Seen", rows: split.seen)])
         ScrollView {
-            // Lazy, so a tab with hundreds of threads builds only the rows near the screen (as Home's).
+            // Lazy, so a tab with hundreds of threads builds only the rows near the screen (as Home's); one stack of
+            // titles and rows, so its kept place is a row (`keepsTopRow`).
             LazyVStack(alignment: .leading, spacing: 24) {
-                ForEach(Array(list.threads.enumerated()), id: \.element.rowID) { index, thread in
+                TitledRowsContent(rows: rows) { thread in
                     HomeItem(
                         thread: thread, inbox: store.lists.inbox(id: thread.inboxId),
-                        words: CategoryList.words(for: thread, on: tab)
+                        words: CategoryList.words(for: thread, on: tab), dimsWhenRead: true
                     ) { open(thread.id) }
                     // On the iPhone, a swipe either way does what Settings says for the tab (`SwipeList(tab)`).
                     .swipes(SwipeList(tab), [thread])
-                    .revealOnAppear(delay: Motion.delay(at: index))
-                    .transition(.blurReveal)
                 }
                 if list.threads.isEmpty && store.hasLoadedFromDisk {
                     Text(verbatim: CategoryList.emptyWords(for: tab))
@@ -52,11 +59,11 @@ struct CategoryListView: View {
             }
             .scrollTargetLayout()
             .padding(Theme.page)
-            .animation(Motion.move, value: list.threads.map(\.id))
+            .animation(Motion.move, value: rows.ids)
         }
         .scrollIndicators(.never)
-        .revealsFirstScreen(hasRows: !list.threads.isEmpty)
+        .revealsFirstScreen(hasRows: !rows.items.isEmpty)
         // Back at the row that was at the top, coming back to the mail stack or from a mail (`ScrollPlaces`).
-        .keepsTopRow(list.threads.map(\.rowID))
+        .keepsTopRow(rows.ids)
     }
 }

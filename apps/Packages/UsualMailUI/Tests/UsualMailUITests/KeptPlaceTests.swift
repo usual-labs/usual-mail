@@ -15,7 +15,7 @@ import UsualMailKit
 @Suite(.serialized)
 struct KeptPlaceTests {
     @Test func aListComesBackWithTheRowThatWasAtItsTop() async throws {
-        let store = try await heldStore(LongListTests.sample(threads: 1200))
+        let store = try await heldStore(LongListTests.sample(threads: 1400))
         let now = store.now
         for list in LongListTests.List.allCases {
             switch list {
@@ -24,8 +24,10 @@ struct KeptPlaceTests {
                 try await check(
                     list, TitledRows([(title: "New", rows: home.new), (title: "Seen", rows: home.seen)]).ids, store)
             case .receipts:
+                let receipts = CategoryList(store.lists, tab: .receipts, inbox: nil, now: now).split
                 try await check(
-                    list, CategoryList(store.lists, tab: .receipts, inbox: nil, now: now).threads.map(\.rowID), store)
+                    list, TitledRows([(title: "New", rows: receipts.new), (title: "Seen", rows: receipts.seen)]).ids,
+                    store)
             case .notifications:
                 let sections = NotificationSections(
                     store.lists, inbox: nil, today: CalendarDay(now, in: .current), now: now)

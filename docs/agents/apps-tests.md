@@ -3,6 +3,19 @@
 Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps themselves are described in
 [apps.md](apps.md); `apps/scripts/check.sh` runs them all.
 
+- `ReadSplitTests` and `FeedSeenWatchTests` (Kit) and `FeedSeenTests` (UI), 2026-11-29, what is new and what has been
+  seen in Feed and Receipts: the unread first, then the read, each in the list's order; Receipts on the sample (New
+  thr_6; Seen thr_17, thr_18, thr_10) and moving at once when read; the Feed on the sample (thr_8, thr_4, the marker,
+  thr_29 to thr_31); the marker on top when nothing is new and gone when nothing is seen; a showing holding a post read
+  above the marker, one marked unread under it, one with a new message in its place, until the next showing; a post
+  that leaves going at once; posts that come waiting; an empty showing giving way. When a post counts: a post's place
+  on the screen (a bar at the foot counted); its end shown for a second, broken by scrolling back; a short post whole
+  on screen at the start; scrolled off the top after 0.3 s on screen; never one the feed jumps past, one still on its
+  way, or anything while the app is in the background (and its second starting again in front); once a showing.
+  `FeedSeen`: posts scrolled past marked together after a moment, only the unread; a post's end held for a second on
+  the device's clock; nothing for a post not laid out, in the background or under a mail; a view coming before the
+  old one left. The read row's look (`HomeItem.look`). The two tests that wait on timers poll with a deadline, as the
+  other suites keep the main actor busy (a fixed wait failed in the full run).
 - `RecentCodeTests` (Kit) and `CodePillTests` (UI), 2026-11-28: `code.changed` with a code and with `null`, and the
   route, with the server's `now`, as core has them; who it is from ("Lumen Bank · lumen.example", the domain alone); the sample's
   code; a refresh showing the server's and taking it away; the code showing while the lists are still on their way; a
@@ -41,8 +54,9 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
 - `LongListTests` (UI, 2026-11-27, the owner's lag on changing tabs): Home, Receipts, Notifications, Screening and
   Pinned laid out in an offscreen window as tall as an iPhone show about as fast with 3,000 threads as with 300 (under
   3 times; about 1 to 1.5 now, 8 to 10 when they were built whole, which it was seen to catch). The fastest of five
-  tries each, so a busy machine doesn't decide it; it passed five full runs in a row.
-- `KeptPlaceTests` (UI, 2026-11-28, the review's kept places): the same five lists at 1,200 threads, each laid out
+  tries each, so a busy machine doesn't decide it; it passed five full runs in a row. Home holds over 450 of the 3,000 (over 500 before the sample grew to 31 threads).
+- `KeptPlaceTests` (UI, 2026-11-28, the review's kept places): the same five lists at 1,400 threads (1,200 until the
+  sample grew to 31 threads on 2026-11-29, leaving Screening and Pinned under 40 rows), each laid out
   fresh with a kept row (on the first screen, a tenth of the way down, near the foot), come back with it at their top,
   as the scroll view itself says (`onScrollTargetVisibilityChange`, after a point's scroll). It caught rows that were
   each one of two views (Home and Notifications came back to the top for a row on the first screen) and Screening's
@@ -102,7 +116,8 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
   each list's membership and order; categorize and its undo on screen; letting in clears screened; counts and AI
   status from a refresh and from events, the higher version kept; the new routes' paths and queries.
 - `AssetTests`, `FontTests`: every icon and the wallpaper are in the bundle; the fonts register.
-- `LaunchOptionsTests`: the debug launch options (see "Launch options" above).
+- `LaunchOptionsTests`: the debug launch options (see "Launch options" above); since 2026-11-29 `-UsualMailRead`'s
+  threads read with their messages, and nothing else changed.
 - `UnreachableWordsTests`: an unreachable server in words for the common `URLError`s, and no system error code for
   the rest.
 - `HTMLMailTests`: the web view's settings and the page's policy, unchanged.

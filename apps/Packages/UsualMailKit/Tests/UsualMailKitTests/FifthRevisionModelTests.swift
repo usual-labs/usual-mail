@@ -49,7 +49,7 @@ struct FifthRevisionDecodingTests {
 
     @Test func countsComeAsTheServerCountsThem() throws {
         let counts = sample.counts
-        #expect(counts.version == 213)
+        #expect(counts.version == 214)
         #expect(counts.all.home == 5 && counts.all.unread == 4 && counts.all.waiting == 1 && counts.all.screened == 1)
         // thr_9 waits to come back, so the server's conversation count leaves it out (2026-11-20).
         #expect(counts.all.count(in: .conversation) == 3 && counts.all.count(in: .uncategorized) == 3)
@@ -194,7 +194,8 @@ struct FifthRevisionListTests {
     @Test func eachCategoryHoldsItsThreadsThatAreLetInAndNotDone() async throws {
         let lists = try await lists()
         #expect(lists.threads(in: .conversation, inbox: nil).map(\.id) == ["thr_1", "thr_2", "thr_7", "thr_9"])
-        #expect(lists.threads(in: .newsletter, inbox: nil).map(\.id) == ["thr_8", "thr_4"])
+        #expect(
+            lists.threads(in: .newsletter, inbox: nil).map(\.id) == ["thr_8", "thr_4", "thr_29", "thr_30", "thr_31"])
         #expect(lists.threads(in: .invoice, inbox: nil).map(\.id) == ["thr_6", "thr_18"])
         #expect(lists.threads(in: .receipt, inbox: nil).map(\.id) == ["thr_17", "thr_10"])  // thr_3 is done
         #expect(

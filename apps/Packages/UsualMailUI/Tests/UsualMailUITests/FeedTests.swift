@@ -215,7 +215,9 @@ struct FeedTests {
         let store = try await MailStore.sample()
         // The feed shows the Feed tab's list: every newsletter, newest first, in the chosen profile.
         #expect(
-            CategoryList(store.lists, tab: .reads, inbox: nil, now: store.now).threads.map(\.id) == ["thr_8", "thr_4"])
+            CategoryList(store.lists, tab: .reads, inbox: nil, now: store.now).threads.map(\.id) == [
+                "thr_8", "thr_4", "thr_29", "thr_30", "thr_31",
+            ])
         // Looking at a post (here offline, the sample's copy) marks nothing read and opens nothing.
         let detail = await store.detail(threadID: "thr_8")
         #expect(FeedWords.shown(in: detail)?.id == "msg_8a")

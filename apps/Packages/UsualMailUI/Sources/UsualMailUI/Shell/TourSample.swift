@@ -6,6 +6,19 @@
     /// note, pill or opening words take the eye from the feature a clip shows. Debug builds only; the sample itself
     /// stays as core has it.
     extension SampleData {
+        /// The sample with the threads `ids` read, and their messages (`-UsualMailRead`).
+        func reading(_ ids: Set<String>) -> SampleData {
+            guard !ids.isEmpty else { return self }
+            var data = self
+            for index in data.threads.indices where ids.contains(data.threads[index].id) {
+                data.threads[index].unread = false
+            }
+            for index in data.messages.indices where ids.contains(data.messages[index].threadId) {
+                data.messages[index].unread = false
+            }
+            return data
+        }
+
         static var tour: SampleData {
             var data = SampleData.bundled
             for index in data.inboxes.indices {

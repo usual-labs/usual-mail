@@ -39,7 +39,8 @@ points since 2026-11-25, below).
   holding `Pages`; `UndoStrip` and `WindowBar` in a bottom safe-area inset, so lists end above the row and are meant
   to scroll under it. The card's ground runs under that row and the home indicator. The first run and the wait before
   the server's first answer are the Mac's (`MailStage`). Coming back to the front refreshes the store, since iOS stops
-  the connection in the background and events aren't replayed.
+  the connection in the background and events aren't replayed, and shows the Feed afresh (`FeedSeen.newShowing`:
+  the posts read meanwhile go under its marker; apps-lists.md).
 - **`PhoneTopBar`**: the switcher at the left, search at the right (opens over the stack, its field given the focus,
   lit while its page shows), nothing between (the owner's words of 2026-11-25: "remove the setting button and then
   move it into the center drop down menu ... move the search control to the right side and then the drop down menu
@@ -184,7 +185,8 @@ points since 2026-11-25, below).
   says why in a capsule at the top of the list for five seconds (spoken to VoiceOver too), since the store's problems
   aren't shown in the window; a sync refused (paused meanwhile, an error) says nothing, as the refresh brings the
   inbox's state. The Mac has no pull. Tested in the Kit (the inboxes asked, a refusal, offline, leaving mid-pull);
-  not tried on a phone yet.
+  not tried on a phone yet. On the Feed, once the refresh is done, the feed is shown afresh (`checksForMail`'s
+  `pulled`), so the posts read go under the marker and those that came show at the top (apps-lists.md).
 - **Screening's let in and block** (and more from a sender) are a 20-point icon on a 40-point circle, always shown,
   where the Mac has a 16-point icon whose circle shows under the pointer (owner's words of 2026-11-25, "the reject and
   accept buttons should be bigger").
@@ -192,7 +194,9 @@ points since 2026-11-25, below).
   when next items comes"): each post is a section whose header (avatar, name, when; `FeedPostHeader`) is pinned while
   its post scrolls under it, until the next post's header pushes it away (`FeedView.pinned`, the iPhone only). While
   stuck it stands on the card's ground with a hairline under it, reaching the card's edges; in its place it has none.
-  Seen in the simulator on a feed made to scroll for the check (two sample posts don't).
+  Seen in the simulator on a feed made to scroll for the check (two sample posts didn't; five do since 2026-11-29).
+  The Feed's marker between new and seen posts is a plain view between the sections, so the header above it scrolls
+  away with its post.
 - **Notifications:** the seen tick is a 24-point ring in a 36-point target (the Mac's 16 in 24), and a notification's
   row doesn't show the mail's date at its right, as its title already says when (owner's words of 2026-11-25: "the
   check mark control should be bigger, and remove the duplicate date"); a row without an event (Home's words) keeps

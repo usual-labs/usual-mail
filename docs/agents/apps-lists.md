@@ -25,17 +25,44 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
   only on hover.
 - **Feed** (`Lists/FeedView.swift`, `FeedPosts.swift`; owner's request of 2026-11-18: "each mail content shown as a
   post in the feed like instagram"): every newsletter (the copy's newsletter list, in the chosen profile) as a post in
-  one scrolling stream, newest first. A post: the sender's initials, name and time ago (always shown) in a header row,
+  one scrolling stream, the new ones first (below). A post: the sender's initials, name and time ago (always shown) in a header row,
   the subject (13, medium), the summary as a caption (two lines, plain text), then the newest incoming message in
   full through the mail page's `MessageBody` (HTML with the picture line, or linked text; the snippet if nothing can
   be had), no clipping. A hairline with 32 points either side between posts. The header and subject open the mail
   page and carry the row's right-click menu. Each post fetches its messages only as it comes near the screen
   (`LazyVStack`) through `MailStore.detail(threadID:)`; `FeedPosts`, held by `MailWindow`, fetches a thread once and
-  again only when its message count or last time changes. **Showing a post doesn't mark it read**; opening it does.
-  Coming back from the mail page, or to the mail stack, finds the feed at the post that was at its top (its header's
+  again only when its message count or last time changes. Opening a post marks it read, and so, since 2026-11-29,
+  does scrolling through it (below). Coming back from the mail page, or to the mail stack, finds the feed at the post that was at its top (its header's
   id, `scrollPosition(id:)` through `ScrollPlaces.top(_:)`; a post's height is known only once its mail is laid out).
   Each HTML post is its own web view (likely its own
   WebKit process, and posts scrolled past stay alive), not measured yet.
+- **The Feed's new and seen posts** (`Lists/FeedSeen.swift`, `FeedMarker.swift`; the Kit's `Seen/`; the owner's words of
+  2026-11-29, [decisions.md](decisions.md)). Seen is the read state, as everywhere else, so a post seen is read on the
+  server and in Gmail.
+  - **Order:** the unread posts, newest first; then the marker; then the read posts, newest first (`ReadSplit`).
+  - **The marker** (`FeedMarker`): the seen tick's ticked ring (20 pt, the time's grey), "You're all caught up" in the
+    sections' look, and under it "Posts you've already seen" (10 pt), centred, then a hairline as a post ends. At the
+    very top when nothing is new; not shown when nothing has been seen; an empty feed keeps "Nothing to read." Posts
+    aren't dimmed.
+  - **Scrolling marks posts seen** (`FeedSeenWatch`): a post counts once its mail's end has been on screen for 1 s
+    without a break, or once it is scrolled off the top after at least 0.3 s on screen (so the posts a fresh feed jumps
+    past on its way back to its kept place don't count), only while the person looks: the app in front (on the Mac,
+    the window the key one), no mail open over the feed. A post whose messages haven't come, or whose HTML hasn't been
+    measured yet (`HTMLMailView.laidOut`), is "ahead", so a spinner or a page's 120-point placeholder never counts. The
+    visible part is the scroll view's, between the bars over it. Each post counts once a showing.
+  - **Marking:** silent, as opening a mail (`MailStore.markRead(opening:)`): no undo strip, no teach question, only the
+    unread posts, those counting within 0.4 s in one action, and at once when the person stops looking.
+  - **Nothing moves while the feed is on screen** (`FeedShowing`): the split is taken when the feed is shown and held
+    until it is next shown: the tab chosen again or another profile (as the list then starts at the top), the app back
+    in front (the iPhone's foreground; on the Mac, the window key again), a pull to refresh. Coming back from a mail,
+    or to the mail stack from another stack, is the same showing, so the kept place stands. A post read stays above the
+    marker, one marked unread from its menu stays under it, one with a new message keeps its place; a post archived,
+    blocked or filed elsewhere leaves at once. Posts that arrive meanwhile wait for the next showing, so nothing on
+    screen is pushed down (a showing that holds no post, or none still listed, gives way to the list as it is).
+  - **Unchanged:** opening a post, the swipes, the menu (Mark as unread puts a post back among the new at the next
+    showing).
+  - The sample has three read newsletters since 2026-11-29 (thr_29 to thr_31), so the marker shows between thr_8 and
+    thr_4 above and them below; `-UsualMailRead thr_8,thr_4` opens it with nothing new (apps.md, launch options).
 - **Notifications** (`Lists/NotificationsView.swift`, `NotificationSections.swift`, `EventWords.swift`, owner's "Yes,
   build both" of 2026-11-19): `notification` threads in sections Today (the event's date is the person's local
   date; by time, a missing time last), Coming up (soonest date, then time) and Earlier (no date or a past one, newest
@@ -57,7 +84,8 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
   the row's unread threads read (`markRead(opening:)`) or all of them unread (`markUnread(_:)`), silently, with no
   undo; a group is seen only when all its threads are read. A seen row is dimmed: title and subtitle in `Theme.time`,
   avatar at 50%, the count in `Theme.quietTime`, fading with `Motion.reveal`; it keeps its place (the sections ignore
-  read state). The menu's Mark as read/unread agrees. Only Notifications (`HomeItem`'s opt-in `seen:`).
+  read state). The menu's Mark as read/unread agrees. The tick only on Notifications (`HomeItem`'s opt-in `seen:`);
+  Receipts dims its read rows the same way, without it (`dimsWhenRead`).
 - **To reply, Pinned and Snoozed** (`Lists/RailList.swift`, `RailListView.swift`, `SnoozeWords.swift`, owner's request of
   2026-11-20: "when I set something manually to snooze, reply or pin, it should appear in those lists"): the copy's
   `replyLater` and `setAside` stacks (newest first) and `waiting` (soonest come-back first);
@@ -80,8 +108,12 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
   subject prefixed "To be paid · " or "Paid · "); the subtitle is `what` plus " · due 30 Nov", else the snippet; no
   kind word, the time on hover. The mail page's summary box shows the same two lines for these threads. Receipts
   lists them from the copy's category lists (the contract's: let in, not done, never trashed, stacked and
-  snoozed ones included), each thread once, newest first, in the chosen profile, with Home's row (`HomeItem`) opening
-  the same mail page; each row says "Invoice" or "Receipt" in the time's place until hovered. Empty: "No receipts
+  snoozed ones included), each thread once, in the chosen profile, with Home's row (`HomeItem`) opening
+  the same mail page; since 2026-11-29 (the owner's words, [decisions.md](decisions.md)) the unread under Home's "New"
+  and the read under "Seen", each newest first, an empty section left out (`CategoryList.split`, `TitledRows`); a read
+  row dimmed as a seen Notifications row is (title and subtitle in `Theme.time`, avatar at 50%, `Motion.reveal`), with
+  no seen tick; a swipe, the menu's Mark as read or unread, or reading the mail moves the row to the other section at
+  once, as Home's swipe does; each row says "Invoice" or "Receipt" in the time's place until hovered. Empty: "No receipts
   or invoices." The design's frame shows only the tab chosen over Home's card, so Home's layout stands. No unread
   badge: the counts have no per-category unread number.
 - **The Inbox page** (`Lists/InboxView.swift`, `AllMailList.swift`, `Shell/Navigation.swift`, owner's words of

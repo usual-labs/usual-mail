@@ -11,9 +11,10 @@ struct SampleDecodingTests {
         #expect(sample.inboxes.map(\.id) == ["inb_northwind", "inb_harbor", "inb_personal"])
         #expect(sample.inboxes.map(\.position) == [0, 1, 2])
         // Three blocked senders' threads (thr_26 to thr_28, done) and their blocks (act_19 to act_21) joined on
-        // 2026-11-20, with the blocked senders themselves and the older mail only the mailbox holds.
-        #expect(sample.threads.count == 28)
-        #expect(sample.messages.count == 37)
+        // 2026-11-20, with the blocked senders themselves and the older mail only the mailbox holds. Three read
+        // newsletters (thr_29 to thr_31) joined on 2026-11-29, so the Feed has posts already seen.
+        #expect(sample.threads.count == 31)
+        #expect(sample.messages.count == 40)
         #expect(sample.drafts.count == 2)
         #expect(sample.actions.count == 21)
         #expect(sample.rules.count == 4)
@@ -26,7 +27,7 @@ struct SampleDecodingTests {
         #expect(sample.drafts.first?.version == 2 && sample.drafts.first?.note == nil)
         #expect(sample.actions.allSatisfy { $0.note == nil && $0.error == nil })
         #expect(sample.messages.first { $0.id == "msg_4a" }?.listId == "weekly-build.weeklybuild.example")
-        #expect(sample.messages.filter { $0.listId != nil }.count == 1)
+        #expect(sample.messages.filter { $0.listId != nil }.count == 4)
         #expect(
             sample.brief.sections.flatMap(\.highlights).map(\.subject) == [
                 "Contract renewal for 2027", "Two candidates for the design role", "Invoice 2026-118, due 30 November",

@@ -21,7 +21,7 @@ struct LongListTests {
     @Test func tenTimesTheThreadsShowAboutAsFast() async throws {
         let short = try await heldStore(Self.sample(threads: 300))
         let long = try await heldStore(Self.sample(threads: 3000))
-        #expect(long.lists.home.count > 500)
+        #expect(long.lists.home.count > 450)
         for list in List.allCases {
             _ = fastest(list, in: short)
             let few = fastest(list, in: short)

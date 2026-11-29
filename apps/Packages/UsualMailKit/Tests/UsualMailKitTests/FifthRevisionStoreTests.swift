@@ -33,7 +33,8 @@ struct CategorizeTests {
                 == json(#"{"action":{"category":"newsletter","kind":"categorize"},"threadIds":["thr_14"]}"#))
         let stored = try #require(try await store.local.thread(id: "thr_14"))
         #expect(stored == server.thread("thr_14") && stored.version == 2 && stored.categorizedBy == .person)
-        #expect(store.lists.threads(in: .newsletter, inbox: "inb_northwind").map(\.id) == ["thr_14", "thr_4"])
+        #expect(
+            store.lists.threads(in: .newsletter, inbox: "inb_northwind").map(\.id) == ["thr_14", "thr_4", "thr_29"])
         #expect(store.lastAction?.action == .categorize(.newsletter))
     }
 
@@ -64,7 +65,10 @@ struct CategorizeTests {
         server.failOnce("POST /v1/actions", with: .error("invalid", "Nobody can choose unknown", status: 400))
         let store = try await loadedStore(server)
         await store.perform(.categorize(.uncategorized), on: ["thr_8"])
-        #expect(store.lists.threads(in: .newsletter, inbox: nil).map(\.id) == ["thr_8", "thr_4"])
+        #expect(
+            store.lists.threads(in: .newsletter, inbox: nil).map(\.id) == [
+                "thr_8", "thr_4", "thr_29", "thr_30", "thr_31",
+            ])
         #expect(try await store.local.thread(id: "thr_8")?.categorizedBy == .ai)
         #expect(store.problem?.message == "Nobody can choose unknown")
     }

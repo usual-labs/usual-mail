@@ -17,8 +17,8 @@ struct CategoryListTests {
     @Test func theFeedIsEveryNewsletterNewestFirst() async throws {
         let store = try await MailStore.sample()
         let list = CategoryList(store.lists, tab: .reads, inbox: nil, now: store.now)
-        // The sample's two newsletters, in two inboxes.
-        #expect(list.threads.map(\.id) == ["thr_8", "thr_4"])
+        // The sample's five newsletters, in all three inboxes: the two unread first by time, as the read three are older.
+        #expect(list.threads.map(\.id) == ["thr_8", "thr_4", "thr_29", "thr_30", "thr_31"])
         #expect(list.threads.allSatisfy { $0.category == .newsletter })
     }
 
@@ -33,7 +33,9 @@ struct CategoryListTests {
     @Test func oneProfileShowsOneInbox() async throws {
         let store = try await MailStore.sample()
         #expect(
-            CategoryList(store.lists, tab: .reads, inbox: "inb_harbor", now: store.now).threads.map(\.id) == ["thr_8"])
+            CategoryList(store.lists, tab: .reads, inbox: "inb_harbor", now: store.now).threads.map(\.id) == [
+                "thr_8", "thr_31",
+            ])
         #expect(
             CategoryList(store.lists, tab: .receipts, inbox: "inb_personal", now: store.now).threads.map(\.id) == [
                 "thr_17", "thr_18", "thr_10",

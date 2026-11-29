@@ -71,7 +71,7 @@ protocol RowWords {
 /// dragged onto the rail's To reply, Pinned or Snoozed, it moves there (`RailDrop`). On a notification group's row it
 /// stands for every thread in the group: unread when any is, the menu and a drag acting on all of them, and the group's
 /// count at the right end of the line under the title. Only on Notifications, a seen tick at its right end, and a seen
-/// row dimmed (`SeenTick`).
+/// row dimmed (`SeenTick`); on Receipts a read row is dimmed the same way, without the tick (`dimsWhenRead`).
 struct HomeItem: View {
     let thread: MailThread
     let inbox: Inbox?
@@ -90,13 +90,17 @@ struct HomeItem: View {
     /// On a Notifications row, its seen tick at the right end, which marks the row seen or unseen without opening it,
     /// and a seen row drawn dimmed (`RowLook`). Nil keeps today's look, as every other list does.
     var seen: SeenTick? = nil
+    /// On Receipts, a read row drawn dimmed as a seen Notifications row is, without the tick (the owner's words of
+    /// 2026-11-29: "reduce the opacity of the ones which are seen or read already, just like how we do it in
+    /// notifications").
+    var dimsWhenRead = false
     let open: () -> Void
     @Environment(MailStore.self) private var store
     @State private var hovering = false
 
     var body: some View {
         let sender = HomeWords.shownSender(of: thread, inbox: inbox)
-        let look = seen?.state.look ?? .normal
+        let look = Self.look(seen: seen?.state, dimsWhenRead: dimsWhenRead, unread: unread)
         Button(action: open) {
             HStack(spacing: 8) {
                 VStack(alignment: .leading, spacing: 4) {
@@ -170,6 +174,12 @@ struct HomeItem: View {
             if let updates { updates.padding(.trailing, seen == nil ? 0 : SeenTick.side + 8) }
         }
         .overlay(alignment: .trailing) { seen?.hovered(hovering) }
+    }
+
+    /// How the row is drawn: a Notifications row by its seen tick's state; on Receipts, dimmed once read; else as
+    /// usual.
+    static func look(seen: SeenState?, dimsWhenRead: Bool, unread: Bool) -> RowLook {
+        seen?.look ?? (dimsWhenRead && !unread ? .seen : .normal)
     }
 
     /// The row reads as unread when its thread is, or on a group's row, when any of the group's threads is.

@@ -25,8 +25,8 @@ struct MailStoreSearchTests {
     @Test func furtherPagesLoadFromTheCursor() async throws {
         let server = SampleServer()
         let store = try await makeStore(server)
-        // ".example" is in every participant's address: all 28 threads (the three blocked senders' done ones since
-        // 2026-11-20 too), six pages of five.
+        // ".example" is in every participant's address: all 31 threads (the three blocked senders' done ones since
+        // 2026-11-20 too, and the three read newsletters since 2026-11-29), six pages of five and one of one.
         var pages: [SearchResult] = []
         var cursor: String?
         repeat {
@@ -34,9 +34,9 @@ struct MailStoreSearchTests {
             pages.append(page)
             cursor = page.nextCursor
         } while cursor != nil
-        #expect(pages.map(\.items.count) == [5, 5, 5, 5, 5, 3])
+        #expect(pages.map(\.items.count) == [5, 5, 5, 5, 5, 5, 1])
         let ids = pages.flatMap(\.items).map(\.id)
-        #expect(ids.count == 28 && Set(ids).count == 28)
+        #expect(ids.count == 31 && Set(ids).count == 31)
         #expect(server.requests[1].pathAndQuery == "/v1/search?q=.example&cursor=page-5&limit=5")
     }
 

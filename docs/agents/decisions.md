@@ -1017,3 +1017,37 @@ needs to say what the code is for, and then the code." The coordinator's design,
   changes a mail's words forgets what was found in it; a long domain is cut in the middle, never from its start, on the
   server and in the pill; ISO codes that are words count as amounts only where they read as one; "old code" and "code
   of conduct" name no code; examples use `.example` domains.
+
+## 2026-11-29: what is new and what has been seen in Feed and Receipts
+
+The owner's words: "I have some problems with noticing what is new and what is not in every tab. So for example, in feed
+tab… some of the posts are new, some of them we've seen already… So the ones we've seen, when we scroll through them,
+they should be marked as seen, right? And then when some new stuff comes in, they come naturally in the beginning of
+the list. And then after we've seen all of them, then we should see like a text or card or divider or something that
+says, okay, now these are the stuff that you've already seen. These are previous stuff. So we always know until where
+we've seen stuff in the feed. Also for the receipts, we need to find somehow a way to mark them as read or seen. I mean
+sliding is just marking them as read, but that changed nothing in the list. So maybe we should also… reduce the opacity
+of the ones which are seen or read already, just like how we do it in notifications, maybe. And also… split the list
+into two sections. Like first we will bring everything which is not read, sorted by date, and then again a divider or
+a text or something. Then all the stuff which are read, but sorted by date." The coordinator's design, built as
+[apps-lists.md](apps-lists.md) says:
+
+- **Seen is the read state,** as everywhere else (the seen tick's decision of 2026-11-20): nothing new on the server, and
+  a post seen in the Feed is read in Gmail too.
+- **Scrolling through a post marks it read.** This reverses "showing a post doesn't mark it read" (the Feed of
+  2026-11-18), for the owner's words above. A post counts once its mail's end has been on screen for 1 s, or once it
+  is scrolled off the top, with the app in front; silently, as opening a mail does, batched. One second is the
+  coordinator's "about a second". Two guards of the builder's: a post must have been on screen 0.3 s before scrolling
+  past counts, since a fresh feed is laid out from its top for a moment before it moves to its kept place; and a post
+  counts only once its mail is shown and measured, so a spinner or a page's placeholder never does.
+- **Nothing moves while the feed is on screen:** the split is held from one showing to the next (the tab chosen again,
+  the app back in front, a pull to refresh). Posts that arrive meanwhile wait for the next showing rather than coming
+  in at the top: holding them back can't push anything on screen down, and keeping the place by the post at the top
+  while a lazy list grows above it is not reliable when that post is far down or the list sits at its very top. The
+  next showing comes often (on the iPhone a pull or the foreground; on the Mac the window key again, or the tab chosen
+  again). The cost is newsletters that land mid-read show a little later (improvement-ideas.md).
+- **Receipts moves rows at once:** marking one read or unread there is the person's own action (a swipe, the menu,
+  reading it), so the row goes to Seen or New as Home's do, dimmed like a seen notification but with no tick.
+- **The sample** gained three read newsletters (thr_29 to thr_31, filed by the mailbox, summarized), so the Feed shows
+  both kinds and scrolls; `-UsualMailRead` shows it with nothing new, as the sample mode takes every mark back.
+

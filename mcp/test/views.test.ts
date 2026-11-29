@@ -204,7 +204,12 @@ describe("the thread list", () => {
     const page = mount("threads", client);
     await show(page, client, "list_threads", { view: "newsletter" });
     const rows = page.root.byClass("row");
-    assert.deepEqual(rows.map((row) => text(row.byClass("sender")[0])), ["Coffee Roasters Monthly", "The Weekly Build"]);
+    assert.deepEqual(rows.map((row) => text(row.byClass("sender")[0])), [
+      "Coffee Roasters Monthly",
+      "The Weekly Build",
+      "Design Systems Digest",
+      "Harbour Light Photo Club",
+    ]);
     assert.equal(page.root.all().find((element) => element.tagName === "ul")!.getAttribute("aria-label"), "Newsletters");
     rows[0]!.byClass("button")[0]!.click();
     rows[1]!.byClass("button")[1]!.click();

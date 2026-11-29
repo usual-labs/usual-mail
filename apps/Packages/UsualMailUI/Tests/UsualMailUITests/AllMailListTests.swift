@@ -32,8 +32,8 @@ struct AllMailListTests {
         #expect(
             list.threads.map(\.id) == [
                 "thr_14", "thr_15", "thr_5", "thr_1", "thr_2", "thr_19", "thr_8", "thr_12", "thr_4", "thr_25", "thr_11",
-                "thr_6", "thr_22", "thr_17", "thr_20", "thr_21", "thr_7", "thr_18", "thr_24", "thr_23", "thr_10",
-                "thr_16",
+                "thr_6", "thr_22", "thr_17", "thr_20", "thr_21", "thr_29", "thr_7", "thr_30", "thr_18", "thr_24",
+                "thr_23", "thr_31", "thr_10", "thr_16",
             ])
     }
 
@@ -41,11 +41,11 @@ struct AllMailListTests {
         let store = try await MailStore.sample()
         #expect(
             AllMailList(store.lists, inbox: "inb_harbor", now: store.now).threads.map(\.id) == [
-                "thr_8", "thr_6", "thr_7",
+                "thr_8", "thr_6", "thr_7", "thr_31",
             ])
         #expect(
             AllMailList(store.lists, inbox: "inb_northwind", now: store.now).threads.map(\.id) == [
-                "thr_14", "thr_15", "thr_5", "thr_1", "thr_2", "thr_4", "thr_16",
+                "thr_14", "thr_15", "thr_5", "thr_1", "thr_2", "thr_4", "thr_29", "thr_16",
             ])
         #expect(AllMailList(store.lists, inbox: "inb_nobody", now: store.now).threads.isEmpty)
     }

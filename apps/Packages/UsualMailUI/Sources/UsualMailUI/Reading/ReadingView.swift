@@ -180,6 +180,8 @@ private struct MessageFrom: View {
 struct MessageBody: View {
     let message: Message
     let client: APIClient
+    /// Set once its HTML stands at its page's height (`HTMLMailView.laidOut`).
+    var laidOut: Binding<Bool>? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
@@ -192,7 +194,7 @@ struct MessageBody: View {
                     .accessibilityHint(from ?? "")
             }
             if let html = message.html, !html.isEmpty {
-                HTMLMailView(message: message, client: client)
+                HTMLMailView(message: message, client: client, laidOut: laidOut)
             } else {
                 Text(MailPage.linked(message.text ?? ""))
                     .font(Theme.sans(12))

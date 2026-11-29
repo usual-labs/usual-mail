@@ -268,6 +268,13 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
   `not_found` from a server before 0.1.6 among them, shows none and reports no problem. Never kept on disk, logged or
   put in a problem's words. The sample (`MailStore.sample`) shows `sample.json`'s `recentCode` (thr_15's code, made
   to have arrived two minutes before the sample's moment, which doesn't move, so it stays); the tour's sample has none.
+- **What is new and what has been seen** (2026-11-29, `Seen/`; the owner's words, decisions.md): `ReadSplit`, a list's
+  unread threads then its read ones, each in the list's order (Receipts' New and Seen, the Feed's posts above and under
+  its marker); `FeedShowing`, the Feed's split held from one showing to the next (`split(_:)` places today's threads as
+  then, leaves out those gone and holds back those new, `FeedSplit.waiting`); `FeedSeenWatch`, when a post counts as
+  seen from where it is on the screen over time (its end on screen for `dwell`, 1 s, or scrolled off the top after
+  `glimpse`, 0.3 s on screen; only while looked at; once a showing), pure and on the device's clock. The views use them
+  through `FeedSeen` (apps-lists.md).
 - **Sample data**: `SampleData` decodes the bundled copy of `core/fixtures/sample.json` (fifth revision: 16 threads
   over the seven categories, AI working with 5 waiting, a 30-day first-sync window and AI usage); `LocalStore.sample()` and
   `MailStore.sample()` fill a store from it, counts, AI status and settings, the first-sync window and usage included, for the sample mode and tests. `SampleData.detail(threadId:)` leaves out sent

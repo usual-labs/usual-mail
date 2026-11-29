@@ -27,6 +27,10 @@ struct CategoryList: Equatable {
         self.init(lists, categories: tab.categories, inbox: inboxId, now: now)
     }
 
+    /// Receipts' sections: the unread threads, then the read ones, each newest first (the owner's words of
+    /// 2026-11-29). The Feed keeps its split still while it is on screen (`FeedSeen`).
+    var split: ReadSplit { ReadSplit(threads) }
+
     /// A row's own money words: on Receipts, a receipt's or an invoice's (`PaymentWords`); nil on the other tabs.
     /// Notifications' rows take theirs from the event (`EventWords`, in `NotificationsView`).
     static func words(for thread: MailThread, on tab: Tab, locale: Locale = .current) -> PaymentWords? {

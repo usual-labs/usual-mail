@@ -193,12 +193,15 @@ struct MailStoreActionTests {
 
         let file = Task { await store.perform(.categorize(.newsletter), on: ["thr_2", "thr_6"]) }
         try await waitUntil("both show as newsletters") {
-            store.lists.threads(in: .newsletter, inbox: nil).count == 4
+            store.lists.threads(in: .newsletter, inbox: nil).count == 7
         }
         await gate.open()
         await file.value
 
-        #expect(store.lists.threads(in: .newsletter, inbox: nil).map(\.id) == ["thr_8", "thr_4"])
+        #expect(
+            store.lists.threads(in: .newsletter, inbox: nil).map(\.id) == [
+                "thr_8", "thr_4", "thr_29", "thr_30", "thr_31",
+            ])
         #expect(
             store.lists.home.map(\.id) == ["thr_14", "thr_1", "thr_2", "thr_12", "thr_16"])
         #expect(try await store.local.thread(id: "thr_2")?.category == .conversation)

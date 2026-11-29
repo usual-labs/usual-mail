@@ -65,11 +65,16 @@ struct SnoozedOutOfSightTests {
 
     @Test func aSnoozedNewsletterIsOutOfTheFeed() async throws {
         let store = try await MailStore.sample(snoozed(["thr_8"]))
-        #expect(CategoryList(store.lists, tab: .reads, inbox: nil, now: now).threads.map(\.id) == ["thr_4"])
+        #expect(
+            CategoryList(store.lists, tab: .reads, inbox: nil, now: now).threads.map(\.id) == [
+                "thr_4", "thr_29", "thr_30", "thr_31",
+            ])
         #expect(snoozedList(store) == ["thr_8", "thr_9"])
         let wednesday = time("2026-11-18T09:00:00Z")
         #expect(
-            CategoryList(store.lists, tab: .reads, inbox: nil, now: wednesday).threads.map(\.id) == ["thr_8", "thr_4"])
+            CategoryList(store.lists, tab: .reads, inbox: nil, now: wednesday).threads.map(\.id) == [
+                "thr_8", "thr_4", "thr_29", "thr_30", "thr_31",
+            ])
     }
 
     @Test func aGroupWhoseNewestIsSnoozedShowsItsNextAndCountsOnlyWhatShows() async throws {
@@ -101,11 +106,13 @@ struct SnoozedOutOfSightTests {
         let store = try await MailStore.sample()
         // The lease renewal (thr_9) waits until Thursday 08:00.
         #expect(
-            AllMailList(store.lists, inbox: "inb_harbor", now: now).threads.map(\.id) == ["thr_8", "thr_6", "thr_7"])
+            AllMailList(store.lists, inbox: "inb_harbor", now: now).threads.map(\.id) == [
+                "thr_8", "thr_6", "thr_7", "thr_31",
+            ])
         let thursday = time("2026-11-19T08:00:00Z")
         #expect(
             AllMailList(store.lists, inbox: "inb_harbor", now: thursday).threads.map(\.id) == [
-                "thr_8", "thr_6", "thr_7", "thr_9",
+                "thr_8", "thr_6", "thr_7", "thr_9", "thr_31",
             ])
         #expect(!AllMailList.shows(try #require(store.lists.thread(id: "thr_9")), at: now))
         #expect(AllMailList.shows(try #require(store.lists.thread(id: "thr_9")), at: thursday))

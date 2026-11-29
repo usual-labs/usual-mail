@@ -16,11 +16,19 @@ struct HTMLMailView: View {
     let message: Message
     let client: APIClient
     @State private var height: CGFloat = 120
+    /// Set once the page has been measured, so the view stands at the page's height rather than the 120 points it
+    /// starts at: a Feed post counts as seen only then (`FeedSeenWatch`), so a placeholder on screen never counts.
+    var laidOut: Binding<Bool>? = nil
+    /// Whether the page has been measured once.
+    @State private var measured = false
 
     var body: some View {
-        HTMLMailWebView(message: message, client: client, height: $height)
+        HTMLMailWebView(message: message, client: client, height: $height, measured: $measured)
             .frame(height: height)
             .accessibilityLabel("Message from \(message.from.displayName)")
+            .onChange(of: measured, initial: true) { _, measured in
+                if measured, let laidOut, !laidOut.wrappedValue { laidOut.wrappedValue = true }
+            }
     }
 }
 
@@ -34,6 +42,7 @@ private struct HTMLMailWebView: Representable {
     let message: Message
     let client: APIClient
     @Binding var height: CGFloat
+    @Binding var measured: Bool
 
     func makeCoordinator() -> HTMLMailCoordinator {
         HTMLMailCoordinator(client: client, message: message)
@@ -71,16 +80,18 @@ private struct HTMLMailWebView: Representable {
             webView.isOpaque = false
             webView.scrollView.isScrollEnabled = false
         #endif
-        coordinator.onHeight = { measured in
-            if abs(measured - height) > 1 { height = measured }
-        }
+        coordinator.onHeight = { pageHeight in heightMeasured(pageHeight) }
         return webView
     }
 
+    /// The page measured `pageHeight` tall: the view takes it.
+    private func heightMeasured(_ pageHeight: CGFloat) {
+        if abs(pageHeight - height) > 1 { height = pageHeight }
+        if !measured { measured = true }
+    }
+
     private func update(_ webView: WKWebView, _ coordinator: HTMLMailCoordinator) {
-        coordinator.onHeight = { measured in
-            if abs(measured - height) > 1 { height = measured }
-        }
+        coordinator.onHeight = { pageHeight in heightMeasured(pageHeight) }
         // The HTML too: a sender let in brings the same message back with its pictures.
         let key = "\(message.id)|\(message.html?.hashValue ?? 0)"
         guard coordinator.loadedKey != key else { return }

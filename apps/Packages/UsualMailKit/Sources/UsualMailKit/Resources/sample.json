@@ -960,6 +960,78 @@
       "done": true,
       "trashed": false,
       "version": 3
+    },
+    {
+      "id": "thr_29",
+      "inboxId": "inb_northwind",
+      "subject": "Design Systems Digest: tokens that age well",
+      "snippet": "Name tokens by what they are for, retire old ones gently, and a short checklist for your next audit.",
+      "participants": [
+        {
+          "name": "Design Systems Digest",
+          "email": "digest@systemsdigest.example"
+        }
+      ],
+      "lastMessageAt": "2026-11-14T07:30:00Z",
+      "messageCount": 1,
+      "unread": false,
+      "hasAttachments": false,
+      "category": "newsletter",
+      "categorizedBy": "mailbox",
+      "sender": "digest@systemsdigest.example",
+      "screened": false,
+      "done": false,
+      "trashed": false,
+      "version": 2,
+      "summary": "Naming tokens by purpose, retiring old ones gently, and a short checklist for a token audit."
+    },
+    {
+      "id": "thr_30",
+      "inboxId": "inb_personal",
+      "subject": "Slow Kitchen: a week of one-pot dinners",
+      "snippet": "Five dinners, one pot each: a lentil stew, a lemony orzo, a pumpkin curry and two more for the weekend.",
+      "participants": [
+        {
+          "name": "Slow Kitchen",
+          "email": "hello@slowkitchen.example"
+        }
+      ],
+      "lastMessageAt": "2026-11-13T17:00:00Z",
+      "messageCount": 1,
+      "unread": false,
+      "hasAttachments": false,
+      "category": "newsletter",
+      "categorizedBy": "mailbox",
+      "sender": "hello@slowkitchen.example",
+      "screened": false,
+      "done": false,
+      "trashed": false,
+      "version": 2,
+      "summary": "Five one-pot dinners for the week, from a lentil stew to a pumpkin curry, with a shopping list."
+    },
+    {
+      "id": "thr_31",
+      "inboxId": "inb_harbor",
+      "subject": "Harbour Light Photo Club: December walks",
+      "snippet": "Three walks in December: the old harbour at blue hour, the winter market, and a sunrise on the pier.",
+      "participants": [
+        {
+          "name": "Harbour Light Photo Club",
+          "email": "club@harbourlight.example"
+        }
+      ],
+      "lastMessageAt": "2026-11-12T08:00:00Z",
+      "messageCount": 1,
+      "unread": false,
+      "hasAttachments": false,
+      "category": "newsletter",
+      "categorizedBy": "mailbox",
+      "sender": "club@harbourlight.example",
+      "screened": false,
+      "done": false,
+      "trashed": false,
+      "version": 2,
+      "summary": "Three photo walks in December: the old harbour at blue hour, the winter market and a sunrise on the pier."
     }
   ],
   "messages": [
@@ -1854,6 +1926,78 @@
       "attachments": [],
       "unread": false,
       "outgoing": false
+    },
+    {
+      "id": "msg_29a",
+      "threadId": "thr_29",
+      "inboxId": "inb_northwind",
+      "from": {
+        "name": "Design Systems Digest",
+        "email": "digest@systemsdigest.example"
+      },
+      "to": [
+        {
+          "email": "hello@northwind.example"
+        }
+      ],
+      "cc": [],
+      "bcc": [],
+      "date": "2026-11-14T07:30:00Z",
+      "subject": "Design Systems Digest: tokens that age well",
+      "text": "Name tokens by what they are for, retire old ones gently, and a short checklist for your next audit.",
+      "html": "<h1>Tokens that age well</h1><p>Most token sets start tidy and end up as a drawer of near-duplicates. This issue is about the habits that keep a set useful for years rather than months.</p><h2>Name them by purpose</h2><p>A token called <em>blue-500</em> tells you what it looks like today. A token called <em>action-primary</em> tells you where it belongs, and survives the next rebrand.</p><h2>Retire them gently</h2><p>Mark a token as on its way out for one release before removing it, and say what replaces it. Teams that skip this step end up keeping every token forever, just in case.</p><h2>A checklist for your next audit</h2><ul><li>Which tokens have no users at all?</li><li>Which two tokens always change together?</li><li>Which names describe a colour rather than a job?</li></ul><p>See you next week.</p>",
+      "attachments": [],
+      "unread": false,
+      "outgoing": false,
+      "listId": "digest.systemsdigest.example"
+    },
+    {
+      "id": "msg_30a",
+      "threadId": "thr_30",
+      "inboxId": "inb_personal",
+      "from": {
+        "name": "Slow Kitchen",
+        "email": "hello@slowkitchen.example"
+      },
+      "to": [
+        {
+          "email": "me@home.example"
+        }
+      ],
+      "cc": [],
+      "bcc": [],
+      "date": "2026-11-13T17:00:00Z",
+      "subject": "Slow Kitchen: a week of one-pot dinners",
+      "text": "Five dinners, one pot each: a lentil stew, a lemony orzo, a pumpkin curry and two more for the weekend.",
+      "html": "<h1>A week of one-pot dinners</h1><p>Short evenings call for fewer dishes. Every recipe this week uses a single pot and takes about forty minutes, most of it hands off.</p><h2>Monday: lentil stew</h2><p>Red lentils, carrots and a spoon of smoked paprika. It thickens as it stands, so make extra for lunch.</p><h2>Tuesday: lemony orzo</h2><p>Orzo cooked in stock with spinach and a lot of lemon zest, finished with a little butter.</p><h2>Wednesday: pumpkin curry</h2><p>Roast nothing: the pumpkin softens in coconut milk while the rice cooks beside it.</p><p>Thursday and Friday are on the website, with a shopping list for all five.</p>",
+      "attachments": [],
+      "unread": false,
+      "outgoing": false,
+      "listId": "weekly.slowkitchen.example"
+    },
+    {
+      "id": "msg_31a",
+      "threadId": "thr_31",
+      "inboxId": "inb_harbor",
+      "from": {
+        "name": "Harbour Light Photo Club",
+        "email": "club@harbourlight.example"
+      },
+      "to": [
+        {
+          "email": "founder@harborpine.example"
+        }
+      ],
+      "cc": [],
+      "bcc": [],
+      "date": "2026-11-12T08:00:00Z",
+      "subject": "Harbour Light Photo Club: December walks",
+      "text": "Three walks in December: the old harbour at blue hour, the winter market, and a sunrise on the pier.",
+      "html": "<h1>December walks</h1><p>The days are short, which means the light is good for longer. We have planned three walks for the month; bring a tripod for the first.</p><h2>The old harbour at blue hour</h2><p>Saturday 5 December, meeting at the lighthouse steps at four. Long exposures of the boats coming in.</p><h2>The winter market</h2><p>Saturday 12 December, from six. Street photography among the stalls; ask before photographing anyone up close.</p><h2>Sunrise on the pier</h2><p>Sunday 20 December, early. Coffee afterwards at the harbour café for whoever makes it.</p><p>Reply to this mail to join a walk.</p>",
+      "attachments": [],
+      "unread": false,
+      "outgoing": false,
+      "listId": "members.harbourlight.example"
     }
   ],
   "drafts": [
@@ -2599,7 +2743,7 @@
       "unread": 4,
       "categories": {
         "conversation": 3,
-        "newsletter": 2,
+        "newsletter": 5,
         "invoice": 2,
         "receipt": 2,
         "notification": 8,
@@ -2620,7 +2764,7 @@
         "unread": 3,
         "categories": {
           "conversation": 2,
-          "newsletter": 1,
+          "newsletter": 2,
           "invoice": 0,
           "receipt": 0,
           "notification": 0,
@@ -2640,7 +2784,7 @@
         "unread": 0,
         "categories": {
           "conversation": 1,
-          "newsletter": 1,
+          "newsletter": 2,
           "invoice": 1,
           "receipt": 0,
           "notification": 0,
@@ -2660,7 +2804,7 @@
         "unread": 1,
         "categories": {
           "conversation": 0,
-          "newsletter": 0,
+          "newsletter": 1,
           "invoice": 1,
           "receipt": 2,
           "notification": 8,
@@ -2675,7 +2819,7 @@
         "screened": 0
       }
     ],
-    "version": 213
+    "version": 214
   },
   "recentCode": {
     "code": "482 913",

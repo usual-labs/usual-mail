@@ -29,7 +29,7 @@ struct LocalStoreQueryTests {
     @Test func eachCategoryHoldsItsThreadsThatAreNotDoneStackedOrNot() async throws {
         let store = try await LocalStore.sample()
         #expect(try await store.category(.conversation).map(\.id) == ["thr_1", "thr_2", "thr_7", "thr_9"])
-        #expect(try await store.category(.newsletter).map(\.id) == ["thr_8", "thr_4"])
+        #expect(try await store.category(.newsletter).map(\.id) == ["thr_8", "thr_4", "thr_29", "thr_30", "thr_31"])
         #expect(try await store.category(.receipt).map(\.id) == ["thr_17", "thr_10"])  // thr_3 is done
         #expect(try await store.category(.uncategorized).map(\.id) == ["thr_14", "thr_12", "thr_16"])
         #expect(try await store.category(.conversation, inboxId: "inb_harbor").map(\.id) == ["thr_7", "thr_9"])
@@ -105,7 +105,7 @@ struct LocalStoreQueryTests {
         let lists = try await store.lists(at: sample.now)
         #expect(lists.inboxes.map(\.id) == ["inb_northwind", "inb_harbor", "inb_personal"])
         #expect(lists.home.map(\.id) == ["thr_14", "thr_1", "thr_2", "thr_12", "thr_16"])
-        #expect(lists.categories[.newsletter]?.map(\.id) == ["thr_8", "thr_4"])
+        #expect(lists.categories[.newsletter]?.map(\.id) == ["thr_8", "thr_4", "thr_29", "thr_30", "thr_31"])
         #expect(lists.stacks[.replyLater]?.map(\.id) == ["thr_7"])
         #expect(lists.waiting.map(\.id) == ["thr_9"] && lists.screening.map(\.id) == ["thr_5"])
         #expect(lists.handled.count == 5)

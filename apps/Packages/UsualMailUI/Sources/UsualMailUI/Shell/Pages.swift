@@ -11,6 +11,8 @@ struct Pages: View {
     let nav: Navigation
     /// The Feed's posts' messages, kept by the window.
     let feed: FeedPosts
+    /// What the Feed shows as new and as seen, kept by the window.
+    let feedSeen: FeedSeen
     /// The notification groups shown expanded, kept by the window.
     @Binding var expandedGroups: ExpandedGroups
     /// The list on show's kept place, for its scroll view (`keepsTopRow`, `ScrollPlaces.top`).
@@ -104,9 +106,10 @@ struct Pages: View {
             }
         case .tab(.reads):
             stacked {
-                FeedView(inboxId: inboxId, posts: feed, open: read)
+                FeedView(inboxId: inboxId, posts: feed, seen: feedSeen, covered: nav.reading != nil, open: read)
                     .environment(\.keptScroll, kept)
-                    .checksForMail(inboxId)
+                    // A pull shows the feed afresh, what was read meanwhile under the marker.
+                    .checksForMail(inboxId) { feedSeen.newShowing() }
             }
         case .tab(.notifications):
             stacked {
@@ -154,10 +157,10 @@ struct Pages: View {
 extension View {
     /// On the iPhone, a list that checks for new mail when pulled down (`MailStore.checkForMail`): the inbox of the
     /// profile showing, or every inbox, synced from its mailbox and everything fetched again, the spinner showing
-    /// until the server has answered. Nothing on the Mac, whose lists aren't pulled.
-    @ViewBuilder func checksForMail(_ inboxId: String?) -> some View {
+    /// until the server has answered, then `pulled`. Nothing on the Mac, whose lists aren't pulled.
+    @ViewBuilder func checksForMail(_ inboxId: String?, pulled: (@MainActor () -> Void)? = nil) -> some View {
         #if os(iOS)
-            modifier(ChecksForMail(inboxId: inboxId))
+            modifier(ChecksForMail(inboxId: inboxId, pulled: pulled))
         #else
             self
         #endif
@@ -170,6 +173,7 @@ extension View {
     /// the window (apps.md, "Not done").
     private struct ChecksForMail: ViewModifier {
         let inboxId: String?
+        let pulled: (@MainActor () -> Void)?
         @Environment(MailStore.self) private var store
         @State private var unreached: String?
 
@@ -177,6 +181,7 @@ extension View {
             content
                 .refreshable {
                     let words = await store.checkForMail(inboxId: inboxId)
+                    pulled?()
                     if let words { AccessibilityNotification.Announcement(words).post() }
                     withAnimation(Motion.move) { unreached = words }
                 }

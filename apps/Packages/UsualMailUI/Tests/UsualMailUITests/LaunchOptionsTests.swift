@@ -32,6 +32,20 @@ struct LaunchOptionsTests {
         #expect(!none.railOpening().isOpen)
     }
 
+    @Test func threadsAskedForShowRead() throws {
+        #expect(options([:]).readThreads.isEmpty)
+        let asked = options(["UsualMailRead": "thr_8, thr_4,,"])
+        #expect(asked.readThreads == ["thr_8", "thr_4"])
+        // The Feed with nothing new: both unread newsletters read, and their messages.
+        let data = asked.sampleData
+        #expect(try #require(data.threads.first { $0.id == "thr_8" }).unread == false)
+        #expect(data.messages.filter { ["thr_8", "thr_4"].contains($0.threadId) }.allSatisfy { !$0.unread })
+        #expect(data.threads.filter { $0.category == .newsletter }.allSatisfy { !$0.unread })
+        // Nothing else changed.
+        #expect(try #require(data.threads.first { $0.id == "thr_6" }).unread)
+        #expect(options([:]).sampleData.threads == SampleData.bundled.threads)
+    }
+
     @Test func tooltipsShowOnlyWhenAsked() {
         #expect(options(["UsualMailShowTooltips": "YES"]).showsTooltips)
         #expect(!options(["UsualMailShowTooltips": "NO"]).showsTooltips)

@@ -45,6 +45,10 @@ and the notes:
 
 ## Ideas
 
+- **Say that posts are waiting in the Feed** (2026-11-29, with the Feed's new and seen posts; apps-lists.md). Posts that
+  arrive while the feed is on screen wait for its next showing, so nothing on screen moves; a quiet "2 new posts" at
+  the top that shows them when pressed would bring them sooner. `FeedSplit.waiting` already counts them.
+
 - **Ask htmlparser2 to keep its open elements in push order** (mail, 2026-11-26, from 0.1.3's freeze fix). Its
   `Parser` adds each open element at the front of an array (`stack.unshift`, `Parser.js:299` in 12.0.0) and finds a
   closing tag's element with `indexOf` (`:346`), so a tag costs as much as the elements open around it; 0.1.3 bounds

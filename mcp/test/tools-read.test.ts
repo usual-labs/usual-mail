@@ -229,7 +229,7 @@ describe("list_threads", () => {
   it("lists a category, a stack, waiting and screening with the matching service call", async () => {
     const newsletters = await call(client, "list_threads", { view: "newsletter", inboxId: "inb_northwind" });
     assert.deepEqual(service.callsTo("category")[0]!.args, ["newsletter", { inboxId: "inb_northwind", limit: 20 }]);
-    assert.deepEqual(newsletters.data.map((thread) => item(thread).threadId), ["thr_4"]);
+    assert.deepEqual(newsletters.data.map((thread) => item(thread).threadId), ["thr_4", "thr_29"]);
     const stacked = await call(client, "list_threads", { view: "reply_later" });
     assert.deepEqual(service.callsTo("stack")[0]!.args, ["reply_later", { limit: 20 }]);
     assert.equal(item(stacked.data[0]).threadId, "thr_7");
