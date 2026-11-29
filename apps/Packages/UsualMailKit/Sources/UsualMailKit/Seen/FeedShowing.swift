@@ -28,6 +28,10 @@ public struct FeedShowing: Equatable, Sendable {
     /// Whether it holds no post, so there is nothing to keep in place.
     public var isEmpty: Bool { order.isEmpty }
 
+    /// The posts that were new, above the marker, when the feed was shown: the only ones scrolling may mark read
+    /// (`FeedSeen`), so a post marked unread from its menu or a swipe is never marked read again by the scroll.
+    public var newIDs: Set<String> { Set(order.prefix(newCount)) }
+
     /// `threads`, the feed's list now, as this showing places them: the threads it holds in the places they had, as
     /// they are now (read or not, summarized, a new message), each above or under the marker as it was then; threads
     /// it doesn't hold are left out until the next showing.

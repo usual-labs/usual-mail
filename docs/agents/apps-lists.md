@@ -44,25 +44,50 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
     sections' look, and under it "Posts you've already seen" (10 pt), centred, then a hairline as a post ends. At the
     very top when nothing is new; not shown when nothing has been seen; an empty feed keeps "Nothing to read." Posts
     aren't dimmed.
-  - **Scrolling marks posts seen** (`FeedSeenWatch`): a post counts once its mail's end has been on screen for 1 s
-    without a break, or once it is scrolled off the top after at least 0.3 s on screen (so the posts a fresh feed jumps
-    past on its way back to its kept place don't count), only while the person looks: the app in front (on the Mac,
-    the window the key one), no mail open over the feed. A post whose messages haven't come, or whose HTML hasn't been
-    measured yet (`HTMLMailView.laidOut`), is "ahead", so a spinner or a page's 120-point placeholder never counts. The
-    visible part is the scroll view's, between the bars over it. Each post counts once a showing.
-  - **Marking:** silent, as opening a mail (`MailStore.markRead(opening:)`): no undo strip, no teach question, only the
-    unread posts, those counting within 0.4 s in one action, and at once when the person stops looking.
+  - **Only the person's scrolling marks posts seen** (`FeedSeenWatch`; the rules after the review of 2026-11-29):
+    - Nothing counts until the person has scrolled the feed in this showing (`ScrollPhase` interacting or
+      decelerating, `FeedView.isPersonsScroll`; a Mac's wheel reports interacting too, a scroll the app makes reports
+      nothing). A feed that fits on the screen marks nothing by being looked at; opening a post still does.
+    - **Scrolled past:** a post the person's scroll moves off the top after at least 0.3 s on screen. Posts moved off
+      the top by layout (posts above leaving or growing, a page measured again, another profile, the feed going back
+      to its kept place) never count.
+    - **Read in place:** a post whose mail's end has been on screen for 1 s without a break, once the person has
+      scrolled; one read in place before the first scroll counts when it starts.
+    - Only while the person looks (`FeedView.looking`): the app in front (on the Mac, the window the key one), no
+      mail open over the feed. The visible part is the scroll view's, between the bars over it.
+    - **A post's mail must be ready** (`FeedPostReadiness`): the thread's current version is shown
+      (`FeedPosts.isCurrent`; until a new message's fetch lands the post shows the one before), and an HTML message
+      is measured for that message (`HTMLMailView.laidOut` carries the message id, set only by its own page's
+      measure). A spinner, a 120-point placeholder, the message before, or a failed fetch never counts.
+    - Each post counts once a showing.
+  - **What may be marked read** (`FeedSeen.markable`): only a post that was new, above the marker, when the feed was
+    shown, is still unread, and hasn't been read since (by the feed, opening it, or another device). So a post marked
+    unread from its menu or a swipe, above the marker or under it, is never marked read again by scrolling until the
+    feed is shown afresh. Marking is silent, as opening a mail (`MailStore.markRead(opening:)`): no undo strip, no
+    teach question, those counting within 0.4 s in one action, and at once when the person stops looking.
   - **Nothing moves while the feed is on screen** (`FeedShowing`): the split is taken when the feed is shown and held
-    until it is next shown: the tab chosen again or another profile (as the list then starts at the top), the app back
-    in front (the iPhone's foreground; on the Mac, the window key again), a pull to refresh. Coming back from a mail,
-    or to the mail stack from another stack, is the same showing, so the kept place stands. A post read stays above the
-    marker, one marked unread from its menu stays under it, one with a new message keeps its place; a post archived,
-    blocked or filed elsewhere leaves at once. Posts that arrive meanwhile wait for the next showing, so nothing on
-    screen is pushed down (a showing that holds no post, or none still listed, gives way to the list as it is).
+    until it is shown afresh (`FeedSeen.newShowing`), which also scrolls it to its top (the stack's own id,
+    `FeedView.topID`), so no new post is left above the screen, and pauses marking until the next scroll:
+    - the tab chosen, or another profile;
+    - a pull to refresh, once the refresh is done (the iPhone);
+    - the "new posts" capsule pressed;
+    - the app back after five minutes or more away (`FeedSeen.resplitAfter`; `FeedSeen.Away`): on the iPhone, in the
+      background that long, after the refresh coming back makes is done (`MailStore.refreshToTheEnd`, which waits for
+      one already running); on the Mac, the app or the window not in front that long. Shorter trips leave the feed as
+      it was; becoming inactive only (Control Center, the notification shade, Face ID) isn't going away and asks
+      nothing.
+    - Coming back from a mail, or to the mail stack from another stack, is the same showing, so the kept place stands.
+    - A post read stays above the marker, one marked unread stays under it, one with a new message keeps its place; a
+      post archived, blocked or filed elsewhere leaves at once.
+  - **Posts that come while the feed is on screen** wait, so nothing on screen is pushed down, and a capsule at the
+    top of the card says how many (`NewPostsCapsule`, `FeedSplit.waiting`): "1 new post", "3 new posts", in the
+    pull's capsule look (12 pt on glass), a button VoiceOver reads; pressing it shows the feed afresh from its top. A
+    showing that holds no post, or none still listed, gives way to the list as it is.
   - **Unchanged:** opening a post, the swipes, the menu (Mark as unread puts a post back among the new at the next
     showing).
-  - The sample has three read newsletters since 2026-11-29 (thr_29 to thr_31), so the marker shows between thr_8 and
-    thr_4 above and them below; `-UsualMailRead thr_8,thr_4` opens it with nothing new (apps.md, launch options).
+  - The sample has three read newsletters since 2026-11-29 (thr_29 to thr_31), so thr_8 and thr_4 stand above the
+    marker and the three under it; `-UsualMailRead thr_8,thr_4` opens it with nothing new, and `-UsualMailArrive thr_8`
+    brings thr_8 three seconds after launch, for the capsule (apps.md, launch options).
 - **Notifications** (`Lists/NotificationsView.swift`, `NotificationSections.swift`, `EventWords.swift`, owner's "Yes,
   build both" of 2026-11-19): `notification` threads in sections Today (the event's date is the person's local
   date; by time, a missing time last), Coming up (soonest date, then time) and Earlier (no date or a past one, newest

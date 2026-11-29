@@ -180,8 +180,8 @@ private struct MessageFrom: View {
 struct MessageBody: View {
     let message: Message
     let client: APIClient
-    /// Set once its HTML stands at its page's height (`HTMLMailView.laidOut`).
-    var laidOut: Binding<Bool>? = nil
+    /// Set to the message's id once its HTML stands at its page's height (`HTMLMailView.laidOut`).
+    var laidOut: Binding<String?>? = nil
 
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {

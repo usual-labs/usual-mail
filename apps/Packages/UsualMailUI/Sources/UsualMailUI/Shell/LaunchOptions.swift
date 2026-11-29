@@ -32,6 +32,8 @@ import UsualMailKit
 /// - `-UsualMailRead thr_8,thr_4`: with the sample, those threads already read, as if read elsewhere, so a list can be
 ///   shown with nothing new (the Feed's marker at the top): the sample mode has no server, so marking them in the app
 ///   is taken back.
+/// - `-UsualMailArrive thr_8`: with the sample, those threads arrive three seconds after launch, as new mail does by an
+///   event (until then they are done, so in no list), for the Feed's "1 new post" capsule.
 public struct LaunchOptions: Sendable {
     private let lookup: @Sendable (String) -> String?
 
@@ -55,15 +57,38 @@ public struct LaunchOptions: Sendable {
         var tour: Bool { flag("UsualMailTour") }
 
         /// `-UsualMailRead <ids>`: the sample's threads to show read, comma separated.
-        var readThreads: Set<String> {
+        var readThreads: Set<String> { ids("UsualMailRead") }
+
+        /// A comma-separated list of ids.
+        private func ids(_ key: String) -> Set<String> {
             Set(
-                (value("UsualMailRead") ?? "").split(separator: ",")
+                (value(key) ?? "").split(separator: ",")
                     .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty })
         }
 
         /// The sample the window shows: core's, or the tour's, with the threads asked for read.
         var sampleData: SampleData {
             (tour ? SampleData.tour : SampleData.bundled).reading(readThreads)
+        }
+
+        /// `-UsualMailArrive <ids>`: the sample's threads that arrive after launch, comma separated.
+        var arrivingThreads: Set<String> { ids("UsualMailArrive") }
+
+        /// The sample at launch (`sampleData` with the arriving threads done, so in no list), and the threads that
+        /// arrive later as they are in the sample, each a version newer.
+        var sampleAtLaunch: (data: SampleData, arriving: [MailThread]) {
+            let data = sampleData
+            let ids = arrivingThreads
+            guard !ids.isEmpty else { return (data, []) }
+            var launched = data
+            var arriving: [MailThread] = []
+            for index in launched.threads.indices where ids.contains(launched.threads[index].id) {
+                var later = launched.threads[index]
+                later.version += 1
+                arriving.append(later)
+                launched.threads[index].done = true
+            }
+            return (launched, arriving)
         }
 
         /// The server's address and a pairing code to pair with at launch, when both are given.
@@ -158,6 +183,13 @@ public struct LaunchOptions: Sendable {
     /// are then taken back, as they would be offline.
     public struct SampleMailView: View {
         let session: AppSession
+
+        /// `-UsualMailArrive`'s threads, three seconds after launch, by the event new mail comes with.
+        private static func arrive(_ threads: [MailThread], in store: MailStore) async {
+            guard !threads.isEmpty else { return }
+            guard (try? await Task.sleep(for: .seconds(3))) != nil else { return }
+            for thread in threads { await store.receive(.threadChanged(thread)) }
+        }
         @State private var store: MailStore?
         @State private var problem: String?
 
@@ -179,7 +211,11 @@ public struct LaunchOptions: Sendable {
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .task {
                         do {
-                            store = try await MailStore.sample(LaunchOptions.current.sampleData)
+                            let sample = LaunchOptions.current.sampleAtLaunch
+                            let loaded = try await MailStore.sample(sample.data)
+                            store = loaded
+                            // Its own task: this one ends as the loading words go.
+                            Task { await Self.arrive(sample.arriving, in: loaded) }
                         } catch {
                             problem = "Couldn't load the sample: \(error.localizedDescription)"
                         }

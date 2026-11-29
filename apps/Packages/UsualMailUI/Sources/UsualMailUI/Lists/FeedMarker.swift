@@ -40,3 +40,27 @@ struct FeedMarker: View {
         }
     }
 }
+
+/// The capsule at the top of the Feed when posts have come since it was shown ("1 new post", "3 new posts"), in the look
+/// of the pull's words on the iPhone: pressing it shows the feed afresh, from its top, the new posts above the marker.
+struct NewPostsCapsule: View {
+    let count: Int
+    let show: () -> Void
+
+    var body: some View {
+        Button(action: show) {
+            Text(verbatim: FeedWords.newPosts(count))
+                .font(Theme.sans(12))
+                .foregroundStyle(Theme.ink)
+                .padding(.horizontal, 16)
+                .padding(.vertical, 9)
+                .glassEffect(.regular.tint(.white.opacity(0.6)).interactive(), in: Capsule())
+                .contentShape(Capsule())
+        }
+        .buttonStyle(PlainControlStyle())
+        .accessibilityLabel(FeedWords.newPosts(count))
+        .accessibilityHint("Shows them at the top of the feed.")
+        .padding(.top, 12)
+        .transition(.blurReveal)
+    }
+}

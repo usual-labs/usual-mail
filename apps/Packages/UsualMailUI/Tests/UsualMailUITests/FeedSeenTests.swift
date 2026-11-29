@@ -6,9 +6,27 @@ import UsualMailKit
 
 @testable import UsualMailUI
 
-/// The Feed's new and seen posts as the window keeps them (`FeedSeen`, the owner's words of 2026-11-29): the showing
-/// holding every post in its place until the feed is next shown, and the posts scrolled through marked read, silently,
-/// together, only the unread ones, only once their mail is laid out and while the person looks.
+/// What was marked read, call by call.
+@MainActor
+final class Marks {
+    var calls: [[String]] = []
+}
+
+/// Waits until `condition` holds, for at most `seconds`: the other suites keep the main actor busy, so a fixed wait
+/// could end before the marking's timers have run.
+@MainActor
+func waitFor(seconds: Double = 10, _ condition: () -> Bool) async throws {
+    let clock = ContinuousClock()
+    let deadline = clock.now + .seconds(seconds)
+    while !condition() && clock.now < deadline {
+        try await Task.sleep(for: .milliseconds(50))
+    }
+}
+
+/// The Feed's new and seen posts as the window keeps them (`FeedSeen`, the owner's words of 2026-11-29, the
+/// coordinator's rules after the review of the same day): the showing holding every post in its place until the feed is
+/// shown afresh, from its top; and the posts the person scrolls through marked read, silently, together, only those new
+/// when the feed was shown and not marked unread since, only once their mail is laid out, while the person looks.
 @MainActor
 struct FeedSeenTests {
     /// The sample's feed: thr_8 and thr_4 unread, thr_29, thr_30 and thr_31 read.
@@ -16,17 +34,13 @@ struct FeedSeenTests {
         CategoryList(store.lists, tab: .reads, inbox: nil, now: store.now).threads
     }
 
-    private func marked(_ threads: [MailThread], read ids: Set<String>) -> [MailThread] {
+    private func marked(_ threads: [MailThread], read ids: Set<String>, unread: Set<String> = []) -> [MailThread] {
         threads.map { thread in
             var thread = thread
             if ids.contains(thread.id) { thread.unread = false }
+            if unread.contains(thread.id) { thread.unread = true }
             return thread
         }
-    }
-
-    /// What was marked read, call by call.
-    private final class Marks {
-        var calls: [[String]] = []
     }
 
     /// A clock the test moves.
@@ -36,9 +50,9 @@ struct FeedSeenTests {
     }
 
     /// A `FeedSeen` on screen and looked at, with the screen 800 points tall, marking into `marks`.
-    private func watching(_ threads: [MailThread], marks: Marks, clock: Clock) -> FeedSeen {
+    private func watching(_ threads: [MailThread], marks: Marks, clock: Clock? = nil) -> FeedSeen {
         let seen = FeedSeen()
-        seen.clock = { clock.now }
+        if let clock { seen.clock = { clock.now } }
         seen.mark = { ids in marks.calls.append(ids) }
         seen.show(threads)
         seen.appeared(true)
@@ -56,16 +70,6 @@ struct FeedSeenTests {
         for _ in 0..<5 { await Task.yield() }
     }
 
-    /// Waits until something has been marked, for at most ten seconds: the other suites keep the main actor busy, so a
-    /// fixed wait could end before the marking's timers have run.
-    private func marked(_ marks: Marks) async throws {
-        let clock = ContinuousClock()
-        let deadline = clock.now + .seconds(10)
-        while marks.calls.isEmpty && clock.now < deadline {
-            try await Task.sleep(for: .milliseconds(50))
-        }
-    }
-
     @Test func theSamplesFeedShowsTheNewThenTheMarkerThenTheSeen() async throws {
         let store = try await MailStore.sample()
         let split = FeedSeen().split(feed(store))
@@ -75,7 +79,7 @@ struct FeedSeenTests {
         #expect(FeedMarker.title == "You're all caught up" && FeedMarker.subtitle == "Posts you've already seen")
     }
 
-    @Test func aPostMarkedReadKeepsItsPlaceUntilTheFeedIsNextShown() async throws {
+    @Test func aPostMarkedReadKeepsItsPlaceUntilTheFeedIsShownAfreshFromItsTop() async throws {
         let store = try await MailStore.sample()
         let seen = FeedSeen()
         seen.show(feed(store))
@@ -84,8 +88,10 @@ struct FeedSeenTests {
         // Coming back from a mail is the same showing: shown again, nothing moves.
         seen.show(later)
         #expect(seen.split(later).new.map(\.id) == ["thr_8", "thr_4"])
-        // The tab chosen again, the app back in front, a pull.
+        // The tab chosen, another profile, a pull, the capsule: afresh, and to the top.
+        let top = seen.toTop
         seen.newShowing()
+        #expect(seen.toTop == top + 1)
         seen.show(later)
         #expect(seen.split(later).new.map(\.id) == ["thr_4"])
         #expect(seen.split(later).seen.map(\.id) == ["thr_8", "thr_29", "thr_30", "thr_31"])
@@ -100,16 +106,17 @@ struct FeedSeenTests {
         #expect(seen.showing == FeedShowing(feed(store)))
     }
 
-    @Test func postsScrolledPastAreMarkedReadTogetherOnlyTheUnread() async throws {
+    @Test func postsTheNewOnesScrolledPastAreMarkedTogether() async throws {
         let store = try await MailStore.sample()
         let marks = Marks()
         let clock = Clock()
         let seen = watching(feed(store), marks: marks, clock: clock)
+        seen.scrolling(true)
         seen.place("thr_8", frame(0, 300))
         seen.place("thr_4", frame(400, 700))
         seen.place("thr_29", frame(760, 1400))
         clock.advance(0.5)
-        // Scrolled on: thr_8 and thr_4 off the top, thr_29, already read, too.
+        // Scrolled on: thr_8 and thr_4 off the top, thr_29, already read when shown, too.
         seen.place("thr_8", frame(-1500, -1200))
         seen.place("thr_4", frame(-1100, -800))
         seen.place("thr_29", frame(-700, -60))
@@ -120,36 +127,119 @@ struct FeedSeenTests {
         #expect(marks.calls == [["thr_8", "thr_4"]])
     }
 
+    @Test func aPostMarkedUnreadIsNeverMarkedReadAgainByTheScroll() async throws {
+        let store = try await MailStore.sample()
+        let marks = Marks()
+        let clock = Clock()
+        let seen = watching(feed(store), marks: marks, clock: clock)
+        // thr_29, seen and under the marker, marked unread from its menu (or a swipe) while partly on screen; thr_4,
+        // new, read on another device and then marked unread again.
+        seen.show(marked(feed(store), read: ["thr_4"]))
+        seen.show(marked(feed(store), read: [], unread: ["thr_29"]))
+        #expect(!seen.markable("thr_29") && !seen.markable("thr_4") && seen.markable("thr_8"))
+        seen.scrolling(true)
+        seen.place("thr_4", frame(0, 300))
+        seen.place("thr_29", frame(400, 1200))
+        clock.advance(0.5)
+        seen.place("thr_4", frame(-900, -100))
+        seen.place("thr_29", frame(-900, -100))
+        clock.advance(2)
+        seen.inFront(false)
+        await settle()
+        #expect(marks.calls.isEmpty)
+        // The next showing: thr_4 and thr_29 are new again, and may be marked.
+        seen.newShowing()
+        seen.show(marked(feed(store), read: [], unread: ["thr_29"]))
+        #expect(seen.markable("thr_29") && seen.markable("thr_4"))
+    }
+
+    @Test func aPostTheFeedMarkedAndThePersonMarkedUnreadStaysUnread() async throws {
+        let store = try await MailStore.sample()
+        let marks = Marks()
+        let clock = Clock()
+        let seen = watching(feed(store), marks: marks, clock: clock)
+        seen.scrolling(true)
+        seen.place("thr_8", frame(0, 300))
+        clock.advance(0.5)
+        seen.place("thr_8", frame(-900, -100))
+        seen.inFront(false)
+        await settle()
+        #expect(marks.calls == [["thr_8"]])
+        // Read on the server, then Mark as unread from its menu.
+        seen.show(marked(feed(store), read: ["thr_8"]))
+        seen.show(feed(store))
+        #expect(!seen.markable("thr_8"))
+    }
+
     @Test func theMarksGoAfterAMomentOnTheirOwn() async throws {
         let store = try await MailStore.sample()
         let marks = Marks()
         let clock = Clock()
         let seen = watching(feed(store), marks: marks, clock: clock)
+        seen.scrolling(true)
         seen.place("thr_8", frame(0, 300))
         clock.advance(0.5)
         seen.place("thr_8", frame(-900, -100))
         await settle()
         #expect(marks.calls.isEmpty)
-        try await marked(marks)
+        try await waitFor { !marks.calls.isEmpty }
         #expect(marks.calls == [["thr_8"]])
     }
 
-    @Test func aPostWhoseEndStaysOnScreenForASecondIsMarked() async throws {
+    @Test func aPostReadInPlaceIsMarkedOnlyOnceThePersonScrolls() async throws {
         let store = try await MailStore.sample()
         let marks = Marks()
-        let seen = FeedSeen()
-        seen.mark = { ids in marks.calls.append(ids) }
-        seen.show(feed(store))
-        seen.appeared(true)
-        seen.inFront(true)
-        seen.visible(0...800)
         // The device's clock: a short post whole on screen as the feed opens, a long one only partly.
+        let seen = watching(feed(store), marks: marks)
         seen.place("thr_8", frame(0, 300))
         seen.place("thr_4", frame(400, 1600))
+        // Looked at well over a second without a scroll: a feed that fits marks nothing by being looked at.
+        try await Task.sleep(for: .seconds(FeedSeenWatch.dwell) + FeedSeen.batch + .milliseconds(300))
+        #expect(marks.calls.isEmpty)
+        // The first scroll: the short post, read in place by then, counts.
+        seen.scrolling(true)
+        try await waitFor { !marks.calls.isEmpty }
+        #expect(marks.calls == [["thr_8"]])
+    }
+
+    @Test func postsMovedOffTheTopByLayoutAreNotMarked() async throws {
+        let store = try await MailStore.sample()
+        let marks = Marks()
+        let clock = Clock()
+        let seen = watching(feed(store), marks: marks, clock: clock)
+        // The person scrolled earlier, and the scroll has ended.
+        seen.scrolling(true)
+        seen.scrolling(false)
+        seen.place("thr_8", frame(0, 900))
+        seen.place("thr_4", frame(950, 1600))
+        clock.advance(2)
+        // Posts above left, a page measured again, the Mac's window widened: both pushed off the top.
+        seen.place("thr_8", frame(-1800, -900))
+        seen.place("thr_4", frame(-850, -200))
+        seen.inFront(false)
         await settle()
         #expect(marks.calls.isEmpty)
-        try await marked(marks)
-        #expect(marks.calls == [["thr_8"]])
+    }
+
+    @Test func afterAnotherProfileNothingCountsUntilTheNextScroll() async throws {
+        let store = try await MailStore.sample()
+        let marks = Marks()
+        let clock = Clock()
+        let seen = watching(feed(store), marks: marks, clock: clock)
+        seen.scrolling(true)
+        seen.scrolling(false)
+        // Another profile: shown afresh.
+        seen.newShowing()
+        seen.show(feed(store))
+        seen.place("thr_8", frame(0, 300))
+        clock.advance(0.5)
+        seen.place("thr_8", frame(-900, -100))
+        clock.advance(5)
+        seen.place("thr_4", frame(0, 300))
+        clock.advance(5)
+        seen.inFront(false)
+        await settle()
+        #expect(marks.calls.isEmpty)
     }
 
     @Test func nothingIsMarkedBeforeItsMailIsLaidOutNorWhileNobodyLooks() async throws {
@@ -157,6 +247,7 @@ struct FeedSeenTests {
         let marks = Marks()
         let clock = Clock()
         let seen = watching(feed(store), marks: marks, clock: clock)
+        seen.scrolling(true)
         // A spinner, or a page not yet measured, on screen and then scrolled past.
         seen.place("thr_8", frame(0, 120, ready: false))
         clock.advance(2)
@@ -183,12 +274,130 @@ struct FeedSeenTests {
         // The new view appears, then the old one's disappearing arrives.
         seen.appeared(true)
         seen.appeared(false)
+        seen.scrolling(true)
         seen.place("thr_8", frame(0, 300))
         clock.advance(0.5)
         seen.place("thr_8", frame(-900, -100))
         seen.inFront(false)
         await settle()
         #expect(marks.calls == [["thr_8"]])
+    }
+
+    @Test func comingBackAfterFiveMinutesShowsTheFeedAfreshOnceTheRefreshHasCome() async throws {
+        let store = try await MailStore.sample()
+        let before = feed(store)
+        var arrived = before[0]
+        arrived.id = "thr_came"
+        arrived.lastMessageAt = arrived.lastMessageAt.addingTimeInterval(600)
+        let after = [arrived] + before
+        let seen = FeedSeen()
+        seen.show(before)
+        let top = seen.toTop
+        var refreshed = false
+        // While the refresh runs the feed on screen still lists what it had, and shows it.
+        await seen.cameBack(after: FeedSeen.resplitAfter) {
+            seen.show(before)
+            refreshed = true
+        }
+        #expect(refreshed && seen.toTop == top + 1)
+        // The list the refresh brought: what came is new, not waiting.
+        seen.show(after)
+        #expect(seen.split(after).waiting == 0)
+        #expect(seen.split(after).new.map(\.id) == ["thr_came", "thr_8", "thr_4"])
+    }
+
+    @Test func aShortTripAwayRefreshesButLeavesTheFeedAsItWas() async throws {
+        let store = try await MailStore.sample()
+        let seen = FeedSeen()
+        seen.show(feed(store))
+        let showing = seen.showing
+        var refreshed = false
+        await seen.cameBack(after: FeedSeen.resplitAfter - 1) { refreshed = true }
+        #expect(refreshed && seen.showing == showing && seen.toTop == 0)
+        #expect(FeedSeen.resplitAfter == 300)
+    }
+
+    @Test func goingAwayIsTheBackgroundOrTheWindowNotInFrontNotInactive() {
+        var away = FeedSeen.Away()
+        let start = Date(timeIntervalSince1970: 1_800_000_000)
+        // Control Center, the notification shade, Face ID: inactive only, never gone.
+        #expect(away.back(at: start) == nil)
+        away.left(at: start)
+        // Going again keeps the first time.
+        away.left(at: start.addingTimeInterval(10))
+        #expect(away.back(at: start.addingTimeInterval(30)) == 30)
+        #expect(away.back(at: start.addingTimeInterval(40)) == nil)
+    }
+
+    @Test func postsThatCameAreCountedForTheCapsuleAndShownByIt() async throws {
+        let store = try await MailStore.sample()
+        let seen = FeedSeen()
+        seen.show(feed(store))
+        var came = feed(store)[0]
+        came.id = "thr_came"
+        let later = [came] + feed(store)
+        seen.show(later)
+        #expect(seen.split(later).waiting == 1)
+        #expect(FeedWords.newPosts(1) == "1 new post" && FeedWords.newPosts(3) == "3 new posts")
+        // Pressing it: afresh, from the top.
+        let top = seen.toTop
+        seen.newShowing()
+        seen.show(later)
+        #expect(seen.toTop == top + 1 && seen.split(later).waiting == 0)
+        #expect(seen.split(later).new.first?.id == "thr_came")
+    }
+
+    @Test func aPostIsReadyOnlyWithItsCurrentMessageLaidOut() async throws {
+        let sample = SampleData.bundled
+        let detail = try #require(sample.detail(threadId: "thr_8"))
+        let message = try #require(FeedWords.shown(in: detail))
+        #expect(message.html?.isEmpty == false)
+        typealias Ready = FeedPostReadiness
+        #expect(Ready(state: .shown(detail), current: true, laidOut: message.id).isReady)
+        // Not measured yet, or measured for the message before.
+        #expect(!Ready(state: .shown(detail), current: true, laidOut: nil).isReady)
+        #expect(!Ready(state: .shown(detail), current: true, laidOut: "msg_before").isReady)
+        // A new message on its way: the post still shows the one before.
+        #expect(!Ready(state: .shown(detail), current: false, laidOut: message.id).isReady)
+        // A spinner, or a fetch that failed.
+        #expect(!Ready(state: .loading, current: false, laidOut: nil).isReady)
+        #expect(!Ready(state: .unavailable, current: false, laidOut: nil).isReady)
+        // A text message needs no measuring.
+        var text = detail
+        text.messages = text.messages.map {
+            var m = $0; m.html = nil; return m
+        }
+        #expect(Ready(state: .shown(text), current: true, laidOut: nil).isReady)
+    }
+
+    @Test func aPostsKeptMessagesAreCurrentUntilTheThreadHasANewOne() async throws {
+        let sample = SampleData.bundled
+        let detail = try #require(sample.detail(threadId: "thr_8"))
+        var thread = try #require(sample.threads.first { $0.id == "thr_8" })
+        let posts = FeedPosts()
+        await posts.load(thread) { _ in detail }
+        #expect(posts.isCurrent(thread))
+        thread.messageCount += 1
+        thread.lastMessageAt = thread.lastMessageAt.addingTimeInterval(60)
+        #expect(!posts.isCurrent(thread))
+    }
+
+    @Test func thePersonLooksOnlyWithTheAppInFrontAndNoMailOverTheFeed() {
+        // The Mac: the window the key one of the app in front.
+        #expect(FeedView.looking(scenePhase: .active, appearsActive: true, covered: false))
+        #expect(!FeedView.looking(scenePhase: .active, appearsActive: false, covered: false))
+        #expect(!FeedView.looking(scenePhase: .background, appearsActive: true, covered: false))
+        // The iPhone: the scene active.
+        #expect(FeedView.looking(scenePhase: .active, appearsActive: nil, covered: false))
+        #expect(!FeedView.looking(scenePhase: .inactive, appearsActive: nil, covered: false))
+        #expect(!FeedView.looking(scenePhase: .background, appearsActive: nil, covered: false))
+        // A mail open over the feed.
+        #expect(!FeedView.looking(scenePhase: .active, appearsActive: nil, covered: true))
+        #expect(!FeedView.looking(scenePhase: .active, appearsActive: true, covered: true))
+        // Only the person's own scroll.
+        #expect(FeedView.isPersonsScroll(.interacting) && FeedView.isPersonsScroll(.decelerating))
+        #expect(!FeedView.isPersonsScroll(.animating) && !FeedView.isPersonsScroll(.idle))
+        #expect(!FeedView.isPersonsScroll(.tracking))
     }
 
     @Test func aReceiptReadOrUnreadMovesBetweenNewAndSeenAtOnce() async throws {
@@ -209,61 +418,5 @@ struct FeedSeenTests {
         // Home and the other lists stay as they were.
         #expect(HomeItem.look(seen: nil, dimsWhenRead: false, unread: false) == .normal)
         #expect(RowLook.seen == RowLook(title: Theme.time, subtitle: Theme.time, avatar: 0.5, count: Theme.quietTime))
-    }
-}
-
-/// The Feed's view tells `FeedSeen` where its posts are: laid out in an offscreen window as tall as an iPhone, the
-/// short posts on its first screen have their end shown (as text, and as HTML once each web page has been measured),
-/// the one under the screen is ahead, and once the person looks the posts shown are marked after their second. The
-/// view leaves a `mark` already set alone, so the test sees what is marked.
-@MainActor
-@Suite(.serialized)
-struct FeedViewSeenTests {
-    /// The sample with its newsletters as text, so a post is ready without a web page to measure.
-    private func textOnly() -> SampleData {
-        var data = SampleData.bundled
-        let newsletters = Set(data.threads.filter { $0.category == .newsletter }.map(\.id))
-        for index in data.messages.indices where newsletters.contains(data.messages[index].threadId) {
-            data.messages[index].html = nil
-        }
-        return data
-    }
-
-    private final class Marks {
-        var calls: [[String]] = []
-    }
-
-    @Test(arguments: [false, true])
-    func theFeedSaysWhereItsPostsAreAndMarksThoseShown(html: Bool) async throws {
-        // As text; and as HTML, each post ready once its web page has been measured.
-        let store = try await MailStore.sample(html ? .bundled : textOnly())
-        let seen = FeedSeen()
-        let marks = Marks()
-        seen.mark = { ids in marks.calls.append(ids) }
-        let view = FeedView(inboxId: nil, posts: FeedPosts(), seen: seen, open: { _ in }).environment(store)
-        let frame = CGRect(x: 0, y: 0, width: 402, height: 800)
-        let host = NSHostingView(rootView: AnyView(view))
-        host.frame = frame
-        let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: true)
-        window.contentView = host
-        defer { window.contentView = nil }
-        host.layoutSubtreeIfNeeded()
-        let clock = ContinuousClock()
-        let deadline = clock.now + .seconds(10)
-        while seen.place(of: "thr_4") != .endShown && clock.now < deadline {
-            try await Task.sleep(for: .milliseconds(100))
-            host.layoutSubtreeIfNeeded()
-        }
-        // The two new posts, short, whole on the first screen; the last seen one far under it.
-        #expect(seen.place(of: "thr_8") == .endShown)
-        #expect(seen.place(of: "thr_4") == .endShown)
-        #expect(seen.place(of: "thr_31") == .ahead)
-        // An offscreen window is never the key one, so nobody looks until told; then the posts shown count.
-        #expect(marks.calls.isEmpty)
-        seen.inFront(true)
-        while marks.calls.isEmpty && clock.now < deadline + .seconds(5) {
-            try await Task.sleep(for: .milliseconds(100))
-        }
-        #expect(marks.calls.first.map(Set.init) == ["thr_8", "thr_4"])
     }
 }

@@ -356,8 +356,9 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   (the profile) and `-UsualMailThread <id>` (read in the card) say where the window opens; `-UsualMailWindowSize
   <w>x<h>` gives the window that content size once it opens; `-UsualMailSettingsTab accounts|ai|appearance|blocked|about`,
   `-UsualMailSearch <text>` (searched at once, never Ask or older mail), `-UsualMailRailOpen YES` (the rail held
-  open) and `-UsualMailRead thr_8,thr_4` (those sample threads read, for the Feed with nothing new; 2026-11-29). They
-  exist so screens can be looked at and captured on a Mac where nothing may drive the window.
+  open), `-UsualMailRead thr_8,thr_4` (those sample threads read, for the Feed with nothing new) and
+  `-UsualMailArrive thr_8` (done at launch, then brought by a `thread.changed` three seconds later, for the Feed's "new
+  posts" capsule; both 2026-11-29). They exist so screens can be looked at and captured on a Mac where nothing may drive the window.
   - The sample, pairing at launch and the sizing are inside `#if DEBUG`; in a release build `LaunchOptions.current`
     reads nothing. Checked 2026-11-17 on the first UI: a Release binary held none of the option names.
   - The pairing code is used once and kept nowhere: not in a file, not in a log. It is visible in the process's

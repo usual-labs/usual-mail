@@ -3,14 +3,21 @@ import Testing
 
 @testable import UsualMailKit
 
-/// When a Feed post counts as seen while it is scrolled through (the owner's words of 2026-11-29; the coordinator's
-/// rule): its end on screen for a second, or scrolled off the top after being on screen; only while the person looks at
-/// the feed; once a showing.
+/// When a Feed post counts as seen while the person scrolls through it (the owner's words of 2026-11-29; the
+/// coordinator's rules after the review of the same day): its end on screen for a second once the person has scrolled,
+/// or scrolled off the top by the person's own scroll; only while they look at the feed; once a showing.
 struct FeedSeenWatchTests {
     private static let start = Date(timeIntervalSince1970: 1_800_000_000)
 
     private func at(_ seconds: Double) -> Date {
         Self.start.addingTimeInterval(seconds)
+    }
+
+    /// A watch the person has started scrolling at 0.
+    private func scrolled() -> FeedSeenWatch {
+        var watch = FeedSeenWatch()
+        _ = watch.scrolling(true, at: at(0))
+        return watch
     }
 
     @Test func aPostsPlaceOnTheScreen() {
@@ -28,7 +35,7 @@ struct FeedSeenWatchTests {
     }
 
     @Test func aPostsEndShownForASecondCounts() {
-        var watch = FeedSeenWatch()
+        var watch = scrolled()
         #expect(watch.move("a", to: .endShown, at: at(0)).isEmpty)
         #expect(watch.nextDue == at(1))
         #expect(watch.tick(at: at(0.9)).isEmpty)
@@ -38,16 +45,27 @@ struct FeedSeenWatchTests {
         #expect(watch.nextDue == nil)
     }
 
-    @Test func aShortPostWholeOnScreenWhenTheFeedOpensCountsAfterTheSecond() {
+    @Test func nothingIsReadInPlaceBeforeThePersonScrolls() {
         var watch = FeedSeenWatch()
-        #expect(watch.move("a", to: .endShown, at: at(0)).isEmpty)
-        #expect(watch.move("b", to: .endShown, at: at(0)).isEmpty)
-        #expect(watch.move("c", to: .partly, at: at(0)).isEmpty)
-        #expect(watch.tick(at: at(1.2)) == ["a", "b"])
+        // A feed that fits on the screen: looked at, never scrolled.
+        _ = watch.move("a", to: .endShown, at: at(0))
+        _ = watch.move("b", to: .endShown, at: at(0))
+        #expect(watch.nextDue == nil)
+        #expect(watch.tick(at: at(30)).isEmpty)
+        // The first scroll: what has been read in place by then counts at once.
+        #expect(watch.scrolling(true, at: at(31)) == ["a", "b"])
+    }
+
+    @Test func aShortPostOnScreenBeforeTheFirstScrollCountsOnceItsSecondHasPassed() {
+        var watch = FeedSeenWatch()
+        _ = watch.move("a", to: .endShown, at: at(0))
+        // Scrolled at once: its second is still running.
+        #expect(watch.scrolling(true, at: at(0.4)).isEmpty)
+        #expect(watch.tick(at: at(1)) == ["a"])
     }
 
     @Test func theSecondStartsAgainWhenTheEndLeavesTheScreen() {
-        var watch = FeedSeenWatch()
+        var watch = scrolled()
         _ = watch.move("a", to: .endShown, at: at(0))
         // Scrolled back up, the end under the foot again.
         #expect(watch.move("a", to: .partly, at: at(0.6)).isEmpty)
@@ -56,20 +74,36 @@ struct FeedSeenWatchTests {
         #expect(watch.tick(at: at(1.8)) == ["a"])
     }
 
-    @Test func aPostScrolledOffTheTopCounts() {
-        var watch = FeedSeenWatch()
+    @Test func aPostThePersonScrollsOffTheTopCounts() {
+        var watch = scrolled()
         _ = watch.move("a", to: .partly, at: at(0))
         // Long: its end never shown long enough, then past the top.
         _ = watch.move("a", to: .endShown, at: at(2))
         #expect(watch.move("a", to: .past, at: at(2.4)) == ["a"])
-        // Read quickly from top to bottom, more than a glimpse.
+        // Read quickly from top to bottom, more than a glimpse, in the glide after the finger lifted.
         _ = watch.move("b", to: .partly, at: at(3))
         #expect(watch.move("b", to: .past, at: at(3.4)) == ["b"])
     }
 
+    @Test func aPostMovedOffTheTopByLayoutDoesntCount() {
+        var watch = scrolled()
+        _ = watch.scrolling(false, at: at(0))
+        _ = watch.move("a", to: .partly, at: at(0))
+        _ = watch.move("b", to: .partly, at: at(0))
+        // Posts above left (a rule, the AI, another device), a page measured again, another profile: the feed moved
+        // with no scroll of the person's.
+        #expect(watch.move("a", to: .past, at: at(2)).isEmpty)
+        #expect(watch.move("b", to: .past, at: at(2)).isEmpty)
+        #expect(watch.counted.isEmpty)
+        // The person's scroll does count.
+        _ = watch.move("c", to: .partly, at: at(3))
+        _ = watch.scrolling(true, at: at(3.5))
+        #expect(watch.move("c", to: .past, at: at(4)) == ["c"])
+    }
+
     @Test func aPostTheFeedJumpsPastDoesntCount() {
-        var watch = FeedSeenWatch()
-        // Laid out from the top for a moment, then the kept place far below.
+        var watch = scrolled()
+        // Laid out from the top for a moment, then the kept place far below, while a scroll is under way.
         _ = watch.move("a", to: .endShown, at: at(0))
         _ = watch.move("b", to: .partly, at: at(0))
         #expect(watch.move("a", to: .past, at: at(0.02)).isEmpty)
@@ -80,7 +114,7 @@ struct FeedSeenWatchTests {
     }
 
     @Test func aPostStillOnItsWayDoesntCount() {
-        var watch = FeedSeenWatch()
+        var watch = scrolled()
         // Its mail not shown yet: the feed says ahead, however long the spinner is on screen.
         #expect(watch.move("a", to: .ahead, at: at(0)).isEmpty)
         #expect(watch.tick(at: at(3)).isEmpty)
@@ -91,7 +125,7 @@ struct FeedSeenWatchTests {
     }
 
     @Test func nothingCountsWhileTheAppIsInTheBackground() {
-        var watch = FeedSeenWatch()
+        var watch = scrolled()
         _ = watch.move("a", to: .endShown, at: at(0))
         _ = watch.move("b", to: .partly, at: at(0))
         // Away after half a second.
@@ -109,25 +143,28 @@ struct FeedSeenWatchTests {
 
     @Test func aWatchStartedInTheBackgroundCountsNothingUntilLookedAt() {
         var watch = FeedSeenWatch(looking: false)
+        _ = watch.scrolling(true, at: at(0))
         _ = watch.move("a", to: .endShown, at: at(0))
         #expect(watch.tick(at: at(5)).isEmpty)
         _ = watch.look(true, at: at(6))
         #expect(watch.tick(at: at(7)) == ["a"])
     }
 
-    @Test func aPostCountsOnceAShowingAndAgainAfterTheNext() {
-        var watch = FeedSeenWatch()
+    @Test func aPostCountsOnceAShowingAndANewShowingWaitsForAScroll() {
+        var watch = scrolled()
         _ = watch.move("a", to: .endShown, at: at(0))
         #expect(watch.tick(at: at(1)) == ["a"])
-        // Marked unread from its menu while still on screen: not marked read again this showing.
+        // Marked unread from its menu while still on screen: not counted again this showing.
         _ = watch.move("a", to: .partly, at: at(2))
         _ = watch.move("a", to: .endShown, at: at(3))
         #expect(watch.tick(at: at(5)).isEmpty)
         #expect(watch.move("a", to: .past, at: at(6)).isEmpty)
-        // The next showing.
+        // The next showing (another profile, the tab again): nothing counts until the person scrolls again.
+        _ = watch.scrolling(false, at: at(6.5))
         watch.reset()
-        #expect(watch.counted.isEmpty)
+        #expect(watch.counted.isEmpty && !watch.scrolled)
         _ = watch.move("a", to: .endShown, at: at(7))
-        #expect(watch.tick(at: at(8)) == ["a"])
+        #expect(watch.tick(at: at(9)).isEmpty)
+        #expect(watch.scrolling(true, at: at(10)) == ["a"])
     }
 }

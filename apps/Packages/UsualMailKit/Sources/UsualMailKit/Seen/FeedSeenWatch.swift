@@ -1,18 +1,19 @@
 import Foundation
 
-/// When a Feed post counts as seen as it is scrolled through (the owner's words of 2026-11-29: "the ones we've seen,
-/// when we scroll through them, they should be marked as seen"; the coordinator's rule): once its end has been on
-/// screen for `dwell` without a break, or once it has been scrolled off the top after being on screen for at least
-/// `glimpse`, both only while the person is looking at the feed (the app in front, no mail open over it). A short post
-/// whole on screen when the feed opens counts once `dwell` has passed. A post still on its way (its mail not yet
-/// shown) is `ahead` to the watch, so neither a spinner nor a post passed before its mail came counts.
+/// When a Feed post counts as seen as the person scrolls through it (the owner's words of 2026-11-29: "the ones we've
+/// seen, when we scroll through them, they should be marked as seen"; the coordinator's rules after the review of
+/// 2026-11-29): only once the person has scrolled the feed in this showing, and only while they look at it (the app in
+/// front, no mail open over the feed).
+/// - **Scrolled past:** a post scrolled off the top by the person's own scroll (`scrolling`: a finger, a trackpad or a
+///   wheel, and the glide after it), after being on screen for at least `glimpse`. A post moved off the top by layout
+///   (posts above leaving or growing, the feed coming back to its place, another profile) never counts.
+/// - **Read in place:** a post whose end has been on screen for `dwell` without a break, once the person has scrolled
+///   in this showing; a post whose end was on screen long enough before that first scroll counts when it starts. A
+///   feed that fits on the screen without scrolling marks nothing by being looked at; opening a post still does.
 ///
-/// `glimpse` keeps a post the feed jumps past from counting: coming back to its kept place, a fresh list is laid out
-/// from its top for a moment before it moves to the post it was at.
-///
-/// It counts each post once a showing: a post marked unread again from its menu isn't marked read again until the
-/// feed is next shown (`reset`). It only says which posts count; the feed marks them read, leaving out those already
-/// read. Times are the device's clock, never the sample's fixed moment.
+/// A post whose mail isn't shown and laid out is `ahead` to the watch, so neither a spinner nor a page's placeholder
+/// counts. It counts each post once a showing; which of them are marked read is the feed's to decide (`FeedSeen`: only
+/// those new when the feed was shown). Times are the device's clock, never the sample's fixed moment.
 public struct FeedSeenWatch: Sendable {
     /// How long a post's end stays on screen before it counts.
     public static let dwell: TimeInterval = 1
@@ -60,12 +61,16 @@ public struct FeedSeenWatch: Sendable {
     public private(set) var counted: Set<String> = []
     /// Whether the person is looking at the feed.
     public private(set) var looking: Bool
+    /// Whether the person's own scroll is moving the feed now.
+    public private(set) var userScrolling = false
+    /// Whether the person has scrolled the feed in this showing.
+    public private(set) var scrolled = false
 
     public init(looking: Bool = true) {
         self.looking = looking
     }
 
-    /// A post is now at `place`. Returns the posts that count as seen now: this one, when scrolled past.
+    /// A post is now at `place`. Returns the posts that count as seen now: this one, when the person scrolled it past.
     public mutating func move(_ id: String, to place: Place, at now: Date) -> [String] {
         var post = watched[id] ?? Watched()
         let was = post
@@ -75,8 +80,8 @@ public struct FeedSeenWatch: Sendable {
             if place.onScreen {
                 if post.onScreenSince == nil { post.onScreenSince = now }
             } else {
-                // Scrolled off the top having been on screen long enough.
-                if place == .past, was.place.onScreen, let since = was.onScreenSince,
+                // Scrolled off the top by the person, having been on screen long enough.
+                if place == .past, userScrolling, was.place.onScreen, let since = was.onScreenSince,
                     now.timeIntervalSince(since) >= Self.glimpse
                 {
                     seen.append(id)
@@ -93,6 +98,14 @@ public struct FeedSeenWatch: Sendable {
         return count(seen) + tick(at: now)
     }
 
+    /// The person's own scroll started (a finger, a trackpad or a wheel, and the glide after it) or ended. The first
+    /// in a showing lets posts read in place count: those whose end has been on screen long enough count now.
+    public mutating func scrolling(_ on: Bool, at now: Date) -> [String] {
+        userScrolling = on
+        if on { scrolled = true }
+        return tick(at: now)
+    }
+
     /// The person started or stopped looking at the feed: the app came to the front or went away, a mail was opened
     /// over the feed or closed. The posts on screen start their time again when the person looks again.
     public mutating func look(_ looking: Bool, at now: Date) -> [String] {
@@ -107,26 +120,28 @@ public struct FeedSeenWatch: Sendable {
         return tick(at: now)
     }
 
-    /// The posts whose end has been on screen for `dwell` by `now`.
+    /// The posts whose end has been on screen for `dwell` by `now`, once the person has scrolled in this showing.
     public mutating func tick(at now: Date) -> [String] {
-        guard looking else { return [] }
+        guard looking, scrolled else { return [] }
         let due = watched.filter { _, post in
             post.endShownSince.map { now.timeIntervalSince($0) >= Self.dwell } ?? false
         }
         return count(due.keys.sorted())
     }
 
-    /// When the next post on screen will have had its end shown for `dwell`, for a timer; nil when none is waiting.
+    /// When the next post on screen will have had its end shown for `dwell`, for a timer; nil when none is waiting, or
+    /// while nothing can count until the person scrolls.
     public var nextDue: Date? {
-        guard looking else { return nil }
+        guard looking, scrolled else { return nil }
         return watched.filter { !counted.contains($0.key) }.values.compactMap(\.endShownSince).min()?
             .addingTimeInterval(Self.dwell)
     }
 
-    /// The feed is shown afresh: every post may count again.
+    /// The feed is shown afresh: every post may count again, once the person scrolls again.
     public mutating func reset() {
         watched = [:]
         counted = []
+        scrolled = false
     }
 
     /// Those of `ids` not counted before, now counted.

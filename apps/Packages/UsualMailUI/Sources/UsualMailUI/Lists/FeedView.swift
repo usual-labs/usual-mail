@@ -9,10 +9,11 @@ import UsualMailKit
 /// 2026-11-25: "each items header should stick to the top and then scroll when next items comes").
 ///
 /// What is new and what has been seen (the owner's words of 2026-11-29; `FeedSeen`): the unread posts first, newest
-/// first, then the marker ("You're all caught up", `FeedMarker`), then the read posts, newest first. A post scrolled
-/// through counts as seen and is marked read, silently: its end on screen for a second, or scrolled off the top
-/// (`FeedSeenWatch`). Nothing moves while the feed is on screen: the split is the one taken when the feed was shown,
-/// until it is next shown (the tab chosen again, the app back in front, a pull to refresh).
+/// first, then the marker ("You're all caught up", `FeedMarker`), then the read posts, newest first. A post the person
+/// scrolls through counts as seen and, if it was new, is marked read, silently (`FeedSeenWatch`). Nothing moves while
+/// the feed is on screen: the split is the one taken when the feed was shown, until it is shown afresh, which scrolls
+/// it to its top. Posts that come meanwhile wait, and a capsule at the top says how many ("2 new posts"); pressing it
+/// shows them.
 struct FeedView: View {
     /// The inbox the profile switch picked, or nil for every inbox.
     let inboxId: String?
@@ -32,54 +33,77 @@ struct FeedView: View {
         @Environment(\.appearsActive) private var appearsActive
     #endif
 
+    /// The feed's top, for going back to it when the feed is shown afresh.
+    static let topID = "feed.top"
+
     var body: some View {
         // At the store's now: a snoozed newsletter comes back when the store re-reads the copy at its time.
         let list = CategoryList(store.lists, tab: .reads, inbox: inboxId, now: store.now)
         let split = seen.split(list.threads)
         let shown = split.posts
-        ScrollView {
-            LazyVStack(alignment: .leading, spacing: 0, pinnedViews: Self.pinned) {
-                if split.showsMarker && split.new.isEmpty { marker }
-                ForEach(Array(shown.enumerated()), id: \.element.id) { index, thread in
-                    FeedSection(
-                        thread: thread, inbox: store.lists.inbox(id: thread.inboxId), posts: posts, seen: seen,
-                        // The first screenful comes into focus one after another; a post scrolled to, at once.
-                        delay: index < 4 ? Motion.delay(at: index) : 0, last: index == shown.count - 1
-                    ) { open(thread.id) }
-                    if split.showsMarker && index == split.new.count - 1 { marker }
+        ScrollViewReader { proxy in
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: 0, pinnedViews: Self.pinned) {
+                    if split.showsMarker && split.new.isEmpty { marker }
+                    ForEach(Array(shown.enumerated()), id: \.element.id) { index, thread in
+                        FeedSection(
+                            thread: thread, inbox: store.lists.inbox(id: thread.inboxId), posts: posts, seen: seen,
+                            // The first screenful comes into focus one after another; a post scrolled to, at once.
+                            delay: index < 4 ? Motion.delay(at: index) : 0, last: index == shown.count - 1
+                        ) { open(thread.id) }
+                        if split.showsMarker && index == split.new.count - 1 { marker }
+                    }
+                    if list.threads.isEmpty && store.hasLoadedFromDisk {
+                        Text(verbatim: CategoryList.emptyWords(for: .reads))
+                            .font(Theme.sans(12))
+                            .foregroundStyle(Theme.sectionTitle)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 8)
+                            .revealOnAppear()
+                    }
+                    if let note = AIWords.note(status: store.aiStatus, threads: list.threads) {
+                        Text(verbatim: note)
+                            .font(Theme.sans(10))
+                            .foregroundStyle(Theme.time)
+                            .multilineTextAlignment(.center)
+                            .frame(maxWidth: .infinity)
+                            .padding(.top, 40)
+                            .revealOnAppear(delay: Motion.longestWait)
+                    }
                 }
-                if list.threads.isEmpty && store.hasLoadedFromDisk {
-                    Text(verbatim: CategoryList.emptyWords(for: .reads))
-                        .font(Theme.sans(12))
-                        .foregroundStyle(Theme.sectionTitle)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 8)
-                        .revealOnAppear()
-                }
-                if let note = AIWords.note(status: store.aiStatus, threads: list.threads) {
-                    Text(verbatim: note)
-                        .font(Theme.sans(10))
-                        .foregroundStyle(Theme.time)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: .infinity)
-                        .padding(.top, 40)
-                        .revealOnAppear(delay: Motion.longestWait)
+                .scrollTargetLayout()
+                .padding(Theme.page)
+                // The whole stack with its margin, so going to it reaches the very top.
+                .id(Self.topID)
+                .animation(Motion.move, value: shown.map(\.id))
+            }
+            .scrollIndicators(.never)
+            // Back at the post that was at the top, coming back to the mail stack or from a mail: a post's height is
+            // known only once its mail is laid out, so the post, not the distance.
+            .scrollPosition(id: kept.map { $0.places.top($0.key) } ?? .constant(nil), anchor: .top)
+            // The part on screen, between the bars over the feed, for the posts' places (`FeedSeen`).
+            .onScrollGeometryChange(for: ClosedRange<Double>.self) { geometry in
+                let top = Double(geometry.contentInsets.top)
+                return top...max(top, Double(geometry.containerSize.height - geometry.contentInsets.bottom))
+            } action: { _, visible in
+                seen.visible(visible)
+            }
+            // Only the person's own scroll marks posts (a finger, a trackpad or a wheel, and the glide after it).
+            .onScrollPhaseChange { _, phase in
+                seen.scrolling(Self.isPersonsScroll(phase))
+            }
+            // Shown afresh: from the top, so no new post is left above the screen.
+            .onChange(of: seen.toTop) {
+                Task { @MainActor in
+                    withAnimation(Motion.move) { proxy.scrollTo(Self.topID, anchor: .top) }
                 }
             }
-            .scrollTargetLayout()
-            .padding(Theme.page)
-            .animation(Motion.move, value: shown.map(\.id))
-        }
-        .scrollIndicators(.never)
-        // Back at the post that was at the top, coming back to the mail stack or from a mail: a post's height is known
-        // only once its mail is laid out, so the post, not the distance.
-        .scrollPosition(id: kept.map { $0.places.top($0.key) } ?? .constant(nil), anchor: .top)
-        // The part on screen, between the bars over the feed, for the posts' places (`FeedSeen`).
-        .onScrollGeometryChange(for: ClosedRange<Double>.self) { geometry in
-            let top = Double(geometry.contentInsets.top)
-            return top...max(top, Double(geometry.containerSize.height - geometry.contentInsets.bottom))
-        } action: { _, visible in
-            seen.visible(visible)
+            .overlay(alignment: .top) {
+                if split.waiting > 0 {
+                    NewPostsCapsule(count: split.waiting) { seen.newShowing() }
+                }
+            }
+            .animation(Motion.move, value: split.waiting)
         }
         .onAppear {
             if seen.mark == nil { seen.mark = { [store] ids in await store.markRead(opening: ids) } }
@@ -101,15 +125,26 @@ struct FeedView: View {
             .transition(.opacity)
     }
 
-    /// Whether the person can be looking at the feed: the app in front (on the Mac, this window the key one), no mail
-    /// open over it.
     private var looking: Bool {
         #if os(macOS)
-            let front = appearsActive && scenePhase != .background
+            Self.looking(scenePhase: scenePhase, appearsActive: appearsActive, covered: covered)
         #else
-            let front = scenePhase == .active
+            Self.looking(scenePhase: scenePhase, appearsActive: nil, covered: covered)
         #endif
+    }
+
+    /// Whether the person can be looking at the feed: the app in front (on the Mac, `appearsActive`: the window the
+    /// key one of the app in front; on the iPhone, nil, the scene active) and no mail open over it (`covered`).
+    static func looking(scenePhase: ScenePhase, appearsActive: Bool?, covered: Bool) -> Bool {
+        let front = appearsActive.map { $0 && scenePhase != .background } ?? (scenePhase == .active)
         return front && !covered
+    }
+
+    /// Whether a scroll phase is the person's own scroll: their finger, trackpad or wheel moving the feed
+    /// (`interacting`, which a Mac's wheel reports too), or the glide after it (`decelerating`); not a scroll the app
+    /// makes (`animating`), nor a finger merely down (`tracking`).
+    static func isPersonsScroll(_ phase: ScrollPhase) -> Bool {
+        phase == .interacting || phase == .decelerating
     }
 
     /// The headers stick on the iPhone; on the Mac they scroll with their posts.
@@ -122,8 +157,8 @@ struct FeedView: View {
 
 /// One post: its header as the section's (stuck to the top on the iPhone) over the post. On the iPhone the two move as
 /// one under a finger moving sideways and do what Settings says (`SwipeList.feed`: by default left blocks the sender,
-/// asking first, and right archives the post; the owner's words of 2026-11-27), sharing one `SwipeModel`. It tells
-/// `FeedSeen` where its mail is as it scrolls, once the mail is shown and laid out.
+/// asking first, and right archives the post; the owner's words of 2026-11-27), sharing one `SwipeModel`. While it is
+/// built it tells `FeedSeen` where its mail is as it scrolls, and whether its mail is ready to count.
 private struct FeedSection: View {
     let thread: MailThread
     let inbox: Inbox?
@@ -134,19 +169,20 @@ private struct FeedSection: View {
     let open: () -> Void
     @Environment(MailStore.self) private var store
     @State private var swipe = SwipeModel()
-    /// Its HTML stands at its page's height (`HTMLMailView.laidOut`).
-    @State private var laidOut = false
-    /// Where its mail last was, not observed: it changes with every point scrolled.
+    /// The message whose HTML stands at its page's height (`HTMLMailView.laidOut`).
+    @State private var laidOut: String?
+    /// Where its mail last was and whether it is built, not observed: it changes with every point scrolled.
     @State private var frame = LastFrame()
 
     var body: some View {
         let state = posts.state(of: thread)
+        let ready = FeedPostReadiness(state: state, current: posts.isCurrent(thread), laidOut: laidOut)
         Section {
             FeedPost(
                 thread: thread, inbox: inbox, state: state, last: last, swipe: swipe, open: open, laidOut: $laidOut,
                 moved: { rect in
                     frame.rect = rect
-                    report(state)
+                    report(ready)
                 }
             )
             // Only looks: never `store.open`, which marks the mail read and is the one mail open.
@@ -155,8 +191,12 @@ private struct FeedSection: View {
             }
             .revealOnAppear(delay: delay)
             .transition(.blurReveal)
-            .onChange(of: Ready(state: state, laidOut: laidOut)) { report(state) }
-            .onDisappear { seen.place(thread.id, nil) }
+            .onChange(of: ready.isReady) { report(ready) }
+            .onAppear { frame.built = true }
+            .onDisappear {
+                frame.built = false
+                seen.place(thread.id, nil)
+            }
         } header: {
             FeedPostHeader(thread: thread, inbox: inbox, open: open)
                 .swipes(.feed, [thread], model: swipe, part: .top)
@@ -167,37 +207,18 @@ private struct FeedSection: View {
         }
     }
 
-    /// Tells the feed where its mail is now.
-    private func report(_ state: FeedPosts.State) {
-        guard let rect = frame.rect else { return }
+    /// Tells the feed where its mail is now, while it is built: a frame arriving after it left isn't taken.
+    private func report(_ ready: FeedPostReadiness) {
+        guard frame.built, let rect = frame.rect else { return }
         seen.place(
             thread.id,
-            FeedSeen.Frame(
-                top: Double(rect.minY), end: Double(rect.maxY),
-                ready: Ready(state: state, laidOut: laidOut).isReady))
+            FeedSeen.Frame(top: Double(rect.minY), end: Double(rect.maxY), ready: ready.isReady))
     }
 
-    /// Whether a post's mail is shown and laid out: its messages came (or can't be had, and its opening words show),
-    /// and an HTML message has been measured, so neither a spinner nor a page's placeholder counts as seen.
-    struct Ready: Equatable {
-        let state: FeedPosts.State
-        let laidOut: Bool
-
-        var isReady: Bool {
-            switch state {
-            case .loading: false
-            case .unavailable: true
-            case .shown(let detail):
-                laidOut || (FeedWords.shown(in: detail)?.html ?? "").isEmpty
-            }
-        }
-
-        static func == (a: Ready, b: Ready) -> Bool { a.isReady == b.isReady }
-    }
-
-    /// A post's last frame, kept without redrawing it.
+    /// A post's last frame and whether it is built, kept without redrawing it.
     final class LastFrame {
         var rect: CGRect?
+        var built = false
     }
 }
 
@@ -289,8 +310,8 @@ struct FeedPost: View {
     /// Where a swipe has moved the post, shared with its header (`SwipePart`).
     var swipe: SwipeModel? = nil
     let open: () -> Void
-    /// Set once its HTML stands at its page's height (`HTMLMailView.laidOut`).
-    var laidOut: Binding<Bool>? = nil
+    /// Set to its message's id once its HTML stands at its page's height (`HTMLMailView.laidOut`).
+    var laidOut: Binding<String?>? = nil
     /// Told where the post's mail is in the feed's scroll view as it moves, from its subject to where its mail ends.
     var moved: ((CGRect) -> Void)? = nil
     @Environment(MailStore.self) private var store

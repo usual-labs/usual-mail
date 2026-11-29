@@ -38,9 +38,11 @@ points since 2026-11-25, below).
 - **`PhoneWindow`** (`RootView` shows it once paired): the wallpaper under everything; `PhoneTopBar`, then `PhoneCard`
   holding `Pages`; `UndoStrip` and `WindowBar` in a bottom safe-area inset, so lists end above the row and are meant
   to scroll under it. The card's ground runs under that row and the home indicator. The first run and the wait before
-  the server's first answer are the Mac's (`MailStage`). Coming back to the front refreshes the store, since iOS stops
-  the connection in the background and events aren't replayed, and shows the Feed afresh (`FeedSeen.newShowing`:
-  the posts read meanwhile go under its marker; apps-lists.md).
+  the server's first answer are the Mac's (`MailStage`). Coming back from the background refreshes the store, since iOS
+  stops the connection there and events aren't replayed; becoming inactive only (Control Center, the notification
+  shade, Face ID) keeps the connection and asks nothing (`FeedSeen.Away`; until 2026-11-29 every return to active
+  refreshed). After five minutes or more in the background, the Feed is shown afresh once that refresh is done, from
+  its top; after less, what came waits behind the Feed's "new posts" capsule (apps-lists.md).
 - **`PhoneTopBar`**: the switcher at the left, search at the right (opens over the stack, its field given the focus,
   lit while its page shows), nothing between (the owner's words of 2026-11-25: "remove the setting button and then
   move it into the center drop down menu ... move the search control to the right side and then the drop down menu
@@ -187,6 +189,7 @@ points since 2026-11-25, below).
   inbox's state. The Mac has no pull. Tested in the Kit (the inboxes asked, a refusal, offline, leaving mid-pull);
   not tried on a phone yet. On the Feed, once the refresh is done, the feed is shown afresh (`checksForMail`'s
   `pulled`), so the posts read go under the marker and those that came show at the top (apps-lists.md).
+  Shown afresh, the feed marks nothing until the person scrolls it again.
 - **Screening's let in and block** (and more from a sender) are a 20-point icon on a 40-point circle, always shown,
   where the Mac has a 16-point icon whose circle shows under the pointer (owner's words of 2026-11-25, "the reject and
   accept buttons should be bigger").

@@ -19,6 +19,8 @@
         @State private var feed = FeedPosts()
         /// What the Feed shows as new and as seen, kept while the window is open, so it comes back from a mail as it was.
         @State private var feedSeen = FeedSeen()
+        /// Since when the app, or this window, hasn't been in front (`FeedSeen.Away`).
+        @State private var away = FeedSeen.Away()
         /// The notification groups shown expanded, kept while the window is open, so coming back from a mail finds them so.
         @State private var expandedGroups = ExpandedGroups()
         /// Where each stack's list was scrolled to, so coming back to it or from a mail finds it there.
@@ -131,9 +133,13 @@
                 scrolls.forget(scrollKey(nav.mailPlace, profile: old))
                 feedSeen.newShowing()
             }
-            // Back in front, the Feed is shown afresh.
-            .onChange(of: appearsActive) { was, now in
-                if !was && now { feedSeen.newShowing() }
+            // Back after five minutes with the app, or this window, not in front, the Feed is shown afresh.
+            .onChange(of: appearsActive) { _, now in
+                if !now {
+                    away.left(at: Date())
+                } else if let gone = away.back(at: Date()) {
+                    Task { await feedSeen.cameBack(after: gone) }
+                }
             }
             .onChange(of: nav.reading) { _, id in
                 if id == nil { Task { await store.open(threadID: nil) } }

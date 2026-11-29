@@ -16,18 +16,20 @@ struct HTMLMailView: View {
     let message: Message
     let client: APIClient
     @State private var height: CGFloat = 120
-    /// Set once the page has been measured, so the view stands at the page's height rather than the 120 points it
-    /// starts at: a Feed post counts as seen only then (`FeedSeenWatch`), so a placeholder on screen never counts.
-    var laidOut: Binding<Bool>? = nil
-    /// Whether the page has been measured once.
-    @State private var measured = false
+    /// Set to the message's id once its page has been measured, so the view stands at that page's height rather than
+    /// the 120 points it starts at or the height of the message before it: a Feed post counts as seen only then
+    /// (`FeedPostReadiness`), so a placeholder, or the previous message, on screen never counts.
+    var laidOut: Binding<String?>? = nil
+    /// The page measured last (`HTMLMailWebView.key`).
+    @State private var measured: String?
 
     var body: some View {
+        let key = HTMLMailWebView.key(for: message)
         HTMLMailWebView(message: message, client: client, height: $height, measured: $measured)
             .frame(height: height)
             .accessibilityLabel("Message from \(message.from.displayName)")
-            .onChange(of: measured, initial: true) { _, measured in
-                if measured, let laidOut, !laidOut.wrappedValue { laidOut.wrappedValue = true }
+            .onChange(of: measured == key, initial: true) { _, current in
+                if current, let laidOut, laidOut.wrappedValue != message.id { laidOut.wrappedValue = message.id }
             }
     }
 }
@@ -42,7 +44,14 @@ private struct HTMLMailWebView: Representable {
     let message: Message
     let client: APIClient
     @Binding var height: CGFloat
-    @Binding var measured: Bool
+    /// The page measured last (`key(for:)`).
+    @Binding var measured: String?
+
+    /// What a loaded page is: the message and its HTML, as a sender let in brings the same message back with its
+    /// pictures.
+    static func key(for message: Message) -> String {
+        "\(message.id)|\(message.html?.hashValue ?? 0)"
+    }
 
     func makeCoordinator() -> HTMLMailCoordinator {
         HTMLMailCoordinator(client: client, message: message)
@@ -80,20 +89,21 @@ private struct HTMLMailWebView: Representable {
             webView.isOpaque = false
             webView.scrollView.isScrollEnabled = false
         #endif
-        coordinator.onHeight = { pageHeight in heightMeasured(pageHeight) }
+        coordinator.onHeight = { pageHeight, key in heightMeasured(pageHeight, key: key) }
         return webView
     }
 
-    /// The page measured `pageHeight` tall: the view takes it.
-    private func heightMeasured(_ pageHeight: CGFloat) {
+    /// The page `key` measured `pageHeight` tall: the view takes it, and notes the page measured when it is the one
+    /// on show (a measure of the page before it, landing late, isn't).
+    private func heightMeasured(_ pageHeight: CGFloat, key: String?) {
         if abs(pageHeight - height) > 1 { height = pageHeight }
-        if !measured { measured = true }
+        if let key, key == Self.key(for: message), measured != key { measured = key }
     }
 
     private func update(_ webView: WKWebView, _ coordinator: HTMLMailCoordinator) {
-        coordinator.onHeight = { pageHeight in heightMeasured(pageHeight) }
+        coordinator.onHeight = { pageHeight, key in heightMeasured(pageHeight, key: key) }
         // The HTML too: a sender let in brings the same message back with its pictures.
-        let key = "\(message.id)|\(message.html?.hashValue ?? 0)"
+        let key = Self.key(for: message)
         guard coordinator.loadedKey != key else { return }
         coordinator.loadedKey = key
         coordinator.loaded = false
@@ -157,7 +167,8 @@ final class HTMLMailCoordinator: NSObject, WKNavigationDelegate {
     var loadedKey: String?
     /// The current page has finished loading, so measuring it means something.
     var loaded = false
-    var onHeight: ((CGFloat) -> Void)?
+    /// The page's height, with the key of the page that was loaded when it was asked.
+    var onHeight: ((CGFloat, String?) -> Void)?
 
     init(client: APIClient, message: Message) {
         attachments = AttachmentSchemeHandler(client: client, message: message)
@@ -177,9 +188,10 @@ final class HTMLMailCoordinator: NSObject, WKNavigationDelegate {
     }
 
     func measure(_ webView: WKWebView) {
+        let key = loadedKey
         webView.evaluateJavaScript(Self.heightScript, in: nil, in: .defaultClient) { [weak self] result in
             guard case .success(let value) = result, let number = value as? NSNumber else { return }
-            self?.onHeight?(CGFloat(truncating: number))
+            self?.onHeight?(CGFloat(truncating: number), key)
         }
     }
 

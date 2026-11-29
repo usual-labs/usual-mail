@@ -25,8 +25,8 @@
         @State private var search = LaunchOptions.current.searchModel()
         /// Rises with each press of search, to give its field the focus again.
         @State private var searchFocus = 0
-        /// Whether the app has been in front before: coming back to the front asks the server again.
-        @State private var wasActive = false
+        /// Since when the app has been in the background (`FeedSeen.Away`): coming back asks the server again.
+        @State private var away = FeedSeen.Away()
         /// What each tab holds that hasn't been seen on this iPhone, for the dots on the tabs.
         @State private var news = TabNews()
 
@@ -49,15 +49,17 @@
             .environment(\.senderPictures, store.senderPictures)
             .task { await store.start() }
             // iOS stops the app's connection while it is in the background, and no event that came meanwhile is sent
-            // again: back in front, the lists are asked for afresh.
+            // again: back from the background, the lists are asked for afresh, and after five minutes away the Feed
+            // is shown afresh once they have come. Only inactive (Control Center, the notification shade, Face ID),
+            // the app keeps its connection, and nothing is asked.
             .onChange(of: scenePhase) { _, phase in
-                guard phase == .active else { return }
-                if wasActive {
-                    Task { await store.refresh() }
-                    // Back in front, the Feed is shown afresh.
-                    feedSeen.newShowing()
+                switch phase {
+                case .background: away.left(at: Date())
+                case .active:
+                    guard let gone = away.back(at: Date()) else { return }
+                    Task { await feedSeen.cameBack(after: gone) { await store.refreshToTheEnd() } }
+                default: break
                 }
-                wasActive = true
             }
         }
 

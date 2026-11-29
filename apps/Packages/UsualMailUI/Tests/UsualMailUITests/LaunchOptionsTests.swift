@@ -46,6 +46,20 @@ struct LaunchOptionsTests {
         #expect(options([:]).sampleData.threads == SampleData.bundled.threads)
     }
 
+    @Test func threadsAskedForArriveAfterLaunch() throws {
+        #expect(options([:]).sampleAtLaunch.arriving.isEmpty)
+        let asked = options(["UsualMailArrive": "thr_8"])
+        let launch = asked.sampleAtLaunch
+        // Done at launch, so in no list; then the same thread, a version newer, as new mail's event brings it.
+        let atLaunch = try #require(launch.data.threads.first { $0.id == "thr_8" })
+        let original = try #require(SampleData.bundled.threads.first { $0.id == "thr_8" })
+        #expect(atLaunch.done && !original.done)
+        #expect(launch.arriving.map(\.id) == ["thr_8"])
+        #expect(launch.arriving.first?.done == false && launch.arriving.first?.version == original.version + 1)
+        // Its messages stay, so the post shows its mail once it has come.
+        #expect(launch.data.messages.contains { $0.threadId == "thr_8" })
+    }
+
     @Test func tooltipsShowOnlyWhenAsked() {
         #expect(options(["UsualMailShowTooltips": "YES"]).showsTooltips)
         #expect(!options(["UsualMailShowTooltips": "NO"]).showsTooltips)

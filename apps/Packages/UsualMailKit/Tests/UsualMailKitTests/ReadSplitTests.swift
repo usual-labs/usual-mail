@@ -64,6 +64,8 @@ struct ReadSplitTests {
         #expect(split.seen.map(\.id) == ["c", "e"])
         #expect(split.posts.map(\.id) == ["a", "b", "d", "c", "e"])
         #expect(split.showsMarker && split.waiting == 0)
+        // Only these may be marked read by scrolling (`FeedSeen.markable`).
+        #expect(FeedShowing(listed).newIDs == ["a", "b", "d"])
         // As the list stands, with no showing to keep, the same.
         #expect(FeedSplit(live: listed) == split)
     }

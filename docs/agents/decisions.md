@@ -1050,4 +1050,20 @@ a text or something. Then all the stuff which are read, but sorted by date." The
   reading it), so the row goes to Seen or New as Home's do, dimmed like a seen notification but with no tick.
 - **The sample** gained three read newsletters (thr_29 to thr_31, filed by the mailbox, summarized), so the Feed shows
   both kinds and scrolls; `-UsualMailRead` shows it with nothing new, as the sample mode takes every mark back.
+- **After the independent review (NO-GO on `e20a623` and `9aa7630`, the same day),** the coordinator's decisions:
+  - **What may be marked:** only posts new (above the marker) when the feed was shown, still unread, and not read
+    since. The first build marked whatever was unread when it scrolled past, so a post marked unread from its menu was
+    read again in Gmail a moment later. A post is ready only with the thread's current message shown and that
+    message's page measured; a failed fetch never counts.
+  - **Marking needs the person to scroll:** the owner said "when we scroll through them". Read-in-place counts only
+    once the person has scrolled in the showing; scrolled-past only during their own scroll (`ScrollPhase`), never when
+    layout moves posts off the top (a profile switch, posts above leaving, a page measured again). A feed that fits on
+    the screen marks nothing by being looked at; opening a post still does. A Mac's mouse wheel reports `interacting`
+    as a trackpad does (checked with synthetic events in a test).
+  - **When the feed is shown afresh:** the tab, another profile, a pull, the capsule, or the app back after five
+    minutes away (after the iPhone's refresh is done); then it goes to its top, so no new post is left above the screen
+    after the order changed under the kept place. Short trips change nothing: the first build re-split on every return
+    to active, Control Center included, and before the refresh had come, so what came hid as "waiting".
+  - **Posts that come while looking** wait behind a "N new posts" capsule, which shows them; this replaces waiting
+    silently for the next showing (and the idea that suggested the capsule).
 

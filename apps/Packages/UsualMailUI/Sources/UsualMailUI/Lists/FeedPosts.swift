@@ -48,6 +48,12 @@ final class FeedPosts {
         kept[thread.id]?.detail
     }
 
+    /// Whether what it keeps for `thread` is the thread's current version: until a new message's fetch lands, the post
+    /// shows the message before it, which mustn't count as the new one seen (`FeedPostReadiness`).
+    func isCurrent(_ thread: MailThread) -> Bool {
+        kept[thread.id]?.version == Version(thread)
+    }
+
     /// Fetches the thread's messages unless they are kept for its current version or already on the way. A fetch
     /// whose post left before it finished (its task cancelled) keeps nothing, and neither does one that brought no
     /// message, so the post asks again the next time it appears.
@@ -67,6 +73,22 @@ final class FeedPosts {
     }
 }
 
+/// Whether a Feed post's mail is ready to count as seen (`FeedSeenWatch`): the thread's current version is shown (not
+/// the message before a new one, while that one is fetched), and its HTML is laid out for that message; a spinner, a
+/// page's placeholder, the message before, or a fetch that failed (only its opening words show) never counts.
+struct FeedPostReadiness: Equatable {
+    let state: FeedPosts.State
+    /// Whether what `FeedPosts` keeps is the thread's current version (`FeedPosts.isCurrent`).
+    let current: Bool
+    /// The message whose HTML stands measured (`HTMLMailView.laidOut`).
+    let laidOut: String?
+
+    var isReady: Bool {
+        guard current, case .shown(let detail) = state, let message = FeedWords.shown(in: detail) else { return false }
+        return (message.html ?? "").isEmpty || laidOut == message.id
+    }
+}
+
 /// A feed post's words.
 enum FeedWords {
     /// The message a post shows, as the mail page shows it: the newest someone else wrote, or the newest of all in a
@@ -80,6 +102,11 @@ enum FeedWords {
     /// participants.
     static func sender(of thread: MailThread, inbox: Inbox?) -> String {
         HomeWords.shownSender(of: thread, inbox: inbox).name ?? thread.sender ?? "Unknown sender"
+    }
+
+    /// The capsule's words for posts that came while the feed was on screen: "1 new post", "3 new posts".
+    static func newPosts(_ count: Int) -> String {
+        count == 1 ? "1 new post" : "\(count) new posts"
     }
 
     /// The caption: the server's summary as one run of plain text, or nil without one. A summary is a model's plain
