@@ -141,7 +141,7 @@
             .modifier(
                 SleepAndWake(
                     sleeps: { comeback.macSleeps(at: Date()) },
-                    wakes: { comeback.macWoke(at: Date(), store: store, feed: feedSeen) })
+                    wakes: { comeback.macWoke(at: Date(), active: appearsActive, store: store, feed: feedSeen) })
             )
             .onChange(of: nav.reading) { _, id in
                 if id == nil { Task { await store.open(threadID: nil) } }

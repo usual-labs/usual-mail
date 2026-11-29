@@ -1158,3 +1158,15 @@ Built as asked, with these choices where room was left:
   reached another way turns the drum as a swipe does.
 - **A test hook** (`readingLists`) lets a test make reading the lists fail or wait, as a refresh writes every table the
   lists read, so nothing else can make only the reading fail.
+- **After the re-check of `99d9974..6ee53bd`** (GO for 0.1.10, with one should-fix and nits taken before release):
+  - **A try again's refresh runs on its own** (`startRefresh()`), so calling the try off (a return, the stream
+    dropping) ends only its wait; before, a refresh asked for meanwhile ran inside the cancelled task and fetched
+    nothing, while `refresh(within:)` said it had ended.
+  - **A late `.connected`:** each connection says how many restarts had been asked for when it began, and the store
+    ignores one from before its latest `reconnect()`, rather than only checking for cancellation as it connects,
+    which can't catch a word already on its way.
+  - **The wake fetches once** (the return's own refresh; the connection's follows) and, with another app in front,
+    leaves the window away from the wake.
+  - **VoiceOver:** the focus moves first; the set's names follow at a low priority.
+  - **A refresh whose lists didn't load** is tried again too; the test hook is in debug builds only.
+

@@ -1,3 +1,4 @@
+import SwiftUI
 import UsualMailKit
 
 /// The iPhone's two sets of tabs in the row at the card's foot (the owner's words of 2026-11-29: "I want user to be able
@@ -30,6 +31,14 @@ enum TabSet: CaseIterable, Hashable, Sendable {
     /// What VoiceOver says when the set comes round: its tabs' names, "To reply, Pinned, Snoozed, Inbox".
     var names: String {
         places.map(\.title).joined(separator: ", ")
+    }
+
+    /// `names` as an announcement that waits until VoiceOver has said what it is saying (the newly focused tab), rather
+    /// than cutting it off or being cut off by it.
+    var announcement: AttributedString {
+        var words = AttributedString(names)
+        words.accessibilitySpeechAnnouncementPriority = .low
+        return words
     }
 
     /// VoiceOver's custom action on a tab that shows this set: "Show To reply, Pinned, Snoozed and Inbox".

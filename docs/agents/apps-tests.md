@@ -17,6 +17,12 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
     away; the window hears `NSWorkspace`'s sleep and wake (a hosted view, notifications on its own centre).
     `FeedViewSeenTests`: the real feed sends what it held once the copy is level. `FeedSeenTests`: held marks are
     dropped by a new showing. `TabSetTests`: VoiceOver's words for a set coming round.
+  - **After the re-check of 0.1.10's fixes** (each seen failing with its rule taken out): `BehindStreamTests`, a return
+    while a try again's refresh is on the network still fetches (rebuilt from the reviewer's repro, with a network that
+    honours cancellation); a `.connected` from a connection restarted away says nothing; a refresh whose lists don't
+    load while behind is tried again. `EventStreamTests`: a connection after a restart says so. `ComebackTests`: the
+    wake starts no refresh of its own; with another app in front it leaves the window away. `TabSetTests`: the
+    announcement waits its turn.
 - `TabSetTests` (UI, 2026-11-29, run on the Mac), the iPhone's two sets of tabs (apps-phone.md): the sets and
   VoiceOver's words; which set shows at launch, after a swipe (also right after a page change), after a page reached
   by the switcher's menu, a tab, a profile, Settings and Screening, and through a mail opened and closed and search;

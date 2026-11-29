@@ -182,10 +182,16 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
   after that whose fetch worked and whose lists loaded while the stream was up. So a refresh that ends before the
   stream's first connection, during its wait to reconnect, or after `reconnect()` before the new connection is up,
   leaves it set; the refresh each connection starts clears it. `reconnect()` (the return, the wake) marks behind and
-  restarts the stream. While behind, a refresh that failed with the stream up (a 502 or a timeout over a live stream)
-  is tried again after 2, 5, 15 and 30 seconds, then every 60, until one works (`catchUp`); not while the stream is
-  down, whose connecting refreshes. The sample is never behind (`markBehind()` does nothing there). Tests:
-  `BehindTests`, `BehindStreamTests` (a scripted stream on the stand-in server, `StreamFeed`).
+  restarts the stream. While behind, a refresh that failed, or whose lists didn't load, with the stream up (a 502 or a
+  timeout over a live stream) is tried again after 2, 5, 15 and 30 seconds, then every 60, until one works
+  (`catchUp`); not while the stream is down, whose connecting refreshes. Calling a try off ends only its wait: the
+  refresh it starts runs on its own (`startRefresh()`), so one asked for meanwhile, which runs inside it, isn't
+  cancelled with it (the review of 0.1.10). Each `.connected` says how many restarts had been asked for when its
+  connection began (`EventStream.Update.connected(restarts:)`); the store ignores one from before its latest
+  `reconnect()` (`restartsAsked`), so the stream never counts as up for a connection restarted away. The sample is
+  never behind (`markBehind()` does nothing there). The stream's updates are `MailStore.follow(_:)`. A test-only hook
+  before the lists are read (`readingLists`) is in debug builds only. Tests: `BehindTests`, `BehindStreamTests` (a
+  scripted stream on the stand-in server, `StreamFeed`, and a network that honours cancellation, `CancelAware`).
 - **`LocalStore`** (SQLite through GRDB): the on-device copy. Schema `v5` adds `category` and `screened` columns,
   takes an inbox's `position` from the inbox, and a `state` table that keeps the counts, the AI status and the AI
   settings by version (no secret is in them). Earlier JSON doesn't decode under the fifth revision, so `v5` drops the

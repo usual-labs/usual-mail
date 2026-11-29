@@ -6,8 +6,10 @@ import Synchronization
 /// listener to reload its lists.
 public struct EventStream: Sendable {
     public enum Update: Hashable, Sendable {
-        /// The stream is open. After a reconnect, lists may have missed changes and should reload.
-        case connected(isReconnect: Bool)
+        /// The stream is open. After a reconnect, lists may have missed changes and should reload. `restarts`: how many
+        /// restarts had been asked for (`restart()`) when this connection began; one begun before the latest was dropped
+        /// by it, and its `.connected` may still arrive after it (the review of 0.1.10).
+        case connected(isReconnect: Bool, restarts: Int = 0)
         case event(MailEvent)
         /// The connection dropped or couldn't be made; the next try comes after `retryIn`.
         case disconnected(reason: String, retryIn: Duration)
@@ -59,8 +61,10 @@ public struct EventStream: Sendable {
 
     /// Drops the connection, or the wait before the next try, and connects again at once (`StreamRestart`): coming
     /// back to the app or the Mac waking, when a connection may have died without a word. Nothing is said for the
-    /// connection dropped; the next `connected(isReconnect: true)` says the lists should reload.
-    public func restart() {
+    /// connection dropped; the next `connected(isReconnect: true)` says the lists should reload. Returns how many
+    /// restarts have been asked for, as the connections begun after this one say (`Update.connected`).
+    @discardableResult
+    public func restart() -> Int {
         restarts.restart()
     }
 
@@ -91,7 +95,7 @@ public struct EventStream: Sendable {
         let progress = Progress()
         while !Task.isCancelled {
             let seen = restarts.count
-            switch await race(beyond: seen, { await connect(continuation, progress: progress) }) {
+            switch await race(beyond: seen, { await connect(continuation, progress: progress, restarts: seen) }) {
             case .unauthorized:
                 continuation.yield(.unauthorized)
                 return
@@ -120,14 +124,18 @@ public struct EventStream: Sendable {
         }
     }
 
-    /// One try: connects and passes on what comes until the connection closes.
-    private func connect(_ continuation: AsyncStream<Update>.Continuation, progress: Progress) async -> Attempt {
+    /// One try, begun after `restarts` restarts: connects and passes on what comes until the connection closes.
+    private func connect(
+        _ continuation: AsyncStream<Update>.Continuation, progress: Progress, restarts: Int
+    ) async -> Attempt {
         do {
             let (response, chunks) = try await client.transport.stream(for: client.eventsRequest())
             if response.statusCode == 401 { return .unauthorized }
             guard (200..<300).contains(response.statusCode) else {
                 throw APIClient.error(status: response.statusCode, body: Data())
             }
+            // Restarted away as it connected: it says nothing.
+            if Task.isCancelled { return .stopped }
             let again = progress.values.withLock { values in
                 defer {
                     values.hasConnected = true
@@ -135,7 +143,7 @@ public struct EventStream: Sendable {
                 }
                 return values.hasConnected
             }
-            continuation.yield(.connected(isReconnect: again))
+            continuation.yield(.connected(isReconnect: again, restarts: restarts))
             var parser = SSEParser()
             for try await chunk in chunks {
                 for message in parser.feed(chunk) {

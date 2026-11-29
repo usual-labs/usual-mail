@@ -38,7 +38,11 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   change on another device reaches it by an event a moment later: a scroll past the post in that moment (and the
   0.4 s batch) can send the mark before the event lands, and the later of the two wins on the server. Also, while the
   copy stays behind (offline, the server unreachable) the held marks wait, so nothing the person scrolled through is
-  marked until a refresh comes. Since the review of 0.1.9 a refresh that fails while behind with the stream up is
+  marked until a refresh comes. **The Feed marks nothing while the event stream can't connect, even when refreshes
+  work** (new in 0.1.9 and 0.1.10, as the hold clears only with the stream up): offline, a server that is down, or a
+  proxy that breaks the stream (buffers it, or closes long connections) all keep the marks held; back online, they go
+  once the stream has connected and its refresh come, up to about a minute later, the stream's longest wait between
+  tries. Since the review of 0.1.9 a refresh that fails while behind with the stream up is
   tried again after 2, 5, 15, 30 and then every 60 seconds (`catchUp`), and the hold clears only with the stream up and
   the lists loaded; while the stream is down nothing tries, and its connecting refreshes. What was held is dropped when
   the feed is shown afresh meanwhile (another profile, the tab chosen again, the five-minute return): those posts stay

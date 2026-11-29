@@ -88,10 +88,11 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
     - the "new posts" capsule pressed;
     - the app back after five minutes or more away (`FeedSeen.resplitAfter`; `Comeback`): on the iPhone, in the
       background that long; on the Mac, the app or the window not in front that long, or the Mac asleep that long
-      (`SleepAndWake`: its window may stay the key one through a sleep). Each return, and each wake however short,
-      connects the event stream again (`MailStore.reconnect()`). Either way a refresh starts at once and is waited for
-      at most 30 seconds (`MailStore.refresh(within:)`); the feed is shown afresh once it has loaded its lists. Not if it didn't end in time, nor if the person has scrolled the feed since coming back: then
-      the capsule says what came. Shorter trips leave the feed as
+      (`SleepAndWake`: its window may stay the key one through a sleep). On the iPhone each return from the background
+      connects the event stream again (`MailStore.reconnect()`); on the Mac only a return after five minutes or more,
+      and every wake however short. Either way a refresh starts at once and is waited for at most 30 seconds
+      (`MailStore.refresh(within:)`); the feed is shown afresh once it has loaded its lists. Not if it didn't end in
+      time, nor if the person has scrolled the feed since coming back: then the capsule says what came. Shorter trips leave the feed as
       it was; becoming inactive only (Control Center, the notification shade, Face ID) isn't going away and asks
       nothing.
     - Coming back from a mail, or to the mail stack from another stack, is the same showing, so the kept place stands.

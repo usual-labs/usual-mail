@@ -119,7 +119,7 @@ struct EventStreamTests {
 
         let kinds = updates.map { update -> String in
             switch update {
-            case .connected(let again): again ? "reconnected" : "connected"
+            case .connected(let again, _): again ? "reconnected" : "connected"
             case .event(let event): event.type
             case .disconnected: "disconnected"
             case .unauthorized: "unauthorized"
@@ -169,7 +169,7 @@ struct EventStreamTests {
         // Coming back to the app: the connection may be dead without a word. Nothing is said of the one dropped, and
         // no wait comes before the next.
         let transport = StubTransport(stream: { _, attempt in
-            attempt == 1 ? (200, self.endless()) : (401, self.chunks(""))
+            attempt <= 2 ? (200, self.endless()) : (401, self.chunks(""))
         })
         let sleeps = Mutex<[Duration]>([])
         let stream = EventStream(
@@ -178,9 +178,14 @@ struct EventStreamTests {
         var updates: [EventStream.Update] = []
         for await update in stream.updates() {
             updates.append(update)
-            if update == .connected(isReconnect: false) { stream.restart() }
+            if update == .connected(isReconnect: false) {
+                #expect(stream.restart() == 1)
+            } else {
+                break
+            }
         }
-        #expect(updates == [.connected(isReconnect: false), .unauthorized])
+        // The new connection says it began after the first restart (the review of 0.1.10).
+        #expect(updates == [.connected(isReconnect: false, restarts: 0), .connected(isReconnect: true, restarts: 1)])
         #expect(transport.requests.count == 2)
         #expect(sleeps.withLock { $0 }.isEmpty)
     }

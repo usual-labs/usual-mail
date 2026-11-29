@@ -182,17 +182,19 @@ extension TopBar {
         }
     }
 
-    /// VoiceOver's action on a tab: the other set (`turn`), its tabs' names said, and VoiceOver's focus on its first
-    /// tab, as the one it was on goes behind and out of reach (the review of 0.1.9).
+    /// VoiceOver's action on a tab: the other set (`turn`), VoiceOver's focus on its first tab, as the one it was on
+    /// goes behind and out of reach (the review of 0.1.9), and then its tabs' names said. The focus moves first and the
+    /// names wait their turn (`TabSet.announcement`), so moving it doesn't cut them off (the review of 0.1.10).
     func turnByVoiceOver() {
         let next = front.other
         turn()
-        AccessibilityNotification.Announcement(next.names).post()
         let first = TopBar.drumItems(next, place: place, reading: reading).first
         Task { @MainActor in
             // Once the turn has drawn it.
             try? await Task.sleep(for: .milliseconds(100))
             focusedTab = first
+            try? await Task.sleep(for: .milliseconds(100))
+            AccessibilityNotification.Announcement(next.announcement).post()
         }
     }
 

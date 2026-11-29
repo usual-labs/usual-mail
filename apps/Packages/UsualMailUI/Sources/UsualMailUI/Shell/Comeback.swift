@@ -62,16 +62,18 @@ struct Comeback {
         away.left(at: now)
     }
 
-    /// The Mac woke at `now` (the review of 0.1.9). Its window may have stayed the key one through the sleep, so
-    /// `mac(active:)` hears nothing, and its connection may have died without a word, to be found out only by its
-    /// 90-second silence: the copy is behind and the event stream connects again at once (`MailStore.reconnect()`), a
-    /// refresh starts, and after five minutes asleep (or away before it) the Feed is shown afresh once it has come.
-    /// Returns that work, for tests.
+    /// The Mac woke at `now` (the review of 0.1.9), its window the key one or not (`active`). The window may have stayed
+    /// the key one through the sleep, so `mac(active:)` hears nothing, and the connection may have died without a
+    /// word, to be found out only by its 90-second silence: the copy is behind and the event stream connects again at
+    /// once (`MailStore.reconnect()`), one refresh starts (`FeedSeen.cameBack`'s; the connection's own follows), and
+    /// after five minutes asleep (or away before it) the Feed is shown afresh once it has come. A window not the key
+    /// one is still away from now on, so coming back to it later counts from the wake (the review of 0.1.10). Returns
+    /// that work, for tests.
     @discardableResult
-    mutating func macWoke(at now: Date, store: MailStore, feed: FeedSeen) -> Task<Void, Never> {
+    mutating func macWoke(at now: Date, active: Bool, store: MailStore, feed: FeedSeen) -> Task<Void, Never> {
         let gone = away.back(at: now) ?? 0
+        if !active { away.left(at: now) }
         store.reconnect()
-        store.startRefresh()
         return Task { await feed.cameBack(after: gone) { await store.refresh(within: Self.refreshLimit) } }
     }
 }

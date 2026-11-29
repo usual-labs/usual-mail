@@ -134,14 +134,20 @@ public final class MailStore {
     /// Whether the event stream is up, so changes on the server reach the copy as they happen; true without a stream,
     /// as there is then nothing to wait for.
     @ObservationIgnored var streamUp: Bool
-    /// Whether the last fetch failed, and the refresh trying again while the copy may be behind (`catchUp`).
+    /// Whether the last fetch failed, or the lists after it didn't load, and the refresh trying again while the copy
+    /// may be behind (`catchUp`).
     @ObservationIgnored var lastFetchFailed = false
+    @ObservationIgnored var lastListsFailed = false
+    /// How many stream restarts `reconnect()` has asked for, so a connection begun before the latest is known.
+    @ObservationIgnored var restartsAsked = 0
     @ObservationIgnored var catchUpTask: Task<Void, Never>?
     @ObservationIgnored var catchUpTries = 0
     /// Waits before each try of `catchUp`; the tests' own.
     @ObservationIgnored var catchUpSleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
-    /// Called before the lists are read from the copy; the tests' own, to make a reading fail or wait.
-    @ObservationIgnored var readingLists: (@MainActor () async throws -> Void)?
+    #if DEBUG
+        /// Called before the lists are read from the copy; the tests' own, to make a reading fail or wait.
+        @ObservationIgnored var readingLists: (@MainActor () async throws -> Void)?
+    #endif
     /// Waiting for the refresh under way to end, its lists loaded (`refreshed()`).
     @ObservationIgnored private var refreshWaiters: [CheckedContinuation<Void, Never>] = []
     /// Each thread's unread stamp (`unreadStamp(of:)`), the unread flag and version each thread had when the lists last
@@ -186,31 +192,7 @@ public final class MailStore {
         }
         Task { await refresh() }
         for await update in events.updates() {
-            switch update {
-            case .connected:
-                connection = .live
-                streamUp = true
-                // Changes made while the stream was down aren't replayed, so reload, and until that reload has come
-                // the copy may be behind (at launch too: a refresh that ended before this didn't have the stream).
-                // And the server may be a newer one (what it can do, as unsubscribing, goes by its version).
-                markBehind()
-                Task { await refresh() }
-                Task { await loadServerInfo() }
-                if blockedSenders != nil { Task { await loadBlockedSenders() } }
-            case .event(let event):
-                await receive(event)
-            case .disconnected(let reason, _):
-                connection = .offline(reason)
-                streamUp = false
-                // Its connecting refreshes; nothing tries meanwhile.
-                catchUpTask?.cancel()
-                // Events missed while it is down come only with the refresh after it is back.
-                markBehind()
-            case .unauthorized:
-                connection = .offline("This device isn't signed in to the server any more.")
-                onUnauthorized?()
-                return
-            }
+            guard await follow(update) else { return }
         }
     }
 
@@ -253,6 +235,7 @@ public final class MailStore {
         repeat {
             await fetchAndReconcile()
             let loaded = await reloadLists()
+            lastListsFailed = !loaded
             // Level again once a fetch started after it fell behind has ended well and its lists are loaded, with the
             // event stream up, so nothing that changes from now on is missed.
             if loaded, streamUp, let mark = behindMark, fetchedWell > mark {
@@ -400,7 +383,9 @@ public final class MailStore {
     func reloadLists() async -> Bool {
         defer { scheduleComeBack() }
         do {
-            try await readingLists?()
+            #if DEBUG
+                try await readingLists?()
+            #endif
             lists = try await local.lists(at: clock(), includeSilent: showsSilent)
             // At once, so a reload that fails further on is still compared.
             stampUnreadChanges()

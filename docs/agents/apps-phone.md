@@ -200,9 +200,10 @@ points since 2026-11-25, below).
     first-set tab has one, a 6-point dot in the same colour and ring sits just above the tabs over the gap in their
     middle (`SetNewsDot`), so it is no one tab's (centred on the group it landed over Pinned when "To reply" was named).
   - **VoiceOver:** each tab has the action "Show To reply, Pinned, Snoozed and Inbox" or "Show Home, Feed, Receipts
-    and Notifications" (`TurnAction`). Since the review of 0.1.9 the action also says the new set's names ("To reply,
-    Pinned, Snoozed, Inbox", `TabSet.names`) and moves VoiceOver's focus to its first tab (`focusedTab`), as the tab
-    it was on goes behind; not tried with VoiceOver.
+    and Notifications" (`TurnAction`). Since the review of 0.1.9 the action also moves VoiceOver's focus to the new
+    set's first tab (`focusedTab`), as the tab it was on goes behind, and then says the set's names ("To reply,
+    Pinned, Snoozed, Inbox", `TabSet.announcement`) at a low priority, so they wait until the focused tab has been
+    said rather than cutting it off (the review of 0.1.10); not tried with VoiceOver.
   - **A page reached another way** (the switcher's menu, VoiceOver) turns the drum as a swipe does: the set behind is
     drawn first where it waits, then brought round (until the review of 0.1.9 it grew in where it belonged).
   - **Drawn so:** each set is its own glass container, faded, moved and shrunk from outside it (a fade on a capsule

@@ -142,6 +142,91 @@ struct BehindStreamTests {
         #expect(store.mayBeBehind)
     }
 
+    @Test func aReturnWhileATryAgainRunsStillFetches() async throws {
+        // The review of 0.1.10: a try again's refresh is on the network when the return calls `reconnect()`, which
+        // calls the try off, and asks for its own refresh, which runs inside the one under way. Calling it off ends only
+        // its wait: the refresh under way isn't cancelled, so it fetches, and fetches again for the return.
+        let server = SampleServer()
+        server.script(StreamFeed())
+        let network = CancelAware(server)
+        let client = APIClient(server: testServer, token: "tok_secret", transport: network)
+        let now = SampleData.bundled.now
+        let events = EventStream(client: client, sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+        let store = MailStore(client: client, local: try await LocalStore.sample(), events: events, clock: { now })
+        let waits = Waits()
+        store.catchUpSleep = { await waits.take($0) }
+        let running = Task { await store.start() }
+        defer { running.cancel() }
+        try await waitUntil("level") { !store.mayBeBehind && !store.isRefreshing }
+
+        store.markBehind()
+        server.failOnce("GET /v1/home", with: .error("internal", "Bad gateway", status: 502))
+        await store.refresh()
+        try await waitUntil("a try is waiting") { waits.taken.count == 1 }
+        // The try's refresh starts and hangs on the network.
+        network.holding = true
+        let started = network.homes
+        await waits.release()
+        try await waitUntil("the try's fetch is on the network") { store.isRefreshing && network.homes == started + 1 }
+        let streams = server.holdStreams()
+        server.script(StreamFeed())
+        let answered = server.answers("GET /v1/home")
+
+        // The return.
+        store.reconnect()
+        let waited = Task { await store.refresh(within: .seconds(10)) }
+        network.holding = false
+        #expect(await waited.value)
+        // Both reached the server: the try's fetch, and the one run again for the return.
+        #expect(server.answers("GET /v1/home") >= answered + 2)
+        await streams.open()
+    }
+
+    @Test func aConnectionDroppedByAReconnectSaysNothing() async throws {
+        // The review of 0.1.10: a `.connected` from a connection begun before the latest `reconnect()` can arrive after
+        // it; the stream isn't up for it.
+        let server = SampleServer()
+        server.script(StreamFeed())
+        let store = try await listening(to: server)
+        let running = Task { await store.start() }
+        defer { running.cancel() }
+        try await waitUntil("level once connected") { !store.mayBeBehind }
+        let streams = server.holdStreams()
+        store.reconnect()
+        #expect(store.restartsAsked == 1)
+        #expect(await store.follow(.connected(isReconnect: true, restarts: 0)))
+        #expect(!store.streamUp && store.mayBeBehind)
+        // The new connection's word counts.
+        #expect(await store.follow(.connected(isReconnect: true, restarts: 1)))
+        #expect(store.streamUp)
+        await streams.open()
+    }
+
+    @Test func aRefreshWhoseListsDontLoadWhileBehindIsTriedAgain() async throws {
+        // The review of 0.1.10: the fetch works but the lists don't load, so the hold stays; the try again follows it
+        // too.
+        let server = SampleServer()
+        server.script(StreamFeed())
+        let store = try await listening(to: server)
+        let waits = Waits()
+        store.catchUpSleep = { await waits.take($0) }
+        let running = Task { await store.start() }
+        defer { running.cancel() }
+        try await waitUntil("level once connected") { !store.mayBeBehind && !store.isRefreshing }
+        var fails = 1
+        store.readingLists = {
+            guard fails > 0 else { return }
+            fails -= 1
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        store.markBehind()
+        await store.refresh()
+        #expect(store.mayBeBehind)
+        try await waitUntil("a try is waiting") { waits.taken == [.seconds(2)] }
+        await waits.release()
+        try await waitUntil("level once a try works") { !store.mayBeBehind }
+    }
+
     @Test func theSampleIsNeverMarkedBehind() async throws {
         let store = try await MailStore.sample()
         store.markBehind()
@@ -177,6 +262,40 @@ struct BehindStreamTests {
         func release() async {
             let gate = state.withLock { $0.gates.isEmpty ? nil : $0.gates.removeFirst() }
             await gate?.open()
+        }
+    }
+
+    /// The stand-in server behind a network that honours cancellation, as `URLSession` does, and can hold `GET /v1/home`
+    /// on the way.
+    private final class CancelAware: HTTPTransport, @unchecked Sendable {
+        private let server: SampleServer
+        private let state = Mutex((holding: false, homes: 0))
+
+        init(_ server: SampleServer) {
+            self.server = server
+        }
+
+        var holding: Bool {
+            get { state.withLock { $0.holding } }
+            set { state.withLock { $0.holding = newValue } }
+        }
+
+        /// How many `GET /v1/home` have started on the way.
+        var homes: Int { state.withLock { $0.homes } }
+
+        func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+            try Task.checkCancellation()
+            if request.url?.path == "/v1/home" {
+                state.withLock { $0.homes += 1 }
+                while holding { try await Task.sleep(for: .milliseconds(5)) }
+            }
+            let answer = try await server.data(for: request)
+            try Task.checkCancellation()
+            return answer
+        }
+
+        func stream(for request: URLRequest) async throws -> (HTTPURLResponse, AsyncThrowingStream<Data, any Error>) {
+            try await server.stream(for: request)
         }
     }
 }

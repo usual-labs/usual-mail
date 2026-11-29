@@ -16,14 +16,17 @@ final class StreamRestart: Sendable {
     /// How many restarts have been asked for.
     var count: Int { state.withLock { $0.count } }
 
-    func restart() {
-        let waiters = state.withLock { state in
+    /// Asks for one, and returns how many have been asked for.
+    @discardableResult
+    func restart() -> Int {
+        let (count, waiters) = state.withLock { state in
             state.count += 1
             let waiters = state.waiters.values
             state.waiters = [:]
-            return Array(waiters)
+            return (state.count, Array(waiters))
         }
         for waiter in waiters { waiter.resume() }
+        return count
     }
 
     /// Returns once a restart has been asked for beyond `seen`, or the task is cancelled.

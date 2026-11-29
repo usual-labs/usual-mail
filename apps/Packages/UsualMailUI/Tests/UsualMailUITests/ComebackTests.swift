@@ -102,16 +102,38 @@ struct ComebackTests {
         var comeback = Comeback()
         // Asleep with its window the key one all along: `mac(active:)` hears nothing.
         comeback.macSleeps(at: start)
-        let woke = comeback.macWoke(at: start.addingTimeInterval(FeedSeen.resplitAfter), store: store, feed: seen)
-        #expect(store.mayBeBehind && store.isRefreshing)
+        let woke = comeback.macWoke(
+            at: start.addingTimeInterval(FeedSeen.resplitAfter), active: true, store: store, feed: seen)
+        // Behind at once; the one refresh is the return's own (the review of 0.1.10: it fetched twice).
+        #expect(store.mayBeBehind && !store.isRefreshing)
         try await waitUntil("connected again") { transport.connections == 2 }
         await woke.value
         #expect(seen.toTop == 1)
         // A short sleep connects again too, and leaves the feed.
         comeback.macSleeps(at: start)
-        await comeback.macWoke(at: start.addingTimeInterval(60), store: store, feed: seen).value
+        await comeback.macWoke(at: start.addingTimeInterval(60), active: true, store: store, feed: seen).value
         try await waitUntil("connected a third time") { transport.connections == 3 }
         #expect(seen.toTop == 1)
+    }
+
+    @Test func aWakeWithAnotherAppInFrontStaysAway() async throws {
+        // The review of 0.1.10: the Mac wakes with another app in front; the window is still away from the wake, so
+        // coming back to it five minutes later counts.
+        let store = try await serverCopy()
+        let seen = FeedSeen()
+        seen.show(feed(store))
+        var comeback = Comeback()
+        _ = comeback.mac(active: false, at: start, store: store, feed: seen)
+        comeback.macSleeps(at: start)
+        let wake = start.addingTimeInterval(60)
+        await comeback.macWoke(at: wake, active: false, store: store, feed: seen).value
+        let back = comeback.mac(
+            active: true, at: wake.addingTimeInterval(FeedSeen.resplitAfter), store: store, feed: seen)
+        #expect(back != nil)
+        // With its window the key one, the wake is the return: nothing more.
+        comeback.macSleeps(at: start)
+        await comeback.macWoke(at: wake, active: true, store: store, feed: seen).value
+        #expect(comeback.mac(active: true, at: wake.addingTimeInterval(600), store: store, feed: seen) == nil)
     }
 
     @Test func theWindowHearsTheMacSleepAndWake() async throws {
@@ -152,9 +174,13 @@ struct ComebackTests {
             client: client, local: try await LocalStore.sample(),
             events: EventStream(client: client, sleep: { _ in try await Task.sleep(for: .seconds(3600)) }),
             clock: { now })
+        // Its tries again wait out the test.
+        store.catchUpSleep = { _ in try await Task.sleep(for: .seconds(3600)) }
         let running = Task { await store.start() }
         // Its refreshes fail, so the store says it is offline; the stream itself is up.
-        try await waitUntil("connected") { transport.connections == 1 }
+        try await waitUntil("connected, its refreshes over") {
+            transport.connections == 1 && store.connection != .connecting && !store.isRefreshing
+        }
         return (store, transport, running)
     }
 
