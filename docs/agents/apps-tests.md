@@ -3,6 +3,20 @@
 Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps themselves are described in
 [apps.md](apps.md); `apps/scripts/check.sh` runs them all.
 
+- **After the review of 0.1.9** (2026-11-29; each rule taken out made a test fail, 2 icon, 13 Kit and 8 UI mutations):
+  - `MenuIconTests` (UI): the template's rule (the darkest whole, a much lighter fill gone, a grey drawing whole); every
+    icon drawn on the Mac as the iPhone's menus draw it (18 points at 3x, through `MenuTemplate.template`) keeps its
+    stroke; the person's fill goes. The old absolute rule fails it on let in, block and expand.
+  - `BehindStreamTests` (Kit, a scripted stream on the stand-in server: `SampleServer.script`, `holdStreams`,
+    `StreamFeed`): the stream dropping puts the copy behind and a refresh while it is down doesn't level it; a refresh
+    that ends before the stream connects, a fetch that started before it, and a refresh after `reconnect()` before the
+    new connection, all leave it behind; a failed refresh while behind is tried again after 2 s then 5 s, and not while
+    the stream is down; the sample is never marked behind. `BehindTests`: a refresh whose lists don't load leaves it
+    behind. `EventStreamTests`: a restart mid-connection connects again at once, one during an hour's wait cuts it.
+  - `ComebackTests` (UI): each return (iPhone, Mac) restarts the stream; the Mac waking does too and counts its sleep as
+    away; the window hears `NSWorkspace`'s sleep and wake (a hosted view, notifications on its own centre).
+    `FeedViewSeenTests`: the real feed sends what it held once the copy is level. `FeedSeenTests`: held marks are
+    dropped by a new showing. `TabSetTests`: VoiceOver's words for a set coming round.
 - `TabSetTests` (UI, 2026-11-29, run on the Mac), the iPhone's two sets of tabs (apps-phone.md): the sets and
   VoiceOver's words; which set shows at launch, after a swipe (also right after a page change), after a page reached
   by the switcher's menu, a tab, a profile, Settings and Screening, and through a mail opened and closed and search;

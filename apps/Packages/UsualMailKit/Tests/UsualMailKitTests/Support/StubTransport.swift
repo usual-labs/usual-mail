@@ -109,3 +109,18 @@ func encodedJSON(_ value: some Encodable) throws -> JSONValue {
 func time(_ text: String) -> Date {
     MailJSON.parseTime(text)!
 }
+
+/// One connection's event stream, for `SampleServer.script`: open until the test drops or closes it.
+final class StreamFeed: Sendable {
+    let stream: AsyncThrowingStream<Data, any Error>
+    private let continuation: AsyncThrowingStream<Data, any Error>.Continuation
+
+    init() {
+        (stream, continuation) = AsyncThrowingStream.makeStream()
+    }
+
+    /// The connection is lost, as when the network goes.
+    func drop() {
+        continuation.finish(throwing: URLError(.networkConnectionLost))
+    }
+}

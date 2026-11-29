@@ -40,8 +40,9 @@ points since 2026-11-25, below).
   to scroll under it. The card's ground runs under that row and the home indicator. The first run and the wait before
   the server's first answer are the Mac's (`MailStage`). Going to the background marks the copy as maybe behind
   (`MailStore.markBehind()`), since iOS stops the connection there and events aren't replayed: the Feed holds its marks
-  until it is level. Coming back starts a refresh at once (`MailStore.refresh(within:)`, waited for at most 30
-  seconds); becoming inactive only (Control Center, the notification shade, Face ID) keeps the connection and asks
+  until it is level. Coming back connects the event stream again at once (`MailStore.reconnect()`: a connection that
+  died meanwhile may not have said so; since the review of 0.1.9) and starts a refresh (`MailStore.refresh(within:)`,
+  waited for at most 30 seconds); becoming inactive only (Control Center, the notification shade, Face ID) keeps the connection and asks
   nothing. After five minutes or more in the background, the Feed is shown afresh once that refresh has loaded its
   lists, from its top, unless it didn't end within the 30 seconds or the person has scrolled it since coming back;
   after less, what came waits behind the Feed's "new posts" capsule (apps-lists.md). All of it is `Shell/Comeback.swift`,

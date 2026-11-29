@@ -137,6 +137,12 @@
             .onChange(of: appearsActive) { _, now in
                 comeback.mac(active: now, at: Date(), store: store, feed: feedSeen)
             }
+            // The Mac asleep is away too, and waking it connects again, even if the window stayed the key one.
+            .modifier(
+                SleepAndWake(
+                    sleeps: { comeback.macSleeps(at: Date()) },
+                    wakes: { comeback.macWoke(at: Date(), store: store, feed: feedSeen) })
+            )
             .onChange(of: nav.reading) { _, id in
                 if id == nil { Task { await store.open(threadID: nil) } }
             }

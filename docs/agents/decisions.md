@@ -1133,3 +1133,28 @@ changed when user press any of them, so swipe on them technically could be a new
     moves, the one coming grows in.
 - **Not done:** a simulator UI test (the project has no UI test target; adding one is a project change of its own).
   The set logic, the swipe's decision, the drum's places and what is drawn are tested on the Mac (`TabSetTests`).
+
+## 2026-11-29: after the review of 0.1.9
+
+The post-ship review of 0.1.9 found it OK as shipped, with should-fix items for 0.1.10, which the coordinator sent on.
+Built as asked, with these choices where room was left:
+
+- **Menu icons:** the template's rule is relative to each drawing's own darkest colour (`MenuTemplate`): within 0.05 of
+  it a pixel keeps all its alpha, 0.6 lighter or more none. That keeps any stroke of one colour, the grey let in and
+  block included, and still takes out the person's light fill. Tested over every icon, drawn on the Mac as the menu
+  draws them.
+- **When the hold clears:** only with the event stream up and the lists loaded; every `.connected` marks behind before
+  its refresh, so a fetch from before the connection never counts. A return (iPhone, Mac) and the Mac's wake restart
+  the stream rather than waiting for a dead connection's 90-second silence; until the new connection is up, no refresh
+  clears the hold. Restarting says nothing of the connection dropped, so the window doesn't flash offline.
+- **Trying again while behind:** after a refresh that failed with the stream up, at 2, 5, 15 and 30 seconds, then every
+  60, until one works; not while the stream is down (its connecting refreshes), and stopped by a reconnect.
+- **The Mac's sleep:** `NSWorkspace`'s will-sleep counts as going away and did-wake as coming back (`SleepAndWake`),
+  whether or not the window stayed the key one; a wake always connects again and refreshes, and after five minutes
+  the Feed is shown afresh, as after the window was away that long.
+- **The sample** is never marked behind: `markBehind()` does nothing there, rather than each caller checking.
+- **Held marks are dropped by a new showing:** kept so, the safe side, now tested and in known-issues.md.
+- **VoiceOver on a turn:** the action announces the new set's names and moves the focus to its first tab; a page
+  reached another way turns the drum as a swipe does.
+- **A test hook** (`readingLists`) lets a test make reading the lists fail or wait, as a refresh writes every table the
+  lists read, so nothing else can make only the reading fail.

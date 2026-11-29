@@ -351,6 +351,29 @@ struct FeedSeenTests {
         #expect(marks.calls == [["thr_4"]])
     }
 
+    @Test func heldMarksAreDroppedByANewShowing() async throws {
+        // On the safe side (the review of 0.1.9): what counted while held belongs to its showing. The feed shown
+        // afresh meanwhile (another profile, the tab chosen again, the five-minute return) starts over, and the person
+        // scrolls past those posts again before they are marked.
+        let store = try await MailStore.sample()
+        let marks = Marks()
+        let clock = Clock()
+        let seen = onStore(store, marks: marks, clock: clock)
+        seen.mark = { ids in marks.calls.append(ids) }
+        seen.hold(true)
+        seen.place("thr_8", frame(0, 300))
+        seen.place("thr_4", frame(400, 700))
+        clock.advance(0.5)
+        seen.place("thr_8", frame(-1500, -1200))
+        seen.place("thr_4", frame(-1100, -800))
+        try await Task.sleep(for: FeedSeen.batch + .milliseconds(300))
+        seen.newShowing()
+        seen.show(feed(store))
+        seen.hold(false)
+        await settle()
+        #expect(marks.calls.isEmpty)
+    }
+
     @Test func aMarkWaitingInTheBatchIsDroppedWhenThePostChanges() async throws {
         let store = try await MailStore.sample()
         let marks = Marks()

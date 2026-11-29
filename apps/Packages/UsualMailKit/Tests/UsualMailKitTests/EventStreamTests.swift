@@ -165,6 +165,48 @@ struct EventStreamTests {
         #expect(sleeps.withLock { $0 } == [.milliseconds(250)])
     }
 
+    @Test(.timeLimit(.minutes(1))) func aRestartDropsTheConnectionAndConnectsAgainAtOnce() async throws {
+        // Coming back to the app: the connection may be dead without a word. Nothing is said of the one dropped, and
+        // no wait comes before the next.
+        let transport = StubTransport(stream: { _, attempt in
+            attempt == 1 ? (200, self.endless()) : (401, self.chunks(""))
+        })
+        let sleeps = Mutex<[Duration]>([])
+        let stream = EventStream(
+            client: APIClient(server: testServer, token: "t", transport: transport),
+            sleep: { duration in sleeps.withLock { $0.append(duration) } })
+        var updates: [EventStream.Update] = []
+        for await update in stream.updates() {
+            updates.append(update)
+            if update == .connected(isReconnect: false) { stream.restart() }
+        }
+        #expect(updates == [.connected(isReconnect: false), .unauthorized])
+        #expect(transport.requests.count == 2)
+        #expect(sleeps.withLock { $0 }.isEmpty)
+    }
+
+    @Test(.timeLimit(.minutes(1))) func aRestartCutsTheWaitBeforeTheNextTry() async throws {
+        let transport = StubTransport(stream: { _, attempt in
+            if attempt == 1 { throw URLError(.notConnectedToInternet) }
+            return (401, self.chunks(""))
+        })
+        // A wait that would last an hour.
+        let stream = EventStream(
+            client: APIClient(server: testServer, token: "t", transport: transport),
+            sleep: { _ in try await Task.sleep(for: .seconds(3600)) })
+        var kinds: [String] = []
+        for await update in stream.updates() {
+            switch update {
+            case .disconnected:
+                kinds.append("disconnected")
+                stream.restart()
+            case .unauthorized: kinds.append("unauthorized")
+            default: kinds.append("other")
+            }
+        }
+        #expect(kinds == ["disconnected", "unauthorized"])
+    }
+
     @Test func stoppingTheListenerStopsTheStream() async throws {
         let transport = StubTransport(stream: { _, _ in
             // Never ends: the continuation is kept alive until the stream is cancelled.
@@ -181,5 +223,12 @@ struct EventStreamTests {
             break
         }
         #expect(transport.requests.count == 1)
+    }
+
+    /// A stream that stays open until its listener stops.
+    private func endless() -> AsyncThrowingStream<Data, any Error> {
+        AsyncThrowingStream<Data, any Error> { continuation in
+            continuation.onTermination = { _ in _ = continuation }
+        }
     }
 }

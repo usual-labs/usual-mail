@@ -38,7 +38,11 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   change on another device reaches it by an event a moment later: a scroll past the post in that moment (and the
   0.4 s batch) can send the mark before the event lands, and the later of the two wins on the server. Also, while the
   copy stays behind (offline, the server unreachable) the held marks wait, so nothing the person scrolled through is
-  marked until a refresh comes.
+  marked until a refresh comes. Since the review of 0.1.9 a refresh that fails while behind with the stream up is
+  tried again after 2, 5, 15, 30 and then every 60 seconds (`catchUp`), and the hold clears only with the stream up and
+  the lists loaded; while the stream is down nothing tries, and its connecting refreshes. What was held is dropped when
+  the feed is shown afresh meanwhile (another profile, the tab chosen again, the five-minute return): those posts stay
+  unread until scrolled past again, the safe side.
 
 - **No test proves that scrolling a lazy list writes back the row kept at its top** (apps, 2026-11-28, the review of
   the kept places). `KeptPlaceTests` proves a list comes back with its kept row, and the kept row is SwiftUI's

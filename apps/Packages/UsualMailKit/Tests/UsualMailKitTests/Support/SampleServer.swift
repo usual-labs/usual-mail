@@ -38,6 +38,12 @@ final class SampleServer: HTTPTransport {
         var sendRefusal: String?
         /// Set to make a send that works carry this note.
         var sendNote: String?
+        /// The event streams the next connections to `GET /v1/events` get, in order; with none left a connection fails.
+        var streams: [StreamFeed] = []
+        /// How many connections to `GET /v1/events` have been tried.
+        var streamTries = 0
+        /// A gate connections to `GET /v1/events` wait for before they are answered.
+        var streamGate: Gate?
         /// Set to make the provider refuse new credentials, with these words.
         var credentialsRefusal: String?
         /// Set to make the provider name this address for new credentials.
@@ -83,7 +89,37 @@ final class SampleServer: HTTPTransport {
     }
 
     func stream(for request: URLRequest) async throws -> (HTTPURLResponse, AsyncThrowingStream<Data, any Error>) {
-        throw URLError(.unsupportedURL)
+        let gate = state.withLock { state -> Gate? in
+            state.streamTries += 1
+            return state.streamGate
+        }
+        if let gate { await gate.wait() }
+        try Task.checkCancellation()
+        let feed = state.withLock { state -> StreamFeed? in
+            state.streams.isEmpty ? nil : state.streams.removeFirst()
+        }
+        guard let feed else { throw URLError(.cannotConnectToHost) }
+        let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: nil)!
+        return (response, feed.stream)
+    }
+
+    /// Gives the next connections to `GET /v1/events` these streams, in order.
+    func script(_ feeds: StreamFeed...) {
+        state.withLock { $0.streams += feeds }
+    }
+
+    var streamTries: Int { state.withLock { $0.streamTries } }
+
+    /// Makes connections to `GET /v1/events` wait until the returned gate opens.
+    func holdStreams() -> Gate {
+        let gate = Gate()
+        state.withLock { $0.streamGate = gate }
+        return gate
+    }
+
+    /// How many times `route` has been answered.
+    func answers(_ route: String) -> Int {
+        state.withLock { $0.answered.filter { $0 == route }.count }
     }
 
     func client(token: String? = "tok_secret") -> APIClient {

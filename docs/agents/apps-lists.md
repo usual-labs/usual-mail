@@ -68,9 +68,11 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
     comes two or more versions newer (a read and an unread it couldn't see). So a post read or marked unread since by
     the person here (in search, on the mail page, from its menu or a swipe), or on another device once that change has
     reached the store, is left alone by scrolling until the feed is shown afresh. While the copy may be behind the
-    server (`MailStore.mayBeBehind`: the start, back from the background or a long time away, a dropped event stream,
-    until a refresh started after that has loaded its lists), what counts is held, then checked again and sent
-    (`FeedSeen.hold`). It errs toward leaving posts alone; a change elsewhere at the very moment of the scroll can still
+    server (`MailStore.mayBeBehind`: the start, back from the background or a long time away, the Mac waking, the event
+    stream dropping or connecting, until a refresh started after that has loaded its lists with the stream up;
+    apps-kit.md), what counts is held, then checked again and sent once it is level (`FeedSeen.hold`, `FeedView`
+    following the flag). What was held is dropped if the feed is shown afresh meanwhile (that showing's posts are
+    scrolled past again), the safe side. It errs toward leaving posts alone; a change elsewhere at the very moment of the scroll can still
     cross with the mark (known-issues.md). Marking is
     silent, as opening a mail (`MailStore.markRead(opening:)`): no undo strip, no
     teach question, those counting within 0.4 s in one action, and at once when the person stops looking; each is
@@ -85,9 +87,10 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
     - a pull to refresh, once the refresh is done (the iPhone);
     - the "new posts" capsule pressed;
     - the app back after five minutes or more away (`FeedSeen.resplitAfter`; `Comeback`): on the iPhone, in the
-      background that long; on the Mac, the app or the window not in front that long. Either way a refresh starts at
-      once and is waited for at most 30 seconds (`MailStore.refresh(within:)`); the feed is shown afresh once it has
-      loaded its lists. Not if it didn't end in time, nor if the person has scrolled the feed since coming back: then
+      background that long; on the Mac, the app or the window not in front that long, or the Mac asleep that long
+      (`SleepAndWake`: its window may stay the key one through a sleep). Each return, and each wake however short,
+      connects the event stream again (`MailStore.reconnect()`). Either way a refresh starts at once and is waited for
+      at most 30 seconds (`MailStore.refresh(within:)`); the feed is shown afresh once it has loaded its lists. Not if it didn't end in time, nor if the person has scrolled the feed since coming back: then
       the capsule says what came. Shorter trips leave the feed as
       it was; becoming inactive only (Control Center, the notification shade, Face ID) isn't going away and asks
       nothing.

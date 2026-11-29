@@ -48,6 +48,23 @@ struct BehindTests {
         #expect(!store.mayBeBehind)
     }
 
+    @Test func aRefreshWhoseListsDontLoadLeavesItBehind() async throws {
+        let server = SampleServer()
+        let store = try await makeStore(server)
+        await store.loadFromDisk()
+        // The fetch works, but reading the lists back from the copy fails: what shows isn't level yet.
+        var fails = 1
+        store.readingLists = {
+            guard fails > 0 else { return }
+            fails -= 1
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        await store.refresh()
+        #expect(store.mayBeBehind)
+        await store.refresh()
+        #expect(!store.mayBeBehind)
+    }
+
     @Test func theSampleIsNeverBehind() async throws {
         let store = try await MailStore.sample()
         #expect(!store.mayBeBehind)

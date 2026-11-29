@@ -3,7 +3,8 @@ import Foundation
 import Observation
 import SwiftUI
 import Testing
-import UsualMailKit
+
+@testable import UsualMailKit
 
 @testable import UsualMailUI
 
@@ -292,8 +293,9 @@ struct FeedViewSeenTests {
 
     @Test func theFeedHoldsItsMarksWhileTheCopyMayBeBehind() async throws {
         let store = try await MailStore.sample(textOnly())
-        // Back from the background: the store says its copy may be behind until a refresh comes (none can in the
-        // sample).
+        // As a server's copy, which can fall behind (the sample can't since the review of 0.1.9). Back from the
+        // background: the store says its copy may be behind until a refresh comes (none can in the sample).
+        store.isSample = false
         store.markBehind()
         let seen = FeedSeen()
         let marks = Marks()
@@ -303,6 +305,24 @@ struct FeedViewSeenTests {
         try await feed.scrollByHand(-4)
         try await waitFor(seconds: 2.5) { !marks.calls.isEmpty }
         #expect(marks.calls.isEmpty)
+    }
+
+    @Test func theFeedSendsItsHeldMarksOnceTheCopyIsLevel() async throws {
+        let store = try await MailStore.sample(textOnly())
+        store.isSample = false
+        store.markBehind()
+        let seen = FeedSeen()
+        let marks = Marks()
+        let feed = try await hosted(store, seen, marks: marks)
+        defer { feed.close() }
+        seen.inFront(true)
+        try await feed.scrollByHand(-4)
+        try await waitFor(seconds: 2.5) { !marks.calls.isEmpty }
+        #expect(marks.calls.isEmpty)
+        // A refresh has brought the copy level (the review of 0.1.9): the feed lets go of what it held.
+        store.mayBeBehind = false
+        try await waitFor { !marks.calls.isEmpty }
+        #expect(marks.calls.first.map(Set.init) == ["thr_8", "thr_4"])
     }
 
     @Test func aPostBuiltAgainIsPlacedAtOnce() async throws {

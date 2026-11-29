@@ -91,15 +91,18 @@ public final class MailStore {
     public internal(set) var isSample = false
     public internal(set) var isRefreshing = false
     /// Whether the copy may be behind the server: from the start, after the app went to the background or was away a
-    /// long time (`markBehind()`), and while the event stream is down, until a refresh started after that has loaded
-    /// its lists. The Feed holds the marks it would send meanwhile, since a post read and marked unread elsewhere would
-    /// still look new to it (`FeedSeen`). False for the sample, which has no server to be behind.
+    /// long time, or the Mac woke (`markBehind()`, `reconnect()`), and from each time the event stream drops or
+    /// (re)connects, until a refresh started after that has fetched and loaded its lists while the stream is up. So a
+    /// refresh that ends before the stream's first connection, or during its wait to reconnect, leaves it set; the one
+    /// that follows each connection clears it. The Feed holds the marks it would send meanwhile, since a post read and
+    /// marked unread elsewhere would still look new to it (`FeedSeen`). False for the sample, which has no server to be
+    /// behind.
     public internal(set) var mayBeBehind = true
     public internal(set) var hasLoadedFromDisk = false
 
     @ObservationIgnored let client: APIClient
     @ObservationIgnored let local: LocalStore
-    @ObservationIgnored private let events: EventStream?
+    @ObservationIgnored let events: EventStream?
     @ObservationIgnored let clock: @Sendable () -> Date
     /// Sender pictures, loaded through this store's server with its token and kept on the device by id.
     @ObservationIgnored public let senderPictures: SenderPictures
@@ -125,9 +128,20 @@ public final class MailStore {
     @ObservationIgnored private var refreshAgain = false
     /// Fetches started so far, the newest that ended well, and the count when the copy last fell behind: only a fetch
     /// started after it can bring the copy level (`mayBeBehind`).
-    @ObservationIgnored private var fetchesStarted = 0
+    @ObservationIgnored var fetchesStarted = 0
     @ObservationIgnored private var fetchedWell = 0
-    @ObservationIgnored private var behindMark: Int? = 0
+    @ObservationIgnored var behindMark: Int? = 0
+    /// Whether the event stream is up, so changes on the server reach the copy as they happen; true without a stream,
+    /// as there is then nothing to wait for.
+    @ObservationIgnored var streamUp: Bool
+    /// Whether the last fetch failed, and the refresh trying again while the copy may be behind (`catchUp`).
+    @ObservationIgnored var lastFetchFailed = false
+    @ObservationIgnored var catchUpTask: Task<Void, Never>?
+    @ObservationIgnored var catchUpTries = 0
+    /// Waits before each try of `catchUp`; the tests' own.
+    @ObservationIgnored var catchUpSleep: @Sendable (Duration) async throws -> Void = { try await Task.sleep(for: $0) }
+    /// Called before the lists are read from the copy; the tests' own, to make a reading fail or wait.
+    @ObservationIgnored var readingLists: (@MainActor () async throws -> Void)?
     /// Waiting for the refresh under way to end, its lists loaded (`refreshed()`).
     @ObservationIgnored private var refreshWaiters: [CheckedContinuation<Void, Never>] = []
     /// Each thread's unread stamp (`unreadStamp(of:)`), the unread flag and version each thread had when the lists last
@@ -150,6 +164,7 @@ public final class MailStore {
         self.client = client
         self.local = local
         self.events = events
+        streamUp = events == nil
         self.clock = clock
         self.senderPictures = senderPictures ?? SenderPictures(client: client)
     }
@@ -174,8 +189,11 @@ public final class MailStore {
             switch update {
             case .connected:
                 connection = .live
-                // Changes made while the stream was down aren't replayed, so reload; and the server may be a newer one
-                // (what it can do, as unsubscribing, goes by its version).
+                streamUp = true
+                // Changes made while the stream was down aren't replayed, so reload, and until that reload has come
+                // the copy may be behind (at launch too: a refresh that ended before this didn't have the stream).
+                // And the server may be a newer one (what it can do, as unsubscribing, goes by its version).
+                markBehind()
                 Task { await refresh() }
                 Task { await loadServerInfo() }
                 if blockedSenders != nil { Task { await loadBlockedSenders() } }
@@ -183,6 +201,9 @@ public final class MailStore {
                 await receive(event)
             case .disconnected(let reason, _):
                 connection = .offline(reason)
+                streamUp = false
+                // Its connecting refreshes; nothing tries meanwhile.
+                catchUpTask?.cancel()
                 // Events missed while it is down come only with the refresh after it is back.
                 markBehind()
             case .unauthorized:
@@ -214,13 +235,6 @@ public final class MailStore {
         Task { await runRefresh() }
     }
 
-    /// The copy may have fallen behind the server (the app went to the background, or was away a long time): the
-    /// Feed holds its marks until a refresh started after this has loaded its lists (`mayBeBehind`).
-    public func markBehind() {
-        mayBeBehind = true
-        behindMark = fetchesStarted
-    }
-
     /// True when a refresh should run now; false when one is running, which is asked to run again.
     private func beginRefresh() -> Bool {
         // The code at once, on its own: it is wanted the moment the app opens, not after the lists (`codeEvents` keeps
@@ -238,14 +252,16 @@ public final class MailStore {
     private func runRefresh() async {
         repeat {
             await fetchAndReconcile()
-            await reloadLists()
-            // Level again once a fetch started after it fell behind has ended well and its lists are loaded.
-            if let mark = behindMark, fetchedWell > mark {
+            let loaded = await reloadLists()
+            // Level again once a fetch started after it fell behind has ended well and its lists are loaded, with the
+            // event stream up, so nothing that changes from now on is missed.
+            if loaded, streamUp, let mark = behindMark, fetchedWell > mark {
                 behindMark = nil
                 if mayBeBehind { mayBeBehind = false }
             }
         } while refreshAgain
         isRefreshing = false
+        catchUp()
         let waiters = refreshWaiters
         refreshWaiters = []
         for waiter in waiters { waiter.resume() }
@@ -304,7 +320,9 @@ public final class MailStore {
                 // The server answered, so an earlier failed request no longer says anything.
                 if case .offline = connection { connection = .live }
                 fetchedWell = max(fetchedWell, fetch)
+                lastFetchFailed = false
             } catch {
+                lastFetchFailed = true
                 report(error, quietlyIfOffline: true)
             }
             watch.end()
@@ -376,9 +394,13 @@ public final class MailStore {
 
     // MARK: Shared helpers
 
-    /// Reads the lists, the counts, the AI's status and settings and the open thread from the copy again.
-    func reloadLists() async {
+    /// Reads the lists, the counts, the AI's status and settings and the open thread from the copy again: whether it
+    /// could.
+    @discardableResult
+    func reloadLists() async -> Bool {
+        defer { scheduleComeBack() }
         do {
+            try await readingLists?()
             lists = try await local.lists(at: clock(), includeSilent: showsSilent)
             // At once, so a reload that fails further on is still compared.
             stampUnreadChanges()
@@ -389,10 +411,11 @@ public final class MailStore {
             if let openThreadID, let detail = try await local.detail(threadId: openThreadID) {
                 openThread = detail
             }
+            return true
         } catch {
             report(error)
+            return false
         }
-        scheduleComeBack()
     }
 
     /// Writes to the copy, noting the ids for a refresh that may be fetching.

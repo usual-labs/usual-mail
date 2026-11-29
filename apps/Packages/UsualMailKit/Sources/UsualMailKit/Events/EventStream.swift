@@ -1,4 +1,5 @@
 import Foundation
+import Synchronization
 
 /// Listens to `GET /v1/events` and reconnects when the connection drops, waiting longer after each
 /// failure. The server doesn't replay what was missed, so `connected(isReconnect: true)` tells the
@@ -34,6 +35,7 @@ public struct EventStream: Sendable {
     private let client: APIClient
     private let backoff: Backoff
     private let sleep: @Sendable (Duration) async throws -> Void
+    private let restarts = StreamRestart()
 
     public init(
         client: APIClient, backoff: Backoff = Backoff(),
@@ -55,51 +57,116 @@ public struct EventStream: Sendable {
         }
     }
 
+    /// Drops the connection, or the wait before the next try, and connects again at once (`StreamRestart`): coming
+    /// back to the app or the Mac waking, when a connection may have died without a word. Nothing is said for the
+    /// connection dropped; the next `connected(isReconnect: true)` says the lists should reload.
+    public func restart() {
+        restarts.restart()
+    }
+
+    /// How one try ended.
+    private enum Attempt: Sendable {
+        /// The connection closed or couldn't be made, for `reason`; the next try comes after a wait.
+        case ended(reason: String)
+        case unauthorized
+        /// The listener stopped.
+        case stopped
+        /// A restart was asked for: connect again at once.
+        case restarted
+    }
+
+    /// What the tries so far have learnt: whether one connected (so the next is a reconnect), the failures since the
+    /// last that did, and the wait the server asked for.
+    private final class Progress: Sendable {
+        struct Values {
+            var hasConnected = false
+            var failures = 0
+            var serverRetry: Duration?
+        }
+
+        let values = Mutex(Values())
+    }
+
     private func run(_ continuation: AsyncStream<Update>.Continuation) async {
-        var failures = 0
-        var hasConnected = false
-        var serverRetry: Duration?
+        let progress = Progress()
         while !Task.isCancelled {
-            let reason: String
-            do {
-                let (response, chunks) = try await client.transport.stream(for: client.eventsRequest())
-                if response.statusCode == 401 {
-                    continuation.yield(.unauthorized)
-                    return
-                }
-                guard (200..<300).contains(response.statusCode) else {
-                    throw APIClient.error(status: response.statusCode, body: Data())
-                }
-                continuation.yield(.connected(isReconnect: hasConnected))
-                hasConnected = true
-                failures = 0
-                var parser = SSEParser()
-                for try await chunk in chunks {
-                    for message in parser.feed(chunk) {
-                        if let event = Self.decode(message) { continuation.yield(.event(event)) }
-                    }
-                    if let retry = parser.retry { serverRetry = .milliseconds(retry) }
-                }
-                parser.finish()
-                reason = "The server closed the connection."
-            } catch {
-                if error is CancellationError || Task.isCancelled { return }
-                let mapped = error is APIError ? error : APIClient.transportError(error)
-                if mapped is CancellationError { return }
-                if case .notPaired = mapped as? APIError {
-                    continuation.yield(.unauthorized)
-                    return
-                }
-                reason = (mapped as? APIError)?.localizedDescription ?? mapped.localizedDescription
-            }
-            let delay = backoff.delay(afterFailures: failures, initial: serverRetry)
-            failures += 1
-            continuation.yield(.disconnected(reason: reason, retryIn: delay))
-            do {
-                try await sleep(delay)
-            } catch {
+            let seen = restarts.count
+            switch await race(beyond: seen, { await connect(continuation, progress: progress) }) {
+            case .unauthorized:
+                continuation.yield(.unauthorized)
                 return
+            case .stopped:
+                return
+            case .restarted:
+                progress.values.withLock { $0.failures = 0 }
+            case .ended(let reason):
+                let delay = progress.values.withLock { values in
+                    defer { values.failures += 1 }
+                    return backoff.delay(afterFailures: values.failures, initial: values.serverRetry)
+                }
+                continuation.yield(.disconnected(reason: reason, retryIn: delay))
+                // A restart asked for meanwhile, or during the wait, cuts the wait short.
+                let waited = await race(beyond: seen) {
+                    do {
+                        try await sleep(delay)
+                        return .ended(reason: reason)
+                    } catch {
+                        return .stopped
+                    }
+                }
+                if case .stopped = waited { return }
+                if case .restarted = waited { progress.values.withLock { $0.failures = 0 } }
             }
+        }
+    }
+
+    /// One try: connects and passes on what comes until the connection closes.
+    private func connect(_ continuation: AsyncStream<Update>.Continuation, progress: Progress) async -> Attempt {
+        do {
+            let (response, chunks) = try await client.transport.stream(for: client.eventsRequest())
+            if response.statusCode == 401 { return .unauthorized }
+            guard (200..<300).contains(response.statusCode) else {
+                throw APIClient.error(status: response.statusCode, body: Data())
+            }
+            let again = progress.values.withLock { values in
+                defer {
+                    values.hasConnected = true
+                    values.failures = 0
+                }
+                return values.hasConnected
+            }
+            continuation.yield(.connected(isReconnect: again))
+            var parser = SSEParser()
+            for try await chunk in chunks {
+                for message in parser.feed(chunk) {
+                    if let event = Self.decode(message) { continuation.yield(.event(event)) }
+                }
+                if let retry = parser.retry { progress.values.withLock { $0.serverRetry = .milliseconds(retry) } }
+            }
+            parser.finish()
+            if Task.isCancelled { return .stopped }
+            return .ended(reason: "The server closed the connection.")
+        } catch {
+            if error is CancellationError || Task.isCancelled { return .stopped }
+            let mapped = error is APIError ? error : APIClient.transportError(error)
+            if mapped is CancellationError { return .stopped }
+            if case .notPaired = mapped as? APIError { return .unauthorized }
+            return .ended(reason: (mapped as? APIError)?.localizedDescription ?? mapped.localizedDescription)
+        }
+    }
+
+    /// `work` until it ends, or until a restart beyond `seen` is asked for, whichever comes first; the other is
+    /// cancelled.
+    private func race(beyond seen: Int, _ work: @escaping @Sendable () async -> Attempt) async -> Attempt {
+        await withTaskGroup(of: Attempt.self) { group in
+            group.addTask { await work() }
+            group.addTask { [restarts] in
+                await restarts.wait(beyond: seen)
+                return Task.isCancelled ? .stopped : .restarted
+            }
+            let first = await group.next() ?? .stopped
+            group.cancelAll()
+            return first
         }
     }
 

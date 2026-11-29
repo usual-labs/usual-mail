@@ -171,7 +171,21 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
   before sending, and Settings' password row says why instead of offering the fields. Tests: `OwnerPasswordTests` (7),
   the stand-in's `SampleServer+Owner.swift`.
 - **`EventStream`**: reads `GET /v1/events` with its own server-sent events parser, reconnects with backoff (1 s
-  doubling to 60 s, honouring `retry:`), and stops on 401. Unchanged since the first round.
+  doubling to 60 s, honouring `retry:`), and stops on 401. Since the review of 0.1.9, `restart()` drops the connection,
+  or the wait before the next try, and connects again at once, saying nothing of the one dropped (`StreamRestart`;
+  each try and each wait races it): a connection that died without a word would otherwise be noticed only by its
+  90-second silence. Tests: `EventStreamTests` (a restart mid-connection connects again with no wait; one during an
+  hour's wait cuts it).
+- **Whether the copy may be behind** (`MailStore.mayBeBehind`, `MailStore+Behind.swift`; the post-release review of
+  0.1.7 and the review of 0.1.9): set from the start, by `markBehind()` (the iPhone's background, the Mac's long return
+  or wake) and `reconnect()`, and each time the event stream drops or (re)connects; cleared only by a refresh started
+  after that whose fetch worked and whose lists loaded while the stream was up. So a refresh that ends before the
+  stream's first connection, during its wait to reconnect, or after `reconnect()` before the new connection is up,
+  leaves it set; the refresh each connection starts clears it. `reconnect()` (the return, the wake) marks behind and
+  restarts the stream. While behind, a refresh that failed with the stream up (a 502 or a timeout over a live stream)
+  is tried again after 2, 5, 15 and 30 seconds, then every 60, until one works (`catchUp`); not while the stream is
+  down, whose connecting refreshes. The sample is never behind (`markBehind()` does nothing there). Tests:
+  `BehindTests`, `BehindStreamTests` (a scripted stream on the stand-in server, `StreamFeed`).
 - **`LocalStore`** (SQLite through GRDB): the on-device copy. Schema `v5` adds `category` and `screened` columns,
   takes an inbox's `position` from the inbox, and a `state` table that keeps the counts, the AI status and the AI
   settings by version (no secret is in them). Earlier JSON doesn't decode under the fifth revision, so `v5` drops the

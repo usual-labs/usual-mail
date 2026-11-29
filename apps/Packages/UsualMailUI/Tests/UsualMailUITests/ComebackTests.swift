@@ -1,14 +1,17 @@
+import AppKit
 import Foundation
 import SwiftUI
+import Synchronization
 import Testing
-import UsualMailKit
 
+@testable import UsualMailKit
 @testable import UsualMailUI
 
 /// How the app goes away and comes back (`Comeback`, the reviews of 2026-11-29), tested on the Mac for both platforms:
 /// the iPhone's background marks the copy behind and its return starts a refresh, waited for at most 30 seconds, then
 /// shows the Feed afresh after five minutes; inactive alone changes nothing; the Mac's window away five minutes does
-/// the same, a short time nothing. And the Feed holding its marks while the copy may be behind.
+/// the same, a short time nothing. And since the review of 0.1.9: each return connects the event stream again, the
+/// Mac's waking does too, its sleep counting as away, and the window hears the Mac sleep and wake.
 @MainActor
 struct ComebackTests {
     private let start = Date(timeIntervalSince1970: 1_800_000_000)
@@ -29,7 +32,7 @@ struct ComebackTests {
     }
 
     @Test func theIPhonesBackgroundMarksTheCopyBehindAndAShortTripKeepsTheFeed() async throws {
-        let store = try await MailStore.sample()
+        let store = try await serverCopy()
         let seen = FeedSeen()
         seen.show(feed(store))
         var comeback = Comeback()
@@ -58,7 +61,7 @@ struct ComebackTests {
     }
 
     @Test func theMacsWindowAwayFiveMinutesIsShownAfreshAShortTimeNot() async throws {
-        let store = try await MailStore.sample()
+        let store = try await serverCopy()
         let seen = FeedSeen()
         seen.show(feed(store))
         var comeback = Comeback()
@@ -73,5 +76,108 @@ struct ComebackTests {
         #expect(store.mayBeBehind)
         await back.value
         #expect(seen.toTop == 1)
+    }
+
+    @Test func eachReturnConnectsTheStreamAgain() async throws {
+        // A connection that died while away may not have said so: back in front, the stream connects again at once.
+        let (store, transport, running) = try await listening()
+        defer { running.cancel() }
+        let seen = FeedSeen()
+        var comeback = Comeback()
+        _ = comeback.phone(.background, at: start, store: store, feed: seen)
+        _ = comeback.phone(.active, at: start.addingTimeInterval(30), store: store, feed: seen)
+        try await waitUntil("connected again") { transport.connections == 2 }
+        #expect(store.mayBeBehind)
+        // The Mac's window back after five minutes, the same.
+        _ = comeback.mac(active: false, at: start, store: store, feed: seen)
+        _ = comeback.mac(active: true, at: start.addingTimeInterval(FeedSeen.resplitAfter), store: store, feed: seen)
+        try await waitUntil("connected a third time") { transport.connections == 3 }
+    }
+
+    @Test func theMacWakingConnectsAgainAndCountsItsSleepAsAway() async throws {
+        let (store, transport, running) = try await listening()
+        defer { running.cancel() }
+        let seen = FeedSeen()
+        seen.show(feed(store))
+        var comeback = Comeback()
+        // Asleep with its window the key one all along: `mac(active:)` hears nothing.
+        comeback.macSleeps(at: start)
+        let woke = comeback.macWoke(at: start.addingTimeInterval(FeedSeen.resplitAfter), store: store, feed: seen)
+        #expect(store.mayBeBehind && store.isRefreshing)
+        try await waitUntil("connected again") { transport.connections == 2 }
+        await woke.value
+        #expect(seen.toTop == 1)
+        // A short sleep connects again too, and leaves the feed.
+        comeback.macSleeps(at: start)
+        await comeback.macWoke(at: start.addingTimeInterval(60), store: store, feed: seen).value
+        try await waitUntil("connected a third time") { transport.connections == 3 }
+        #expect(seen.toTop == 1)
+    }
+
+    @Test func theWindowHearsTheMacSleepAndWake() async throws {
+        let center = NotificationCenter()
+        let heard = Heard()
+        let host = NSHostingView(
+            rootView: Color.clear.modifier(
+                SleepAndWake(
+                    center: center, sleeps: { heard.calls.append("sleeps") }, wakes: { heard.calls.append("wakes") })))
+        host.frame = CGRect(x: 0, y: 0, width: 10, height: 10)
+        let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: true)
+        window.contentView = host
+        host.layoutSubtreeIfNeeded()
+        defer { window.contentView = nil }
+        try await Task.sleep(for: .milliseconds(50))
+        center.post(name: NSWorkspace.willSleepNotification, object: nil)
+        center.post(name: NSWorkspace.didWakeNotification, object: nil)
+        try await waitUntil("both heard") { heard.calls.count == 2 }
+        #expect(heard.calls == ["sleeps", "wakes"])
+    }
+
+    // MARK: Helpers
+
+    /// The sample's copy as a server's would be: it can fall behind, and its refresh, reaching nothing, ends at once.
+    private func serverCopy() async throws -> MailStore {
+        let store = try await MailStore.sample()
+        store.isSample = false
+        return store
+    }
+
+    /// A store started over a server whose event stream connects and stays open, counting its connections, and whose
+    /// every other request fails at once; once connected.
+    private func listening() async throws -> (MailStore, Listening, Task<Void, Never>) {
+        let transport = Listening()
+        let client = APIClient(server: try ServerAddress(parsing: "mail.example.com"), token: "t", transport: transport)
+        let now = SampleData.bundled.now
+        let store = MailStore(
+            client: client, local: try await LocalStore.sample(),
+            events: EventStream(client: client, sleep: { _ in try await Task.sleep(for: .seconds(3600)) }),
+            clock: { now })
+        let running = Task { await store.start() }
+        // Its refreshes fail, so the store says it is offline; the stream itself is up.
+        try await waitUntil("connected") { transport.connections == 1 }
+        return (store, transport, running)
+    }
+
+    private final class Listening: HTTPTransport, Sendable {
+        private let opened = Mutex(0)
+
+        var connections: Int { opened.withLock { $0 } }
+
+        func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
+            throw URLError(.cannotConnectToHost)
+        }
+
+        func stream(for request: URLRequest) async throws -> (HTTPURLResponse, AsyncThrowingStream<Data, any Error>) {
+            opened.withLock { $0 += 1 }
+            let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+            return (
+                response, AsyncThrowingStream { continuation in continuation.onTermination = { _ in _ = continuation } }
+            )
+        }
+    }
+
+    /// What the window heard, in order.
+    private final class Heard {
+        var calls: [String] = []
     }
 }
