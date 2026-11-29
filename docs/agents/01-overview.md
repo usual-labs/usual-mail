@@ -471,14 +471,17 @@ the apps' builds, so `d165f9a` (apps only, after the tag) carries the fix and th
 0.1.8 makes [agent-assisted setup](../get-started.md) the default in the README. The dashboard links to both
 Google client guides when sign-in is unavailable, and the Apple apps now show the public setup and source links.
 Existing servers can update their image without a migration or a new setting.
-0.1.9 (2026-11-29, released as `v0.1.9`) bumps the same places, with the apps' own version, for the iPhone's two sets
+0.1.9 (2026-11-29, released as `v0.1.9`, `f5db49b` on `main`; its image `sha256:c0740680…1290` for amd64 and arm64,
+tagged `0.1.9`, `0.1` and `latest`, its provenance verified with `gh attestation verify`: `image.yml` at
+`refs/tags/v0.1.9`, `f5db49b`) bumps the same places, with the apps' own version, for the iPhone's two sets
 of tabs (the owner's words of 2026-11-29; a swipe on the tabs turns to To reply, Pinned, Snoozed and Inbox:
 [apps-phone.md](apps-phone.md), [decisions.md](decisions.md)), the Feed holding its marks while the apps' copy may be
 behind the server (the post-release re-check of 0.1.7: `MailStore.mayBeBehind`, the return's 30-second wait,
 `Comeback`) and the screenshot pass's small fixes (the Mac's snooze menu, search's kind words, the Gmail step,
 Blocked's addresses, the switcher menu's icon, the iPhone's server address, the Feed's lines, the iPhone's tour clips).
 The server changes only its version; no migration. The owner had it shipped straight after it was built, the
-independent review to follow; the tag is the commit the image and the apps' builds come from.
+independent review to follow; the tag is the commit the image and the apps' builds come from (iPhone
+202611291752, Mac 202611291754; [apps-phone.md](apps-phone.md)).
 
 ## Layout
 

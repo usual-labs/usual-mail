@@ -386,6 +386,10 @@ Welcome, its copy untouched (seen 2026-11-24). Signed again, it opens on Home; d
   show the Feed's new posts above "You're all caught up", marked read by the person's own scrolling, the "new posts"
   capsule and Receipts' New and Seen ([apps-lists.md](apps-lists.md)). Version 0.1.7: the first builds to say
   anything but 0.1.0.
+- **The builds with 0.1.9** (2026-11-29, the owner's "ship directly after the implementation"), from `f5db49b`, the
+  commit tagged `v0.1.9`, each after its `--check` (the Mac's signature check passed): iPhone 202611291752 and Mac
+  202611291754, both valid in App Store Connect. They carry the two sets of tabs (above), the Feed holding its marks
+  while the copy may be behind, and the screenshot pass's fixes. Version 0.1.9.
 
 ## How to check
 
