@@ -6,6 +6,10 @@ on screen is in [apps-runs.md](apps-runs.md) (the AI key step on 2026-11-17; the
 the guided Google set-up on 2026-11-21, on a separate preview copy, before and after its layout fix); otherwise the checks are tests, the build, and the
 Kit run against a scratch server (below).
 
+Since 2026-11-29 the pairing screen’s **Set up a server** link and the Google setup guide link use the public
+repository (`ProjectLinks.isPublished`). The first-run Google client screen already defaults to **Let my agent do it**.
+The README now offers agent help before there is a server to pair with. [New-user paths](../get-started.md)
+
 ## Who owns what
 
 This part's files (the rest of `apps/` is the Mac app's, in [apps.md](apps.md)):
@@ -47,8 +51,7 @@ left ("Mail" lighter, as usual.dev writes "Usual" and "dev"); margins as usual.d
    whose host named the owner's email says to set it up in a browser; one without a password switches to the code
    with words saying so. The code mode is as before (`AppSession.pair`), its help unchanged; it links back to the
    password. On the iPhone the card sits at the screen's foot and rises above the keyboard (apps-phone.md).
-   `session.pairingProblem` shows in red, in the approved words, which `AppSession` owns. "Don't have a server yet?
-   Set one up" is hidden until the guides have a public address (below). A Mac signed out with a reason starts here.
+   `session.pairingProblem` shows in red, in the approved words, which `AppSession` owns. "Set up a server" opens the public self-hosting guide, which leads to the setup prompt and the manual route. A Mac signed out with a reason starts here.
 
 After pairing, `OnboardingView(session:)` takes the whole window while `Onboarding.isNeeded(store)`: `MailWindow`
 picks a `Stage` (`.waiting` until `store.counts` is set, showing only the wallpaper; then `.onboarding` or `.mail`) and
@@ -140,7 +143,7 @@ it but the drop area.
   words. The step loads the set-up (`GoogleClientSetup.load`); while loading a small spinner, on failure "Your server
   couldn't say how to set up its Google client." with the reason (the server's words) and "Try again". A server older
   than the route (`not_found`) gets the approved words "Your server can't sign in to Google yet. Give it a Google
-  client first; the setup guide shows how." and the hidden guide link. The Gmail step's two notes on signing in wait
+  client first; the setup guide shows how." and the public guide link. The Gmail step's two notes on signing in wait
   (hidden from the start) while the step is asking the server or showing the set-up (`GoogleSignInStep.holdsNotes`).
 - **Asked again:** whenever the app comes back to the front (`onAppBecomesActive`: the Mac app activated, the iPhone
   app back from the background) the step re-asks `/v1/info` (`flow.recheck`) and the set-up re-asks its route
@@ -148,7 +151,7 @@ it but the drop area.
   came from elsewhere (the command, another device) hands back `.alreadyThere` and the step becomes the button
   instead of offering to overwrite it; a server that no longer takes a client from a device shows its words.
 - **Only the host can:** with `noAddress`, or `client.changeable` false, the server's words (`noAddress`, then
-  `client.reason`), the hidden guide link, nothing to give.
+  `client.reason`), the public guide link, nothing to give.
 - **Otherwise:** a lead, two `ChoiceRow`s side by side where they fit (one above the other where not, through
   `ViewThatFits`): "Let my agent do it" (chosen first) and "Do it myself" (a path the server sent nothing for isn't
   offered), the chosen path, then the file. **The set-up is as tall as all of it wherever there is room** (`GoogleClientGuide`, `GuideLayout`;
@@ -254,7 +257,7 @@ session's, `Pieces/Glass.swift`) get the hand while enabled and tell their label
 lightens (`DarkButtonLabel`), "Add another Gmail" (`LightButtonLabel`), the run and history rows (`ChoiceRowLabel`) and
 the carousel's arrows brighten, the dots darken, and the "What the AI sees" toggle (a button with a turning chevron, no
 longer a `DisclosureGroup`) takes `rowHover()`. Link-style buttons (`QuietButton`: Back, "Use another server…",
-"Try again", "Stop waiting") and web links (`WebLink`: "Get a key from Vercel", and the hidden guide links) take
+"Try again", "Stop waiting") and web links (`WebLink`: "Get a key from Vercel", and the setup guide links) take
 `.pointer()` and underline under the pointer (`LinkWords`). The disabled "Usual hosted" row gets no hand.
 
 ## When it shows, and where it resumes
@@ -298,12 +301,6 @@ longer a `DisclosureGroup`) takes `rowHover()`. Link-style buttons (`QuietButton
 
 ## Waiting on others
 
-- **Publishing:** the guides' address comes from the Mac app session's `ProjectLinks` (`Store/ProjectLinks.swift`):
-  `Onboarding.publishedDocs` is `ProjectLinks.sourceCode` + `blob/main/docs`, and the guides are `self-hosting.md` and
-  `google-setup.md` under it. `sourceCode` is nil while `ProjectLinks.isPublished` is false, so the "Set one up" link
-  and the Google guide link stay hidden until that one switch is turned on.
-- **Guides:** `docs/self-hosting.md` says "choose **I have my own server**" and "choose Connect Gmail"; the app says
-  "Your own server", Continue, and "Connect your Gmail" with "Sign in with Google".
 - **Screenshots:** one per slide later; the image is a capture of the sample's Home with the window's buttons.
 
 ## Checks

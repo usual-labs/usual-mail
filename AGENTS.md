@@ -23,13 +23,15 @@ the software. Private planning stays in the parent workspace.
   - [docs/contract-avatars.md](docs/contract-avatars.md): sender pictures (an organisation's own site icon when the
     provider's checker proved the From domain and the sender is let in; the route; what is fetched and when; what it
     reveals and doesn't protect).
+- [docs/get-started.md](docs/get-started.md): user journeys from preview, local Docker, a remote host or an existing
+  server to the first synced inbox, with agent and manual routes.
 - [docs/self-hosting.md](docs/self-hosting.md): the public guide from nothing to a paired app (running the server,
   reaching it, the Google client, pairing, Gmail, the AI key, `usual-mail doctor`; and "On Cloudflare": deploying,
   the Worker's settings, the address, the owner's code in Data Studio, how it differs, backup, what is unverified).
   The Mac app links to it.
 - [docs/deploy.md](docs/deploy.md): local Docker Compose, a VPS with Caddy, an existing proxy, Coolify, Render
   and Railway's Compose import. [docs/deploy-cloud-vms.md](docs/deploy-cloud-vms.md) covers the Azure and AWS VM
-  templates. The README leads with local Docker and links to each host.
+  templates. The README leads with the setup agent and links to the manual host guides.
 - [docs/google-setup.md](docs/google-setup.md): the host's guide to setting up Sign in with Google for Gmail (the
   Google Cloud client, its redirect address, the scope, test users, Google's rules).
 - [docs/google-setup-agent.md](docs/google-setup-agent.md): the same client set up by the host's own browser agent (a

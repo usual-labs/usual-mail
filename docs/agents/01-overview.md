@@ -1,6 +1,6 @@
 # Overview
 
-The README introduces the features and has a short deploy guide; its Home image (`docs/images/home.jpg`) is a still
+The README starts setup with a copyable agent prompt and links the [new-user paths](../get-started.md); its Home image (`docs/images/home.jpg`) is a still
 from the Mac onboarding tour's sample mail. [docs/deploy.md](../deploy.md) is the entry point to the detailed hosting
 and setup guides.
 
@@ -60,7 +60,7 @@ the guided Google set-up of 2026-11-21):**
   prompt. The Mac app (and the iPhone app, which shares its screens; never seen there) shows that set-up where Sign in
   with Google would be and takes the downloaded file (built 2026-11-21; seen at rest four times on a separate preview
   copy against a scratch server, its layout fixed between the looks and seen fixed; nothing in it clicked, copied or
-  given; [apps-onboarding.md](apps-onboarding.md), [apps-runs.md](apps-runs.md)); the dashboard offers neither yet.
+  given; [apps-onboarding.md](apps-onboarding.md), [apps-runs.md](apps-runs.md)); the dashboard links to the agent and manual guides when Google sign-in is unavailable. The embedded prompt and file picker are in the Apple apps.
 - **No per-inbox AI switch** (the owner: "we dont have any feature to turn off ai"). `aiProcessing` is gone; once a
   key is set every inbox's mail is processed; saving the key is the consent, with core's words shown first (`ai set`
   asks, the dashboard's key form shows them), served by `GET /v1/ai/disclosure` so the command, the dashboard and the
@@ -467,6 +467,10 @@ reviews found blockers, fixed in `b855798` and `c266777`; the owner had it shipp
 That third found one more (a post that left every list and came back kept its stamp); the owner chose to fix it before
 the apps' builds, so `d165f9a` (apps only, after the tag) carries the fix and the builds (iPhone 202611291450, Mac
 202611291453; [apps-phone.md](apps-phone.md)) are made from it.
+
+0.1.8 makes [agent-assisted setup](../get-started.md) the default in the README. The dashboard links to both
+Google client guides when sign-in is unavailable, and the Apple apps now show the public setup and source links.
+Existing servers can update their image without a migration or a new setting.
 
 ## Layout
 

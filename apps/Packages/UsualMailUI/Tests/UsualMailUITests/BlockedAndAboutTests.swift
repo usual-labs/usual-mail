@@ -124,7 +124,7 @@ struct BlockedTabTests {
 /// Settings' About tab: the source link waits for the repository to be public; the versions' words.
 struct AboutTabTests {
     @Test func theSourceLinkShowsOnlyOncePublished() {
-        #expect(AboutWords.links(published: ProjectLinks.isPublished).map(\.title) == ["Website"])
+        #expect(AboutWords.links(published: ProjectLinks.isPublished).map(\.title) == ["Website", "Source code"])
         #expect(AboutWords.links(published: false).map(\.url.absoluteString) == ["https://mail.usual.dev"])
         let published = AboutWords.links(published: true)
         #expect(published.map(\.title) == ["Website", "Source code"])

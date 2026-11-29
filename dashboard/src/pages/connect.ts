@@ -94,6 +94,12 @@ ${textField({ id: id("refresh-token"), name: "refreshToken", label: "Refresh tok
 </fieldset>`;
 }
 
+const googleSetupHelp = html`<section class="card"><h2>Set up Sign in with Google</h2>
+<p>Your server uses one OAuth client from your own Google Cloud project for all your Gmail inboxes.</p>
+<p><a href="https://github.com/usual-labs/usual-mail/blob/main/docs/google-setup-agent.md">Set it up with my browser agent</a>
+ · <a href="https://github.com/usual-labs/usual-mail/blob/main/docs/google-setup.md">Set it up by hand</a></p>
+<p>Check the server’s redirect address in the guide. Once the server has its public address and Google client, reload this page to sign in.</p></section>`;
+
 export function connectPage(
   view: View,
   provider: ConnectProvider,
@@ -105,6 +111,7 @@ export function connectPage(
     google?: { name?: string; color?: string; error?: string };
   } = {},
 ): Html {
+  const google = o.google ? googleConnectCard(view, o.google) : googleSetupHelp;
   const v = o.values ?? DEFAULT_CONNECT_VALUES;
   const errors = o.errors ?? {};
   return page(view, {
@@ -117,7 +124,7 @@ export function connectPage(
       lede: "Usual Mail works with the mailbox you already have. The server checks the connection before it keeps anything.",
     })}
 ${providerTabs(view, provider)}
-${provider === "gmail" && o.google ? googleConnectCard(view, o.google) : ""}
+${provider === "gmail" ? google : ""}
 ${o.error ? alert(view, "error", o.error) : ""}
 ${postForm(
   view,

@@ -1,10 +1,9 @@
 # Running your own Usual Mail server
 
-Usual Mail's apps talk to a server you run yourself. It keeps a copy of your mailboxes, sorts them, and, if you
-choose, runs AI on them with your own AI key. **Start with [Docker Compose](deploy.md)** for a local computer, a server
-with its own domain, or an existing HTTPS proxy. Once your dashboard is running, continue with
-[Google setup for Gmail](#4-give-the-server-its-google-client-for-gmail) or [pair the Mac app](#5-pair-the-mac-app).
-For a CLI-managed installation, follow sections 1–3 below. Cloudflare has [its own instructions](#on-cloudflare).
+To set up your server with your own agent, [copy the starter prompt](../README.md#get-started).
+[Choose your setup path](get-started.md) if you’re using an iPhone, pairing another device or trying sample mail.
+To set it up by hand, start with [Docker Compose](deploy.md) or follow sections 1–3 below for a CLI-managed
+server. Cloudflare has [its own instructions](#on-cloudflare).
 
 **Usual Mail is early: 0.1.0 is its first release.** Everything below is built, but much of it hasn't been proven
 outside this project's own tests: the Docker image has run only on a Mac, the Cloudflare version has been deployed
@@ -142,16 +141,14 @@ whose site keeps failing is tried at most three times. It looks names up with yo
 
 ## 4. Give the server its Google client (for Gmail)
 
-To connect Gmail by signing in with Google, the server needs a Google OAuth client that you create once, in your own
-Google Cloud project, and give to the server. [Setting up Sign in with Google](google-setup.md) says each step: what to
-create at Google, which redirect address to register, which scope, who to add as a test user, and how to give the
-client to the server (`usual-mail google set --file <the file Google downloads>`). `usual-mail google` says whether
-your server has it. If it says the file doesn't list the server's address, that is a hint, not a fault: the file
-may be older than a change you made at Google; check the address there only if Google refuses a sign-in.
+For Gmail sign-in, create one Web application OAuth client in your own Google Cloud project. Every Gmail
+inbox on your server uses it. In the paired Mac or iPhone app, **Connect your Gmail → Let my agent do it →
+Copy the prompt** includes your server’s redirect address. The paired CLI prints it with `usual-mail google prompt`.
+You can also [copy the Google browser-agent prompt here](google-setup-agent.md#the-prompt) or
+[follow the manual steps](google-setup.md#1-at-google-cloud).
 
-To have an AI agent that controls your browser do the clicking at Google, give it the prompt in
-[Setting up the Google client with a browser agent](google-setup-agent.md) (not yet run from start to finish).
-`usual-mail google prompt` prints it with your server's redirect address filled in.
+Give the downloaded JSON to the app with **Choose file…**, or [install the client on the host](google-setup.md#2-give-it-to-your-server).
+Then use **Sign in with Google** for each mailbox. `usual-mail google` reports whether sign-in is available.
 
 You can skip this and connect Gmail with a client id, secret and refresh token you made yourself, or connect any
 other mailbox over IMAP.
@@ -490,7 +487,6 @@ yet:
 
 ## Not built yet
 
-An installer, starting the server when the computer starts (Node), the iPhone app for everyone (it has only run in
-the simulator so far), Gmail's push notifications (the server checks every minute instead), and Outlook. On
+An installer, starting the server when the computer starts (Node), public iPhone distribution (the project provides internal TestFlight builds), Gmail's push notifications (the server checks every minute instead), and Outlook. On
 Cloudflare: any mailbox but Gmail, a backup or export, a warning before the storage fills, and moving a server
 between hosts.

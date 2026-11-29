@@ -1,6 +1,7 @@
 # Deploying Usual Mail's server
 
-Docker Compose is the recommended way to run Usual Mail. Choose how you want to reach your server:
+For guided setup, [give your agent the starter prompt](../README.md#get-started). For manual setup, choose
+where you want to reach your server. Docker Compose is the default on a computer you manage.
 
 | Where you want to use it | How to start |
 |---|---|
@@ -21,8 +22,8 @@ curl -fsSLO https://raw.githubusercontent.com/usual-labs/usual-mail/main/compose
 docker compose up -d --no-build --wait
 ```
 
-Open [the dashboard](http://127.0.0.1:8484) on the same computer and set the owner's password. You can connect an IMAP
-mailbox from the dashboard. For Gmail, [create your Google client](google-setup.md) and give it to the server from
+Open [the dashboard](http://127.0.0.1:8484) on the same computer and set the owner's password. For Gmail, [set up your Google client with
+a browser agent](google-setup-agent.md#the-prompt) or [by hand](google-setup.md#1-at-google-cloud), then give it to the server from
 the paired app or through the two Google variables in a private `.env` beside the Compose file. Run
 `docker compose up -d --no-build --wait` again after changing that file. To use the Mac app, build it from this repo
 and sign in with the same address and password. [Mac setup](self-hosting.md#5-pair-the-mac-app)
@@ -31,7 +32,7 @@ Use the same folder for future Compose commands. `docker compose stop` stops the
 volume. For updates, back up the data first, then run `docker compose pull` and repeat the start command.
 
 **Early.** The image is `ghcr.io/usual-labs/usual-mail` (amd64 and arm64), published from each release as its
-version (such as `0.1.7`), its minor line (`0.1`) and `latest`. To run code that isn't released yet, build the image from a
+version (such as `0.1.8`), its minor line (`0.1`) and `latest`. To run code that isn't released yet, build the image from a
 copy of this repository (`git clone https://github.com/usual-labs/usual-mail.git`) with
 `docker build -t ghcr.io/usual-labs/usual-mail:latest .` on the machine that runs it: only Docker Compose on that same
 machine finds an image built there. (Render builds from the repository itself, and Railway can.) What has been tried
