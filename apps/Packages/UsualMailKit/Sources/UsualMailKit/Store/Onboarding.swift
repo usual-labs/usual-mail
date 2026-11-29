@@ -248,8 +248,15 @@ public enum Onboarding {
 
     // MARK: Gmail
 
-    /// A connected inbox's row: "{address} · Connected, fetching mail", with how far its first sync has got once the
-    /// server says ("· 120 of 340"), or the server's words when it needs the person.
+    /// The inboxes the Gmail step lists: the Gmail ones only. An IMAP inbox isn't connected by this step, so it isn't
+    /// listed there (until 2026-11-29 every inbox was, each "Connected, fetching mail").
+    public static func gmailInboxes(_ inboxes: [Inbox]) -> [Inbox] {
+        inboxes.filter { $0.provider == .gmail }
+    }
+
+    /// A connected inbox's row: "{address} · Connected, fetching mail" while its first sync runs, with how far it has
+    /// got once the server says ("· 120 of 340"); "{address} · Connected" once it has its mail; or the server's words
+    /// when it needs the person.
     public static func inboxWords(_ inbox: Inbox) -> String {
         let state: String
         switch inbox.status {
@@ -258,7 +265,11 @@ public enum Onboarding {
         case .paused:
             state = "Paused"
         default:
-            state = inbox.fetching.map { "Connected, fetching mail · \($0.count)" } ?? "Connected, fetching mail"
+            if let fetching = inbox.fetching {
+                state = "Connected, fetching mail · \(fetching.count)"
+            } else {
+                state = inbox.isFetching ? "Connected, fetching mail" : "Connected"
+            }
         }
         return "\(inbox.address) · \(state)"
     }

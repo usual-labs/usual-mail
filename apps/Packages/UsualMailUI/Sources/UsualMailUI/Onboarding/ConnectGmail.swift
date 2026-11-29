@@ -25,7 +25,8 @@ struct GmailStep: View {
     @State private var holdsNotes = true
 
     var body: some View {
-        let inboxes = store.lists.inboxes
+        // This step connects Gmail inboxes, so it lists those (`Onboarding.gmailInboxes`).
+        let inboxes = Onboarding.gmailInboxes(store.lists.inboxes)
         VStack(alignment: .leading, spacing: 16) {
             StepTitle("Connect your Gmail")
             StepText(Self.words)
@@ -58,7 +59,8 @@ struct GmailStep: View {
                 }
             }
             OnboardingFooter(session: session) {
-                PrimaryButton(title: "Continue", enabled: !inboxes.isEmpty, action: next)
+                // Any inbox will do: one connected another way (IMAP on the dashboard) moves on too.
+                PrimaryButton(title: "Continue", enabled: !store.lists.inboxes.isEmpty, action: next)
             }
         }
         .animation(Motion.reveal, value: inboxes.map(\.id))

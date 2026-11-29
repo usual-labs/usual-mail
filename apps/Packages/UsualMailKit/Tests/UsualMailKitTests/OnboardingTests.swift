@@ -193,6 +193,8 @@ struct OnboardingStepTests {
     @Test func eachConnectedInboxIsARow() {
         let rows = inboxes(.connecting, .needsAttention, .paused)
         #expect(Onboarding.inboxWords(rows[0]) == "\(rows[0].address) · Connected, fetching mail")
+        // Its mail fetched: connected, no longer fetching.
+        #expect(Onboarding.inboxWords(inboxes(.ok)[0]) == "\(rows[0].address) · Connected")
         #expect(rows[0].address.hasSuffix(".example"))
         var attention = rows[1]
         attention.statusDetail = "Google no longer accepts this inbox's sign-in."
@@ -201,6 +203,13 @@ struct OnboardingStepTests {
         attention.statusDetail = nil
         #expect(Onboarding.inboxWords(attention) == "\(attention.address) · Needs you")
         #expect(Onboarding.inboxWords(rows[2]) == "\(rows[2].address) · Paused")
+    }
+
+    @Test func theGmailStepListsOnlyGmailInboxes() {
+        // The sample's Northwind is Gmail; Harbor & Pine and Personal are IMAP.
+        let listed = Onboarding.gmailInboxes(SampleData.bundled.inboxes)
+        #expect(listed.map(\.id) == ["inb_northwind"])
+        #expect(listed.allSatisfy { $0.provider == .gmail })
     }
 
     @Test func onboardingLinksToThePublicSetupGuides() throws {

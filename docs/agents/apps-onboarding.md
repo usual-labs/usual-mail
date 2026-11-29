@@ -70,9 +70,10 @@ applies only to inboxes connected after it is set.
    changed from here." Not read: "Your server didn't say how much old mail it brings in. Continue to use its own
    setting." and Continue moves on without saving. The AI's own `historyDays` is gone from the contract.
 5. **Connect your Gmail:** the body, `GoogleSignInStep`, the two notes on Google's warning and the weekly sign-in. Once
-   an inbox exists: a row per inbox ("{address} · Connected, fetching mail", with "· 120 of 340" once the server says
-   how far its first sync has got, 2026-11-23; "Needs you" or the server's words when it
-   needs attention; "Paused"), "Add another Gmail" as a light button with the test-user note, and Continue enabled
+   a Gmail inbox exists: a row per Gmail inbox (`Onboarding.gmailInboxes`; IMAP ones aren't this step's, and until
+   2026-11-29 were listed as "Connected, fetching mail" too): "{address} · Connected, fetching mail" while its first
+   sync runs, with "· 120 of 340" once the server says how far it has got (2026-11-23), "Connected" once it has its
+   mail; "Needs you" or the server's words when it needs attention; "Paused"), "Add another Gmail" as a light button with the test-user note, and Continue enabled
    (it shows from the start, greyed out until the first inbox; seen 2026-11-21). The step
    is rebuilt for each inbox (`.id(count)`), so the button comes back. Without a Google client: the guided set-up
    (below), and the two notes wait until it is done.
