@@ -26,7 +26,10 @@ describe("Sign in with Google", () => {
     app.fake.googleInfo = { available: false, missing: ["client"] };
     const off = (await app.page("/inboxes/new?provider=gmail")).body;
     assert.doesNotMatch(off, /action="\/inboxes\/google"/);
-    assert.doesNotMatch((await app.page("/inboxes/new?provider=imap")).body, /action="\/inboxes\/google"/);
+    assert.match(off, /href="https:\/\/github\.com\/usual-labs\/usual-mail\/blob\/main\/docs\/google-setup-agent\.md"/);
+    assert.match(off, /href="https:\/\/github\.com\/usual-labs\/usual-mail\/blob\/main\/docs\/google-setup\.md"/);
+    assert.doesNotMatch(body, /google-setup-agent\.md/);
+    assert.doesNotMatch((await app.page("/inboxes/new?provider=imap")).body, /action="\/inboxes\/google"|google-setup-agent\.md/);
   });
 
   test("starting answers with a link to Google, the time it works until and Google's rules; nothing secret", async () => {

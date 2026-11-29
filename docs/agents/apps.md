@@ -316,7 +316,7 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
     (the system's browser, only on the tap, only an https page: `Unsubscribe.page`); when it failed, the server's
     `detail` as it is. Tested on its words; not seen with a server's answers yet.
   - **About** (`AboutTab.swift`): the manifesto (`WelcomeStep.manifesto`, as it is), mail.usual.dev, the source link
-    (`ProjectLinks.repository`) hidden until `ProjectLinks.isPublished` is true, the app's version and build, and the
+    (`ProjectLinks.repository`) shown now that the repository is public, the app's version and build, and the
     server's and API version (`/v1/info`; "Sample data, no server" in the sample). No licence list exists to show.
 - **Pairing** (`Onboarding/PairingView.swift`): a frosted card on the wallpaper: the Prociono wordmark, one
   line, the server's address and the code, a black "Pair" pill (`DarkButtonLabel`, shared with Sign in with Google);

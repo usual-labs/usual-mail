@@ -3,12 +3,34 @@
 One app for your inboxes, sorted on a server you run yourself. Usual Mail brings the conversations that need you
 to Home, and gives the rest of your mail a place of its own.
 
-![Usual Mail's Home, showing conversations and their summaries with sample mail](docs/images/home.jpg)
+## Get started
+
+**Ask your agent to set up Usual Mail.** Use an agent with terminal access to the machine that will run the
+server. For Gmail, you need **one Web application OAuth client in your own Google Cloud project**. Your server
+uses it to ask Google for access when you connect each mailbox.
+
+Copy this into your agent:
+
+```text
+Help me set up Usual Mail from https://github.com/usual-labs/usual-mail.
+Ask which devices and mailbox providers I use and whether I already have a server.
+Follow docs/get-started.md. Use local Docker Compose if I only need this computer.
+Help me claim my server, connect my first inbox, and check that mail is syncing.
+For Gmail, use docs/google-setup-agent.md with my server’s exact redirect address.
+Leave sign-ins, consent, passwords, and keys to me. Ask before creating paid resources.
+```
+
+[See the setup paths](docs/get-started.md) · [Set up by hand](docs/get-started.md#set-up-by-hand) ·
+[Get the Gmail browser-agent prompt](docs/google-setup-agent.md#the-prompt) · [Set up Google by hand](docs/google-setup.md#1-at-google-cloud)
+
+Already have a server? [Get the Mac or iPhone app](docs/get-started.md#get-the-app) and use your server address and password or pairing code.
 
 ## Mail, with less to sort through
 
-- **Your inboxes together.** Connect your existing Gmail or IMAP mailboxes, switch between them or see them all at
-  once. Your mail stays in your mailbox; your server keeps a synced copy.
+![Usual Mail's Home, showing conversations and their summaries with sample mail](docs/images/home.jpg)
+
+- **Your inboxes together.** Connect your existing Gmail inboxes, switch between them or see them all at once. Your
+  server keeps a synced copy of the mail in each mailbox.
 - **The important things in view.** Home holds your conversations. Newsletters go to Feed, receipts and invoices
   have their own list, and notifications are grouped by when they happen.
 - **Know what a message is about.** Your server uses your AI key to sort mail and write short summaries, so you can
@@ -20,19 +42,12 @@ to Home, and gives the rest of your mail a place of its own.
 - **Keep control.** You host the server and bring your own AI key. Your mailbox stays the main copy, and your own
   agent can connect to the server too. Once you add an AI key, the server processes mail from every inbox with it.
 
-**Usual Mail is early.** Much of it has not been tried outside the project's own tests.
+**Usual Mail is early.** Use a test mailbox for IMAP while the [known sync issues](docs/self-hosting.md#6-connect-gmail) are open.
 
 ## Deploy your own
 
-Usual Mail is self-hosted. **Start with Docker Compose** on your computer. From a new folder, run:
-
-```sh
-curl -fsSLO https://raw.githubusercontent.com/usual-labs/usual-mail/main/compose.yaml
-docker compose up -d --no-build --wait
-```
-
-Open [the local dashboard](http://127.0.0.1:8484) and set your password. For your own domain or reverse proxy,
-follow the [deployment guide](docs/deploy.md).
+For a local server, follow the [Docker Compose quick start](docs/deploy.md#on-this-computer). For a Mac and
+iPhone together, use a [server address both can reach](docs/deploy.md).
 
 For a public server, [reserve access for yourself](docs/deploy.md#claiming-your-server). Cloudflare requires Workers
 Paid and supports Gmail only. Render and Azure use paid resources.

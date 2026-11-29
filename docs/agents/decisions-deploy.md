@@ -12,7 +12,8 @@ Updated 2026-11-28. The public guide is [docs/deploy.md](../deploy.md); the chec
 
 ## Portable default (2026-11-26)
 
-The README and the guide linked from the app start with Docker Compose and the published image. A local install
+Docker Compose and the published image are the default local runtime. The README and the guide linked from the
+app now lead with an agent-assisted setup (2026-11-29), with a manual route beside it. A local install
 downloads one Compose file and binds to loopback. Hosts with a domain can use the Caddy file or point an existing
 HTTPS proxy at the local service. The platform buttons are alternatives in the quick guide.
 

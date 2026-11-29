@@ -281,7 +281,7 @@ struct BlockedSenderStoreTests {
     }
 
     @Test func theSourceLinkWaitsForTheRepositoryToBePublic() {
-        #expect(!ProjectLinks.isPublished && ProjectLinks.sourceCode == nil)
+        #expect(ProjectLinks.sourceCode == ProjectLinks.repository)
         #expect(ProjectLinks.sourceCode(published: true)?.absoluteString == "https://github.com/usual-labs/usual-mail")
         #expect(ProjectLinks.website.absoluteString == "https://mail.usual.dev")
     }

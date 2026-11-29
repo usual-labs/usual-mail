@@ -203,18 +203,13 @@ struct OnboardingStepTests {
         #expect(Onboarding.inboxWords(rows[2]) == "\(rows[2].address) · Paused")
     }
 
-    @Test func theGuidesWaitForAPublicAddress() throws {
-        // No guessed address: the links stay hidden until the repository is published.
-        #expect(!ProjectLinks.isPublished && Onboarding.publishedDocs == nil)
-        #expect(Onboarding.selfHostingGuide == nil && Onboarding.googleSetupGuide == nil)
-        // Once it is, they point at the guides in its docs folder (the switch itself isn't flipped here).
-        let docs = Onboarding.docs(in: ProjectLinks.sourceCode(published: true))
-        #expect(docs?.absoluteString == "https://github.com/usual-labs/usual-mail/blob/main/docs")
+    @Test func onboardingLinksToThePublicSetupGuides() throws {
+        #expect(Onboarding.publishedDocs?.absoluteString == "https://github.com/usual-labs/usual-mail/blob/main/docs")
         #expect(
-            Onboarding.guide(.selfHosting, in: docs)?.absoluteString
+            Onboarding.selfHostingGuide?.absoluteString
                 == "https://github.com/usual-labs/usual-mail/blob/main/docs/self-hosting.md")
         #expect(
-            Onboarding.guide(.googleSetup, in: docs)?.absoluteString
+            Onboarding.googleSetupGuide?.absoluteString
                 == "https://github.com/usual-labs/usual-mail/blob/main/docs/google-setup.md")
         #expect(Onboarding.docs(in: ProjectLinks.sourceCode(published: false)) == nil)
         let keys = try #require(Onboarding.vercelKeys)
