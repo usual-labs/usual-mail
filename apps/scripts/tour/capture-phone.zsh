@@ -30,8 +30,8 @@ capture() {
     run open "$bundle" --relaunch "${launch[@]}"
     sleep 4
     if [ "$menu" = yes ]; then
-        # The switcher, in the middle of the top row.
-        run press 201 84
+        # The switcher, at the left of the top row (in its middle until 8f1dbc5, 2026-11-25).
+        run press 93 84
         sleep 1.5
     fi
     run screenshot "$captures/$state.png" --pixel-density 3
