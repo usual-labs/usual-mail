@@ -106,7 +106,9 @@ applies only to inboxes connected after it is set.
    - **The clips** (`Resources/tour-mac-<n>-<name>.mp4`, H.264, 1280 × 832, 2.4 MB for the nine, and
      `tour-phone-<n>-<name>.mp4`, 600 × 1304, 2.3 MB, remade on 2026-11-29 for the top row of `8f1dbc5` (the switcher
      at the left, search at the right), the touches in `scripts/tour/clips/phone/` and the capture's tap on the
-     switcher moved with it, and the Feed's new and seen posts; both sets are in the shared package, so each app carries the
+     switcher moved with it, and the Feed's new and seen posts; clips 6 (the lists) and 8 (the Inbox page) remade again
+     after the review of 0.1.9, so the row at the foot shows the tabs' second set there; both sets are in the shared
+     package, so each app carries the
      other's too; they replace the one screenshot, `onboarding-screenshot`) are made by `apps/scripts/make-tour.sh
      mac|phone`: it builds a copy of the app as `labs.usual.preview` (never the real app or its data), opens it in
      each state with `-UsualMailTour YES` (the sample with every inbox well, nothing left for the AI and a summary on
