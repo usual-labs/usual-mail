@@ -32,7 +32,7 @@ Use the same folder for future Compose commands. `docker compose stop` stops the
 volume. For updates, back up the data first, then run `docker compose pull` and repeat the start command.
 
 **Early.** The image is `ghcr.io/usual-labs/usual-mail` (amd64 and arm64), published from each release as its
-version (such as `0.1.8`), its minor line (`0.1`) and `latest`. To run code that isn't released yet, build the image from a
+version (such as `0.1.9`), its minor line (`0.1`) and `latest`. To run code that isn't released yet, build the image from a
 copy of this repository (`git clone https://github.com/usual-labs/usual-mail.git`) with
 `docker build -t ghcr.io/usual-labs/usual-mail:latest .` on the machine that runs it: only Docker Compose on that same
 machine finds an image built there. (Render builds from the repository itself, and Railway can.) What has been tried
