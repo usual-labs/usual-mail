@@ -28,7 +28,7 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
   one scrolling stream, the new ones first (below). A post: the sender's initials, name and time ago (always shown) in a header row,
   the subject (13, medium), the summary as a caption (two lines, plain text), then the newest incoming message in
   full through the mail page's `MessageBody` (HTML with the picture line, or linked text; the snippet if nothing can
-  be had), no clipping. A hairline with 32 points either side between posts. The header and subject open the mail
+  be had), no clipping. A hairline with 32 points either side between posts (`Theme.cardRule`, black at 9% since 2026-11-29: the opaque #E5E5EA all but vanished on the iPhone card's darker ground). The header and subject open the mail
   page and carry the row's right-click menu. Each post fetches its messages only as it comes near the screen
   (`LazyVStack`) through `MailStore.detail(threadID:)`; `FeedPosts`, held by `MailWindow`, fetches a thread once and
   again only when its message count or last time changes. Opening a post marks it read, and so, since 2026-11-29,

@@ -32,7 +32,7 @@ struct FeedMarker: View {
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
             Rectangle()
-                .fill(Theme.hairline)
+                .fill(Theme.cardRule)
                 .frame(height: 1)
                 .padding(.top, 32)
                 .padding(.bottom, 32 - FeedPostHeader.above)

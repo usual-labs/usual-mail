@@ -41,6 +41,10 @@ public enum Theme {
     static let body = Color.black.opacity(0.75)
     /// The summary box's edge (#E5E5EA).
     static let hairline = Color(red: 229 / 255, green: 229 / 255, blue: 234 / 255)
+    /// A line drawn on the card's frosted ground, between the Feed's posts: black at 9%, so it stays as far from the
+    /// ground as the ground is light (#E8 on white, darker on the iPhone card's lower ground). The opaque `hairline`
+    /// all but vanished where that ground ran darker than its own grey (seen 2026-11-29).
+    static let cardRule = Color.black.opacity(0.09)
     /// The line under a title: who wrote, and what the mail is about.
     static let secondary = Color.black.opacity(0.5)
     /// "New" and "Seen".

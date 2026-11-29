@@ -320,7 +320,7 @@ struct FeedPostHeader: View {
         Rectangle()
             .fill(Theme.card)
             .background(.ultraThinMaterial)
-            .overlay(alignment: .bottom) { Rectangle().fill(Theme.hairline).frame(height: 1) }
+            .overlay(alignment: .bottom) { Rectangle().fill(Theme.cardRule).frame(height: 1) }
             .padding(.horizontal, -Theme.pageInset)
             .opacity(stuck ? 1 : 0)
     }
@@ -368,7 +368,7 @@ struct FeedPost: View {
             .swipes(.feed, [thread], model: swipe, part: .bottom)
             if !last {
                 Rectangle()
-                    .fill(Theme.hairline)
+                    .fill(Theme.cardRule)
                     .frame(height: 1)
                     .padding(.top, 32)
                     // 32 to the next post's header row, its own room above counted.
