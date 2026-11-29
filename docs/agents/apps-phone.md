@@ -333,6 +333,12 @@ Welcome, its copy untouched (seen 2026-11-24). Signed again, it opens on Home; d
   (`v0.1.6`), each after its `--check` (the Mac's signature check passed): iPhone 202611281531 and Mac 202611281535,
   both valid in App Store Connect. They show the newest one-time code in the header's glass pill
   ([apps.md](apps.md)); against a server older than 0.1.6 they show none. Version 0.1.0, as before.
+- **The builds with 0.1.7** (2026-11-29, the owner's "ship" and then "fix first, then upload"), from `d165f9a` on
+  `main` (`v0.1.7` and the fix of the third re-check's blocker, which changes the apps only), each after its `--check`
+  (the Mac's signature check passed): iPhone 202611291450 and Mac 202611291453, both valid in App Store Connect. They
+  show the Feed's new posts above "You're all caught up", marked read by the person's own scrolling, the "new posts"
+  capsule and Receipts' New and Seen ([apps-lists.md](apps-lists.md)). Version 0.1.7: the first builds to say
+  anything but 0.1.0.
 
 ## How to check
 
