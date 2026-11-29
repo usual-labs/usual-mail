@@ -1,0 +1,51 @@
+import SwiftUI
+import UsualMailKit
+
+/// How the app goes away and comes back, for the store and the Feed (the reviews of 2026-11-29), on both platforms; the
+/// windows only say when (`PhoneWindow`'s scene phase, `MailWindow`'s `appearsActive`). Here rather than in the
+/// iPhone's window, so the Mac's test run compiles and tests it.
+@MainActor
+struct Comeback {
+    /// How long a return waits for its refresh before leaving the Feed as it is, its "new posts" capsule saying what
+    /// came: on a stalled network a re-split minutes later would move the feed under the person.
+    static let refreshLimit: Duration = .seconds(30)
+
+    /// Since when it has been away.
+    private(set) var away = FeedSeen.Away()
+
+    /// The iPhone's scene moved to `phase` at `now`. In the background iOS stops the connection and no event that comes
+    /// meanwhile is sent again, so the copy may fall behind: the store says so (`MailStore.markBehind()`) and the Feed
+    /// holds its marks until a refresh has brought it level. Back in front, a refresh starts at once and is waited for
+    /// at most `refreshLimit`; after five minutes away the Feed is then shown afresh (`FeedSeen.cameBack`). Becoming
+    /// inactive only (Control Center, the notification shade, Face ID) keeps the connection and changes nothing.
+    /// Returns the return's work, for tests.
+    @discardableResult
+    mutating func phone(_ phase: ScenePhase, at now: Date, store: MailStore, feed: FeedSeen) -> Task<Void, Never>? {
+        switch phase {
+        case .background:
+            away.left(at: now)
+            store.markBehind()
+            return nil
+        case .active:
+            guard let gone = away.back(at: now) else { return nil }
+            return Task { await feed.cameBack(after: gone) { await store.refresh(within: Self.refreshLimit) } }
+        default:
+            return nil
+        }
+    }
+
+    /// The Mac's window became the key one of the app in front (`active`), or stopped being it, at `now`. Its
+    /// connection stays up, so a short time away changes nothing; after five minutes or more (another app, the Mac
+    /// asleep) the copy may be behind: the store says so, a refresh starts, and the Feed is shown afresh once it has
+    /// come, as on the iPhone. Returns the return's work, for tests.
+    @discardableResult
+    mutating func mac(active: Bool, at now: Date, store: MailStore, feed: FeedSeen) -> Task<Void, Never>? {
+        guard active else {
+            away.left(at: now)
+            return nil
+        }
+        guard let gone = away.back(at: now), gone >= FeedSeen.resplitAfter else { return nil }
+        store.markBehind()
+        return Task { await feed.cameBack(after: gone) { await store.refresh(within: Self.refreshLimit) } }
+    }
+}

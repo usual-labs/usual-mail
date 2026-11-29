@@ -19,6 +19,8 @@ extension MailStore {
         store.recentCode = data.recentCode
         store.recentCodeEnd = data.recentCode?.endsAt
         store.isSample = true
+        // Nothing to be behind: no server.
+        store.mayBeBehind = false
         // Only looks: with no server, marking it read would be taken back at once.
         if let openThread { await store.open(threadID: openThread, markingRead: false) }
         return store

@@ -120,6 +120,8 @@ struct FeedView: View {
         .onChange(of: seen.showing == nil) { seen.show(list.threads) }
         .onChange(of: list.threads) { _, threads in seen.show(threads) }
         .onChange(of: looking, initial: true) { _, looking in seen.inFront(looking) }
+        // Marks wait while the copy may be behind the server (`MailStore.mayBeBehind`).
+        .onChange(of: store.mayBeBehind, initial: true) { _, behind in seen.hold(behind) }
     }
 
     /// The kept place the scroll view starts at and records, unless the feed was shown afresh while it wasn't on screen

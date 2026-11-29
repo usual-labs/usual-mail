@@ -194,6 +194,10 @@ email stopped the server as intended. These checks used local volumes and simula
   (`server/src/version.ts`, `cli/src/version.ts`, `mcp/src/server.ts` and `mcp/src/ui/view-script.ts`). Only the
   CLI's version is tested against its `package.json`. A release bumps them all in a commit of its own; the tag goes on
   the release's last commit, which is that commit unless fixes follow it.
+- **The tag is what is built** (2026-11-29, after 0.1.7): the image and the apps' TestFlight builds come from the
+  tagged commit, exactly. A fix found after the tag is pushed is a new version with its own tag, not builds from a
+  later commit: 0.1.7's builds came from `d165f9a`, after its tag `658cdf3`, so the tag no longer says what the apps
+  hold.
 
 ## What waits for the owner
 

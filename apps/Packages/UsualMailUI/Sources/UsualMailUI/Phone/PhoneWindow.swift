@@ -25,8 +25,8 @@
         @State private var search = LaunchOptions.current.searchModel()
         /// Rises with each press of search, to give its field the focus again.
         @State private var searchFocus = 0
-        /// Since when the app has been in the background (`FeedSeen.Away`): coming back asks the server again.
-        @State private var away = FeedSeen.Away()
+        /// How the app goes to the background and comes back, for the store and the Feed (`Comeback`).
+        @State private var comeback = Comeback()
         /// What each tab holds that hasn't been seen on this iPhone, for the dots on the tabs.
         @State private var news = TabNews()
 
@@ -48,24 +48,10 @@
             .animation(Motion.move, value: stage)
             .environment(\.senderPictures, store.senderPictures)
             .task { await store.start() }
-            // iOS stops the app's connection while it is in the background, and no event that came meanwhile is sent
-            // again: back from the background, the lists are asked for afresh, and after five minutes away the Feed
-            // is shown afresh once they have come. Only inactive (Control Center, the notification shade, Face ID),
-            // the app keeps its connection, and nothing is asked.
+            // iOS stops the app's connection while it is in the background: back from it, the lists are asked for
+            // afresh, the Feed holding its marks until they have come (`Comeback`).
             .onChange(of: scenePhase) { _, phase in
-                switch phase {
-                case .background: away.left(at: Date())
-                case .active:
-                    guard let gone = away.back(at: Date()) else { return }
-                    Task {
-                        await feedSeen.cameBack(after: gone) {
-                            await store.refresh()
-                            // Also when one was already running: its lists loaded, within 30 seconds.
-                            return await store.refreshed(within: .seconds(30))
-                        }
-                    }
-                default: break
-                }
+                comeback.phone(phase, at: Date(), store: store, feed: feedSeen)
             }
         }
 

@@ -56,9 +56,20 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
       version moves: only the reappearing rule sees it); the same by events (either rule sees it); a listed thread two
       versions on, still unread (the version rule at any reload).
     - `ReadSplitTests`: a list holding a thread twice (it trapped before).
-    - `FeedSeenTests`: the re-check's done, read, unread and back while the feed was away, end to end; a post snoozed,
-      read and unread in Snoozed and back (the flag rule sees it, as Snoozed lists it); a mark waiting in its batch
-      dropped when the post changes; the 5-minute return leaving the feed when its refresh doesn't end in time.
+    - `FeedSeenTests`: the re-check's done, read, unread and back while the feed was away, end to end by events (it
+      passes with either rule, so only the Kit test with the server's answers held guards the reappearing rule alone;
+      the UI tests have no stand-in server to hold); a post snoozed, read and unread in Snoozed and back (the flag rule
+      sees it, as Snoozed lists it); a mark waiting in its batch dropped when the post changes; the 5-minute return
+      leaving the feed when its refresh doesn't end in time.
+  - **After the post-release re-check** (each seen failing without its fix):
+    - `BehindTests` (Kit): a store behind until its first refresh; only a refresh started after falling behind
+      levelling it; a failed refresh leaving it behind; the sample never behind; `refresh(within:)` ending within its
+      limit while the refresh it started is held (awaiting the whole refresh made it fail, no longer hang); and
+      `refreshed(within:)` directly.
+    - `FeedSeenTests`: the re-check's case, a flick past a post before the return's refresh lands: held, and once
+      level, the post the refresh changed dropped and the other sent. `FeedViewSeenTests`: the real feed holds its
+      marks on a store behind. `ComebackTests`: the iPhone's background marking the copy behind, Control Center
+      changing nothing, a short trip keeping the feed, five minutes showing it afresh; the Mac's long return the same.
   - The read row's look (`HomeItem.look`). Tests that wait on timers poll with a deadline, as the other suites keep the
     main actor busy.
 - `RecentCodeTests` (Kit) and `CodePillTests` (UI), 2026-11-28: `code.changed` with a code and with `null`, and the

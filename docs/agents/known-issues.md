@@ -25,6 +25,12 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   scrolling until the feed is shown afresh. The version rule trips most after a gap in which the server changed many
   threads: the first refresh after launch, when the feed was shown from the copy on disk, and the refresh after a
   dropped event stream (the iPhone's background, a network change; the Mac's too). Opening a post still marks it.
+- **The Feed can still mark a post read just as it is marked unread elsewhere** (apps, 2026-11-29). The stamp moves
+  only once a change has reached the store, and marks are held while its copy may be behind (`mayBeBehind`). Live, a
+  change on another device reaches it by an event a moment later: a scroll past the post in that moment (and the
+  0.4 s batch) can send the mark before the event lands, and the later of the two wins on the server. Also, while the
+  copy stays behind (offline, the server unreachable) the held marks wait, so nothing the person scrolled through is
+  marked until a refresh comes.
 
 - **No test proves that scrolling a lazy list writes back the row kept at its top** (apps, 2026-11-28, the review of
   the kept places). `KeptPlaceTests` proves a list comes back with its kept row, and the kept row is SwiftUI's

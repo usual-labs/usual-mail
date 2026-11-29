@@ -10,8 +10,10 @@ import Foundation
 /// under the person's eyes; the unread among them are counted for the feed's "new posts" capsule (`waiting`).
 ///
 /// It keeps each new post's unread stamp (`MailStore.unreadStamp(of:)`) as it was then: scrolling may mark a post read
-/// only while its stamp is unchanged (`stillNew`), so a post read or marked unread anywhere since, by the person here
-/// or on another device, even while the feed wasn't on screen, is never marked read by the feed in this showing.
+/// only while its stamp is unchanged (`stillNew`), so a post whose read state the store has seen change since (here, or
+/// on another device once the change has reached this one), even while the feed wasn't on screen, is never marked read
+/// by the feed in this showing. Changes the store can't have seen yet are covered by holding marks while its copy may
+/// be behind (`MailStore.mayBeBehind`).
 ///
 /// A showing of an empty list holds nothing to keep in place, so the next list with posts in it is shown as it is
 /// (`isEmpty`), as when the copy on disk is read after the feed appeared.

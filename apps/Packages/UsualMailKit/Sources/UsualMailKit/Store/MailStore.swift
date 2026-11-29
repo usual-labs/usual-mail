@@ -90,6 +90,11 @@ public final class MailStore {
     /// True for the sample (`MailStore.sample`), which has no server behind it.
     public internal(set) var isSample = false
     public internal(set) var isRefreshing = false
+    /// Whether the copy may be behind the server: from the start, after the app went to the background or was away a
+    /// long time (`markBehind()`), and while the event stream is down, until a refresh started after that has loaded
+    /// its lists. The Feed holds the marks it would send meanwhile, since a post read and marked unread elsewhere would
+    /// still look new to it (`FeedSeen`). False for the sample, which has no server to be behind.
+    public internal(set) var mayBeBehind = true
     public internal(set) var hasLoadedFromDisk = false
 
     @ObservationIgnored let client: APIClient
@@ -118,6 +123,11 @@ public final class MailStore {
     @ObservationIgnored var codeEnd: Task<Void, Never>?
     @ObservationIgnored let watch = RefreshWatch()
     @ObservationIgnored private var refreshAgain = false
+    /// Fetches started so far, the newest that ended well, and the count when the copy last fell behind: only a fetch
+    /// started after it can bring the copy level (`mayBeBehind`).
+    @ObservationIgnored private var fetchesStarted = 0
+    @ObservationIgnored private var fetchedWell = 0
+    @ObservationIgnored private var behindMark: Int? = 0
     /// Waiting for the refresh under way to end, its lists loaded (`refreshed()`).
     @ObservationIgnored private var refreshWaiters: [CheckedContinuation<Void, Never>] = []
     /// Each thread's unread stamp (`unreadStamp(of:)`), the unread flag and version each thread had when the lists last
@@ -173,6 +183,8 @@ public final class MailStore {
                 await receive(event)
             case .disconnected(let reason, _):
                 connection = .offline(reason)
+                // Events missed while it is down come only with the refresh after it is back.
+                markBehind()
             case .unauthorized:
                 connection = .offline("This device isn't signed in to the server any more.")
                 onUnauthorized?()
@@ -191,18 +203,47 @@ public final class MailStore {
     /// fetched isn't removed for being missing from its lists (`RefreshWatch`). A refresh asked for while one runs
     /// makes it run again.
     public func refresh() async {
+        guard beginRefresh() else { return }
+        await runRefresh()
+    }
+
+    /// Starts a refresh, or asks the one running to run again, without waiting for it: `isRefreshing` is true when this
+    /// returns. With `refreshed(within:)`, a wait for it that can end before it does.
+    public func startRefresh() {
+        guard beginRefresh() else { return }
+        Task { await runRefresh() }
+    }
+
+    /// The copy may have fallen behind the server (the app went to the background, or was away a long time): the
+    /// Feed holds its marks until a refresh started after this has loaded its lists (`mayBeBehind`).
+    public func markBehind() {
+        mayBeBehind = true
+        behindMark = fetchesStarted
+    }
+
+    /// True when a refresh should run now; false when one is running, which is asked to run again.
+    private func beginRefresh() -> Bool {
         // The code at once, on its own: it is wanted the moment the app opens, not after the lists (`codeEvents` keeps
         // an older answer from replacing an event).
         Task { await loadRecentCode() }
         if isRefreshing {
             refreshAgain = true
-            return
+            return false
         }
         isRefreshing = true
-        // Done only once the lists are loaded; a refresh asked for while they load runs again.
+        return true
+    }
+
+    /// Done only once the lists are loaded; a refresh asked for while they load runs again.
+    private func runRefresh() async {
         repeat {
             await fetchAndReconcile()
             await reloadLists()
+            // Level again once a fetch started after it fell behind has ended well and its lists are loaded.
+            if let mark = behindMark, fetchedWell > mark {
+                behindMark = nil
+                if mayBeBehind { mayBeBehind = false }
+            }
         } while refreshAgain
         isRefreshing = false
         let waiters = refreshWaiters
@@ -215,6 +256,13 @@ public final class MailStore {
     public func refreshed() async {
         guard isRefreshing else { return }
         await withCheckedContinuation { refreshWaiters.append($0) }
+    }
+
+    /// Starts a refresh, or asks the one running to run again, and waits for it for at most `limit`: whether it ended,
+    /// its lists loaded, by then. The iPhone's return from the background, which mustn't wait on a stalled network.
+    public func refresh(within limit: Duration) async -> Bool {
+        startRefresh()
+        return await refreshed(within: limit)
     }
 
     /// As `refreshed()`, but for at most `limit`: whether the refresh under way, if any, ended by then. On a stalled
@@ -232,6 +280,8 @@ public final class MailStore {
     private func fetchAndReconcile() async {
         repeat {
             refreshAgain = false
+            fetchesStarted += 1
+            let fetch = fetchesStarted
             watch.begin()
             let windowBefore = firstSyncWindow
             do {
@@ -253,6 +303,7 @@ public final class MailStore {
                 }
                 // The server answered, so an earlier failed request no longer says anything.
                 if case .offline = connection { connection = .live }
+                fetchedWell = max(fetchedWell, fetch)
             } catch {
                 report(error, quietlyIfOffline: true)
             }

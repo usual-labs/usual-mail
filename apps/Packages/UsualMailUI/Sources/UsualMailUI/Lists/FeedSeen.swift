@@ -15,9 +15,12 @@ import UsualMailKit
 /// whether they are looking (`appeared`, `inFront`).
 ///
 /// Only a post that was new when the feed was shown and whose unread stamp hasn't moved since is ever marked read
-/// (`markable`; `MailStore.unreadStamp(of:)`): read or marked unread anywhere meanwhile, here with the feed on screen
-/// or not, or on another device, it is left alone until the feed is shown afresh. Marking is silent, as opening a mail
-/// is (`MailStore.markRead(opening:)`), those counting close together in one action.
+/// (`markable`; `MailStore.unreadStamp(of:)`): one whose read or unread the store has seen meanwhile, here with the feed
+/// on screen or not, or from another device, is left alone until the feed is shown afresh. While the store's copy may
+/// be behind the server (back from the background, a dropped connection, the start), what counts is held, and checked
+/// again once it is level (`hold`). A change on another device at the same moment as the scroll can still cross with
+/// the mark. Marking is silent, as opening a mail is (`MailStore.markRead(opening:)`), those counting close together
+/// in one action.
 @MainActor
 @Observable
 final class FeedSeen {
@@ -54,6 +57,8 @@ final class FeedSeen {
     var appliedTop = 0
     /// How many times the person's own scroll has started, so coming back can tell whether they scrolled meanwhile.
     @ObservationIgnored private var personsScrolls = 0
+    /// Whether the store's copy may be behind the server (`MailStore.mayBeBehind`): marks wait until it isn't.
+    @ObservationIgnored private var holding = false
     /// Posts that counted, waiting to be marked read together.
     @ObservationIgnored private var pending: [String] = []
     @ObservationIgnored private var flushing: Task<Void, Never>?
@@ -98,6 +103,8 @@ final class FeedSeen {
     /// scrolls again.
     func newShowing() {
         flush()
+        // Marks held for the showing gone: its posts aren't this one's new ones.
+        pending.removeAll()
         if showing != nil { showing = nil }
         toTop += 1
         // A feed not on screen now (a mail or search open over it) comes back at the top, not at its kept place.
@@ -206,10 +213,21 @@ final class FeedSeen {
         schedule()
     }
 
-    /// Marks what counted, now.
+    /// The store's copy may be behind the server, or is level again (`MailStore.mayBeBehind`). While it may be behind
+    /// (the app back from the background, a dropped connection, the start), a post read and marked unread elsewhere
+    /// still looks new here, so what counts is held; once level, the held marks are checked again (`markable`) and
+    /// sent.
+    func hold(_ behind: Bool) {
+        guard behind != holding else { return }
+        holding = behind
+        if !behind { flush() }
+    }
+
+    /// Marks what counted, now; while held, they wait (`hold`).
     private func flush() {
         flushing?.cancel()
         flushing = nil
+        guard !holding else { return }
         // Still markable now: a stamp that moved within the batch's moment (opened, marked unread) stops it.
         let ids = pending.filter(markable)
         pending = []

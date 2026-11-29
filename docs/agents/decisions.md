@@ -1084,6 +1084,18 @@ a text or something. Then all the stuff which are read, but sorted by date." The
   Now (a) a thread listed again after being in no list gets a new stamp, whatever its flag or version, the main fix
   as it needs no versions; and (b) the version rule runs at every reload, not only a refresh's. Also: the stamp is
   taken right after the lists are set, so a reload that fails further on is still compared; a mark is checked again
-  as its batch goes; the iPhone's 5-minute return waits at most 30 seconds for its refresh and otherwise leaves the
-  feed to the capsule; a list holding a thread twice no longer stops the app.
+  as its batch goes; the iPhone's 5-minute return was meant to wait at most 30 seconds for its refresh (it didn't: the
+  next item); a list holding a thread twice no longer stops the app.
+- **After the post-release re-check of `d165f9a` (one blocker, older than it),** the coordinator's decisions:
+  - **Hold marks while the copy may be behind.** Back from the background, a post read and marked unread on the Mac
+    still looked new until the return's refresh landed, and a flick in those seconds undid the Mac's unread in Gmail.
+    The store now says when its copy may be behind (`mayBeBehind`: from the start, `markBehind()` on the background or
+    a long time away, a dropped event stream) and clears it only once a refresh started after that has loaded its
+    lists; the Feed keeps counting but holds its marks meanwhile, then checks each again and sends.
+  - **The 30-second wait now holds:** with no refresh running, the return awaited the whole refresh before its
+    30-second wait began. `refresh(within:)` starts one without awaiting it, so `isRefreshing` is true at once. The
+    return's logic moved from the iPhone-only window to `Comeback`, which the Mac's test run compiles; the Mac's long
+    return now refreshes too.
+  - **Tag what is built:** the apps' 0.1.7 builds came from `d165f9a`, after the tag `658cdf3`. From now on the tag is
+    the exact commit both the image and the apps' builds come from (decisions-deploy.md).
 

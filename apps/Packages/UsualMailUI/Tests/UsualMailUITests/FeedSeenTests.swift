@@ -320,6 +320,37 @@ struct FeedSeenTests {
         #expect(!seen.markable("thr_8"))
     }
 
+    @Test func whileTheCopyMayBeBehindMarksWaitAndAreCheckedWhenItIsLevel() async throws {
+        // The post-release review's case: back from the background, thr_8 still new in the showing on screen; on the
+        // Mac it was opened and marked unread meanwhile. A flick past it before the return's refresh has come: held.
+        let store = try await MailStore.sample()
+        let marks = Marks()
+        let clock = Clock()
+        let seen = onStore(store, marks: marks, clock: clock)
+        seen.mark = { ids in marks.calls.append(ids) }
+        seen.hold(true)
+        seen.place("thr_8", frame(0, 300))
+        seen.place("thr_4", frame(400, 700))
+        clock.advance(0.5)
+        seen.place("thr_8", frame(-1500, -1200))
+        seen.place("thr_4", frame(-1100, -800))
+        try await Task.sleep(for: FeedSeen.batch + .milliseconds(300))
+        seen.inFront(false)
+        await settle()
+        #expect(marks.calls.isEmpty)
+        // The refresh brings the Mac's read and unread of thr_8: its stamp moves. Level again: only thr_4 goes.
+        var thread = try #require(feed(store).first { $0.id == "thr_8" })
+        thread.version += 1
+        thread.unread = false
+        await store.receive(.threadChanged(thread))
+        thread.version += 1
+        thread.unread = true
+        await store.receive(.threadChanged(thread))
+        seen.hold(false)
+        await settle()
+        #expect(marks.calls == [["thr_4"]])
+    }
+
     @Test func aMarkWaitingInTheBatchIsDroppedWhenThePostChanges() async throws {
         let store = try await MailStore.sample()
         let marks = Marks()

@@ -290,6 +290,21 @@ struct FeedViewSeenTests {
         #expect(feed.offset < 1 && feed.offset >= 0)
     }
 
+    @Test func theFeedHoldsItsMarksWhileTheCopyMayBeBehind() async throws {
+        let store = try await MailStore.sample(textOnly())
+        // Back from the background: the store says its copy may be behind until a refresh comes (none can in the
+        // sample).
+        store.markBehind()
+        let seen = FeedSeen()
+        let marks = Marks()
+        let feed = try await hosted(store, seen, marks: marks)
+        defer { feed.close() }
+        seen.inFront(true)
+        try await feed.scrollByHand(-4)
+        try await waitFor(seconds: 2.5) { !marks.calls.isEmpty }
+        #expect(marks.calls.isEmpty)
+    }
+
     @Test func aPostBuiltAgainIsPlacedAtOnce() async throws {
         let store = try await MailStore.sample(textOnly())
         let seen = FeedSeen()
