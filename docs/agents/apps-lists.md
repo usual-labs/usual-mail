@@ -61,13 +61,16 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
       measure). A spinner, a 120-point placeholder, the message before, or a failed fetch never counts.
     - Each post counts once a showing.
   - **What may be marked read** (`FeedSeen.markable`, `FeedShowing.stillNew`): only a post that was new, above the
-    marker, when the feed was shown, and whose unread stamp hasn't moved since (`MailStore.unreadStamp(of:)`: it
-    changes each time the store sees the thread's unread flag change, from the person's actions here, the server's
-    events or a refresh, whether the feed is on screen or not; known-issues.md for a refresh after the iPhone's
-    background). So a post read or marked unread anywhere since, by the person here (in search, on the mail page, from
-    its menu or a swipe) or on another device, is left alone by scrolling until the feed is shown afresh. Marking is
+    marker, when the feed was shown, and whose unread stamp hasn't moved since (`MailStore.unreadStamp(of:)`). The store
+    moves a stamp at each reload of its lists, whether the feed is on screen or not: when a listed thread's unread flag
+    differs from the one it saw at the last reload; when a thread comes back into the lists after being in none (done,
+    trashed, its sender blocked, and back), whatever happened meanwhile; and when an unread thread last seen unread
+    comes two or more versions newer (a read and an unread it couldn't see). So a post read or marked unread since, by
+    the person here (in search, on the mail page, from its menu or a swipe) or on another device, is left alone by
+    scrolling until the feed is shown afresh. It errs toward leaving posts alone (known-issues.md). Marking is
     silent, as opening a mail (`MailStore.markRead(opening:)`): no undo strip, no
-    teach question, those counting within 0.4 s in one action, and at once when the person stops looking.
+    teach question, those counting within 0.4 s in one action, and at once when the person stops looking; each is
+    checked again as the action goes, so a post changed within that moment isn't sent.
   - **Nothing moves while the feed is on screen** (`FeedShowing`): the split is taken when the feed is shown and held
     until it is shown afresh (`FeedSeen.newShowing`), which pauses marking until the next scroll and takes the feed to
     its top (the stack's own id, `FeedView.topID`), forgetting its kept place: at once while it is on screen; when it
@@ -78,9 +81,10 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
     - a pull to refresh, once the refresh is done (the iPhone);
     - the "new posts" capsule pressed;
     - the app back after five minutes or more away (`FeedSeen.resplitAfter`; `FeedSeen.Away`): on the iPhone, in the
-      background that long, once the refresh coming back makes has loaded its lists (`MailStore.refreshed()`, which
-      waits for one already running too); on the Mac, the app or the window not in front that long. Not if the
-      person has scrolled the feed since coming back: then the capsule says what came. Shorter trips leave the feed as
+      background that long, once the refresh coming back makes has loaded its lists (`MailStore.refreshed(within:)`,
+      which waits for one already running too, for at most 30 seconds); on the Mac, the app or the window not in
+      front that long. Not if that refresh didn't end in time, nor if the person has scrolled the feed since coming
+      back: then the capsule says what came. Shorter trips leave the feed as
       it was; becoming inactive only (Control Center, the notification shade, Face ID) isn't going away and asks
       nothing.
     - Coming back from a mail, or to the mail stack from another stack, is the same showing, so the kept place stands.

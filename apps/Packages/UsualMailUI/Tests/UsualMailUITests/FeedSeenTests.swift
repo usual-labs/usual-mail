@@ -253,8 +253,95 @@ struct FeedSeenTests {
         let resplit = await seen.cameBack(after: FeedSeen.resplitAfter) {
             seen.scrolling(true)
             seen.scrolling(false)
+            return true
         }
         #expect(!resplit && seen.showing == showing && seen.toTop == 0)
+    }
+
+    @Test func comingBackAfterFiveMinutesLeavesTheFeedWhenTheRefreshStalls() async throws {
+        let store = try await MailStore.sample()
+        let seen = FeedSeen()
+        seen.show(feed(store))
+        let showing = seen.showing
+        // The refresh didn't end within its 30 seconds: no re-split minutes later; the capsule says what comes.
+        let resplit = await seen.cameBack(after: FeedSeen.resplitAfter) { false }
+        #expect(!resplit && seen.showing == showing && seen.toTop == 0)
+    }
+
+    @Test func aPostDoneReadUnreadAndBackWhileTheFeedWasAwayIsNeverMarked() async throws {
+        // The re-check's case: thr_8 swiped to Done; in search opened (read), marked unread, moved back to the inbox;
+        // search closed: the same showing. By the server's events, as another device's changes come too.
+        let store = try await MailStore.sample()
+        let marks = Marks()
+        let clock = Clock()
+        let seen = onStore(store, marks: marks, clock: clock)
+        seen.scrolling(false)
+        seen.place("thr_8", nil)
+        seen.appeared(false)
+        var thread = try #require(feed(store).first { $0.id == "thr_8" })
+        for change in [
+            { (t: inout MailThread) in t.done = true }, { $0.unread = false }, { $0.unread = true },
+            { $0.done = false },
+        ] {
+            change(&thread)
+            thread.version += 1
+            await store.receive(.threadChanged(thread))
+        }
+        #expect(try #require(feed(store).first { $0.id == "thr_8" }).unread)
+        seen.appeared(true)
+        seen.show(feed(store))
+        #expect(!seen.markable("thr_8") && seen.markable("thr_4"))
+        seen.place("thr_8", frame(0, 300))
+        seen.scrolling(true)
+        clock.advance(0.5)
+        seen.place("thr_8", frame(-900, -100))
+        seen.inFront(false)
+        await settle()
+        #expect(marks.calls.isEmpty)
+    }
+
+    @Test func aPostSnoozedReadUnreadAndBackIsNeverMarked() async throws {
+        // Snoozed, it leaves the Feed but not the lists (Snoozed holds it): its read and unread there are seen.
+        let store = try await MailStore.sample()
+        let marks = Marks()
+        let clock = Clock()
+        let seen = onStore(store, marks: marks, clock: clock)
+        var thread = try #require(feed(store).first { $0.id == "thr_8" })
+        for change in [
+            { (t: inout MailThread) in t.comeBackAt = store.now.addingTimeInterval(3600) }, { $0.unread = false },
+            { $0.unread = true }, { $0.comeBackAt = nil },
+        ] {
+            change(&thread)
+            thread.version += 1
+            await store.receive(.threadChanged(thread))
+        }
+        #expect(feed(store).contains { $0.id == "thr_8" })
+        seen.show(feed(store))
+        #expect(!seen.markable("thr_8"))
+    }
+
+    @Test func aMarkWaitingInTheBatchIsDroppedWhenThePostChanges() async throws {
+        let store = try await MailStore.sample()
+        let marks = Marks()
+        let clock = Clock()
+        let seen = onStore(store, marks: marks, clock: clock)
+        // What is sent, noted at once.
+        seen.mark = { ids in marks.calls.append(ids) }
+        seen.place("thr_8", frame(0, 300))
+        clock.advance(0.5)
+        // Counted: waiting its moment for others to join.
+        seen.place("thr_8", frame(-900, -100))
+        // Meanwhile opened elsewhere and marked unread: its stamp moved.
+        var thread = try #require(feed(store).first { $0.id == "thr_8" })
+        thread.version += 1
+        thread.unread = false
+        await store.receive(.threadChanged(thread))
+        thread.version += 1
+        thread.unread = true
+        await store.receive(.threadChanged(thread))
+        seen.inFront(false)
+        await settle()
+        #expect(marks.calls.isEmpty)
     }
 
     @Test func shownAfreshTheFeedForgetsItsKeptPlace() async throws {
@@ -394,6 +481,7 @@ struct FeedSeenTests {
         await seen.cameBack(after: FeedSeen.resplitAfter) {
             seen.show(before)
             refreshed = true
+            return true
         }
         #expect(refreshed && seen.toTop == top + 1)
         // The list the refresh brought: what came is new, not waiting.
@@ -408,7 +496,10 @@ struct FeedSeenTests {
         seen.show(feed(store))
         let showing = seen.showing
         var refreshed = false
-        await seen.cameBack(after: FeedSeen.resplitAfter - 1) { refreshed = true }
+        await seen.cameBack(after: FeedSeen.resplitAfter - 1) {
+            refreshed = true
+            return true
+        }
         #expect(refreshed && seen.showing == showing && seen.toTop == 0)
         #expect(FeedSeen.resplitAfter == 300)
     }

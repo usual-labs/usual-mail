@@ -46,9 +46,19 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
       new showing forgetting the kept place.
     - `FeedViewSeenTests`: the review's search round trip (the feed leaves, thr_8 read and unread by events, back:
       thr_4 marked, thr_8 not); shown afresh while a mail is open, the feed back at its top even with its place
-      written late; a post built again placed at once; a mouse wheel's phase-less events and Page Down's action
-      counting as the person's scroll; a mail over the feed stopping it counting, with the window key given by the
-      environment (`appearsActive`, `scenePhase`), so `looking` comes from the view's own inputs.
+      written late; a post built again placed at once. Also, checking behaviour that was already there (not seen
+      failing without a fix): a mouse wheel's phase-less events and Page Down's action counting as the person's
+      scroll, and a mail over the feed stopping it counting, with the window key given by the environment
+      (`appearsActive`, `scenePhase`), so `looking` comes from the view's own inputs (that one fails with `covered`
+      ignored).
+  - **After the third re-check** (each seen failing without its rule):
+    - `UnreadStampTests`: a thread done, read, unread and back by local actions shown before the server answered (no
+      version moves: only the reappearing rule sees it); the same by events (either rule sees it); a listed thread two
+      versions on, still unread (the version rule at any reload).
+    - `ReadSplitTests`: a list holding a thread twice (it trapped before).
+    - `FeedSeenTests`: the re-check's done, read, unread and back while the feed was away, end to end; a post snoozed,
+      read and unread in Snoozed and back (the flag rule sees it, as Snoozed lists it); a mark waiting in its batch
+      dropped when the post changes; the 5-minute return leaving the feed when its refresh doesn't end in time.
   - The read row's look (`HomeItem.look`). Tests that wait on timers poll with a deadline, as the other suites keep the
     main actor busy.
 - `RecentCodeTests` (Kit) and `CodePillTests` (UI), 2026-11-28: `code.changed` with a code and with `null`, and the

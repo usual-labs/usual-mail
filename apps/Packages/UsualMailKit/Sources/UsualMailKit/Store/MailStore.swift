@@ -124,6 +124,8 @@ public final class MailStore {
     /// held it, and the last stamp given.
     @ObservationIgnored var unreadStamps: [String: Int] = [:]
     @ObservationIgnored var unreadSeen: [String: UnreadSeen] = [:]
+    /// The threads the lists held at the last reload; nil before the first.
+    @ObservationIgnored var listedAtLastReload: Set<String>?
     @ObservationIgnored var unreadStampCount = 0
     @ObservationIgnored private var comeBackTimer: Task<Void, Never>?
     /// Whether Handled shows silent records; `lists.includesSilent` says what the lists hold.
@@ -215,6 +217,17 @@ public final class MailStore {
         await withCheckedContinuation { refreshWaiters.append($0) }
     }
 
+    /// As `refreshed()`, but for at most `limit`: whether the refresh under way, if any, ended by then. On a stalled
+    /// network it may not.
+    public func refreshed(within limit: Duration) async -> Bool {
+        let clock = ContinuousClock()
+        let end = clock.now + limit
+        while isRefreshing {
+            guard clock.now < end, (try? await Task.sleep(for: .milliseconds(100))) != nil else { return false }
+        }
+        return true
+    }
+
     /// One refresh's fetch and write, again while asked meanwhile.
     private func fetchAndReconcile() async {
         repeat {
@@ -228,7 +241,6 @@ public final class MailStore {
                     firstSyncWindow = window
                 }
                 let shown = withPendingChanges(snapshot)
-                stampMissedUnreadChanges(in: shown.allThreads)
                 let pending = RefreshKeep(threads: pendingThreads.ids, records: pendingRecords.ids)
                 let watch = self.watch
                 // A sent draft's note is kept for a day after it was sent; this covers a missed `draft.removed`.
@@ -317,6 +329,8 @@ public final class MailStore {
     func reloadLists() async {
         do {
             lists = try await local.lists(at: clock(), includeSilent: showsSilent)
+            // At once, so a reload that fails further on is still compared.
+            stampUnreadChanges()
             let status = try await local.status()
             if counts != status.counts { counts = status.counts }
             if aiStatus != status.aiStatus { aiStatus = status.aiStatus }
@@ -324,7 +338,6 @@ public final class MailStore {
             if let openThreadID, let detail = try await local.detail(threadId: openThreadID) {
                 openThread = detail
             }
-            stampUnreadChanges()
         } catch {
             report(error)
         }

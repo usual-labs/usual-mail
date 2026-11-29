@@ -29,7 +29,8 @@ public struct FeedShowing: Equatable, Sendable {
         let split = ReadSplit(threads)
         order = split.all.map(\.id)
         newCount = split.new.count
-        newStamps = Dictionary(uniqueKeysWithValues: split.new.map { ($0.id, stamp($0.id)) })
+        // A list holding a thread twice keeps its first stamp rather than stopping the app.
+        newStamps = Dictionary(split.new.map { ($0.id, stamp($0.id)) }, uniquingKeysWith: { first, _ in first })
     }
 
     /// Whether it holds no post, so there is nothing to keep in place.

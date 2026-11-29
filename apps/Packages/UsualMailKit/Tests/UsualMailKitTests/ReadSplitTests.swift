@@ -131,6 +131,12 @@ struct ReadSplitTests {
         #expect(!showing.stillNew("c", stamp: 0))
     }
 
+    @Test func aListHoldingAThreadTwiceDoesntStopTheApp() {
+        let twice = listed + [thread("a", unread: true, minutesAgo: 9)]
+        let showing = FeedShowing(twice) { $0 == "a" ? 7 : 0 }
+        #expect(showing.newStamps["a"] == 7)
+    }
+
     @Test func onlyUnreadPostsThatComeAreCountedForTheCapsule() {
         let showing = FeedShowing(listed)
         // A read newsletter moved into the feed, back from a snooze: it waits too, uncounted.

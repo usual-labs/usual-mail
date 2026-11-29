@@ -1068,14 +1068,22 @@ a text or something. Then all the stuff which are read, but sorted by date." The
     silently for the next showing (and the idea that suggested the capsule).
 - **After the re-check (NO-GO on `b855798`, one blocker),** the coordinator's decisions:
   - **Unread stamps, not what the feed saw:** a post marked unread in search (or anywhere the feed wasn't on screen to
-    see it) was read again by the next scroll. So the store stamps every change it sees to a thread's unread flag,
-    whatever its source, and the showing keeps each new post's stamp; the feed marks a post only while it is
-    unchanged. A refresh after the iPhone's background sees only the end state, so an unread thread two or more
-    versions newer counts as changed (the safe side; known-issues.md).
+    see it) was read again by the next scroll. So the store stamps each change it sees to a listed thread's unread
+    flag at a reload of its lists, from local actions, events or a refresh alike, and the showing keeps each new
+    post's stamp; the feed marks a post only while it is unchanged. A refresh after the iPhone's background sees only
+    the end state, so an unread thread two or more versions newer counts as changed (the safe side; known-issues.md).
   - **A re-split the feed missed** (a mail or search open, the 5-minute return) takes it to the top when it comes
     back, its kept place forgotten; a showing taken because the old one emptied starts a fresh watch; the 5-minute
     re-split is skipped when the person has scrolled since coming back (the capsule says what came); a refresh is
     done only once its lists are loaded; the capsule counts only unread posts.
   - **The mouse wheel claim is now tested** (phase-less wheel events move the feed and count), and so is Page Down's
     action; the space bar, the arrow keys and VoiceOver couldn't be, and are a known issue.
+- **After the third re-check (NO-GO on `c266777`, one blocker; the owner had 0.1.7 released meanwhile and chose to fix
+  before the TestFlight builds),** the coordinator's decisions: the store compared only listed threads, so a post done,
+  opened in search (read), marked unread and moved back kept its old stamp and was marked read by the next scroll.
+  Now (a) a thread listed again after being in no list gets a new stamp, whatever its flag or version, the main fix
+  as it needs no versions; and (b) the version rule runs at every reload, not only a refresh's. Also: the stamp is
+  taken right after the lists are set, so a reload that fails further on is still compared; a mark is checked again
+  as its batch goes; the iPhone's 5-minute return waits at most 30 seconds for its refresh and otherwise leaves the
+  feed to the capsule; a list holding a thread twice no longer stops the app.
 

@@ -278,12 +278,13 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
   at; once a showing. The views use them through `FeedSeen` (apps-lists.md). `FeedShowing` also keeps each new post's
   unread stamp (`stillNew`), and counts only unread posts that came for the capsule (`FeedSplit.waiting`).
 - **Unread stamps and a refresh's end** (2026-11-29, `Store/MailStore+Unread.swift`; the second review of the Feed):
-  `MailStore.unreadStamp(of:)` changes each time the store sees a thread's unread flag change, checked after every
-  reload of the lists (each change to the copy reloads them: the person's actions, events, a refresh), and when a
-  refresh brings an unread thread seen unread before but two or more versions newer (a read and an unread elsewhere
-  while the device wasn't listening; known-issues.md). `refresh()` now ends only once its lists are loaded (a refresh
-  asked for meanwhile runs again), and `refreshed()` waits for one under way, as `checkForMail` (the pull) and the
-  iPhone's return from the background do.
+  `MailStore.unreadStamp(of:)` moves at a reload of the lists (each change to the copy reloads them: the person's
+  actions, events, a refresh), right after the lists are set: when a listed thread's unread flag differs from the one
+  seen at the last reload; when a thread the last reload didn't list is listed (back from done, the trash or a blocked
+  sender), whatever its flag or version; and when an unread thread last seen unread is two or more versions newer (a
+  read and an unread it couldn't see; known-issues.md). `refresh()` now ends only once its lists are loaded (a refresh
+  asked for meanwhile runs again); `refreshed()` waits for one under way (the pull), and `refreshed(within:)` for at
+  most a limit, saying whether it ended (the iPhone's return from the background, 30 seconds).
 - **Sample data**: `SampleData` decodes the bundled copy of `core/fixtures/sample.json` (31 threads since 2026-11-29;
   16 in the fifth revision, over the seven categories, AI working with 5 waiting, a 30-day first-sync window and AI usage); `LocalStore.sample()` and
   `MailStore.sample()` fill a store from it, counts, AI status and settings, the first-sync window and usage included, for the sample mode and tests. `SampleData.detail(threadId:)` leaves out sent

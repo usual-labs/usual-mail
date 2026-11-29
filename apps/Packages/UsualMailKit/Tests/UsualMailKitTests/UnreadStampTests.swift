@@ -50,6 +50,60 @@ struct UnreadStampTests {
         #expect(store.unreadStamp(of: "thr_8") != before)
     }
 
+    @Test func aThreadDoneReadUnreadAndBackHereGetsANewStamp() async throws {
+        // Swiped to Done, opened in search (read), marked unread, moved back to the inbox: each shown at once, before
+        // the server has answered, so no version moves; while done the thread is in no list, so its read and unread
+        // aren't seen. Coming back into the lists is what tells.
+        let server = SampleServer()
+        let store = try await store(server)
+        let gate = server.hold("POST /v1/actions")
+        let before = store.unreadStamp(of: "thr_8")
+        let version = try thread(store, "thr_8").version
+        /// thr_8 as the Feed's list holds it, or nil while it is in no list.
+        let listed = { store.lists.threads(in: .newsletter, inbox: nil).first { $0.id == "thr_8" } }
+        var tasks: [Task<Void, Never>] = []
+        tasks.append(Task { await store.perform(.done, on: ["thr_8"]) })
+        try await waitUntil("thr_8 is done") { listed() == nil }
+        tasks.append(Task { await store.markRead(opening: ["thr_8"]) })
+        try await waitUntil("thr_8 is read") { store.lists.thread(id: "thr_8")?.unread == false }
+        tasks.append(Task { await store.perform(.unread, on: ["thr_8"]) })
+        try await waitUntil("thr_8 is unread") { store.lists.thread(id: "thr_8")?.unread == true }
+        #expect(listed() == nil)
+        tasks.append(Task { await store.perform(.notDone, on: ["thr_8"]) })
+        try await waitUntil("thr_8 is back") { listed() != nil }
+        #expect(listed()?.unread == true && listed()?.version == version)
+        #expect(store.unreadStamp(of: "thr_8") != before)
+        await gate.open()
+        for task in tasks { await task.value }
+    }
+
+    @Test func aThreadDoneReadUnreadAndBackByEventsGetsANewStamp() async throws {
+        let server = SampleServer()
+        let store = try await store(server)
+        let before = store.unreadStamp(of: "thr_8")
+        var thread = try thread(store, "thr_8")
+        for change in [
+            { (t: inout MailThread) in t.done = true }, { $0.unread = false }, { $0.unread = true },
+            { $0.done = false },
+        ] {
+            change(&thread)
+            thread.version += 1
+            await store.receive(.threadChanged(thread))
+        }
+        #expect(try self.thread(store, "thr_8").unread)
+        #expect(store.unreadStamp(of: "thr_8") != before)
+    }
+
+    @Test func aListedThreadTwoVersionsOnAndStillUnreadGetsANewStamp() async throws {
+        // At any reload, not only a refresh's.
+        let server = SampleServer()
+        let store = try await store(server)
+        var thread = try thread(store, "thr_8")
+        thread.version += 2
+        await store.receive(.threadChanged(thread))
+        #expect(store.unreadStamp(of: "thr_8") != 0)
+    }
+
     @Test func aChangeThatLeavesTheFlagLeavesTheStamp() async throws {
         let server = SampleServer()
         let store = try await store(server)

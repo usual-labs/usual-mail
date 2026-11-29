@@ -14,14 +14,17 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   no posts marked by scrolling; opening a post still marks it. There is no clean way to tell such a scroll from one
   the app makes, so nothing counts it instead. Try each on a device; if one reports nothing, mark posts as VoiceOver
   moves its focus onto them.
-- **After the iPhone's time in the background, another change can be taken for a read and an unread** (apps,
-  2026-11-29). The Feed
+- **The Feed can leave a post unmarked that scrolling could have marked** (apps, 2026-11-29, by design). The Feed
   marks a post only while the store's unread stamp for it is unchanged since the feed was shown
-  (`MailStore.unreadStamp(of:)`); the store sees every change to the unread flag while it is listening. While it isn't
-  (the iPhone in the background), a refresh brings only the thread as it is now, so a thread that was read and marked
-  unread again elsewhere, unread before and after, counts as changed only because it comes two or more versions newer.
-  Another change that raises the version by two (the contract allows a rise of more than one) is taken for it too: the
-  feed then leaves that post unmarked by scrolling until it is shown afresh, the safe side.
+  (`MailStore.unreadStamp(of:)`). The store compares its lists at each reload, so it sees a flag change only between
+  two reloads that list the thread: a read and an unread inside one gap (the device not listening, the thread in no
+  list) look like nothing. So it also moves the stamp of a thread that comes back into the lists after being in none,
+  whatever happened meanwhile, and of an unread thread last seen unread that comes two or more versions newer (a read
+  and an unread raise the version at least twice). Both over-stamp: a post done and undone, or
+  whose version rose by two for another reason (the contract allows a rise of more than one), is left unmarked by
+  scrolling until the feed is shown afresh. The version rule trips most after a gap in which the server changed many
+  threads: the first refresh after launch, when the feed was shown from the copy on disk, and the refresh after a
+  dropped event stream (the iPhone's background, a network change; the Mac's too). Opening a post still marks it.
 
 - **No test proves that scrolling a lazy list writes back the row kept at its top** (apps, 2026-11-28, the review of
   the kept places). `KeptPlaceTests` proves a list comes back with its kept row, and the kept row is SwiftUI's

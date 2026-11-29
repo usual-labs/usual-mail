@@ -60,8 +60,8 @@
                     Task {
                         await feedSeen.cameBack(after: gone) {
                             await store.refresh()
-                            // Also when one was already running: its lists loaded.
-                            await store.refreshed()
+                            // Also when one was already running: its lists loaded, within 30 seconds.
+                            return await store.refreshed(within: .seconds(30))
                         }
                     }
                 default: break

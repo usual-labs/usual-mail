@@ -116,14 +116,15 @@ final class FeedSeen {
 
     /// The app, or the Mac's window, came back after being away `away` seconds: once `refresh` (the iPhone's, which
     /// iOS's background makes necessary) is done, the feed is shown afresh if it was away long enough, so what the
-    /// refresh brought is among the new posts rather than waiting; unless the person has scrolled the feed since coming
-    /// back, which a jump to the top would interrupt: then the capsule says what came. Returns whether it was shown
-    /// afresh.
+    /// refresh brought is among the new posts rather than waiting. Not if the refresh didn't end in time (`refresh`
+    /// answers false; a stalled network), as a re-split minutes later would move the feed under the person, nor if the
+    /// person has scrolled the feed since coming back, which a jump to the top would interrupt: then the capsule says
+    /// what came. Returns whether it was shown afresh.
     @discardableResult
-    func cameBack(after away: TimeInterval, refresh: (@MainActor () async -> Void)? = nil) async -> Bool {
+    func cameBack(after away: TimeInterval, refresh: (@MainActor () async -> Bool)? = nil) async -> Bool {
         let scrolls = personsScrolls
-        await refresh?()
-        guard away >= Self.resplitAfter, personsScrolls == scrolls else { return false }
+        let refreshed = await refresh?() ?? true
+        guard refreshed, away >= Self.resplitAfter, personsScrolls == scrolls else { return false }
         newShowing()
         return true
     }
@@ -209,7 +210,8 @@ final class FeedSeen {
     private func flush() {
         flushing?.cancel()
         flushing = nil
-        let ids = pending
+        // Still markable now: a stamp that moved within the batch's moment (opened, marked unread) stops it.
+        let ids = pending.filter(markable)
         pending = []
         guard !ids.isEmpty, let mark else { return }
         Task { await mark(ids) }
