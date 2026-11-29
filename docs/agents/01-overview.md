@@ -455,6 +455,13 @@ deploy templates' release (`deploy/aws`, `deploy/azure`, `deploy/railway`), for 
 found by fixed rules, and the apps' glass pill in the header; no migration. Reviewed independently three times before
 it shipped (known-issues.md, Fixed). It also carries the self-hosting changes of PR #1 (`ad58bd6`). The apps' builds
 that came with it (iPhone 202611281531, Mac 202611281535) show the pill ([apps-phone.md](apps-phone.md)).
+0.1.7 (2026-11-29, released as `v0.1.7`) bumps the same places and, for the first time, the apps' own version
+(`MARKETING_VERSION` in `apps/Config/Shared.xcconfig`, 0.1.0 until then), for what is new and what has been seen in
+Feed and Receipts (the owner's words of 2026-11-29; [apps-lists.md](apps-lists.md), [decisions.md](decisions.md)): the
+Feed's new posts above a "You're all caught up" marker, marked read silently by the person's own scrolling, a "new
+posts" capsule, Receipts' New and Seen with the read rows dimmed, and the store's unread stamps. Core's sample gains
+three read newsletters (demo mode shows them); the server changes only its version; no migration. Two independent
+reviews found blockers, fixed in `b855798` and `c266777`; the owner had it shipped while the third was still running.
 
 ## Layout
 
