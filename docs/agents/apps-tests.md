@@ -14,7 +14,10 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
   way, or anything while the app is in the background (and its second starting again in front); once a showing.
   `FeedSeen`: posts scrolled past marked together after a moment, only the unread; a post's end held for a second on
   the device's clock; nothing for a post not laid out, in the background or under a mail; a view coming before the
-  old one left. The read row's look (`HomeItem.look`). The two tests that wait on timers poll with a deadline, as the
+  old one left. `FeedViewSeenTests`: the real `FeedView` in an offscreen window as tall as an iPhone tells `FeedSeen`
+  where its posts are (the visible band from the first layout, each post's frame, as text and as HTML once measured):
+  the two new posts' ends shown, the last post ahead, and both marked a second after someone looks. The read row's
+  look (`HomeItem.look`). The two tests that wait on timers poll with a deadline, as the
   other suites keep the main actor busy (a fixed wait failed in the full run).
 - `RecentCodeTests` (Kit) and `CodePillTests` (UI), 2026-11-28: `code.changed` with a code and with `null`, and the
   route, with the server's `now`, as core has them; who it is from ("Lumen Bank · lumen.example", the domain alone); the sample's

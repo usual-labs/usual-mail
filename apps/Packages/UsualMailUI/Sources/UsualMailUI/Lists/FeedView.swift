@@ -82,7 +82,7 @@ struct FeedView: View {
             seen.visible(visible)
         }
         .onAppear {
-            seen.mark = { [store] ids in await store.markRead(opening: ids) }
+            if seen.mark == nil { seen.mark = { [store] ids in await store.markRead(opening: ids) } }
             seen.show(list.threads)
             seen.appeared(true)
         }

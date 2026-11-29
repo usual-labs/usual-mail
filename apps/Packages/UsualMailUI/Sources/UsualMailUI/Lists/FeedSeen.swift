@@ -116,7 +116,8 @@ final class FeedSeen {
         counted(watch.move(id, to: place(of: id), at: clock()))
     }
 
-    private func place(of id: String) -> FeedSeenWatch.Place {
+    /// Where a post is now, as the watch is told.
+    func place(of id: String) -> FeedSeenWatch.Place {
         guard let frame = frames[id], frame.ready, let visible else { return .ahead }
         return FeedSeenWatch.Place(top: frame.top, end: frame.end, visible: visible)
     }

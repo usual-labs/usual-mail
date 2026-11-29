@@ -1,4 +1,6 @@
+import AppKit
 import Foundation
+import SwiftUI
 import Testing
 import UsualMailKit
 
@@ -207,5 +209,61 @@ struct FeedSeenTests {
         // Home and the other lists stay as they were.
         #expect(HomeItem.look(seen: nil, dimsWhenRead: false, unread: false) == .normal)
         #expect(RowLook.seen == RowLook(title: Theme.time, subtitle: Theme.time, avatar: 0.5, count: Theme.quietTime))
+    }
+}
+
+/// The Feed's view tells `FeedSeen` where its posts are: laid out in an offscreen window as tall as an iPhone, the
+/// short posts on its first screen have their end shown (as text, and as HTML once each web page has been measured),
+/// the one under the screen is ahead, and once the person looks the posts shown are marked after their second. The
+/// view leaves a `mark` already set alone, so the test sees what is marked.
+@MainActor
+@Suite(.serialized)
+struct FeedViewSeenTests {
+    /// The sample with its newsletters as text, so a post is ready without a web page to measure.
+    private func textOnly() -> SampleData {
+        var data = SampleData.bundled
+        let newsletters = Set(data.threads.filter { $0.category == .newsletter }.map(\.id))
+        for index in data.messages.indices where newsletters.contains(data.messages[index].threadId) {
+            data.messages[index].html = nil
+        }
+        return data
+    }
+
+    private final class Marks {
+        var calls: [[String]] = []
+    }
+
+    @Test(arguments: [false, true])
+    func theFeedSaysWhereItsPostsAreAndMarksThoseShown(html: Bool) async throws {
+        // As text; and as HTML, each post ready once its web page has been measured.
+        let store = try await MailStore.sample(html ? .bundled : textOnly())
+        let seen = FeedSeen()
+        let marks = Marks()
+        seen.mark = { ids in marks.calls.append(ids) }
+        let view = FeedView(inboxId: nil, posts: FeedPosts(), seen: seen, open: { _ in }).environment(store)
+        let frame = CGRect(x: 0, y: 0, width: 402, height: 800)
+        let host = NSHostingView(rootView: AnyView(view))
+        host.frame = frame
+        let window = NSWindow(contentRect: frame, styleMask: [.borderless], backing: .buffered, defer: true)
+        window.contentView = host
+        defer { window.contentView = nil }
+        host.layoutSubtreeIfNeeded()
+        let clock = ContinuousClock()
+        let deadline = clock.now + .seconds(10)
+        while seen.place(of: "thr_4") != .endShown && clock.now < deadline {
+            try await Task.sleep(for: .milliseconds(100))
+            host.layoutSubtreeIfNeeded()
+        }
+        // The two new posts, short, whole on the first screen; the last seen one far under it.
+        #expect(seen.place(of: "thr_8") == .endShown)
+        #expect(seen.place(of: "thr_4") == .endShown)
+        #expect(seen.place(of: "thr_31") == .ahead)
+        // An offscreen window is never the key one, so nobody looks until told; then the posts shown count.
+        #expect(marks.calls.isEmpty)
+        seen.inFront(true)
+        while marks.calls.isEmpty && clock.now < deadline + .seconds(5) {
+            try await Task.sleep(for: .milliseconds(100))
+        }
+        #expect(marks.calls.first.map(Set.init) == ["thr_8", "thr_4"])
     }
 }
