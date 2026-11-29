@@ -75,6 +75,8 @@ struct TopBar: View {
     @State var swipes = 0
     /// Whether the drum's set behind is drawn: from a swipe's start until the drum has settled.
     @State var turning = false
+    /// The tab VoiceOver is on, moved to the first of the other set when its action turns the drum.
+    @AccessibilityFocusState var focusedTab: Item?
     /// Rises each time the drum is let go, so only the last one's settling stops `turning`.
     @State var movements = 0
 
@@ -236,7 +238,7 @@ struct TopBar: View {
             .accessibilityLabel(tab.title)
             .accessibilityValue(dot ? "New mail" : "")
             .accessibilityAddTraits(selected ? .isSelected : [])
-            .modifier(TurnAction(from: tabSet == nil ? nil : .tabs, turn: turn))
+            .modifier(TurnAction(from: tabSet == nil ? nil : .tabs, turn: turnByVoiceOver))
             .modifier(Behind(behind))
         }
     }

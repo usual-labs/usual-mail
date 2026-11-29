@@ -94,6 +94,7 @@ extension TopBar {
                                 default: EmptyView()
                                 }
                             }
+                            .accessibilityFocused($focusedTab, equals: item)
                             // Over the gap after the second tab, the middle of the four, so it is no one tab's.
                             .overlay(alignment: .topTrailing) {
                                 if news, set == front, drawn.dropFirst().first == item {
@@ -159,9 +160,9 @@ extension TopBar {
         }
     }
 
-    /// The set to show changed from outside (the page changed, VoiceOver's action): the drum turns to it, the set going
-    /// behind shrinking out of sight as it goes and the other growing in as it comes. The first time it is only taken
-    /// as it is.
+    /// The set to show changed from outside (the page changed, VoiceOver's action): the drum turns to it as a swipe
+    /// turns it, the set behind drawn first where it waits, then brought round (the review of 0.1.9: it grew in where it
+    /// belonged). The first time it is only taken as it is.
     func follow(_ set: TabSet?) {
         guard let set else { return }
         guard let showing else {
@@ -169,9 +170,29 @@ extension TopBar {
             return
         }
         guard set != showing else { return }
-        withAnimation(Motion.move) {
-            drum.turned()
-            self.showing = set
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { turning = true }
+        Task { @MainActor in
+            withAnimation(Motion.move) {
+                drum.turned()
+                self.showing = set
+            }
+            rest()
+        }
+    }
+
+    /// VoiceOver's action on a tab: the other set (`turn`), its tabs' names said, and VoiceOver's focus on its first
+    /// tab, as the one it was on goes behind and out of reach (the review of 0.1.9).
+    func turnByVoiceOver() {
+        let next = front.other
+        turn()
+        AccessibilityNotification.Announcement(next.names).post()
+        let first = TopBar.drumItems(next, place: place, reading: reading).first
+        Task { @MainActor in
+            // Once the turn has drawn it.
+            try? await Task.sleep(for: .milliseconds(100))
+            focusedTab = first
         }
     }
 
@@ -201,7 +222,7 @@ extension TopBar {
             .accessibilityLabel(page.title)
             .accessibilityValue(count > 0 ? "\(count)" : "")
             .accessibilityAddTraits(selected ? .isSelected : [])
-            .modifier(TurnAction(from: .pages, turn: turn))
+            .modifier(TurnAction(from: .pages, turn: turnByVoiceOver))
             .modifier(Behind(behind))
         }
     }

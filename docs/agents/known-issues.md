@@ -10,7 +10,8 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   accessibility tree, what a glass container draws stays listed even when it is hidden from accessibility (the row of
   tabs hidden under Settings' row, as before, and a count badge inside its tab), so whether VoiceOver skips them is
   unknown; the set behind is therefore not drawn at rest. A swipe that starts on the mail page's back button goes back,
-  as a button takes a drag that ends near it as its tap (as before the sets).
+  as a button takes a drag that ends near it as its tap (as before the sets). Since the review of 0.1.9, VoiceOver's
+  action says the new set and moves the focus to its first tab; neither was tried with VoiceOver.
 - **Scrolling the Feed by keyboard or VoiceOver may mark nothing** (apps, 2026-11-29, unverified). The Feed marks a
   post seen only during the person's own scroll, which it reads from SwiftUI's scroll phase (`interacting` or
   `decelerating`; `FeedView.isPersonsScroll`), so a scroll the app or layout makes never counts. A test sees a Mac's

@@ -27,6 +27,11 @@ enum TabSet: CaseIterable, Hashable, Sendable {
         allCases.first { $0.places.contains(place) }
     }
 
+    /// What VoiceOver says when the set comes round: its tabs' names, "To reply, Pinned, Snoozed, Inbox".
+    var names: String {
+        places.map(\.title).joined(separator: ", ")
+    }
+
     /// VoiceOver's custom action on a tab that shows this set: "Show To reply, Pinned, Snoozed and Inbox".
     var showWords: String {
         let names = places.map(\.title)

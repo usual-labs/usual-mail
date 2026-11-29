@@ -25,6 +25,9 @@ struct TabSetTests {
     @Test func voiceOverNamesTheSetATurnShows() {
         #expect(TabSet.pages.showWords == "Show To reply, Pinned, Snoozed and Inbox")
         #expect(TabSet.tabs.showWords == "Show Home, Feed, Receipts and Notifications")
+        // Said as the set comes round by VoiceOver's action (the review of 0.1.9).
+        #expect(TabSet.pages.names == "To reply, Pinned, Snoozed, Inbox")
+        #expect(TabSet.tabs.names == "Home, Feed, Receipts, Notifications")
     }
 
     // MARK: Which set shows
