@@ -145,13 +145,13 @@
     }
 
     extension Icon {
-        /// The side of the box every icon of the switcher's menu is drawn into.
-        static let menuSide: CGFloat = 18
+        /// The side of the box every icon of the switcher's menu is drawn into (`MenuTemplate.side`).
+        static var menuSide: CGFloat { MenuTemplate.side }
 
         /// The icon drawn into a `menuSide` box, as a template the menu tints. The system's menu shows a picture at
         /// its own size, and the design package's drawings are larger than this package's 16-point ones. A template
-        /// keeps only each pixel's alpha, so the drawing's darkness becomes its alpha first (`menuTemplateAlpha`): the
-        /// person's grey fill would otherwise be drawn as solid as its stroke (seen 2026-11-28).
+        /// keeps only each pixel's alpha, so a light fill under a dark stroke loses its alpha first (`MenuTemplate`):
+        /// the person's grey fill would otherwise be drawn as solid as its stroke (seen 2026-11-28).
         var menuImage: Image {
             let side = Icon.menuSide
             guard let drawing = UIImage(named: rawValue, in: catalog, with: nil) else { return image }
@@ -159,40 +159,12 @@
             let drawn = UIGraphicsImageRenderer(size: box).image { _ in
                 drawing.draw(in: CGRect(origin: .zero, size: box))
             }
-            return Image(uiImage: (Icon.outlined(drawn) ?? drawn).withRenderingMode(.alwaysTemplate))
-        }
-
-        /// `image` with each pixel's alpha made its darkness (`menuTemplateAlpha`), or nil when it can't be read.
-        static func outlined(_ image: UIImage) -> UIImage? {
-            guard let source = image.cgImage else { return nil }
-            let width = source.width
-            let height = source.height
-            var pixels = [UInt8](repeating: 0, count: width * height * 4)
-            let drawn = pixels.withUnsafeMutableBytes { buffer -> CGImage? in
-                guard
-                    let context = CGContext(
-                        data: buffer.baseAddress, width: width, height: height, bitsPerComponent: 8,
-                        bytesPerRow: width * 4, space: CGColorSpaceCreateDeviceRGB(),
-                        bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue)
-                else { return nil }
-                context.draw(source, in: CGRect(x: 0, y: 0, width: width, height: height))
-                let bytes = buffer.bindMemory(to: UInt8.self)
-                for start in stride(from: 0, to: bytes.count, by: 4) {
-                    let alpha = bytes[start + 3]
-                    guard alpha > 0 else { continue }
-                    // Unpremultiplied, then the template's alpha; the colour no longer matters.
-                    let unpremultiplied = { (value: UInt8) in UInt8(min(255, Int(value) * 255 / Int(alpha))) }
-                    let kept = Icon.menuTemplateAlpha(
-                        red: unpremultiplied(bytes[start]), green: unpremultiplied(bytes[start + 1]),
-                        blue: unpremultiplied(bytes[start + 2]), alpha: alpha)
-                    bytes[start] = 0
-                    bytes[start + 1] = 0
-                    bytes[start + 2] = 0
-                    bytes[start + 3] = kept
-                }
-                return context.makeImage()
+            guard let source = drawn.cgImage, let template = MenuTemplate.template(source) else {
+                return Image(uiImage: drawn.withRenderingMode(.alwaysTemplate))
             }
-            return drawn.map { UIImage(cgImage: $0, scale: image.scale, orientation: .up) }
+            return Image(
+                uiImage: UIImage(cgImage: template, scale: drawn.scale, orientation: .up)
+                    .withRenderingMode(.alwaysTemplate))
         }
 
         /// The warning triangle for the menu, in the danger colour: drawn as it is, since the menu tints templates.
