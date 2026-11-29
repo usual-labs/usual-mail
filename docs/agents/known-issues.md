@@ -4,6 +4,25 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
 
 ## Open
 
+- **Scrolling the Feed by keyboard or VoiceOver may mark nothing** (apps, 2026-11-29, unverified). The Feed marks a
+  post seen only during the person's own scroll, which it reads from SwiftUI's scroll phase (`interacting` or
+  `decelerating`; `FeedView.isPersonsScroll`), so a scroll the app or layout makes never counts. A test sees a Mac's
+  mouse wheel (phase-less events), a trackpad and the Page Down key's action (`pageDown(_:)` on the scroll view)
+  report `interacting` (`FeedViewSeenTests.aMouseWheelAndPageDownAreThePersonsScroll`). The space bar and the arrow
+  keys couldn't be sent to an offscreen window, and VoiceOver's scrolling (three fingers on the iPhone, VO-Shift-arrows
+  on the Mac) couldn't be driven in a test or tried. If any of them reports no phase, someone scrolling that way gets
+  no posts marked by scrolling; opening a post still marks it. There is no clean way to tell such a scroll from one
+  the app makes, so nothing counts it instead. Try each on a device; if one reports nothing, mark posts as VoiceOver
+  moves its focus onto them.
+- **After the iPhone's time in the background, another change can be taken for a read and an unread** (apps,
+  2026-11-29). The Feed
+  marks a post only while the store's unread stamp for it is unchanged since the feed was shown
+  (`MailStore.unreadStamp(of:)`); the store sees every change to the unread flag while it is listening. While it isn't
+  (the iPhone in the background), a refresh brings only the thread as it is now, so a thread that was read and marked
+  unread again elsewhere, unread before and after, counts as changed only because it comes two or more versions newer.
+  Another change that raises the version by two (the contract allows a rise of more than one) is taken for it too: the
+  feed then leaves that post unmarked by scrolling until it is shown afresh, the safe side.
+
 - **No test proves that scrolling a lazy list writes back the row kept at its top** (apps, 2026-11-28, the review of
   the kept places). `KeptPlaceTests` proves a list comes back with its kept row, and the kept row is SwiftUI's
   `scrollPosition(id:)` binding, which SwiftUI writes as the person scrolls: offscreen, the review saw a scroll wheel's

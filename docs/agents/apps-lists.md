@@ -60,29 +60,40 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
       is measured for that message (`HTMLMailView.laidOut` carries the message id, set only by its own page's
       measure). A spinner, a 120-point placeholder, the message before, or a failed fetch never counts.
     - Each post counts once a showing.
-  - **What may be marked read** (`FeedSeen.markable`): only a post that was new, above the marker, when the feed was
-    shown, is still unread, and hasn't been read since (by the feed, opening it, or another device). So a post marked
-    unread from its menu or a swipe, above the marker or under it, is never marked read again by scrolling until the
-    feed is shown afresh. Marking is silent, as opening a mail (`MailStore.markRead(opening:)`): no undo strip, no
+  - **What may be marked read** (`FeedSeen.markable`, `FeedShowing.stillNew`): only a post that was new, above the
+    marker, when the feed was shown, and whose unread stamp hasn't moved since (`MailStore.unreadStamp(of:)`: it
+    changes each time the store sees the thread's unread flag change, from the person's actions here, the server's
+    events or a refresh, whether the feed is on screen or not; known-issues.md for a refresh after the iPhone's
+    background). So a post read or marked unread anywhere since, by the person here (in search, on the mail page, from
+    its menu or a swipe) or on another device, is left alone by scrolling until the feed is shown afresh. Marking is
+    silent, as opening a mail (`MailStore.markRead(opening:)`): no undo strip, no
     teach question, those counting within 0.4 s in one action, and at once when the person stops looking.
   - **Nothing moves while the feed is on screen** (`FeedShowing`): the split is taken when the feed is shown and held
-    until it is shown afresh (`FeedSeen.newShowing`), which also scrolls it to its top (the stack's own id,
-    `FeedView.topID`), so no new post is left above the screen, and pauses marking until the next scroll:
+    until it is shown afresh (`FeedSeen.newShowing`), which pauses marking until the next scroll and takes the feed to
+    its top (the stack's own id, `FeedView.topID`), forgetting its kept place: at once while it is on screen; when it
+    isn't (a mail or search open over it), as it comes back (`FeedSeen.appliedTop` behind `toTop`: the kept place isn't
+    restored then). So no post that came is left above the screen. A showing taken because the one held emptied
+    starts the same way, nothing counting until a scroll. Shown afresh by:
     - the tab chosen, or another profile;
     - a pull to refresh, once the refresh is done (the iPhone);
     - the "new posts" capsule pressed;
     - the app back after five minutes or more away (`FeedSeen.resplitAfter`; `FeedSeen.Away`): on the iPhone, in the
-      background that long, after the refresh coming back makes is done (`MailStore.refreshToTheEnd`, which waits for
-      one already running); on the Mac, the app or the window not in front that long. Shorter trips leave the feed as
+      background that long, once the refresh coming back makes has loaded its lists (`MailStore.refreshed()`, which
+      waits for one already running too); on the Mac, the app or the window not in front that long. Not if the
+      person has scrolled the feed since coming back: then the capsule says what came. Shorter trips leave the feed as
       it was; becoming inactive only (Control Center, the notification shade, Face ID) isn't going away and asks
       nothing.
     - Coming back from a mail, or to the mail stack from another stack, is the same showing, so the kept place stands.
     - A post read stays above the marker, one marked unread stays under it, one with a new message keeps its place; a
       post archived, blocked or filed elsewhere leaves at once.
   - **Posts that come while the feed is on screen** wait, so nothing on screen is pushed down, and a capsule at the
-    top of the card says how many (`NewPostsCapsule`, `FeedSplit.waiting`): "1 new post", "3 new posts", in the
-    pull's capsule look (12 pt on glass), a button VoiceOver reads; pressing it shows the feed afresh from its top. A
-    showing that holds no post, or none still listed, gives way to the list as it is.
+    top of the card says how many unread ones came (`NewPostsCapsule`, `FeedSplit.waiting`): "1 new post", "3 new
+    posts", in the pull's capsule look (12 pt on glass), a button VoiceOver reads; pressing it shows the feed afresh
+    from its top. Read threads that join meanwhile (moved to the feed, back from a snooze or the archive) aren't
+    counted and show nothing; they join at the next showing. A showing that holds no post, or none still listed,
+    gives way to the list as it is.
+  - **Which scrolls count:** a finger, a trackpad, a Mac's mouse wheel and Page Down report `interacting` (tested);
+    the space bar, the arrow keys and VoiceOver's scrolling weren't checked (known-issues.md).
   - **Unchanged:** opening a post, the swipes, the menu (Mark as unread puts a post back among the new at the next
     showing).
   - The sample has three read newsletters since 2026-11-29 (thr_29 to thr_31), so thr_8 and thr_4 stand above the

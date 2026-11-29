@@ -41,8 +41,9 @@ points since 2026-11-25, below).
   the server's first answer are the Mac's (`MailStage`). Coming back from the background refreshes the store, since iOS
   stops the connection there and events aren't replayed; becoming inactive only (Control Center, the notification
   shade, Face ID) keeps the connection and asks nothing (`FeedSeen.Away`; until 2026-11-29 every return to active
-  refreshed). After five minutes or more in the background, the Feed is shown afresh once that refresh is done, from
-  its top; after less, what came waits behind the Feed's "new posts" capsule (apps-lists.md).
+  refreshed). After five minutes or more in the background, the Feed is shown afresh once that refresh has loaded its
+  lists (`MailStore.refreshed()`), from its top, unless the person has scrolled it since coming back; after less, what
+  came waits behind the Feed's "new posts" capsule (apps-lists.md).
 - **`PhoneTopBar`**: the switcher at the left, search at the right (opens over the stack, its field given the focus,
   lit while its page shows), nothing between (the owner's words of 2026-11-25: "remove the setting button and then
   move it into the center drop down menu ... move the search control to the right side and then the drop down menu
@@ -181,8 +182,8 @@ points since 2026-11-25, below).
   Home, Screening, Feed, Notifications, Receipts, the Inbox page, To reply, Pinned and Snoozed (`checksForMail` in
   `Pages`, a `refreshable`; not a mail, search or Settings). It asks the server to sync the profile's inbox, or every
   inbox where no profile is active, and fetches everything again meanwhile (`MailStore.checkForMail`); a paused inbox
-  isn't asked. The spinner shows until that refresh is done, or ends at once when a refresh was already running
-  (which then runs again for the pull); what the syncs find comes afterwards as events, as new mail always does. The
+  isn't asked. The spinner shows until that refresh has loaded its lists, also when a refresh was already
+  running (which then runs again for the pull; until 2026-11-29 the spinner ended at once then); what the syncs find comes afterwards as events, as new mail always does. The
   refresh is a task of its own, so leaving the list mid-pull doesn't cancel it. A pull that couldn't reach the server
   says why in a capsule at the top of the list for five seconds (spoken to VoiceOver too), since the store's problems
   aren't shown in the window; a sync refused (paused meanwhile, an error) says nothing, as the refresh brings the

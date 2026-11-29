@@ -14,9 +14,10 @@ import UsualMailKit
 /// the feed says what part is on screen (`visible`), whether the person's own scroll is moving it (`scrolling`) and
 /// whether they are looking (`appeared`, `inFront`).
 ///
-/// Only a post that was new when the feed was shown, is still unread and hasn't been read and marked unread again
-/// since is ever marked read (`markable`): silently, as opening a mail is (`MailStore.markRead(opening:)`), those
-/// counting close together in one action.
+/// Only a post that was new when the feed was shown and whose unread stamp hasn't moved since is ever marked read
+/// (`markable`; `MailStore.unreadStamp(of:)`): read or marked unread anywhere meanwhile, here with the feed on screen
+/// or not, or on another device, it is left alone until the feed is shown afresh. Marking is silent, as opening a mail
+/// is (`MailStore.markRead(opening:)`), those counting close together in one action.
 @MainActor
 @Observable
 final class FeedSeen {
@@ -47,11 +48,12 @@ final class FeedSeen {
     @ObservationIgnored private var frames: [String: Frame] = [:]
     /// The part of the scroll view on screen, between the bars over it.
     @ObservationIgnored private var visible: ClosedRange<Double>?
-    /// The unread posts in the feed's list now.
-    @ObservationIgnored private var unread: Set<String> = []
-    /// The showing's new posts that have been read since it was taken: marked by the feed, opened, or read elsewhere.
-    /// Marked unread again, they stay unmarkable until the feed is next shown.
-    @ObservationIgnored private var readSince: Set<String> = []
+    /// The `toTop` the feed on screen last went to the top for: one it missed while it wasn't there (a re-split while
+    /// a mail or search was open) it applies when it comes back. Observed, so the feed records its place again once it
+    /// has.
+    var appliedTop = 0
+    /// How many times the person's own scroll has started, so coming back can tell whether they scrolled meanwhile.
+    @ObservationIgnored private var personsScrolls = 0
     /// Posts that counted, waiting to be marked read together.
     @ObservationIgnored private var pending: [String] = []
     @ObservationIgnored private var flushing: Task<Void, Never>?
@@ -63,6 +65,10 @@ final class FeedSeen {
     @ObservationIgnored private var frontmost = false
     /// Marks threads read on the server; the feed sets it (`MailStore.markRead(opening:)`).
     @ObservationIgnored var mark: (@MainActor ([String]) async -> Void)?
+    /// A thread's unread stamp now; the feed sets it (`MailStore.unreadStamp(of:)`). Without it every stamp is 0.
+    @ObservationIgnored var stamp: (@MainActor (String) -> Int)?
+    /// Forgets the feed's kept place, so it next appears at its top; the feed sets it (`ScrollPlaces.forget`).
+    @ObservationIgnored var forgetPlace: (@MainActor () -> Void)?
     /// The device's clock; never the sample's fixed moment.
     @ObservationIgnored var clock: () -> Date = { Date() }
 
@@ -76,18 +82,14 @@ final class FeedSeen {
 
     /// The feed is on screen listing `threads`, newest first, or its list changed: takes the showing when there is
     /// none, or when the one kept holds no post still listed (taken before the copy was read, or of an empty feed), so
-    /// nothing on screen moves; and notes which of the showing's new posts have been read since.
+    /// nothing on screen moves. A showing taken here starts as `newShowing` does: nothing counts until the person
+    /// scrolls.
     func show(_ threads: [MailThread]) {
-        unread = Set(threads.filter(\.unread).map(\.id))
-        if let showing, !showing.split(threads).posts.isEmpty {
-            readSince.formUnion(threads.filter { !$0.unread && showing.newIDs.contains($0.id) }.map(\.id))
-            return
-        }
-        let fresh = FeedShowing(threads)
-        if fresh != showing {
-            showing = fresh
-            readSince = []
-        }
+        if let showing, !showing.split(threads).posts.isEmpty { return }
+        let fresh = FeedShowing(threads) { self.stampNow($0) }
+        guard fresh != showing else { return }
+        showing = fresh
+        restartWatch()
     }
 
     /// The feed is to be shown afresh: what counted is marked now, the next showing is taken from the list as it is
@@ -97,20 +99,33 @@ final class FeedSeen {
     func newShowing() {
         flush()
         if showing != nil { showing = nil }
-        readSince = []
-        watch.reset()
         toTop += 1
-        // The posts still built start over where they are.
+        // A feed not on screen now (a mail or search open over it) comes back at the top, not at its kept place.
+        forgetPlace?()
+        restartWatch()
+    }
+
+    /// A new showing's watch: nothing counted, nothing until the person scrolls, the posts still built starting over
+    /// where they are.
+    private func restartWatch() {
+        watch.reset()
         let now = clock()
         for id in frames.keys { _ = watch.move(id, to: place(of: id), at: now) }
+        schedule()
     }
 
     /// The app, or the Mac's window, came back after being away `away` seconds: once `refresh` (the iPhone's, which
     /// iOS's background makes necessary) is done, the feed is shown afresh if it was away long enough, so what the
-    /// refresh brought is among the new posts rather than waiting.
-    func cameBack(after away: TimeInterval, refresh: (@MainActor () async -> Void)? = nil) async {
+    /// refresh brought is among the new posts rather than waiting; unless the person has scrolled the feed since coming
+    /// back, which a jump to the top would interrupt: then the capsule says what came. Returns whether it was shown
+    /// afresh.
+    @discardableResult
+    func cameBack(after away: TimeInterval, refresh: (@MainActor () async -> Void)? = nil) async -> Bool {
+        let scrolls = personsScrolls
         await refresh?()
-        if away >= Self.resplitAfter { newShowing() }
+        guard away >= Self.resplitAfter, personsScrolls == scrolls else { return false }
+        newShowing()
+        return true
     }
 
     /// The feed's view came on screen or left it. Counted, as a view coming may arrive before the one going has left.
@@ -129,6 +144,7 @@ final class FeedSeen {
     /// makes).
     func scrolling(_ on: Bool) {
         guard on != watch.userScrolling else { return }
+        if on { personsScrolls += 1 }
         counted(watch.scrolling(on, at: clock()))
     }
 
@@ -162,10 +178,14 @@ final class FeedSeen {
         return FeedSeenWatch.Place(top: frame.top, end: frame.end, visible: visible)
     }
 
-    /// Whether scrolling may mark a post read: it was new when the feed was shown, is unread now, and hasn't been read
-    /// since (a post marked unread from its menu or a swipe is never marked read again by the scroll).
+    /// Whether scrolling may mark a post read: it was new when the feed was shown and its unread stamp hasn't moved
+    /// since (`FeedShowing.stillNew`): neither read nor marked unread anywhere, by anyone.
     func markable(_ id: String) -> Bool {
-        (showing?.newIDs.contains(id) ?? false) && unread.contains(id) && !readSince.contains(id)
+        showing?.stillNew(id, stamp: stampNow(id)) ?? false
+    }
+
+    private func stampNow(_ id: String) -> Int {
+        stamp?(id) ?? 0
     }
 
     /// Posts that counted: the markable among them wait a moment for others, then are marked read in one action. The
@@ -192,8 +212,6 @@ final class FeedSeen {
         let ids = pending
         pending = []
         guard !ids.isEmpty, let mark else { return }
-        unread.subtract(ids)
-        readSince.formUnion(ids)
         Task { await mark(ids) }
     }
 
@@ -214,19 +232,6 @@ final class FeedSeen {
             guard !Task.isCancelled, let self else { return }
             self.ticksAt = nil
             self.counted(self.watch.tick(at: self.clock()))
-        }
-    }
-}
-
-extension MailStore {
-    /// Refreshes, and waits for a refresh already running too (`refresh()` only asks that one to run again), for at most
-    /// 30 seconds: what the Feed shows afresh after the app was away is then what the server holds.
-    func refreshToTheEnd() async {
-        await refresh()
-        let clock = ContinuousClock()
-        let deadline = clock.now + .seconds(30)
-        while isRefreshing && clock.now < deadline {
-            try? await Task.sleep(for: .milliseconds(100))
         }
     }
 }

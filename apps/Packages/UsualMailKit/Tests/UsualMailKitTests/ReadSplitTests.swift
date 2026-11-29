@@ -120,6 +120,26 @@ struct ReadSplitTests {
         #expect(held.seen.map(\.id) == ["e"])
     }
 
+    @Test func aPostIsStillNewOnlyWhileItsUnreadStampIsUnchanged() {
+        let stamps = ["a": 3, "b": 0]
+        let showing = FeedShowing(listed) { stamps[$0] ?? 0 }
+        #expect(showing.newStamps == ["a": 3, "b": 0, "d": 0])
+        #expect(showing.stillNew("a", stamp: 3) && showing.stillNew("d", stamp: 0))
+        // Read, or marked unread, since: the stamp moved on.
+        #expect(!showing.stillNew("a", stamp: 4))
+        // Seen when shown: never.
+        #expect(!showing.stillNew("c", stamp: 0))
+    }
+
+    @Test func onlyUnreadPostsThatComeAreCountedForTheCapsule() {
+        let showing = FeedShowing(listed)
+        // A read newsletter moved into the feed, back from a snooze: it waits too, uncounted.
+        let later = [thread("r", unread: false, minutesAgo: -5)] + listed
+        let held = showing.split(later)
+        #expect(held.waiting == 0 && !held.posts.contains { $0.id == "r" })
+        #expect(FeedShowing(later).split(later).seen.first?.id == "r")
+    }
+
     @Test func postsThatComeMeanwhileWaitForTheNextShowing() {
         let showing = FeedShowing(listed)
         let later = [thread("z", unread: true, minutesAgo: -5)] + listed

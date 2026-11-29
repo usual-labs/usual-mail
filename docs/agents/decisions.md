@@ -1059,11 +1059,23 @@ a text or something. Then all the stuff which are read, but sorted by date." The
     once the person has scrolled in the showing; scrolled-past only during their own scroll (`ScrollPhase`), never when
     layout moves posts off the top (a profile switch, posts above leaving, a page measured again). A feed that fits on
     the screen marks nothing by being looked at; opening a post still does. A Mac's mouse wheel reports `interacting`
-    as a trackpad does (checked with synthetic events in a test).
+    as a trackpad does (`FeedViewSeenTests.aMouseWheelAndPageDownAreThePersonsScroll`).
   - **When the feed is shown afresh:** the tab, another profile, a pull, the capsule, or the app back after five
     minutes away (after the iPhone's refresh is done); then it goes to its top, so no new post is left above the screen
     after the order changed under the kept place. Short trips change nothing: the first build re-split on every return
     to active, Control Center included, and before the refresh had come, so what came hid as "waiting".
   - **Posts that come while looking** wait behind a "N new posts" capsule, which shows them; this replaces waiting
     silently for the next showing (and the idea that suggested the capsule).
+- **After the re-check (NO-GO on `b855798`, one blocker),** the coordinator's decisions:
+  - **Unread stamps, not what the feed saw:** a post marked unread in search (or anywhere the feed wasn't on screen to
+    see it) was read again by the next scroll. So the store stamps every change it sees to a thread's unread flag,
+    whatever its source, and the showing keeps each new post's stamp; the feed marks a post only while it is
+    unchanged. A refresh after the iPhone's background sees only the end state, so an unread thread two or more
+    versions newer counts as changed (the safe side; known-issues.md).
+  - **A re-split the feed missed** (a mail or search open, the 5-minute return) takes it to the top when it comes
+    back, its kept place forgotten; a showing taken because the old one emptied starts a fresh watch; the 5-minute
+    re-split is skipped when the person has scrolled since coming back (the capsule says what came); a refresh is
+    done only once its lists are loaded; the capsule counts only unread posts.
+  - **The mouse wheel claim is now tested** (phase-less wheel events move the feed and count), and so is Page Down's
+    action; the space bar, the arrow keys and VoiceOver couldn't be, and are a known issue.
 

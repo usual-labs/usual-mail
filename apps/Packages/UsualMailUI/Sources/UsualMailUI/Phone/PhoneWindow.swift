@@ -57,7 +57,13 @@
                 case .background: away.left(at: Date())
                 case .active:
                     guard let gone = away.back(at: Date()) else { return }
-                    Task { await feedSeen.cameBack(after: gone) { await store.refreshToTheEnd() } }
+                    Task {
+                        await feedSeen.cameBack(after: gone) {
+                            await store.refresh()
+                            // Also when one was already running: its lists loaded.
+                            await store.refreshed()
+                        }
+                    }
                 default: break
                 }
             }

@@ -1,5 +1,6 @@
 import AppKit
 import Foundation
+import Observation
 import SwiftUI
 import Testing
 import UsualMailKit
@@ -40,7 +41,8 @@ struct FeedViewSeenTests {
             host.layoutSubtreeIfNeeded()
         }
 
-        var scrollView: NSScrollView? { Self.scrollView(in: host) }
+        /// The feed's scroll view: the last one built (a feed built again, not one left going).
+        var scrollView: NSScrollView? { Self.scrollViews(in: host).last { !$0.isHiddenOrHasHiddenAncestor } }
 
         /// How far down the feed is scrolled.
         var offset: CGFloat { scrollView?.contentView.bounds.origin.y ?? -1 }
@@ -55,30 +57,43 @@ struct FeedViewSeenTests {
         /// The person's scroll on a trackpad: began, moved by `delta` points a few times, ended.
         func scrollByHand(_ delta: Int32) async throws {
             guard let scroll = scrollView else { return }
-            scroll.scrollWheel(with: Self.wheel(phase: 1, delta: 0))
+            scroll.scrollWheel(with: Self.wheel(phase: 1, delta: 0, units: .pixel))
             for _ in 0..<4 {
-                scroll.scrollWheel(with: Self.wheel(phase: 2, delta: delta))
+                scroll.scrollWheel(with: Self.wheel(phase: 2, delta: delta, units: .pixel))
                 try await Task.sleep(for: .milliseconds(20))
             }
-            scroll.scrollWheel(with: Self.wheel(phase: 4, delta: 0))
+            scroll.scrollWheel(with: Self.wheel(phase: 4, delta: 0, units: .pixel))
+        }
+
+        /// A mouse wheel's clicks: no phase, no momentum, in lines.
+        func scrollByWheel(_ lines: Int32, clicks: Int = 4) async throws {
+            guard let scroll = scrollView else { return }
+            for _ in 0..<clicks {
+                scroll.scrollWheel(with: Self.wheel(phase: 0, delta: lines, units: .line))
+                try await Task.sleep(for: .milliseconds(40))
+            }
+        }
+
+        /// The Page Down key's action.
+        func pageDown() {
+            scrollView?.pageDown(nil)
         }
 
         func close() {
             window.contentView = nil
         }
 
-        /// A wheel event with a trackpad's phase (1 began, 2 changed, 4 ended).
-        private static func wheel(phase: Int64, delta: Int32) -> NSEvent {
+        /// A wheel event with a trackpad's phase (1 began, 2 changed, 4 ended), or none (0) as a mouse wheel's.
+        private static func wheel(phase: Int64, delta: Int32, units: CGScrollEventUnit) -> NSEvent {
             let event = CGEvent(
-                scrollWheelEvent2Source: nil, units: .pixel, wheelCount: 1, wheel1: delta, wheel2: 0, wheel3: 0)!
+                scrollWheelEvent2Source: nil, units: units, wheelCount: 1, wheel1: delta, wheel2: 0, wheel3: 0)!
             event.setIntegerValueField(.scrollWheelEventScrollPhase, value: phase)
             event.location = CGPoint(x: 200, y: 400)
             return NSEvent(cgEvent: event)!
         }
 
-        private static func scrollView(in view: NSView) -> NSScrollView? {
-            if let scroll = view as? NSScrollView { return scroll }
-            return view.subviews.lazy.compactMap { scrollView(in: $0) }.first
+        private static func scrollViews(in view: NSView) -> [NSScrollView] {
+            (view as? NSScrollView).map { [$0] } ?? view.subviews.flatMap { scrollViews(in: $0) }
         }
     }
 
@@ -166,5 +181,176 @@ struct FeedViewSeenTests {
         try await waitFor(seconds: 5) { seen.split(list()).waiting == 0 && feed.offset < 1 }
         #expect(seen.split(list()).new.first?.id == "thr_came")
         #expect(feed.offset < 1)
+    }
+
+    /// The feed's place on screen, or another page there instead (a mail on the Mac, search), as `Pages` shows them.
+    private struct Switcher: View {
+        let shown: Shown
+        let posts: FeedPosts
+        let seen: FeedSeen
+        let kept: KeptScroll?
+        var covered = false
+
+        var body: some View {
+            ZStack {
+                if shown.on {
+                    FeedView(inboxId: nil, posts: posts, seen: seen, covered: covered, open: { _ in })
+                        .environment(\.keptScroll, kept)
+                } else {
+                    Text(verbatim: "Search")
+                }
+            }
+            .frame(width: 402, height: 800)
+        }
+    }
+
+    @MainActor
+    @Observable
+    final class Shown {
+        var on = true
+    }
+
+    private func feed(_ store: MailStore) -> [MailThread] {
+        CategoryList(store.lists, tab: .reads, inbox: nil, now: store.now).threads
+    }
+
+    @Test func aPostReadAndMarkedUnreadInSearchIsNeverMarkedWhenTheFeedComesBack() async throws {
+        let store = try await MailStore.sample(textOnly())
+        let seen = FeedSeen()
+        let marks = Marks()
+        seen.mark = { ids in marks.calls.append(ids) }
+        let shown = Shown()
+        let feed = Hosted(Switcher(shown: shown, posts: FeedPosts(), seen: seen, kept: nil).environment(store))
+        defer { feed.close() }
+        try await waitFor {
+            feed.host.layoutSubtreeIfNeeded()
+            return seen.place(of: "thr_4") == .endShown
+        }
+        // The person looks and scrolls a little, then opens search before a second has passed.
+        seen.inFront(true)
+        try await feed.scrollByHand(-2)
+        shown.on = false
+        feed.host.layoutSubtreeIfNeeded()
+        // In search: thr_8 opened (read), then Mark as unread; the store shows each change.
+        var thread = try #require(self.feed(store).first { $0.id == "thr_8" })
+        thread.version += 1
+        thread.unread = false
+        await store.receive(.threadChanged(thread))
+        thread.version += 1
+        thread.unread = true
+        await store.receive(.threadChanged(thread))
+        // Search closed: the feed as it was. The person scrolls on.
+        shown.on = true
+        try await waitFor(seconds: 3) {
+            feed.host.layoutSubtreeIfNeeded()
+            return seen.place(of: "thr_8") == .endShown
+        }
+        seen.inFront(true)
+        try await feed.scrollByHand(-2)
+        try await waitFor(seconds: 4) { !marks.calls.isEmpty }
+        #expect(!marks.calls.joined().contains("thr_8"), "marked: \(marks.calls)")
+        #expect(marks.calls.joined().contains("thr_4"))
+    }
+
+    @Test func shownAfreshWhileAMailIsOpenTheFeedComesBackAtItsTop() async throws {
+        let store = try await MailStore.sample(textOnly())
+        let seen = FeedSeen()
+        seen.mark = { _ in }
+        let shown = Shown()
+        let places = ScrollPlaces()
+        let key = ScrollPlaces.Key(place: .tab(.reads), inbox: nil)
+        let feed = Hosted(
+            Switcher(shown: shown, posts: FeedPosts(), seen: seen, kept: places.kept(key)).environment(store))
+        defer { feed.close() }
+        try await waitFor {
+            feed.host.layoutSubtreeIfNeeded()
+            return seen.place(of: "thr_4") == .endShown
+        }
+        // A mail opened (the Mac's card shows it instead of the feed); a newsletter comes; the window is back after
+        // five minutes away: shown afresh while the feed isn't there.
+        shown.on = false
+        feed.host.layoutSubtreeIfNeeded()
+        var came = try #require(SampleData.bundled.threads.first { $0.id == "thr_29" })
+        came.id = "thr_came"
+        came.unread = true
+        came.lastMessageAt = SampleData.bundled.now
+        await store.receive(.threadChanged(came))
+        seen.newShowing()
+        // Where the feed was when the mail opened, as its scroll recorded it, even written late.
+        places.top(key).wrappedValue = "thr_30"
+        // Back from the mail: at the top, the new post first.
+        shown.on = true
+        try await Task.sleep(for: .milliseconds(800))
+        try await waitFor(seconds: 3) {
+            feed.host.layoutSubtreeIfNeeded()
+            return feed.offset < 1 && feed.offset >= 0
+        }
+        let split = seen.split(self.feed(store))
+        #expect(split.new.first?.id == "thr_came" && split.waiting == 0)
+        #expect(feed.offset < 1 && feed.offset >= 0)
+    }
+
+    @Test func aPostBuiltAgainIsPlacedAtOnce() async throws {
+        let store = try await MailStore.sample(textOnly())
+        let seen = FeedSeen()
+        seen.mark = { _ in }
+        let shown = Shown()
+        let feed = Hosted(Switcher(shown: shown, posts: FeedPosts(), seen: seen, kept: nil).environment(store))
+        defer { feed.close() }
+        try await waitFor {
+            feed.host.layoutSubtreeIfNeeded()
+            return seen.place(of: "thr_4") == .endShown
+        }
+        shown.on = false
+        feed.host.layoutSubtreeIfNeeded()
+        try await waitFor(seconds: 3) { seen.place(of: "thr_4") == .ahead }
+        #expect(seen.place(of: "thr_4") == .ahead)
+        // Built again with its mail kept: placed without moving.
+        shown.on = true
+        try await waitFor(seconds: 3) {
+            feed.host.layoutSubtreeIfNeeded()
+            return seen.place(of: "thr_4") == .endShown
+        }
+        #expect(seen.place(of: "thr_4") == .endShown)
+    }
+
+    @Test(arguments: ["wheel", "page down"])
+    func aMouseWheelAndPageDownAreThePersonsScroll(way: String) async throws {
+        let store = try await MailStore.sample(textOnly())
+        let seen = FeedSeen()
+        let marks = Marks()
+        let feed = try await hosted(store, seen, marks: marks)
+        defer { feed.close() }
+        seen.inFront(true)
+        try await Task.sleep(for: .seconds(FeedSeenWatch.dwell) + FeedSeen.batch + .milliseconds(300))
+        #expect(marks.calls.isEmpty)
+        let before = feed.offset
+        if way == "wheel" { try await feed.scrollByWheel(-1) } else { feed.pageDown() }
+        try await waitFor(seconds: 4) { !marks.calls.isEmpty }
+        #expect(feed.offset != before)
+        #expect(marks.calls.first.map(Set.init) == ["thr_8", "thr_4"])
+    }
+
+    @Test(arguments: [false, true])
+    func aMailOverTheFeedStopsItCounting(covered: Bool) async throws {
+        // The window key and the app in front, as `FeedView.looking` reads them (an offscreen window is never key, so
+        // they are given), with a mail open over the feed or not.
+        let store = try await MailStore.sample(textOnly())
+        let seen = FeedSeen()
+        let marks = Marks()
+        seen.mark = { ids in marks.calls.append(ids) }
+        let feed = Hosted(
+            Switcher(shown: Shown(), posts: FeedPosts(), seen: seen, kept: nil, covered: covered)
+                .environment(\.appearsActive, true)
+                .environment(\.scenePhase, .active)
+                .environment(store))
+        defer { feed.close() }
+        try await waitFor {
+            feed.host.layoutSubtreeIfNeeded()
+            return seen.place(of: "thr_4") == .endShown
+        }
+        try await feed.scrollByHand(-4)
+        try await waitFor(seconds: covered ? 2.5 : 5) { !marks.calls.isEmpty }
+        #expect(marks.calls.isEmpty == covered, "marked: \(marks.calls)")
     }
 }

@@ -79,8 +79,9 @@ struct FeedView: View {
             }
             .scrollIndicators(.never)
             // Back at the post that was at the top, coming back to the mail stack or from a mail: a post's height is
-            // known only once its mail is laid out, so the post, not the distance.
-            .scrollPosition(id: kept.map { $0.places.top($0.key) } ?? .constant(nil), anchor: .top)
+            // known only once its mail is laid out, so the post, not the distance. Not after the feed was shown afresh
+            // while it wasn't here: then it starts at its top.
+            .scrollPosition(id: keptPlace, anchor: .top)
             // The part on screen, between the bars over the feed, for the posts' places (`FeedSeen`).
             .onScrollGeometryChange(for: ClosedRange<Double>.self) { geometry in
                 let top = Double(geometry.contentInsets.top)
@@ -92,11 +93,11 @@ struct FeedView: View {
             .onScrollPhaseChange { _, phase in
                 seen.scrolling(Self.isPersonsScroll(phase))
             }
-            // Shown afresh: from the top, so no new post is left above the screen.
-            .onChange(of: seen.toTop) {
-                Task { @MainActor in
-                    withAnimation(Motion.move) { proxy.scrollTo(Self.topID, anchor: .top) }
-                }
+            // Shown afresh: from the top, so no new post is left above the screen; one shown afresh while the feed
+            // wasn't here (a mail or search open over it) applied as it comes back.
+            .onChange(of: seen.toTop) { goToTop(proxy, animated: true) }
+            .onAppear {
+                if seen.toTop != seen.appliedTop { goToTop(proxy, animated: false) }
             }
             .overlay(alignment: .top) {
                 if split.waiting > 0 {
@@ -107,6 +108,10 @@ struct FeedView: View {
         }
         .onAppear {
             if seen.mark == nil { seen.mark = { [store] ids in await store.markRead(opening: ids) } }
+            if seen.stamp == nil { seen.stamp = { [store] id in store.unreadStamp(of: id) } }
+            seen.forgetPlace = { [kept] in
+                if let kept { kept.places.forget(kept.key) }
+            }
             seen.show(list.threads)
             seen.appeared(true)
         }
@@ -115,6 +120,22 @@ struct FeedView: View {
         .onChange(of: seen.showing == nil) { seen.show(list.threads) }
         .onChange(of: list.threads) { _, threads in seen.show(threads) }
         .onChange(of: looking, initial: true) { _, looking in seen.inFront(looking) }
+    }
+
+    /// The kept place the scroll view starts at and records, unless the feed was shown afresh while it wasn't on screen
+    /// (`FeedSeen.appliedTop` behind `toTop`): then none, so it starts at its top.
+    private var keptPlace: Binding<String?> {
+        guard seen.toTop == seen.appliedTop, let kept else { return .constant(nil) }
+        return kept.places.top(kept.key)
+    }
+
+    /// To the feed's very top, its kept place forgotten, noting the showing gone to.
+    private func goToTop(_ proxy: ScrollViewProxy, animated: Bool) {
+        if let kept { kept.places.forget(kept.key) }
+        if seen.appliedTop != seen.toTop { seen.appliedTop = seen.toTop }
+        Task { @MainActor in
+            withAnimation(animated ? Motion.move : nil) { proxy.scrollTo(Self.topID, anchor: .top) }
+        }
     }
 
     /// The marker between the new posts and the seen ones.
@@ -192,7 +213,12 @@ private struct FeedSection: View {
             .revealOnAppear(delay: delay)
             .transition(.blurReveal)
             .onChange(of: ready.isReady) { report(ready) }
-            .onAppear { frame.built = true }
+            // Placed at once: a post built again with its mail kept doesn't move until scrolled, and its first frame
+            // came before it was marked built.
+            .onAppear {
+                frame.built = true
+                report(ready)
+            }
             .onDisappear {
                 frame.built = false
                 seen.place(thread.id, nil)

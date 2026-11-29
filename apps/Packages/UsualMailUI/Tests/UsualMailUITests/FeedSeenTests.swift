@@ -127,48 +127,144 @@ struct FeedSeenTests {
         #expect(marks.calls == [["thr_8", "thr_4"]])
     }
 
-    @Test func aPostMarkedUnreadIsNeverMarkedReadAgainByTheScroll() async throws {
+    /// A `FeedSeen` on the sample store's stamps, looked at and scrolled once, marking into `marks` through the store.
+    private func onStore(_ store: MailStore, marks: Marks, clock: Clock) -> FeedSeen {
+        let seen = watching(feed(store), marks: marks, clock: clock)
+        seen.stamp = { store.unreadStamp(of: $0) }
+        // Noted once the store has it, so a test acting next acts after it.
+        seen.mark = { ids in
+            await store.markRead(opening: ids)
+            marks.calls.append(ids)
+        }
+        seen.newShowing()
+        seen.show(feed(store))
+        seen.scrolling(true)
+        return seen
+    }
+
+    @Test func aPostReadOrMarkedUnreadSinceTheShowingIsNeverMarkedByTheScroll() async throws {
         let store = try await MailStore.sample()
         let marks = Marks()
         let clock = Clock()
-        let seen = watching(feed(store), marks: marks, clock: clock)
-        // thr_29, seen and under the marker, marked unread from its menu (or a swipe) while partly on screen; thr_4,
-        // new, read on another device and then marked unread again.
-        seen.show(marked(feed(store), read: ["thr_4"]))
-        seen.show(marked(feed(store), read: [], unread: ["thr_29"]))
-        #expect(!seen.markable("thr_29") && !seen.markable("thr_4") && seen.markable("thr_8"))
-        seen.scrolling(true)
+        let seen = onStore(store, marks: marks, clock: clock)
+        #expect(seen.markable("thr_8") && seen.markable("thr_4") && !seen.markable("thr_29"))
+        // thr_4 opened (read), then Mark as unread from its menu; thr_29, seen and under the marker, marked unread.
+        await store.markRead(opening: ["thr_4"])
+        await store.perform(.unread, on: ["thr_4"])
+        await store.perform(.unread, on: ["thr_29"])
+        #expect(!seen.markable("thr_4") && !seen.markable("thr_29") && seen.markable("thr_8"))
         seen.place("thr_4", frame(0, 300))
         seen.place("thr_29", frame(400, 1200))
         clock.advance(0.5)
         seen.place("thr_4", frame(-900, -100))
         seen.place("thr_29", frame(-900, -100))
-        clock.advance(2)
         seen.inFront(false)
         await settle()
         #expect(marks.calls.isEmpty)
-        // The next showing: thr_4 and thr_29 are new again, and may be marked.
+        // Shown afresh, they may be marked again.
         seen.newShowing()
-        seen.show(marked(feed(store), read: [], unread: ["thr_29"]))
-        #expect(seen.markable("thr_29") && seen.markable("thr_4"))
+        seen.show(feed(store))
+        #expect(seen.markable("thr_4"))
+    }
+
+    @Test func aPostReadAndUnreadWhileTheFeedWasAwayIsNeverMarked() async throws {
+        // The review's case: the feed scrolled once, then search opened over it (the feed leaves); there thr_8 is
+        // opened and marked unread, or another device reads it and marks it unread; then search closes.
+        for elsewhere in [false, true] {
+            let store = try await MailStore.sample()
+            let marks = Marks()
+            let clock = Clock()
+            let seen = onStore(store, marks: marks, clock: clock)
+            seen.scrolling(false)
+            seen.place("thr_8", nil)
+            seen.appeared(false)
+            if elsewhere {
+                var thread = try #require(feed(store).first { $0.id == "thr_8" })
+                thread.version += 1
+                thread.unread = false
+                await store.receive(.threadChanged(thread))
+                thread.version += 1
+                thread.unread = true
+                await store.receive(.threadChanged(thread))
+            } else {
+                await store.markRead(opening: ["thr_8"])
+                await store.perform(.unread, on: ["thr_8"])
+            }
+            #expect(try #require(feed(store).first { $0.id == "thr_8" }).unread)
+            // Search closed: the same showing, the feed back.
+            seen.appeared(true)
+            seen.show(feed(store))
+            #expect(!seen.markable("thr_8"))
+            seen.place("thr_8", frame(0, 300))
+            seen.scrolling(true)
+            clock.advance(0.5)
+            seen.place("thr_8", frame(-900, -100))
+            clock.advance(2)
+            seen.inFront(false)
+            await settle()
+            #expect(marks.calls.isEmpty, "elsewhere: \(elsewhere)")
+        }
     }
 
     @Test func aPostTheFeedMarkedAndThePersonMarkedUnreadStaysUnread() async throws {
         let store = try await MailStore.sample()
         let marks = Marks()
         let clock = Clock()
-        let seen = watching(feed(store), marks: marks, clock: clock)
-        seen.scrolling(true)
+        let seen = onStore(store, marks: marks, clock: clock)
         seen.place("thr_8", frame(0, 300))
         clock.advance(0.5)
         seen.place("thr_8", frame(-900, -100))
         seen.inFront(false)
-        await settle()
+        try await waitFor { !marks.calls.isEmpty }
         #expect(marks.calls == [["thr_8"]])
-        // Read on the server, then Mark as unread from its menu.
-        seen.show(marked(feed(store), read: ["thr_8"]))
-        seen.show(feed(store))
+        // Then Mark as unread from its menu.
+        await store.perform(.unread, on: ["thr_8"])
         #expect(!seen.markable("thr_8"))
+    }
+
+    @Test func aShowingTakenWhenTheOldOneEmptiedWaitsForAScroll() async throws {
+        let store = try await MailStore.sample()
+        let marks = Marks()
+        let clock = Clock()
+        let seen = watching(feed(store), marks: marks, clock: clock)
+        seen.scrolling(true)
+        seen.scrolling(false)
+        // Every post the showing held left; one newsletter came meanwhile, shown as the list now stands.
+        var came = try #require(feed(store).first { $0.id == "thr_29" })
+        came.id = "thr_came"
+        came.unread = true
+        for id in feed(store).map(\.id) { seen.place(id, nil) }
+        seen.show([came])
+        #expect(seen.split([came]).new.map(\.id) == ["thr_came"])
+        seen.place("thr_came", frame(0, 300))
+        clock.advance(5)
+        seen.place("thr_came", frame(0, 300.5))
+        seen.inFront(false)
+        await settle()
+        #expect(marks.calls.isEmpty)
+    }
+
+    @Test func comingBackAfterFiveMinutesLeavesAFeedThePersonIsScrolling() async throws {
+        let store = try await MailStore.sample()
+        let seen = FeedSeen()
+        seen.show(feed(store))
+        let showing = seen.showing
+        // Back, and scrolling the feed before the refresh has come: no jump to the top; the capsule says what came.
+        let resplit = await seen.cameBack(after: FeedSeen.resplitAfter) {
+            seen.scrolling(true)
+            seen.scrolling(false)
+        }
+        #expect(!resplit && seen.showing == showing && seen.toTop == 0)
+    }
+
+    @Test func shownAfreshTheFeedForgetsItsKeptPlace() async throws {
+        let store = try await MailStore.sample()
+        let seen = FeedSeen()
+        var forgot = 0
+        seen.forgetPlace = { forgot += 1 }
+        seen.show(feed(store))
+        seen.newShowing()
+        #expect(forgot == 1 && seen.toTop == 1 && seen.appliedTop == 0)
     }
 
     @Test func theMarksGoAfterAMomentOnTheirOwn() async throws {

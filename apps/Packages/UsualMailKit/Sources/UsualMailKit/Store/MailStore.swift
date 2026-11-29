@@ -118,6 +118,13 @@ public final class MailStore {
     @ObservationIgnored var codeEnd: Task<Void, Never>?
     @ObservationIgnored let watch = RefreshWatch()
     @ObservationIgnored private var refreshAgain = false
+    /// Waiting for the refresh under way to end, its lists loaded (`refreshed()`).
+    @ObservationIgnored private var refreshWaiters: [CheckedContinuation<Void, Never>] = []
+    /// Each thread's unread stamp (`unreadStamp(of:)`), the unread flag and version each thread had when the lists last
+    /// held it, and the last stamp given.
+    @ObservationIgnored var unreadStamps: [String: Int] = [:]
+    @ObservationIgnored var unreadSeen: [String: UnreadSeen] = [:]
+    @ObservationIgnored var unreadStampCount = 0
     @ObservationIgnored private var comeBackTimer: Task<Void, Never>?
     /// Whether Handled shows silent records; `lists.includesSilent` says what the lists hold.
     @ObservationIgnored private var showsSilent = false
@@ -190,6 +197,26 @@ public final class MailStore {
             return
         }
         isRefreshing = true
+        // Done only once the lists are loaded; a refresh asked for while they load runs again.
+        repeat {
+            await fetchAndReconcile()
+            await reloadLists()
+        } while refreshAgain
+        isRefreshing = false
+        let waiters = refreshWaiters
+        refreshWaiters = []
+        for waiter in waiters { waiter.resume() }
+    }
+
+    /// Returns once no refresh is under way: the one running, if any, has written what it fetched and the lists are
+    /// loaded. `refresh()` itself returns at once when one is already running, having only asked it to run again.
+    public func refreshed() async {
+        guard isRefreshing else { return }
+        await withCheckedContinuation { refreshWaiters.append($0) }
+    }
+
+    /// One refresh's fetch and write, again while asked meanwhile.
+    private func fetchAndReconcile() async {
         repeat {
             refreshAgain = false
             watch.begin()
@@ -201,6 +228,7 @@ public final class MailStore {
                     firstSyncWindow = window
                 }
                 let shown = withPendingChanges(snapshot)
+                stampMissedUnreadChanges(in: shown.allThreads)
                 let pending = RefreshKeep(threads: pendingThreads.ids, records: pendingRecords.ids)
                 let watch = self.watch
                 // A sent draft's note is kept for a day after it was sent; this covers a missed `draft.removed`.
@@ -218,8 +246,6 @@ public final class MailStore {
             }
             watch.end()
         } while refreshAgain
-        isRefreshing = false
-        await reloadLists()
     }
 
     /// Opens a thread: the stored copy at once, then the server's. `nil` closes it. Opening an unread thread marks
@@ -298,6 +324,7 @@ public final class MailStore {
             if let openThreadID, let detail = try await local.detail(threadId: openThreadID) {
                 openThread = detail
             }
+            stampUnreadChanges()
         } catch {
             report(error)
         }

@@ -271,11 +271,19 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
 - **What is new and what has been seen** (2026-11-29, `Seen/`; the owner's words, decisions.md): `ReadSplit`, a list's
   unread threads then its read ones, each in the list's order (Receipts' New and Seen, the Feed's posts above and under
   its marker); `FeedShowing`, the Feed's split held from one showing to the next (`split(_:)` places today's threads as
-  then, leaves out those gone and holds back those new, `FeedSplit.waiting`; `newIDs`, the only posts scrolling may
-  mark); `FeedSeenWatch`, when a post counts as seen from where it is on the screen over time, pure and on the
+  then, leaves out those gone and holds back those new, `FeedSplit.waiting`; `newIDs`, the posts new when it was
+  taken); `FeedSeenWatch`, when a post counts as seen from where it is on the screen over time, pure and on the
   device's clock: nothing until the person has scrolled in the showing (`scrolling`), then its end on screen for
   `dwell` (1 s), or scrolled off the top by the person's scroll after `glimpse` (0.3 s) on screen; only while looked
-  at; once a showing. The views use them through `FeedSeen` (apps-lists.md).
+  at; once a showing. The views use them through `FeedSeen` (apps-lists.md). `FeedShowing` also keeps each new post's
+  unread stamp (`stillNew`), and counts only unread posts that came for the capsule (`FeedSplit.waiting`).
+- **Unread stamps and a refresh's end** (2026-11-29, `Store/MailStore+Unread.swift`; the second review of the Feed):
+  `MailStore.unreadStamp(of:)` changes each time the store sees a thread's unread flag change, checked after every
+  reload of the lists (each change to the copy reloads them: the person's actions, events, a refresh), and when a
+  refresh brings an unread thread seen unread before but two or more versions newer (a read and an unread elsewhere
+  while the device wasn't listening; known-issues.md). `refresh()` now ends only once its lists are loaded (a refresh
+  asked for meanwhile runs again), and `refreshed()` waits for one under way, as `checkForMail` (the pull) and the
+  iPhone's return from the background do.
 - **Sample data**: `SampleData` decodes the bundled copy of `core/fixtures/sample.json` (31 threads since 2026-11-29;
   16 in the fifth revision, over the seven categories, AI working with 5 waiting, a 30-day first-sync window and AI usage); `LocalStore.sample()` and
   `MailStore.sample()` fill a store from it, counts, AI status and settings, the first-sync window and usage included, for the sample mode and tests. `SampleData.detail(threadId:)` leaves out sent

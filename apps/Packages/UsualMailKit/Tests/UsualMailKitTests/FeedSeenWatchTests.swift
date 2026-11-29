@@ -159,10 +159,12 @@ struct FeedSeenWatchTests {
         _ = watch.move("a", to: .endShown, at: at(3))
         #expect(watch.tick(at: at(5)).isEmpty)
         #expect(watch.move("a", to: .past, at: at(6)).isEmpty)
-        // The next showing (another profile, the tab again): nothing counts until the person scrolls again.
-        _ = watch.scrolling(false, at: at(6.5))
+        // The next showing (a pull, the capsule) while a scroll is still under way: nothing counts until the person
+        // scrolls again, not even a post the new layout pushes off the top.
         watch.reset()
-        #expect(watch.counted.isEmpty && !watch.scrolled)
+        #expect(watch.counted.isEmpty && !watch.scrolled && !watch.userScrolling)
+        _ = watch.move("b", to: .partly, at: at(6.6))
+        #expect(watch.move("b", to: .past, at: at(7)).isEmpty)
         _ = watch.move("a", to: .endShown, at: at(7))
         #expect(watch.tick(at: at(9)).isEmpty)
         #expect(watch.scrolling(true, at: at(10)) == ["a"])

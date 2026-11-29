@@ -137,11 +137,13 @@ public struct FeedSeenWatch: Sendable {
             .addingTimeInterval(Self.dwell)
     }
 
-    /// The feed is shown afresh: every post may count again, once the person scrolls again.
+    /// The feed is shown afresh: every post may count again, once the person scrolls again (a scroll under way when
+    /// it was shown afresh counts from its next phase).
     public mutating func reset() {
         watched = [:]
         counted = []
         scrolled = false
+        userScrolling = false
     }
 
     /// Those of `ids` not counted before, now counted.

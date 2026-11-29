@@ -33,6 +33,22 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
     scrolls it far down by code; goes back to its top when shown afresh; and a post brought by `thread.changed` waits
     until the feed is shown afresh, then stands first. An offscreen window builds no accessibility tree, so the capsule
     itself isn't pressed there.
+  - **After the second review** (each new test seen failing with its fix taken out):
+    - `UnreadStampTests` (Kit): reading and marking unread here, events from another device and a refresh changing a
+      thread's stamp; a change that leaves the flag (a summary) and a refresh one version newer leaving it; a refresh
+      two versions newer, still unread, changing it; `refreshed()` waiting for a refresh under way until its lists
+      are loaded.
+    - `ReadSplitTests`: `stillNew` by stamp; a read thread that joins counted for no capsule. `FeedSeenWatchTests`: a
+      reset mid-scroll clearing the scroll, so a layout push right after counts nothing.
+    - `FeedSeenTests`: a post read and marked unread since the showing (here, in search, or by another device while
+      the feed was away) never marked; a post the feed marked and the person marked unread; a showing taken when the
+      old one emptied waiting for a scroll; coming back after five minutes leaving a feed the person is scrolling; a
+      new showing forgetting the kept place.
+    - `FeedViewSeenTests`: the review's search round trip (the feed leaves, thr_8 read and unread by events, back:
+      thr_4 marked, thr_8 not); shown afresh while a mail is open, the feed back at its top even with its place
+      written late; a post built again placed at once; a mouse wheel's phase-less events and Page Down's action
+      counting as the person's scroll; a mail over the feed stopping it counting, with the window key given by the
+      environment (`appearsActive`, `scenePhase`), so `looking` comes from the view's own inputs.
   - The read row's look (`HomeItem.look`). Tests that wait on timers poll with a deadline, as the other suites keep the
     main actor busy.
 - `RecentCodeTests` (Kit) and `CodePillTests` (UI), 2026-11-28: `code.changed` with a code and with `null`, and the

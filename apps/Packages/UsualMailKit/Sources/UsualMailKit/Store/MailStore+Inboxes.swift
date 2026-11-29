@@ -73,7 +73,11 @@ extension MailStore {
     public func checkForMail(inboxId: String? = nil) async -> String? {
         let asked = lists.inboxes.filter { ($0.id == inboxId || inboxId == nil) && $0.status != .paused }.map(\.id)
         async let offline = Self.askToSync(asked, client: client)
-        await Task { await refresh() }.value
+        // Until the lists are loaded, whether this pull's refresh ran or one already running did.
+        await Task {
+            await refresh()
+            await refreshed()
+        }.value
         let reason: String
         if case .offline(let words) = connection {
             // Leaving the scope cancels the syncs still waiting on an unreachable server.
