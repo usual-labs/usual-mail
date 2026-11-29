@@ -129,6 +129,13 @@ struct ServerStep: View {
         "The password you set for your server, the same one its dashboard takes in a browser. Forgot it? Open the "
         + "server's address in a browser and choose \"Forgot your password?\"."
 
+    /// The address field's example, on the server's default port, 8484 (the approved copy named 8585): on the Mac, where
+    /// the server often runs on the same machine, `127.0.0.1`; on the iPhone, where `127.0.0.1` would be the phone
+    /// itself, an address on the home network (until 2026-11-29 the iPhone suggested `127.0.0.1` too).
+    static func addressPrompt(phone: Bool) -> String {
+        phone ? "192.168.1.20:8484 or mail.example.com" : "127.0.0.1:8484 or mail.example.com"
+    }
+
     /// Setting up a server nobody owns yet.
     static let claimHelp =
         "Nobody owns this server yet. Set its password, and this device is its owner's: you'll sign in with it here, "
@@ -138,8 +145,7 @@ struct ServerStep: View {
         VStack(alignment: .leading, spacing: 16) {
             StepTitle(mode == .claim ? "Set up your server" : "Connect to your server")
             VStack(alignment: .leading, spacing: 10) {
-                // The approved placeholder named 8585; the server and its guide default to 8484.
-                StepField(label: "Server address", prompt: "127.0.0.1:8484 or mail.example.com", text: $address)
+                StepField(label: "Server address", prompt: Self.addressPrompt(phone: !Pointer.exists), text: $address)
                 switch mode {
                 case .password:
                     StepField(label: "Password", text: $password, secure: true)

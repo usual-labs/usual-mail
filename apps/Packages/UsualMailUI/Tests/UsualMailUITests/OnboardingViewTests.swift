@@ -8,6 +8,13 @@ import UsualMailKit
 /// and the welcome keeps usual.dev's margins.
 @MainActor
 struct OnboardingViewTests {
+    @Test func theServerAddressExampleSuitsTheDevice() {
+        // On the Mac the server often runs on the same machine; on the iPhone 127.0.0.1 is the phone itself.
+        #expect(ServerStep.addressPrompt(phone: false) == "127.0.0.1:8484 or mail.example.com")
+        #expect(ServerStep.addressPrompt(phone: true) == "192.168.1.20:8484 or mail.example.com")
+        #expect(!ServerStep.addressPrompt(phone: true).contains("127.0.0.1"))
+    }
+
     @Test func everySlideHasItsClipBundledForEachApp() throws {
         // The Mac's clips show the Mac app, the iPhone's the iPhone app; each app plays its own, in its own frame.
         #if os(iOS)
