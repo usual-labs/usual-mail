@@ -62,19 +62,24 @@ struct MoreMenu: View {
     }
 }
 
-/// Snooze: when it comes back to Home.
+/// Snooze: when it comes back to Home. At least 260 points wide, and as wide as its longest choice needs, each row
+/// as wide as the menu: at a fixed 260, "Tomorrow, if nobody has answered" lost its end (seen 2026-11-28).
 struct SnoozeMenu: View {
     let choose: (SnoozeChoice) -> Void
     @State private var now = Date()
+
+    static let minWidth: CGFloat = 260
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             ForEach(SnoozeChoice.choices(now: now)) { choice in
                 MenuRow(icon: .snoozed, title: choice.title) { choose(choice) }
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
         }
         .padding(6)
-        .frame(width: 260)
+        .frame(minWidth: Self.minWidth)
+        .fixedSize(horizontal: true, vertical: false)
         .onAppear { now = Date() }
     }
 }

@@ -153,7 +153,8 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   the same way. Each capsule keeps its glass (`glassEffectID`) while it stays. From a tab that is itself an action's
   (Pinned), that action's button pops in on its own. Snooze and more open glass popovers
   (`Shell/BarMenus.swift`) whose rows each carry an icon (the system menus showed none): snooze offers later today
-  18:00, tomorrow 08:00, Saturday 09:00, next Monday 08:00 and tomorrow if nobody has answered (`SnoozeChoice`); more
+  18:00, tomorrow 08:00, Saturday 09:00, next Monday 08:00 and tomorrow if nobody has answered (`SnoozeChoice`; the
+  menu is at least 260 pt and as wide as its longest choice, which a fixed 260 cut by a point, 2026-11-29); more
   starts with "why it's here" (for a mail that skipped Screening, `Thread.skippedScreening`, a second line in core's
   words, "Skipped Screening: a one-time code" (`WhyWords.skipped`), and "Let in" and "Block sender" for its sender, as
   a screened mail offers, when it has one (`WhyWords.senderChoices`; Let in left out once a sender picture shows,
