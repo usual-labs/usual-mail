@@ -12,11 +12,11 @@ enum SearchWords {
 
     // MARK: Where it lives
 
-    /// The quiet word for where a found mail lives, as the app names its places: "Archived" for done mail (only search
-    /// finds it), "Screening" while its sender isn't let in, "Snoozed" while it waits, "To reply" or "Pinned" on a
-    /// stack, else its category's place: "Home" (conversations and what nobody has sorted), "Feed" (newsletters),
-    /// "Receipts" (invoices and receipts), "Notifications", and "Inbox" for a one-time code, which only the classic
-    /// inbox lists.
+    /// The quiet word for where a found mail lives: "Archived" for done mail (only search finds it), "Screening" while
+    /// its sender isn't let in, "Snoozed" while it waits, "To reply" or "Pinned" on a stack, else the kind of a filed
+    /// mail in the Inbox page's words ("Newsletter", "Receipt", "Invoice", "Notification", "Code";
+    /// `AllMailRow.label(for:)`), so both pages call an invoice an invoice (until 2026-11-29 search said "Receipts",
+    /// the tab, for both kinds), and "Home" for conversations and what nobody has sorted.
     static func place(of thread: MailThread, now: Date) -> String {
         if thread.done { return "Archived" }
         if thread.screened { return Place.screening.title }
@@ -26,13 +26,7 @@ enum SearchWords {
         case .setAside: return Place.pinned.title
         default: break
         }
-        switch thread.category.listed {
-        case .newsletter: return Tab.reads.title
-        case .invoice, .receipt: return Tab.receipts.title
-        case .notification: return Tab.notifications.title
-        case .otp: return Place.inbox.title
-        default: return Tab.home.title
-        }
+        return AllMailRow.label(for: thread) ?? Tab.home.title
     }
 
     // MARK: Highlighting

@@ -27,12 +27,18 @@ struct SearchPageTests {
     @Test func eachMailSaysWhereItLivesInTheAppsWords() {
         #expect(SearchWords.place(of: thread(), now: now) == "Home")
         #expect(SearchWords.place(of: thread(category: .uncategorized), now: now) == "Home")
-        #expect(SearchWords.place(of: thread(category: .newsletter), now: now) == "Feed")
-        #expect(SearchWords.place(of: thread(category: .invoice), now: now) == "Receipts")
-        #expect(SearchWords.place(of: thread(category: .receipt), now: now) == "Receipts")
-        #expect(SearchWords.place(of: thread(category: .notification), now: now) == "Notifications")
-        // A one-time code is listed only on the classic inbox; a category this app doesn't know is unsorted.
-        #expect(SearchWords.place(of: thread(category: .otp), now: now) == "Inbox")
+        // A filed mail by its kind, in the Inbox page's words, so an invoice is an invoice on both.
+        #expect(SearchWords.place(of: thread(category: .newsletter), now: now) == "Newsletter")
+        #expect(SearchWords.place(of: thread(category: .invoice), now: now) == "Invoice")
+        #expect(SearchWords.place(of: thread(category: .receipt), now: now) == "Receipt")
+        #expect(SearchWords.place(of: thread(category: .notification), now: now) == "Notification")
+        #expect(SearchWords.place(of: thread(category: .otp), now: now) == "Code")
+        for category in [UsualMailKit.Category.newsletter, .invoice, .receipt, .notification, .otp] {
+            #expect(
+                SearchWords.place(of: thread(category: category), now: now)
+                    == AllMailRow.label(for: thread(category: category)))
+        }
+        // A category this app doesn't know is unsorted.
         #expect(SearchWords.place(of: thread(category: .unknown("travel")), now: now) == "Home")
         // The person's own lists come before the category.
         #expect(SearchWords.place(of: thread(category: .receipt, stack: .replyLater), now: now) == "To reply")

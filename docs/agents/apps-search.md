@@ -32,7 +32,9 @@ The Mac app's search page, over the server's search ([contract-search.md](../con
   profile, the mail stack underneath. Search's scope is the mail stack's profile over it, every inbox elsewhere.
 - **Rows** (`SearchRows.swift`): the Inbox page's compact rows with the matched words in semibold, drawn from the runs
   as plain text (never parsed as markup), and a quiet word for where the mail lives (`SearchWords.swift`): Archived,
-  Screening, Snoozed, To reply, Pinned, Home, Feed, Receipts, Notifications, and Inbox for one-time codes. An excerpt
+  Screening, Snoozed, To reply, Pinned, else a filed mail's kind in the Inbox page's words (Newsletter, Receipt,
+  Invoice, Notification, Code; `AllMailRow.label`), else Home. Until 2026-11-29 it gave the tab (Feed, Receipts,
+  Notifications, Inbox for codes), so the Kestrel invoice said "Receipts" here and "Invoice" on the Inbox page. An excerpt
   from somewhere other than the mail's text is labelled Summary, Details, Attachment, To or From. More load on scroll.
 - **People** come first as a section; clicking one sets `from` to their address and clears the text.
 - **Chips** (`SearchChips.swift`): a toggle for each category plus Screening and Archived (`done`); the server's
