@@ -92,6 +92,10 @@ struct BlockedTabTests {
         #expect(BlockedWords.name(nameless) == "deals@brightbuy.example")
         #expect(BlockedWords.address(nameless, inbox: nil).isEmpty)
         #expect(BlockedWords.address(nameless, inbox: "Personal") == "Personal")
+        // Drawn as two parts, so only the inbox's name is cut when the line is too long.
+        let parts = BlockedWords.addressParts(brightBuy, inbox: "Personal")
+        #expect(parts.address == "deals@brightbuy.example" && parts.inbox == "Personal")
+        #expect(BlockedWords.addressParts(nameless, inbox: "Personal").address == nil)
     }
 
     @Test func theProfileFilterAndTheEmptyState() async throws {

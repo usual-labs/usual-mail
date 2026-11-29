@@ -308,7 +308,8 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
     picture and the softening; a busy picture's worst case is about 3.1:1, so the corner note gets a stronger halo.
   - **Blocked** (`BlockedTab.swift`; kit `BlockedSenderList`, `MailStore+Senders.swift`, `APIClient+Senders.swift`):
     the server's blocked senders in the profile, newest block first: initials, name and address, the inbox under all
-    inboxes, "Blocked 12 Nov by you · 3 messages since" (by the agent's or rule's name; no count for zero), Unblock
+    inboxes (the address kept whole and the inbox's name cut at its end on a narrow screen, since 2026-11-29; cut as one
+    line in its middle, the iPhone lost the sender's domain), "Blocked 12 Nov by you · 3 messages since" (by the agent's or rule's name; no count for zero), Unblock
     (`POST /v1/senders/allow`; "Unblocked." with Undo, no strip when no record came back). `sender.changed` keeps it
     current; it reloads on reconnect. "No blocked senders."; the server's explanation once under the list. Under a
     sender the person unsubscribed from (2026-11-27; `BlockedSender.unsubscribe`, moved on by `unsubscribe.changed`),

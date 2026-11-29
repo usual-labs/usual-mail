@@ -113,6 +113,28 @@ private struct BlockedRow: View {
         }
     }
 
+    /// Their address, then " · inbox": the address kept whole, the inbox's name cut at its end when the line is too long
+    /// (as one run of text cut in its middle, the iPhone lost both the sender's domain and the inbox's start: "sales@
+    /// growthpi…orthwind Studio", seen 2026-11-28). An address too long for the line alone is cut in its middle.
+    private var addressLine: some View {
+        let parts = BlockedWords.addressParts(sender, inbox: inbox)
+        return HStack(spacing: 0) {
+            if let address = parts.address {
+                Text(verbatim: address)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                    .layoutPriority(1)
+            }
+            if let inbox = parts.inbox {
+                Text(verbatim: parts.address == nil ? inbox : " · \(inbox)")
+                    .lineLimit(1)
+                    .truncationMode(.tail)
+            }
+        }
+        .font(Theme.sans(SettingsType.note))
+        .foregroundStyle(Theme.secondary)
+    }
+
     /// Their name, address and inbox, the byline, unsubscribing, and why an unblock was refused.
     private var details: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -120,11 +142,7 @@ private struct BlockedRow: View {
                 .font(Theme.sans(SettingsType.body))
                 .foregroundStyle(Theme.ink)
                 .lineLimit(1)
-            Text(verbatim: BlockedWords.address(sender, inbox: inbox))
-                .font(Theme.sans(SettingsType.note))
-                .foregroundStyle(Theme.secondary)
-                .lineLimit(1)
-                .truncationMode(.middle)
+            addressLine
             Text(
                 verbatim: [byline, BlockedWords.since(sender.messagesSinceBlocked)].compactMap(\.self)
                     .joined(separator: " · ")
@@ -161,8 +179,14 @@ enum BlockedWords {
 
     /// Their address (when their name is shown above it), then the inbox when every inbox shows.
     static func address(_ sender: BlockedSender, inbox: String?) -> String {
-        let address = name(sender) == sender.address ? nil : sender.address
-        return [address, inbox].compactMap(\.self).joined(separator: " · ")
+        let parts = addressParts(sender, inbox: inbox)
+        return [parts.address, parts.inbox].compactMap(\.self).joined(separator: " · ")
+    }
+
+    /// The line's two parts, drawn apart so only the inbox's name is cut: their address (nil when it is already the
+    /// name above) and the inbox's name.
+    static func addressParts(_ sender: BlockedSender, inbox: String?) -> (address: String?, inbox: String?) {
+        (name(sender) == sender.address ? nil : sender.address, inbox)
     }
 
     /// "Blocked 12 Nov by you", "Blocked 13 Nov by Claude Code", "Blocked 9 Nov by a rule: Cold outreach is done";
