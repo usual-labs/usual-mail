@@ -133,6 +133,14 @@ struct Navigation: Equatable, Sendable {
         }
     }
 
+    /// A tab in the iPhone's row (`TabSet`): Home, Feed, Receipts, Notifications or Screening on the mail stack, which
+    /// is as it was left when the page is the one it had; To reply, Pinned, Snoozed or the Inbox page as a rail button.
+    mutating func show(_ page: Place) {
+        guard page.destination == .mail else { return press(page) }
+        go(to: .mail)
+        mailPlace = page
+    }
+
     /// Goes to a stack as it was left, leaving search.
     mutating func go(to destination: Destination) {
         search = nil

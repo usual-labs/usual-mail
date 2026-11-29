@@ -24,11 +24,13 @@ import UsualMailKit
 ///
 /// On the iPhone the same row sits at the foot of the card (`compact`, the owner's concept of 2026-11-20: the tabs and
 /// controls "come down from the top"), with what a narrow screen and a finger ask for: capsules 44 points high
-/// (`ControlSize`); a back button is the arrow alone once a mail is open, so the mail's five buttons fit; To reply,
-/// Pinned, Snoozed and the Inbox page show no title capsule, as the switcher above the card names them; Settings' tabs
-/// sit in the middle of the row, not at its right; the chosen tab is named only when the row fits it (`BarFit`), else
-/// it is its lit icon alone; snooze and more are the system's menus (`PhoneBarMenu`), where the Mac has popovers; and a
-/// tab holding mail not seen yet has a dot at its icon's corner (`TabNews`).
+/// (`ControlSize`); a back button is the arrow alone once a mail is open, so the mail's five buttons fit; the tabs come
+/// in two sets, Home, Feed, Receipts and Notifications or To reply, Pinned, Snoozed and the Inbox page, one behind the
+/// other, which a swipe up or down on them turns (`TabSet`, `TopBar+Sets`), so those four pages are tabs there and
+/// have no title capsule; Settings' tabs sit in the middle of the row, not at its right; the chosen tab is named only
+/// when the row fits it (`BarFit`), else it is its lit icon alone; snooze and more are the system's menus
+/// (`PhoneBarMenu`), where the Mac has popovers; and a tab holding mail not seen yet has a dot at its icon's corner
+/// (`TabNews`).
 struct TopBar: View {
     @Binding var place: Place
     let screeningCount: Int
@@ -50,29 +52,55 @@ struct TopBar: View {
     var now = Date()
     /// On the iPhone, the tabs holding mail not seen yet, each with a dot (`TabNews`); none on the Mac.
     var dots: Set<Tab> = []
+    /// On the iPhone's row of tabs, the set it shows (`TabSet`), which a swipe on the tabs turns; nil elsewhere.
+    var tabSet: TabSet? = nil
+    /// The server's counts, for To reply's, Pinned's and Snoozed's badges in the second set (`RailCount`).
+    var counts: Counts? = nil
+    /// Turns to the other set: a swipe on the tabs, or VoiceOver's action.
+    var turn: () -> Void = {}
     let back: () -> Void
     let act: (ActionInput) -> Void
     @Namespace private var glass
     @State private var menu: BarAction?
+    /// The set drawn in front, following `tabSet` with the drum turning (`TopBar+Sets`); nil until the row appears.
+    @State var showing: TabSet?
+    /// The side the drum's other set waits on.
+    @State var drum = TabDrum()
+    /// The drag on the tabs under way, or the last one.
+    @State var drag: TabSwipe.Drag?
+    /// How far the drag under way has pulled the set showing; back to nothing, the drum settling, as it ends or is
+    /// cancelled.
+    @GestureState(resetTransaction: Transaction(animation: Motion.move)) var pull = TabSwipe.Pull.idle
+    /// Rises with each turn by a swipe, for its tap on the finger.
+    @State var swipes = 0
+    /// Whether the drum's set behind is drawn: from a swipe's start until the drum has settled.
+    @State var turning = false
+    /// Rises each time the drum is let go, so only the last one's settling stops `turning`.
+    @State var movements = 0
 
-    private var reading: Bool { mail != nil }
+    var reading: Bool { mail != nil }
 
     var body: some View {
-        let items = TopBar.items(place: place, reading: reading, compact: compact)
-        // Whether the chosen tab is named: always on the Mac; on the iPhone when the row fits it.
-        let names = room.map { BarFit.fits(items, room: $0, title: { title(of: $0, names: true) }) } ?? true
+        let items = rowItems
+        // Whether the chosen tab is named: always on the Mac; on the iPhone when the row fits it, for each set.
+        let names = TabSet.allCases.reduce(into: [TabSet: Bool]()) { names, set in
+            names[set] = room.map { fits(items, set: set, room: $0) } ?? true
+        }
+        let shownNames = names[front] ?? true
         GlassEffectContainer(spacing: ControlSize.spacing) {
             HStack(spacing: ControlSize.spacing) {
                 ForEach(items) { item in
                     switch item {
-                    case .tab(let tab): slot(tab, names: names)
+                    case .drum: setsDrum(names: names)
+                    case .tab(let tab): slot(tab, names: shownNames)
+                    case .page(let page): pageSlot(page, names: shownNames)
                     case .action(let action):
                         if let mail { actionButton(action, item: item, mail: mail) }
                     case .gap: Spacer(minLength: ControlSize.spacing)
-                    case .screening: screeningButton(names: names)
+                    case .screening: screeningButton(names: shownNames)
                     case .back: backButton
                     case .title: titleCapsule
-                    case .settings(let tab): settingsSlot(tab, names: names)
+                    case .settings(let tab): settingsSlot(tab, names: shownNames)
                     }
                 }
             }
@@ -90,17 +118,19 @@ struct TopBar: View {
         .animation(Motion.move, value: settingsTab.wrappedValue)
         .animation(Motion.move, value: namesSettingsTabs)
         .onChange(of: reading) { menu = nil }
+        .onChange(of: tabSet, initial: true) { _, set in follow(set) }
+        .sensoryFeedback(.impact(weight: .light), trigger: swipes)
     }
 
     /// The tab whose page is showing, if a tab's is.
-    private var selectedTab: Tab? { place.tab }
+    var selectedTab: Tab? { place.tab }
 
     /// The screening capsule's ends and the room between its icon and its count, a little less than the others'.
     nonisolated static let screeningInset: CGFloat = 10
     nonisolated static let screeningSpacing: CGFloat = 4
 
     /// A back button's name: none on the iPhone, where the arrow alone leaves room for the mail's buttons.
-    private func backTitle(_ title: String) -> String? { compact && reading ? nil : title }
+    func backTitle(_ title: String) -> String? { compact && reading ? nil : title }
 
     /// The words an item's capsule shows, `names` saying whether a chosen tab is named: the one place they are
     /// decided, for drawing the row and for seeing whether it fits (`BarFit`).
@@ -109,6 +139,9 @@ struct TopBar: View {
         case .tab(let tab):
             if reading, tab == selectedTab { return backTitle(tab.title) }
             return names && tab == selectedTab ? tab.title : nil
+        case .page(let page):
+            if reading, page == place { return backTitle(page.title) }
+            return names && page == place ? page.title : nil
         case .settings(let tab):
             let selected = settingsTab.wrappedValue == tab
             return (selected ? names : namesSettingsTabs) ? tab.title : nil
@@ -118,7 +151,7 @@ struct TopBar: View {
             return screeningCount > 0 ? "\(screeningCount)" : nil
         case .back: return backTitle(reading ? place.title : returnTitle)
         case .title: return reading ? backTitle(place.title) : place.title
-        case .action, .gap: return nil
+        case .action, .gap, .drum: return nil
         }
     }
 
@@ -126,6 +159,10 @@ struct TopBar: View {
 
     enum Item: Hashable, Identifiable, Sendable {
         case tab(Tab)
+        /// To reply, Pinned, Snoozed or the Inbox page as a tab: the iPhone's second set (`TabSet`).
+        case page(Place)
+        /// The iPhone's two sets of tabs, one behind the other, turned by a swipe (`TopBar+Sets`).
+        case drum
         case action(BarAction)
         case gap
         case screening
@@ -175,7 +212,7 @@ struct TopBar: View {
 
     // MARK: Capsules
 
-    @ViewBuilder private func slot(_ tab: Tab, names: Bool) -> some View {
+    @ViewBuilder func slot(_ tab: Tab, names: Bool, behind: Bool = false) -> some View {
         if reading, tab == selectedTab {
             Button(action: back) {
                 capsule(.tab(tab), icon: .back, title: title(of: .tab(tab), names: names), tinted: true)
@@ -199,6 +236,8 @@ struct TopBar: View {
             .accessibilityLabel(tab.title)
             .accessibilityValue(dot ? "New mail" : "")
             .accessibilityAddTraits(selected ? .isSelected : [])
+            .modifier(TurnAction(from: tabSet == nil ? nil : .tabs, turn: turn))
+            .modifier(Behind(behind))
         }
     }
 
@@ -226,16 +265,18 @@ struct TopBar: View {
     /// others' and keeps its `glassEffectID`, so switching tabs only moves the light and the capsules' widths. With a
     /// mail open it is the back button, tinted as every back button is. A `dot` sits at its icon's top right corner: a
     /// tab with mail not seen yet (`TabNews`).
-    private func capsule(
+    func capsule(
         _ item: Item, icon: Icon, title: String?, tinted: Bool, lit: Bool = false, still: Bool = false,
-        spacing: CGFloat = 6, inset: CGFloat = ControlSize.inset, dot: Bool = false
+        spacing: CGFloat = 6, inset: CGFloat = ControlSize.inset, dot: Bool = false, badge: String? = nil
     ) -> some View {
         HStack(spacing: spacing) {
             icon.view(size: ControlSize.icon, tint: icon.isGrey ? Theme.icon : nil)
                 .overlay(alignment: .topTrailing) {
                     if dot { NewDot().transition(.scale.combined(with: .opacity)) }
+                    if let badge { CountBadge(words: badge).transition(.scale.combined(with: .opacity)) }
                 }
                 .animation(Motion.reveal, value: dot)
+                .animation(Motion.reveal, value: badge)
                 .id(icon)
                 .transition(.blurReveal)
             if let title {
@@ -379,20 +420,5 @@ struct TopBar: View {
             .tooltip(here ? nil : "Screening")
             .accessibilityLabel("Screening, \(screeningCount) waiting")
         }
-    }
-}
-
-/// A tab's dot for mail not seen yet (`TabNews`): 8 points of the danger colour, ringed in white so it reads on the
-/// glass over the sky and the hills alike, just past its icon's top right corner, as iOS badges an app.
-struct NewDot: View {
-    static let side: CGFloat = 8
-
-    var body: some View {
-        Circle()
-            .fill(UsualColor.danger)
-            .frame(width: Self.side, height: Self.side)
-            .overlay(Circle().strokeBorder(.white, lineWidth: 1.5).padding(-1.5))
-            .offset(x: 3, y: -2)
-            .accessibilityHidden(true)
     }
 }

@@ -104,7 +104,9 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   the Inbox page and Settings, each kept as left for the session (the mail stack its profile, tab and open mail; each
   list its open mail and the row at its top, `keepsTopRow`, or the row now in its place once that one has gone, as a
   lazy list's distances are only estimates; Settings its tab). The mail stack shows the tabs; Settings only its own tabs; the four
-  others one quiet title capsule (icon and name, clear glass, not clickable), which becomes "← {page}" with a mail open.
+  others one quiet title capsule (icon and name, clear glass, not clickable), which becomes "← {page}" with a mail open
+  (on the iPhone the row of tabs instead, in two sets a swipe on them turns, To reply, Pinned, Snoozed and Inbox the
+  second: [apps-phone.md](apps-phone.md)).
   No stack has a way back; the current stack's rail button is lit and does nothing pressed again. **Chosen is lit**
   everywhere (2026-11-20, after captures showed tints 2–9 levels apart over the sky): the current rail button, the
   chosen tab, Settings' chosen tab and the mail page's chosen buttons get white at 80% under clear glass with dark ink

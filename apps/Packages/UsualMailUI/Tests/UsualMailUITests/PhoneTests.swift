@@ -139,8 +139,9 @@ struct PhoneTests {
     }
 
     @Test func theCompactRowHasNoTitleCapsule() {
-        // The switcher above the card names To reply, Pinned, Snoozed and the Inbox page; the row is empty until a
-        // mail is open, when it is the back button and the mail's five buttons, as on the Mac.
+        // On the iPhone To reply, Pinned, Snoozed and the Inbox page are tabs of the row's second set (`TabSet`), so
+        // their own row, under it, has no title capsule: empty, and with a mail open the Mac's (`TabSetTests` has the
+        // row of tabs).
         for place in PhoneSwitch.pages {
             #expect(TopBar.items(place: place, reading: false, compact: true).isEmpty)
             #expect(TopBar.items(place: place, reading: false) == [.title, .gap])

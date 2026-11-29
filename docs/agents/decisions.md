@@ -1099,3 +1099,37 @@ a text or something. Then all the stuff which are read, but sorted by date." The
   - **Tag what is built:** the apps' 0.1.7 builds came from `d165f9a`, after the tag `658cdf3`. From now on the tag is
     the exact commit both the image and the apps' builds come from (decisions-deploy.md).
 
+
+## 2026-11-29: two sets of tabs on the iPhone
+
+The owner's words: "can we by swiping up/down on the bottom tabs themself (not the list behind it) show a second menu?
+I want user to be able to have two set of bottom tabs. currently we have Home, feed etc. I want a second set which has
+'to reply' 'Pinned' 'Snoozed' and 'Inbox' there. they appear as user swipe on a tab item. currently bottom tabs are
+changed when user press any of them, so swipe on them technically could be a new action, is that possible?"
+
+- **The coordinator's design, built as given:** the iPhone's row at the card's foot holds two sets, Home, Feed,
+  Receipts and Notifications, or To reply, Pinned, Snoozed and Inbox, the screening capsule at the right of both. A
+  vertical drag that starts on the tabs turns them as a drum, following the finger, up or down alike; past about 24
+  points or flicked it turns, otherwise it springs back; taps stay taps, a sideways drag does nothing, and nothing
+  behind the row sees it; a light haptic on a turn. Only the main row turns. Swiping changes only which tabs show; a
+  tap opens a page; the page's tab is lit (named when it fits) while its set shows; a page reached any other way shows
+  its set; a mail opened and closed keeps the set; the app opens on its first page's set. The second set carries the
+  server's counts as badges; while it shows, a set-1 dot shows as one small quiet dot over the tabs. Each tab has a
+  VoiceOver action to show the other set. The switcher's menu and the Mac's rail are unchanged.
+- **Where room was left, chosen while building:**
+  - **A flick** turns at 300 points a second or more the drag's way; one back against the drag springs back even past
+    24 points. The direction is decided as the drag begins (more up or down than sideways), for good.
+  - **Tapping a set-1 tab from a set-2 page** goes to the mail stack as it was left, so a mail left open on that same
+    tab is still open (the stack rule; another tab closes it, as on the Mac).
+  - **No badge on the lit tab:** the rail badge's white on the lit tab's white didn't read; the list shows what it holds.
+  - **The small dot sits over the gap in the tabs' middle,** not centred on the group, which put it over Pinned when
+    "To reply" was named and read as Pinned's.
+  - **A mail opened from a page whose set is behind** (Home, with the second set showing) brings that page's tab in as
+    the back, and back, the second set again.
+  - **The set behind isn't drawn at rest,** only while the drum moves, because the simulator's accessibility tree
+    lists glass content even when hidden from accessibility; and each set is its own glass container, as a fade on a
+    capsule inside a container didn't reach its glass.
+  - **A page reached another way turns the drum** (up, unless it last turned down): the set going shrinks out as it
+    moves, the one coming grows in.
+- **Not done:** a simulator UI test (the project has no UI test target; adding one is a project change of its own).
+  The set logic, the swipe's decision, the drum's places and what is drawn are tested on the Mac (`TabSetTests`).

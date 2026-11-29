@@ -79,7 +79,8 @@ points since 2026-11-25, below).
   bigger"), so nothing takes touches beyond it.
 - **The row at the card's foot** is the Mac's `TopBar` with `compact`: the tabs and the screening capsule; with a mail
   open the back button as an arrow alone and the mail's buttons; Settings' tabs as icons, the chosen one named;
-  search's capsule back. No title capsule on To reply, Pinned, Snoozed and Inbox (the switcher names them). Its
+  search's capsule back. On To reply, Pinned, Snoozed and Inbox it is the tabs' second set (below), so no title
+  capsule there (the switcher names them too). Its
   capsules are 44 points high with 20-point icons and 14-point words, 8 apart, 16 from the screen's edges like the
   top row (`ControlSize`, `PhoneLayout.barMargin`; owner's words of 2026-11-25, "make the bottom glass tabs and
   controls bigger"). The chosen tab is named only when the row fits it (`BarFit`, measured in Geist at that size
@@ -169,6 +170,48 @@ points since 2026-11-25, below).
   (`UserDefaults`, each tab's threads by id and newest mail's time, forgetting what the copy no longer holds); the
   server keeps none, and the Mac shows no dots. Seen in the simulator on the sample with an empty record given at
   launch: dots on Feed, Receipts and Notifications over Home, and Notifications' gone once looked at.
+- **Two sets of tabs at the card's foot, turned by a swipe on them** (owner's words of 2026-11-29: "can we by swiping
+  up/down on the bottom tabs themself (not the list behind it) show a second menu? I want user to be able to have two
+  set of bottom tabs. currently we have Home, feed etc. I want a second set which has 'to reply' 'Pinned' 'Snoozed'
+  and 'Inbox' there. they appear as user swipe on a tab item"; the coordinator's design of that day). The sets are
+  Home, Feed, Receipts and Notifications, and To reply, Pinned, Snoozed and Inbox with the switcher menu's icons
+  (`TabSet`); the screening capsule stays at the right of both. The Mac keeps its rail; the switcher's menu keeps all
+  four pages as before.
+  - **The swipe:** a drag that starts on the tabs and goes more up or down than sideways, decided as it begins
+    (`TabSwipe.claims`), turns them as a drum turns (`TopBar+Sets`, `TabDrum`): the set showing follows the finger
+    and fades and shrinks a little, the other comes in after it from the opposite side, up or down alike. Let go past
+    24 points, or flicked faster than 300 points a second the drag's way, it turns, with a light tap
+    (`sensoryFeedback(.impact(weight: .light))`); otherwise, or flicked back against the drag, it springs back. A
+    drag that starts sideways does nothing for good. The drag is a `highPriorityGesture` on the tabs alone, so a tap
+    stays a tap (a drag cancels it), and the list behind, its pull to refresh, its rows' swipes and the left-edge
+    back never see it. With a mail open the row is the back and the mail's buttons, and doesn't turn; nor do
+    Settings', search's or the mail page's rows.
+  - **Swiping only changes which tabs show; a tap opens a page** (`Navigation.show`: a first-set tab or Screening
+    goes to the mail stack, as it was left if it is the page it had; a second-set tab is that page's stack, as its
+    rail button). The page's tab is lit, and named when the row fits it (`BarFit`, each set measured), while its set
+    shows; with the other set showing, none is lit. The page changing any other way (a tab, the switcher's menu, a
+    profile) shows the set holding it; Screening and Settings, in neither, leave it; a mail opened and closed, and
+    search, change no page, so the set stays (`TabSets`, worked out from `Navigation` at once so the row is drawn for
+    the new page in the same moment). The app opens on the set holding its first page.
+  - **Counts and dots:** To reply, Pinned and Snoozed carry the server's counts (`RailCount`, as the menu and the Mac
+    rail) as small white badges at the icon's corner (`CountBadge`, the rail badge's look), not on the tab lit, where
+    white on white didn't read in the simulator. The first set keeps its dots; while the second set shows and a
+    first-set tab has one, a 6-point dot in the same colour and ring sits just above the tabs over the gap in their
+    middle (`SetNewsDot`), so it is no one tab's (centred on the group it landed over Pinned when "To reply" was named).
+  - **VoiceOver:** each tab has the action "Show To reply, Pinned, Snoozed and Inbox" or "Show Home, Feed, Receipts
+    and Notifications" (`TurnAction`).
+  - **Drawn so:** each set is its own glass container, faded, moved and shrunk from outside it (a fade on a capsule
+    inside a container didn't reach its glass: the hidden set showed under the row). The set behind is drawn only
+    while the drum moves, dimmed, and not at all at rest (`TopBar.drawnItems`): the simulator's accessibility tree
+    lists what a glass container draws even when it is hidden from accessibility, as it lists the hidden row on
+    Settings.
+  - **Seen in the simulator (2026-11-29, the sample and the tour, a recording for the motion):** a swipe up and a
+    swipe down turn the sets; a slow 22-point pan springs back, a slow 24-point one turns; a sideways drag and a drag
+    starting above the row do nothing; no tap fires under the finger; a tap on To reply opens it lit and named, one on
+    Feed from To reply's page opens the Feed; the switcher's To reply turns the row to the second set; a mail opened
+    from Home with the second set showing has Home's back, and back, the second set again; the dot over the second set
+    when the Feed has new mail. A swipe that starts on the mail page's back button counts as its tap (a button's own
+    slop, as before) and goes back; the set stays. Not seen: the haptic, VoiceOver, a real finger on a device.
 - **A swipe in from the left edge goes back from a mail** (owner's words of 2026-11-26, "slide from left to right from
   left of screen should act as back button like native ios gesture"): on the iPhone each list stays under the mail
   opened from it, hidden and untouchable (`ReadingStack`, through `Pages.stacked`; the Mac still swaps one for the
@@ -347,7 +390,9 @@ Welcome, its copy untouched (seen 2026-11-24). Signed again, it opens on Home; d
 ## How to check
 
 `apps/scripts/check.sh` now also builds the iPhone app for the simulator, unsigned (`check.sh ios` for that alone).
-The tests run on the Mac only: `PhoneTests` covers the switcher's words and ticks and the compact row's items.
+The tests run on the Mac only: `PhoneTests` covers the switcher's words and ticks and the compact row's items;
+`TabSetTests` the two sets of tabs (which set shows after a swipe, a page change, a mail opened and closed, search and
+launch; the swipe's decision; the drum's places; the row's items and what is drawn).
 
 Checked 2026-11-21: `check.sh` exit 0 twice in a row (lint clean, `UsualMailKit` 496 tests in 79 suites,
 `UsualMailUI` 382 in 57, the unsigned Mac build and the iPhone simulator build with no warnings). On 2026-11-20

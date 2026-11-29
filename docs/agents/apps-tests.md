@@ -3,6 +3,17 @@
 Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps themselves are described in
 [apps.md](apps.md); `apps/scripts/check.sh` runs them all.
 
+- `TabSetTests` (UI, 2026-11-29, run on the Mac), the iPhone's two sets of tabs (apps-phone.md): the sets and
+  VoiceOver's words; which set shows at launch, after a swipe (also right after a page change), after a page reached
+  by the switcher's menu, a tab, a profile, Settings and Screening, and through a mail opened and closed and search;
+  `Navigation.show` from each stack; where the row of tabs shows and for which page; the swipe's decision (claimed up
+  or down as it begins, for good; 24 points; a flick either side of it; a flick back); the drum's places (following
+  the finger, the other set from the opposite side, clamped, the same numbers across a turn and settling on the same
+  way, a short drag going back where it came from); the row's items, what the drum holds with a mail open, the set
+  behind drawn only while it moves; the second set's badges (none on the tab lit) and the dot over it. Each rule was
+  seen failing a test with it taken out (23 mutations). Not testable on the Mac: the gesture's wiring, the haptic, the
+  drum's motion and glass, VoiceOver itself; those were tried in the simulator (apps-phone.md), the haptic and
+  VoiceOver not at all. There is no UI test target.
 - `ReadSplitTests` and `FeedSeenWatchTests` (Kit), `FeedSeenTests` and `FeedViewSeenTests` (UI), 2026-11-29, what is
   new and what has been seen in Feed and Receipts, with the rules after the review of that day; each test written for
   a review finding was seen failing with its fix taken out.
@@ -188,7 +199,8 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
   real `NSCache` keeps what memory pressure on the whole Mac allows, the most likely reason
   `twoLoadsAtOnceMakeOneRequest` failed three runs of four on 2026-11-20 ([known-issues.md](known-issues.md), Fixed).
 - `PhoneTests` (2026-11-20, run on the Mac): the iPhone switcher's words and ticks in each stack, under search and
-  Settings; the compact row's items (the Mac's, without the title capsule); the Mac has a pointer and a 24-point
+  Settings; the compact row's items (the Mac's, without the title capsule; on To reply, Pinned, Snoozed and Inbox the
+  row of tabs shows over it since 2026-11-29, `TabSetTests`); the Mac has a pointer and a 24-point
   page margin. `MailLine`'s two-line layout on the iPhone has no test: it was only seen in the simulator.
 - `GoogleClientSetupModelTests`, `GoogleClientSetupLoadingTests`, `GoogleClientGivingTests`, `GoogleClientFileTests`
   (2026-11-21, the Google client's set-up; stand-in server `Support/GoogleSetupServer.swift`): the set-up and the saved

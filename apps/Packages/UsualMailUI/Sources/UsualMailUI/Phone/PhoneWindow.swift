@@ -4,7 +4,8 @@
 
     /// The paired iPhone, as the owner's concept of 2026-11-20 lays it out: over the wallpaper, a top row (search, the
     /// switcher, settings: the Mac's rail, `PhoneTopBar`), then the card as wide as the screen and running to its foot,
-    /// and at the card's foot the Mac's row of tabs and mail buttons (`WindowBar`, compact). Everything else is the
+    /// and at the card's foot the Mac's row of tabs and mail buttons (`WindowBar`, compact), its tabs in two sets that a
+    /// swipe on them turns (`TabSet`). Everything else is the
     /// Mac's: the same stacks (`Navigation`), the same pages in the card (`Pages`), the same store. While the first run
     /// isn't done it shows the first run's steps instead, as the Mac's window does (`MailStage`).
     struct PhoneWindow: View {
@@ -29,6 +30,8 @@
         @State private var comeback = Comeback()
         /// What each tab holds that hasn't been seen on this iPhone, for the dots on the tabs.
         @State private var news = TabNews()
+        /// Which set of tabs the row at the card's foot shows (`TabSet`): the one holding the page the app opens on.
+        @State private var tabSets = TabSets(opening: LaunchOptions.current.navigation)
 
         var body: some View {
             let stage = MailStage.showing(store, onboarding: Onboarding.isNeeded(store))
@@ -91,6 +94,7 @@
                             dots: news.dots(
                                 in: store.lists, inbox: nav.profile, now: store.now,
                                 except: nav.showsTabs ? nav.mailPlace.tab : nil),
+                            tabSet: tabSets.shown(on: nav), turn: { tabSets.turn(on: nav) },
                             back: back, act: { action, threadID in act(action, on: threadID) })
                     }
                     .padding(.horizontal, PhoneLayout.barMargin)
@@ -114,6 +118,8 @@
             .onChange(of: nav.reading) { _, id in
                 if id == nil { Task { await store.open(threadID: nil) } }
             }
+            // The row shows the set holding a page reached any way but a swipe, and keeps it through a mail and search.
+            .onChange(of: nav) { _, nav in tabSets.follow(nav) }
             // The tab looked at counts what it lists as seen, as the lists change (`TabNews`).
             .onChange(of: newsLook, initial: true) { _, look in
                 guard look.loaded else { return }
