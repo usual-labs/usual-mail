@@ -53,6 +53,12 @@ async function allPages(app: ReturnType<typeof setup>) {
   const pages: Array<[string, string]> = [];
   for (const path of PAGES) pages.push([path, (await app.page(path)).body]);
   pages.push(["/sign-in", (await app.page("/sign-in", { token: null })).body]);
+  // The code pages answer a form rather than a link (the re-check of 2026-12-01: their Copy script had no test).
+  for (const [path, fields] of [["/devices/pair-app", {}], ["/devices/pair-agent", { inboxIds: "inb_northwind" }]] as const) {
+    const res = await app.post(path, fields);
+    assert.equal(res.status, 200, `POST ${path}`);
+    pages.push([`POST ${path}`, await res.text()]);
+  }
   return pages;
 }
 
@@ -173,11 +179,11 @@ describe("headers", () => {
   });
 
   test("pages have no script but the copy buttons', only where there is one, no inline styles and no event handlers", async () => {
-    let withScript = 0;
+    const withScript: string[] = [];
     for (const [path, body] of await allPages(setup())) {
       const scripts = [...body.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
       if (body.includes(" data-copy=")) {
-        withScript += 1;
+        withScript.push(path);
         assert.equal(scripts.length, 1, `${path}: one script`);
         assert.equal(scripts[0]![1], "", `${path}: no attributes, so no src`);
         assert.equal(scripts[0]![2], COPY_SCRIPT, `${path}: the script whose hash the policy allows`);
@@ -189,7 +195,9 @@ describe("headers", () => {
       assert.doesNotMatch(body, /\sstyle="/i, path);
       assert.doesNotMatch(body, /\son[a-z]+="/i, path);
     }
-    assert.ok(withScript >= 2, "Home and Devices and agents have copy buttons");
+    for (const path of ["/", "/devices", "POST /devices/pair-app", "POST /devices/pair-agent"]) {
+      assert.ok(withScript.includes(path), `${path} has copy buttons and their script: ${withScript.join(", ")}`);
+    }
   });
 });
 

@@ -825,6 +825,19 @@ against the test server with memory mailboxes) and the proposed fix; none is bui
 
 ## Fixed
 
+- **The dashboard's phone menu opened off the screen on a page scrolled down** (dashboard, the re-check of `b942f09`,
+  2026-12-01; fixed before release). To keep a short screen scrolling through the menu, `b942f09` put the open panel
+  in the page's flow and made the bar stop sticking while it was open; so on Home at 390 × 844 scrolled to 900, a tap
+  on Menu sent the bar back to the top of the page, and Chrome then scrolled a further 359 pixels: the button at
+  −1,251, the panel at −1,191 to −840, nothing on screen (the same at 640 × 360, 844 × 390 and on Handled; Safari
+  doesn't make the extra scroll but the bar still went to the top). The same rules still applied from 60em, where the
+  menu is hidden, so a menu left open as an iPad turned to 1180 left the desktop's bar unstuck with 8 pixels more at
+  its top. Now the open menu takes the screen (`position: fixed; inset: 0`, scrolling on its own), the page behind it
+  is hidden and held still, and every rule is set back from 60em (`test/css.test.ts` checks each one). Measured after:
+  the button at 8 pixels, Sign out reachable, closing back at 900, the turned iPad's bar sticking with no extra
+  padding. The same re-check: the code pages' Copy script had no test (removing `copy: true` passed all 199), and the
+  dashboard offered `nas.local.`, `10.1.2.3.` and `localhost.` as written, which the app refuses, and called a
+  link-local address public.
 - **The link pill could open a link that does the opposite of signing in** (server, the review of `80e0a80`, 2026-12-01;
   fixed before release). A link whose own words named signing in beat a plain "Continue" ("Deny this sign-in", "Lock
   my account and stop this login", "Approve sign-in"), confirm and verify words counted alone ("Confirm account

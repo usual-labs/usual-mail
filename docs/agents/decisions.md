@@ -1180,6 +1180,11 @@ these choices:
 - **A full-width top bar**, the sections on one row from 60em and a menu below it, rather than a sidebar: the owner
   asked for the menu on one row, and the apps have their tabs in a row at the top. Pages lay their cards out to use the
   width, up to 1600 pixels; lists and forms keep a reading width.
+- **Open, the phone menu takes the screen** (after the reviews): the bar covers the screen and scrolls on its own, and
+  the page behind is hidden and held still, still with no script. A panel over the page ran past a short screen; one
+  in the page's flow opened off the screen on a page scrolled down. Closing returns to the same place, except one bar
+  higher at the very bottom of a page; every rule is set back from 60em, so a menu left open as the window widens
+  changes nothing.
 - **The address is worked out per request** (`dashboard/src/http/address.ts`): the host's public address
   (`USUAL_MAIL_PUBLIC_URL`) first, else the one the page was opened at. At localhost, what a phone needs instead: the
   machine's addresses when the server listens on them, or why it can't reach it, pointing to the guide's "Who can

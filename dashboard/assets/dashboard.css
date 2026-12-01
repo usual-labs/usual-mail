@@ -99,11 +99,17 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .menu > summary:hover { background: var(--color-hover); }
 .menu > summary .icon-sm:last-child { color: var(--color-meta); transition: rotate var(--motion-duration-fast) var(--motion-easing-standard); }
 .menu[open] > summary .icon-sm:last-child { rotate: 0.5turn; }
-/* Open, the menu's panel takes its own row under the wordmark, in the page's flow, and the bar stops sticking, so the
-   page scrolls on through it: on a short screen (a phone on its side, 200% zoom) every section and Sign out can be
-   reached, and nothing the panel would cover can take the focus (the review of 2026-12-01). The button stays put. */
-.menu-panel { position: static; display: grid; gap: var(--space-8); padding: 0 0 var(--space-16); }
-.top:has(.menu[open]) { position: static; }
+/* Open, the menu takes the screen: the bar covers it from top to bottom wherever the page was scrolled to, the panel
+   takes its own row under the wordmark, and the bar scrolls on its own when the panel is taller than the screen (a
+   phone on its side, 200% zoom), so every section and Sign out can be reached. The page behind it is hidden and holds
+   still, so nothing under the menu takes the focus (not even Skip to content, which would scroll the page to its top),
+   Tab after Sign out leaves the page, and closing the menu returns to the same place. The button stays put. (The reviews of 2026-12-01: an absolute panel ran past a short screen; then, in
+   the page's flow, a menu opened on a page scrolled down opened at the page's top, off the screen.) From 60em, where
+   the menu is hidden, all of it is set back. */
+.menu-panel { display: grid; gap: var(--space-8); padding: 0 0 var(--space-16); }
+html:has(.menu[open]) { overflow: hidden; }
+.top:has(.menu[open]) { position: fixed; inset: 0; overflow-y: auto; overscroll-behavior: contain; }
+body:has(.menu[open]) > :not(.top) { visibility: hidden; }
 .top-inner:has(.menu[open]) { flex-wrap: wrap; padding-top: var(--space-8); }
 .menu[open] { flex-basis: 100%; margin-left: 0; }
 .menu[open] > summary { position: absolute; top: var(--space-8); right: var(--space-16); }
@@ -475,6 +481,11 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-8); }
   .nav { display: flex; flex-wrap: nowrap; align-items: center; gap: var(--space-2); flex: 1 1 auto; min-width: 0; overflow-x: auto; scrollbar-width: none; }
   .top .sign-out { display: inline; margin-left: auto; flex: none; }
   .menu { display: none; }
+  /* A menu left open as the window widens (an iPad turned): the bar sticks again and the page shows */
+  html:has(.menu[open]) { overflow: visible; }
+  .top:has(.menu[open]) { position: sticky; inset: 0 auto auto; overflow-y: visible; overscroll-behavior: auto; }
+  body:has(.menu[open]) > :not(.top) { visibility: visible; }
+  .top-inner:has(.menu[open]) { flex-wrap: nowrap; padding-top: 0; }
   .head h1 { font: var(--type-display); letter-spacing: var(--type-display-tracking); }
 }
 

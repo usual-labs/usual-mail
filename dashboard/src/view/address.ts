@@ -39,6 +39,7 @@ export function addressBody(view: View, address: ServerAddress, idPrefix: string
     "this-machine": html`A phone can't reach this server: it listens on this computer only, and on a phone ${new URL(address.here).hostname} is the phone itself. To use your phone, make the server reachable over Tailscale or behind HTTPS, as in ${guide}.`,
     container: html`On a phone, ${new URL(address.here).hostname} is the phone itself. The server runs in a container, so a phone needs this computer's own address on a network they share, such as its Tailscale address, with port ${portOf(address.here)}, once the port is published there; or an HTTPS address. See ${guide}.`,
     "no-network": html`This computer isn't on a network right now, so a phone can't reach it.`,
+    "link-local": html`The server listens only on a link-local address (169.254.x.x or fe80::), which a phone usually can't reach. Have it listen on this computer's address on your network or on Tailscale, or put it behind HTTPS, as in ${guide}.`,
     public: html`This computer's addresses are public ones, and the app connects to a public address only over HTTPS, never plain http. Put the server behind HTTPS, as in ${guide}.`,
   };
   const local = address.network.some((line) => !line.tailscale);

@@ -29,7 +29,10 @@ export interface NetworkAddress {
 export interface ServerAddress {
   /** The address any device types: the host's public one, or the one this page was opened at when it isn't localhost. */
   shared: string | null;
-  /** This machine's own address, as the page was opened at it (`http://127.0.0.1:8484`): for apps on this computer. */
+  /**
+   * This machine's own address, as the page was opened at it (`http://127.0.0.1:8484`), or `localhost` for a name the
+   * app doesn't take (`hereOf`): for apps on this computer.
+   */
   here: string | null;
   /**
    * The machine's addresses on its networks, for a phone on the same network: only when there is no `shared` one, and
@@ -39,9 +42,10 @@ export interface ServerAddress {
   network: NetworkAddress[];
   /**
    * Why other devices get nothing to type, when there is no `shared` address: it listens on this computer only, runs
-   * in a container, this computer is on no network, or its only addresses are public (so a phone needs HTTPS).
+   * in a container, this computer is on no network, it listens only on a link-local address, or its only addresses
+   * are public (so a phone needs HTTPS).
    */
-  limit: "this-machine" | "container" | "no-network" | "public" | null;
+  limit: "this-machine" | "container" | "no-network" | "link-local" | "public" | null;
 }
 
 /** At most this many network addresses are listed. */
@@ -49,6 +53,12 @@ const MOST_ADDRESSES = 6;
 
 /** A host as a URL writes it, lower case, without the brackets of IPv6 or a final dot. */
 const bare = (host: string) => host.toLowerCase().replace(/^\[|\]$/gu, "").replace(/\.$/u, "");
+
+/** A host as a URL writes it, as the app reads it: lower case, without a final dot, IPv6 in brackets. */
+const urlHost = (host: string) => {
+  const h = bare(host);
+  return h.includes(":") ? `[${h}]` : h;
+};
 
 /** The four numbers of an IPv4 address, or null. */
 function ipv4(host: string): number[] | null {
@@ -78,6 +88,14 @@ function isTailscale(host: string): boolean {
   return h.endsWith(".ts.net") || h.startsWith("fd7a:115c:a1e0:");
 }
 
+/** Link-local: 169.254.0.0/16 and fe80::/10, which reach only the same link; a phone usually can't use them. */
+function isLinkLocal(host: string): boolean {
+  const h = bare(host);
+  const v4 = ipv4(h);
+  if (v4) return v4[0] === 169 && v4[1] === 254;
+  return /^fe[89ab][0-9a-f]:/u.test(h);
+}
+
 /**
  * Whether the app takes plain http to this host from a phone: a private network's (10/8, 172.16/12, 192.168/16, IPv6's
  * fc00::/7), Tailscale's, a `.local` or single-label name (`ServerAddress.isPrivate` in the apps). Not this machine's
@@ -91,6 +109,17 @@ function takesPlainHttp(host: string): boolean {
   if (v4) return v4[0] === 10 || (v4[0] === 172 && v4[1]! >= 16 && v4[1]! <= 31) || (v4[0] === 192 && v4[1] === 168);
   if (h.includes(":")) return h.startsWith("fc") || h.startsWith("fd");
   return !h.includes(".");
+}
+
+/**
+ * This machine's address for the app on it: as the page was opened when that is `localhost`, 127.0.0.0/8 or `[::1]`,
+ * and `localhost` for its other names (`localhost.`, `app.localhost`, `0.0.0.0`, `[::]`, IPv4-mapped), which the app
+ * refuses over plain http (the re-check of 2026-12-01).
+ */
+function hereOf(url: URL): string {
+  const host = url.hostname;
+  const named = host === "localhost" || ipv4(host)?.[0] === 127 || host === "[::1]";
+  return `${url.protocol}//${named ? host : "localhost"}${url.port ? `:${url.port}` : ""}`;
 }
 
 function isLocalOrigin(origin: string): boolean {
@@ -116,7 +145,7 @@ export function serverAddress(request: Request, where: ServerWhere): ServerAddre
   const url = openedAt(request);
   const publicUrl = where.publicUrl && !isLocalOrigin(where.publicUrl) ? new URL(where.publicUrl).origin : null;
   if (!isLoopback(url.hostname)) return { shared: publicUrl ?? url.origin, here: null, network: [], limit: null };
-  const here = url.origin;
+  const here = hereOf(url);
   if (publicUrl) return { shared: publicUrl, here, network: [], limit: null };
   const local = where.local;
   if (!local) return { shared: null, here, network: [], limit: null };
@@ -124,10 +153,12 @@ export function serverAddress(request: Request, where: ServerWhere): ServerAddre
   // A page opened over https here is behind a proxy of its own; the machine's addresses would be plain http.
   if (url.protocol !== "http:") return { shared: null, here, network: [], limit: null };
   const port = url.port ? `:${url.port}` : "";
-  const all = [...new Set(local.addresses())];
+  // Each as the app reads it, once: `nas.local.` is `nas.local`, and IPv6 goes in brackets (the re-check of 2026-12-01).
+  const all = [...new Set(local.addresses().map(urlHost))];
   const hosts = all.filter(takesPlainHttp);
   // The local network's first, then Tailscale's.
   const ordered = [...hosts.filter((host) => !isTailscale(host)), ...hosts.filter(isTailscale)].slice(0, MOST_ADDRESSES);
   const network = ordered.map((host) => ({ url: `http://${host}${port}`, tailscale: isTailscale(host) }));
-  return { shared: null, here, network, limit: network.length ? null : all.length ? "public" : "no-network" };
+  if (network.length) return { shared: null, here, network, limit: null };
+  return { shared: null, here, network, limit: !all.length ? "no-network" : all.every(isLinkLocal) ? "link-local" : "public" };
 }

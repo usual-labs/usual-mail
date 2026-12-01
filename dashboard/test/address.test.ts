@@ -88,6 +88,35 @@ describe("which address the dashboard offers", () => {
     assert.deepEqual([named.network, named.limit], [[], "public"]);
   });
 
+  test("172.16.0.0/12 exactly: 172.15 and 172.32 are public, so neither is offered (the re-check of 2026-12-01)", () => {
+    const address = serverAddress(at("http://127.0.0.1:8484/"), { local: network("172.15.255.1", "172.16.0.1", "172.31.255.1", "172.32.0.1") });
+    assert.deepEqual(address.network.map((line) => line.url), ["http://172.16.0.1:8484", "http://172.31.255.1:8484"]);
+  });
+
+  test("an address is offered as the app reads it: without a final dot, IPv6 in brackets, each once (the re-check of 2026-12-01)", () => {
+    // The app refuses `nas.local.` and `10.1.2.3.` over plain http, and `fd00::20` unbracketed isn't an address.
+    const address = serverAddress(at("http://127.0.0.1:8484/"), {
+      local: network("nas.local.", "10.1.2.3.", "NAS.local", "fd00::20", "[fd00::20]", "fd7a:115c:a1e0::5", "100.101.102.103."),
+    });
+    assert.deepEqual(address.network, [
+      { url: "http://nas.local:8484", tailscale: false },
+      { url: "http://10.1.2.3:8484", tailscale: false },
+      { url: "http://[fd00::20]:8484", tailscale: false },
+      { url: "http://[fd7a:115c:a1e0::5]:8484", tailscale: true },
+      { url: "http://100.101.102.103:8484", tailscale: true },
+    ]);
+  });
+
+  test("a link-local address alone isn't called public: it's link-local, and a phone can't use it (the re-check of 2026-12-01)", () => {
+    for (const host of ["169.254.10.20", "[fe80::1]", "fe80::1", "[febf::1]"]) {
+      const address = serverAddress(at("http://127.0.0.1:8484/"), { local: network(host) });
+      assert.deepEqual([address.network, address.limit], [[], "link-local"], host);
+    }
+    // Not link-local: fe8 alone is another group, and fec0 is past the range; with a public one it's the public words.
+    for (const host of ["[fe8::1]", "[fec0::1]", "169.255.0.1"]) assert.equal(serverAddress(at("http://127.0.0.1:8484/"), { local: network(host) }).limit, "public", host);
+    assert.equal(serverAddress(at("http://127.0.0.1:8484/"), { local: network("169.254.10.20", "203.0.113.7") }).limit, "public");
+  });
+
   test("Tailscale's range is 100.64.0.0/10 exactly: 100.63 and 100.128 are public, so neither is offered", () => {
     const address = serverAddress(at("http://127.0.0.1:8484/"), {
       local: network("100.63.1.1", "100.128.0.1", "100.64.0.1", "100.127.255.1", "laptop.tail1234.ts.net", "[fd7a:115c:a1e0::5]"),
@@ -105,8 +134,12 @@ describe("which address the dashboard offers", () => {
       const address = serverAddress(at(url), { local: { reach: "this-machine" } });
       assert.equal(address.shared, null, url);
       assert.equal(address.limit, "this-machine", url);
-      assert.ok(address.here, url);
+      // For the app on this computer: as the page was opened only when the app takes that name, else localhost.
+      const plain = /^http:\/\/(127\.0\.0\.2|localhost)(?=:)/.exec(url)?.[1];
+      assert.equal(address.here, `http://${plain ?? "localhost"}:8484`, url);
     }
+    assert.equal(serverAddress(at("http://[::1]:8484/"), { local: { reach: "this-machine" } }).here, "http://[::1]:8484");
+    assert.equal(serverAddress(at("http://127.0.0.1/"), { local: { reach: "this-machine" } }).here, "http://127.0.0.1");
     // A public address naming this machine isn't offered either.
     assert.equal(serverAddress(at("http://192.168.1.20:8484/"), { publicUrl: "http://127.1.2.3:8484" }).shared, "http://192.168.1.20:8484");
   });
@@ -141,6 +174,15 @@ describe("where the dashboard shows it", () => {
     const { body } = await app.page("/devices");
     assert.doesNotMatch(body, /203\.0\.113\.7/);
     assert.match(body, /only over HTTPS/);
+    assert.match(body, /#3-who-can-reach-it/);
+  });
+
+  test("a server listening on a link-local address alone says so, rather than calling it public", async () => {
+    const app = setup({ origin: "http://127.0.0.1:8484", where: { local: network("169.254.10.20") } });
+    const { body } = await app.page("/devices");
+    assert.doesNotMatch(body, /169\.254\.10\.20/);
+    assert.doesNotMatch(body, /public ones/);
+    assert.match(body, /link-local/);
     assert.match(body, /#3-who-can-reach-it/);
   });
 

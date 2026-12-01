@@ -11,8 +11,10 @@ icon and place, and Sign in with Google for Gmail (2026-11-17). The owner put th
 browser needs it.
 
 **The look was checked by eye on 2026-12-01** (the redesign, below): every page in headless Chrome at 1440 and 390
-pixels wide, signed in to the server's demo mode, with the copy button working there. Keyboard use, 200% zoom, screen
-readers and a real phone were not tried; dark mode only on a few pages. The other checks are type checks and tests
+pixels wide, signed in to the server's demo mode, with the copy button working there; after the re-check of
+2026-12-01, every page at 200% zoom too (640 × 360 CSS pixels at 2×, a 1280 × 720 window): none scrolls sideways, and
+the open menu reaches Sign out. Screen readers and a real phone were not tried, keyboard use only for Tab past the open
+menu, and dark mode only on a few pages. The other checks are type checks and tests
 that call the handler directly against a fake service, and request-only runs against the server's demo mode (see
 Checks).
 
@@ -128,15 +130,19 @@ shows each address in a monospace box (its scheme quieter) with a Copy button:
   check since the review of 2026-12-01: `localhost`, `*.localhost`, a final dot, 127.0.0.0/8, `::1`, IPv4-mapped
   loopback, `0.0.0.0` and `::`; the cookie keeps its narrower `isLocalHost`): https when the proxy says
   `X-Forwarded-Proto: https`, never for this machine's own address.
-- **Opened at localhost:** that address, "In the Usual Mail app on this computer", and for a phone:
+- **Opened at localhost:** that address, "In the Usual Mail app on this computer" (as opened when that is
+  `localhost`, 127.0.0.0/8 or `[::1]`; `localhost` for this machine's other names, `localhost.`, `app.localhost`,
+  `0.0.0.0`, which the app refuses over plain http: `hereOf`, the re-check of 2026-12-01), and for a phone:
   - on a server that listens on its networks (`--host 0.0.0.0` or one address): each of the machine's addresses the
     app takes over plain http (`takesPlainHttp`, as the apps' `ServerAddress.isPrivate`: 10/8, 172.16/12, 192.168/16,
     Tailscale's 100.64/10, `*.ts.net` and fd7a:115c:a1e0::/48, fc00::/7, `.local` and single-label names; never a
     public one, which the app refuses, the review of 2026-12-01) with the port the page was opened at, up to six, the
     local network's first ("On the same Wi-Fi or network as this computer"), then Tailscale's ("Over Tailscale, from
     your devices on your tailnet"), and, with a local one, that there over plain http the app pairs with a code rather
-    than the password (over Tailscale it takes the password); not when the page was opened over https (a proxy of its
-    own); with only public addresses, that a phone needs HTTPS, and the guide;
+    than the password (over Tailscale it takes the password); each written as the app reads it, lower case, without a
+    final dot and IPv6 in brackets, and once (`nas.local.` is `nas.local`: the re-check of 2026-12-01); not when the
+    page was opened over https (a proxy of its own); with only public addresses, that a phone needs HTTPS, and the
+    guide; with only a link-local one (169.254/16, fe80::/10, from `--host`), that a phone usually can't reach it;
   - on one that listens on this machine only (the default): that a phone can't reach it, and the self-hosting guide's
     "Who can reach it" (Tailscale or HTTPS);
   - in the image (`USUAL_MAIL_CONTAINER`): that a phone needs this computer's own address on a shared network with
@@ -280,8 +286,15 @@ shows each address in a monospace box (its scheme quieter) with a Copy button:
   better UI and UX"):** the top bar spans the window and stays at the top: the wordmark, the six sections on one row
   (they never wrap: from 60em they fit with room, and the row scrolls rather than wraps if text is larger), Sign out at
   the right. Below 60em the sections fold into a menu (a `details` element, no script) whose button names the current
-  section; while it is open the bar stops sticking and its panel takes its own row in the page's flow, so a short
-  screen (200% zoom, a phone on its side) scrolls through it (the review of 2026-12-01). Content takes the window's width inside a frame of 2.5 measures (1600 pixels), and each page uses it:
+  section. Open, the menu takes the screen wherever the page was scrolled to: the bar covers it from top to bottom
+  (`position: fixed; inset: 0`), its panel on its own row under the wordmark, and scrolls on its own when the panel is
+  taller than the screen (200% zoom, a phone on its side), so Sign out can always be reached; the page behind is hidden
+  (`visibility: hidden`, so nothing there takes the focus, Skip to content included, and Tab after Sign out leaves the
+  page) and held still (`overflow: hidden` on the root), so closing the menu returns to the same place. From 60em,
+  where the menu is hidden, all of it is set back, so a menu left open as the window widens (an iPad turned) changes
+  nothing. The reviews of 2026-12-01: an absolute panel ran past a short screen (`b942f09` put it in the page's flow);
+  then the bar stopped sticking while open, so on a page scrolled down the menu opened at the page's top, off the
+  screen (the re-check; fixed after `19ad92c`). Content takes the window's width inside a frame of 2.5 measures (1600 pixels), and each page uses it:
   Home and an inbox's rules a main column and a side one; Devices and agents, Account, the AI page and a code's page
   two columns; Inboxes a grid of cards with their hat's colour on top; an inbox's settings the cards beside an "On this
   page" list; Handled and Connect a list width (1.75 measures); questions and confirmations a narrow one. Pages before
@@ -301,8 +314,9 @@ shows each address in a monospace box (its scheme quieter) with a Copy button:
 - Every colour pairing used is one `design/test/contrast.test.mjs` checks.
 - Accessibility the tests check: one `h1` per page, `lang`, a skip link, a label for every field, unique ids,
   hints and errors tied to fields with `aria-describedby` and `aria-invalid`, decorative icons hidden, visible
-  focus (`:focus-visible`). Layout uses wrapping flex and grid with no fixed widths, so it should reflow at phone
-  width and 200% zoom; that is untested.
+  focus (`:focus-visible`). Layout uses wrapping flex and grid with no fixed widths, so it reflows at phone width and
+  at 200% zoom: every page was seen at 640 × 360 CSS pixels (2×) with nothing scrolling sideways (the re-check of
+  2026-12-01).
 
 ### Assets
 
@@ -380,6 +394,22 @@ test/                fake-service.ts (an in-memory MailService) and fake-data.ts
   there; it asks `handled` with `attentionOnly`, so an older note or one on an undone record is found too.
 
 ## Checks (2026-11-17, this Mac, Node 22.23.2)
+
+- **After the reviews of the redesign (2026-12-01):** `npm run check`: assets current, both type checks clean, 199
+  tests after the first review (`b942f09`, `77fffb8`: the menu in the page's flow, only addresses the app takes over
+  plain http), 204 after the re-check. New: the open menu's rules and that every one is set back from 60em
+  (`test/css.test.ts`); both code pages, answers to a form, in every page-wide check, so the Copy script there is
+  tested (`test/security.test.ts`: removing `copy: true` from either fails); 172.16/12's lower bound, addresses
+  without a final dot and IPv6 in brackets, the line for this computer, and a link-local address alone
+  (`test/address.test.ts`). 21 changes to the new code each made a test fail. Measured in headless Chrome against the
+  demo server on a scratch port, scrolling to 900 first and then tapping Menu: at 390 × 844 (2×), 640 × 360 (2×) and
+  844 × 390 on Home, Handled and Devices, the button stays at 8 pixels and the panel at 68 to 419, Sign out is on
+  screen and nothing covers it, Tab after it leaves the page (or wraps to the wordmark), nothing scrolls sideways, and
+  closing returns to 900 (until the fix: the button at −1,251 and the panel at −1,191 to −840). At the very bottom of
+  a page closing lands one bar higher (61 pixels): with the bar out of the page's flow the page is that much shorter.
+  Opened at 820 × 1180 and turned to 1180 × 820: the bar sticks at 0 with no extra padding, the sections show and the
+  page is visible. At 960, 1024, 1280, 1440 and 1920 the bar, page and footer measure the same as before the fix.
+  Every page at 200% zoom: above. Safari and Firefox not tried.
 
 - **The redesign and the server's address (2026-12-01):** `npm run check`: assets current, both type checks clean, 186
   tests in 38 suites pass; 14 changes to the new code (the address's choice and places, the policy, the script, the
@@ -467,8 +497,8 @@ test/                fake-service.ts (an in-memory MailService) and fake-data.ts
 
 ## Not done or not verified
 
-- Keyboard use, screen readers and a real phone: the look was seen only in headless Chrome (2026-12-01); 200% zoom
-  only for the open menu (640×360 at 2×, after the review).
+- Screen readers and a real phone: the look was seen only in headless Chrome (2026-12-01), every page at 200% zoom
+  too; keyboard use only for Tab past the open menu. The open menu in Safari and Firefox: not tried.
 - The copy button on plain http from another computer (the selection's way) and in Safari and Firefox: not tried.
 - Never run on Cloudflare.
 - Times aren't in the reader's time zone.
