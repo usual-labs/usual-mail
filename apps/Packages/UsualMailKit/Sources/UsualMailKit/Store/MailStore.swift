@@ -82,11 +82,17 @@ public final class MailStore {
     /// The newest one-time code, for the code pill: from `GET /v1/codes/recent` at each refresh (the app
     /// opening, coming back to the front on the iPhone, reconnecting) and from `code.changed`, and nil once it has
     /// been shown its five minutes (`RecentCode.endsAt`). Only a person's devices get it; nil from a server older than
-    /// 0.1.6, which has no such route. Not kept on disk.
+    /// 0.1.6, which has no such route. Not kept on disk. Nil too while a newer sign-in link is shown (`recentLink`).
     public internal(set) var recentCode: RecentCode?
-    /// When `recentCode` stops being shown, by this device's clock: five minutes after its mail arrived by the
-    /// server's, moved by how far the two clocks are apart. Nil while there is no code.
+    /// The newest sign-in link, for the link pill (since 2026-12-01), as the code: only while it is newer than the
+    /// code, and only one this app would open (`RecentLink.opens`). Nil from a server that sends none.
+    public internal(set) var recentLink: RecentLink?
+    /// When the code or link shown stops being shown, by this device's clock: five minutes after its mail arrived by
+    /// the server's, moved by how far the two clocks are apart. Nil while there is neither.
     public internal(set) var recentCodeEnd: Date?
+
+    /// What the pill shows: the code, or the sign-in link when that is newer.
+    public var recentPill: RecentPill? { RecentPill(code: recentCode, link: recentLink) }
     /// True for the sample (`MailStore.sample`), which has no server behind it.
     public internal(set) var isSample = false
     public internal(set) var isRefreshing = false

@@ -94,7 +94,8 @@ struct CategoryListTests {
     @Test func theNotificationsTab() {
         #expect(Tab.notifications.title == "Notifications")
         #expect(Tab.notifications.rawValue == "notifications")
-        #expect(Tab.notifications.categories == [.notification])
+        // One-time codes and sign-in links too, since 2026-12-01 (the owner's "show the notification tab").
+        #expect(Tab.notifications.categories == [.notification, .otp])
         #expect(Tab.notifications.icon == .notifications)
         #expect(Icon.notifications.rawValue == "notification-square")
         // Not Snoozed's bell.
@@ -102,21 +103,25 @@ struct CategoryListTests {
         #expect(CategoryList.emptyWords(for: .notifications) == "No notifications.")
     }
 
-    @Test func notificationsAreTheSamplesNotificationsInTheirInbox() async throws {
+    @Test func notificationsAreTheSamplesNotificationsAndItsCodeInTheirInbox() async throws {
         let store = try await MailStore.sample()
         let list = CategoryList(store.lists, tab: .notifications, inbox: nil, now: store.now)
         // The sample's eight notifications, all in the personal inbox, newest first: the parcel out for delivery, the
         // check-up moved, the order not read yet ("Your order has shipped"), the digest, the check-up confirmed, then
         // the boots delivered, out for delivery and arriving. One thread each: the tab groups them into rows.
         let notifications = ["thr_19", "thr_25", "thr_11", "thr_22", "thr_20", "thr_21", "thr_24", "thr_23"]
-        #expect(list.threads.map(\.id) == notifications)
-        #expect(list.threads.allSatisfy { $0.category == .notification })
+        // Before them, the newest, Quillpad's sign-in code in Northwind (a one-time code, listed since 2026-12-01).
+        #expect(list.threads.map(\.id) == ["thr_15"] + notifications)
+        #expect(list.threads.allSatisfy { $0.category == .notification || $0.id == "thr_15" })
+        #expect(list.threads.first?.category == .otp)
         // No money words on any row; the tab's own words are the event's (`EventWords`).
         #expect(list.threads.allSatisfy { CategoryList.words(for: $0, on: .notifications) == nil })
         #expect(
             CategoryList(store.lists, tab: .notifications, inbox: "inb_personal", now: store.now).threads.map(\.id)
                 == notifications)
-        #expect(CategoryList(store.lists, tab: .notifications, inbox: "inb_northwind", now: store.now).threads.isEmpty)
+        #expect(
+            CategoryList(store.lists, tab: .notifications, inbox: "inb_northwind", now: store.now).threads.map(\.id)
+                == ["thr_15"])
     }
 
     @Test func aDoneScreenedOrSnoozedNotificationIsntListedAStackedOneIs() async throws {
@@ -164,14 +169,15 @@ struct CategoryListTests {
             CategoryList(store.lists, tab: .notifications, inbox: nil, now: store.now).threads.map(\.id)
         }
 
-        // A conversation re-sorted as a notification joins, newest first (16 Nov 08:52, above the parcel's 07:05).
+        // A conversation re-sorted as a notification joins, newest first (16 Nov 08:52, under the code's 09:12 and above
+        // the parcel's 07:05).
         var joining = try #require(store.lists.thread(id: "thr_1"))
         joining.category = .notification
         joining.version += 1
         await store.receive(.threadChanged(joining))
         #expect(
             notifications() == [
-                "thr_1", "thr_19", "thr_25", "thr_11", "thr_22", "thr_20", "thr_21", "thr_24", "thr_23",
+                "thr_15", "thr_1", "thr_19", "thr_25", "thr_11", "thr_22", "thr_20", "thr_21", "thr_24", "thr_23",
             ])
 
         // The order notification re-sorted as a receipt leaves for Receipts.
@@ -179,7 +185,10 @@ struct CategoryListTests {
         leaving.category = .receipt
         leaving.version += 1
         await store.receive(.threadChanged(leaving))
-        #expect(notifications() == ["thr_1", "thr_19", "thr_25", "thr_22", "thr_20", "thr_21", "thr_24", "thr_23"])
+        #expect(
+            notifications() == [
+                "thr_15", "thr_1", "thr_19", "thr_25", "thr_22", "thr_20", "thr_21", "thr_24", "thr_23",
+            ])
         #expect(
             CategoryList(store.lists, tab: .receipts, inbox: nil, now: store.now).threads.map(\.id).contains("thr_11"))
     }

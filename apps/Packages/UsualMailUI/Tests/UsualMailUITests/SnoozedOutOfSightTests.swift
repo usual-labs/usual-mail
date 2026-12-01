@@ -96,8 +96,9 @@ struct SnoozedOutOfSightTests {
     @Test func aGroupWhollySnoozedIsGone() async throws {
         let store = try await MailStore.sample(snoozed(["thr_21", "thr_24", "thr_23"]))
         let sections = NotificationSections(store.lists, inbox: nil, today: today, now: now)
-        #expect(Set(sections.all.map(\.id)) == ["thr_19", "thr_25", "thr_20", "thr_11", "thr_22"])
-        #expect(sections.rows.count == 4)
+        // With Quillpad's code, which the tab lists since 2026-12-01.
+        #expect(Set(sections.all.map(\.id)) == ["thr_15", "thr_19", "thr_25", "thr_20", "thr_11", "thr_22"])
+        #expect(sections.rows.count == 5)
         // Equal times by id.
         #expect(snoozedList(store) == ["thr_21", "thr_23", "thr_24", "thr_9"])
     }

@@ -91,7 +91,7 @@
                     .overlay(alignment: .top) {
                         Color.clear
                             .frame(height: ControlSize.height)
-                            .codePill(store.recentCode, ends: store.recentCodeEnd, open: openCode)
+                            .codePill(store.recentPill, ends: store.recentCodeEnd, open: openCode)
                             .offset(y: -(layout.top + ControlSize.height) / 2)
                             .environment(\.railWindow, geometry.size)
                     }

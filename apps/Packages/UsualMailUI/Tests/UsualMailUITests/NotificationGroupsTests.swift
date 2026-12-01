@@ -159,7 +159,7 @@ struct NotificationGroupsTests {
     @Test func theSamplesTabOnItsMonday() async throws {
         let store = try await MailStore.sample()
         let today = CalendarDay(store.now, in: berlin)
-        let sections = NotificationSections(store.lists, inbox: nil, today: today, now: store.now)
+        let sections = NotificationSections(store.lists, inbox: nil, today: today, now: store.now, timeZone: berlin)
         func words(_ thread: MailThread) -> String {
             let inbox = store.lists.inbox(id: thread.inboxId)
             return EventWords(thread, inbox: inbox, today: today, twelveHour: false, timeZone: berlin)?.title
@@ -168,7 +168,8 @@ struct NotificationGroupsTests {
         func shown(_ rows: [NotificationRow]) -> [String] {
             rows.map { row in [words(row.shown), row.count].compactMap(\.self).joined(separator: " | ") }
         }
-        #expect(shown(sections.today) == ["Out for delivery · today, 15:15–18:15"])
+        // Quillpad's code first, which came at 10:12 (a code keeps its subject: it has no event).
+        #expect(shown(sections.today) == ["Your Quillpad sign-in code", "Out for delivery · today, 15:15–18:15"])
         #expect(shown(sections.comingUp) == ["Appointment moved · Mon 23 Nov, 09:40 | 2 updates"])
         #expect(
             shown(sections.earlier) == [
@@ -180,7 +181,7 @@ struct NotificationGroupsTests {
             sections.earlier[2].older.map(words) == [
                 "Out for delivery · Fri 13 Nov, 09:00–12:00", "Arriving · Fri 13 Nov",
             ])
-        // Only today's parcel is unread; the groups' mails are all read.
-        #expect(sections.rows.map(\.unread) == [true, false, false, false, false])
+        // Only the code and today's parcel are unread; the groups' mails are all read.
+        #expect(sections.rows.map(\.unread) == [true, true, false, false, false, false])
     }
 }

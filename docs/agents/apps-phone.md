@@ -152,7 +152,8 @@ points since 2026-11-25, below).
   who it is from sits small (11 points) over the code (17 points), inside the same 44-point capsule: one line of both
   didn't fit beside "All inboxes" and its warning on a 402-point screen (the first build dropped the name; seen in the
   simulator). Where room is short the name gives way to the domain, which shrinks, then loses its middle, never its start. The app's refresh on coming
-  back to the front asks for it first thing, so opening the app after a code came shows it.
+  back to the front asks for it first thing, so opening the app after a code came shows it. The link pill (2026-12-01, [apps.md](apps.md)) takes the same place
+  and the same two lines: who it is from and the host small, "Sign in" with an arrow large; a tap opens Safari.
 - **Receipts' swipes** (owner's words of 2026-11-28, "I also want the swipe right to swipe left gesture in receipts
   step", naming no actions): the same swipe as Home's on each receipt or invoice, with its own two settings
   ("Swiping on Receipts"; the same choices; `SwipeList(tab)`, so a new tab needs a choice of its own): left seen or

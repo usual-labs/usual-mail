@@ -18,12 +18,13 @@ public enum Tab: String, CaseIterable, Hashable, Sendable {
         }
     }
 
-    /// The categories a tab lists, for the tabs that list categories.
+    /// The categories a tab lists, for the tabs that list categories. Notifications lists one-time codes and sign-in
+    /// links too (the owner's answer of 2026-12-01: "show the notification tab"), which no tab listed before.
     var categories: [UsualMailKit.Category] {
         switch self {
         case .reads: [.newsletter]
         case .receipts: [.invoice, .receipt]
-        case .notifications: [.notification]
+        case .notifications: [.notification, .otp]
         case .home: []
         }
     }

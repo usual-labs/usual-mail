@@ -25,6 +25,9 @@ public struct SampleData: Codable, Sendable {
     /// The code pill's code as `GET /v1/codes/recent` answers it: `thr_15`'s code, arrived two minutes before `now` so
     /// the sample has one to show.
     public var recentCode: RecentCode?
+    /// The link pill's link, as the code's: none in core's sample; the apps' sample mode can give one
+    /// (`-UsualMailLink YES`), on `thr_15`, whose mail would then hold a button to sign in.
+    public var recentLink: RecentLink?
     /// As a person's device gets them from `GET /v1/senders?state=blocked`: every inbox, the newest block first.
     public var blockedSenders: [BlockedSender]
     /// Mail a Gmail inbox's mailbox holds from before its first sync's window, which the server doesn't hold: what the

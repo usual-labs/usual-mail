@@ -17,7 +17,11 @@ extension MailStore {
         store.blockedSenders = BlockedSenderList(data.blockedSenders)
         // At the sample's own moment, which doesn't move, so it stays.
         store.recentCode = data.recentCode
-        store.recentCodeEnd = data.recentCode?.endsAt
+        store.recentLink = data.recentLink
+        let pill = RecentPill(code: data.recentCode, link: data.recentLink)
+        if case .link = pill { store.recentCode = nil }
+        if case .code = pill { store.recentLink = nil }
+        store.recentCodeEnd = pill?.endsAt
         store.isSample = true
         // Nothing to be behind: no server.
         store.mayBeBehind = false

@@ -288,6 +288,13 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
   `not_found` from a server before 0.1.6 among them, shows none and reports no problem. Never kept on disk, logged or
   put in a problem's words. The sample (`MailStore.sample`) shows `sample.json`'s `recentCode` (thr_15's code, made
   to have arrived two minutes before the sample's moment, which doesn't move, so it stays); the tour's sample has none.
+  **Since 2026-12-01 the newest sign-in link too** (`RecentLink`, `RecentPill`): the route's and the event's optional
+  `link` (absent from an older server), and `MailStore.recentLink`. `show(_:link:serverNow:)` keeps the newer of the two
+  (the code when they came at once) and sets the other nil, so `recentPill` is that one; `recentCodeEnd` is when it
+  ends, and the timer clears both. A link this app wouldn't open (`RecentLink.opens`: `https`, no user name, password or
+  port, its host `domain` or under it) counts as none, whatever the server sent. `.codeChanged(code, link:, now:)`
+  defaults `link` to nil. The sample has none; `-UsualMailLink YES` gives it one on thr_15, a minute newer than the
+  code (`SampleData.signInLink`, debug builds).
 - **What is new and what has been seen** (2026-11-29, `Seen/`; the owner's words, decisions.md): `ReadSplit`, a list's
   unread threads then its read ones, each in the list's order (Receipts' New and Seen, the Feed's posts above and under
   its marker); `FeedShowing`, the Feed's split held from one showing to the next (`split(_:)` places today's threads as

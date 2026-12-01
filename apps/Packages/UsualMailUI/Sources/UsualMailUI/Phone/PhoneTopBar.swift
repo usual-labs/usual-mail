@@ -22,8 +22,9 @@
         let chooseProfile: (String?) -> Void
         /// Search, Settings or one of the menu's pages was pressed.
         let press: (Place) -> Void
-        /// The newest one-time code, while there is one (`MailStore.recentCode`), and when it ends (`recentCodeEnd`).
-        var code: RecentCode? = nil
+        /// The newest one-time code or sign-in link, while there is one (`MailStore.recentPill`), and when it ends
+        /// (`recentCodeEnd`).
+        var code: RecentPill? = nil
         var codeEnds: Date? = nil
         /// The pill's "Open the mail".
         var openCode: (String) -> Void = { _ in }

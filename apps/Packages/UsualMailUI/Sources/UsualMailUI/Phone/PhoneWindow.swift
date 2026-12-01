@@ -73,7 +73,7 @@
                         press: { target in
                             withAnimation(Motion.move) { nav.press(target) }
                             if target == .search { searchFocus += 1 }
-                        }, code: store.recentCode, codeEnds: store.recentCodeEnd, openCode: openCode
+                        }, code: store.recentPill, codeEnds: store.recentCodeEnd, openCode: openCode
                     )
                     .padding(.horizontal, PhoneLayout.topMargin)
                     PhoneCard {

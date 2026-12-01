@@ -80,7 +80,10 @@ the guided Google set-up of 2026-11-21):**
   person's devices only (`GET /v1/codes/recent`, `code.changed`). Both apps show it in a Liquid Glass pill in the
   header (the iPhone's top row, above the Mac's card): the domain it came from (with the sender's name when that says
   more) and the code; a tap copies it as a secret for that device. Revised after an independent review the same day.
-  Seen in the simulator and the Mac on the sample only.
+  Seen in the simulator and the Mac on the sample only. Since 2026-12-01 (local, not released) also the newest sign-in link, by fixed
+  rules, only an `https` link to the sender's proved domain next to words that sign in, shown in the same place as
+  "Sign in" and its host when it is newer than the code; a tap opens it in the browser. The Notifications tab lists
+  code mail too.
 - **Unsubscribing from a sender** (2026-11-27, the owner's request and plan; [unsubscribing](../contract.md#unsubscribing),
   [server-unsubscribe.md](server-unsubscribe.md)): `POST /v1/threads/:id/unsubscribe` asks the sender to stop, in the
   background, the cheapest way their mail offers: its one-click link, an email to its unsubscribe address, or its page,

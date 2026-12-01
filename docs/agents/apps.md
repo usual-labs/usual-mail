@@ -77,6 +77,18 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   a square with a badge dot, so it isn't taken for Snoozed's bell), shown only in the mail stack (see Navigation);
   glass capsules 32 high, the selected one lit (see Navigation) and named, the others icons with the name on hover; at the right the
   screening queue with how many wait (`counts.screened`, or the copy's screening list before the first counts).
+- **The link pill** (`Pieces/LinkPill.swift`, 2026-12-01; the owner's words: "give them a pill like codes instead of
+  codes put the button with link there so user can click on it quick"): in the code pill's place, glass and size, when
+  the newest sign-in link (`MailStore.recentLink`, [the contract](../contract-ai.md#the-newest-sign-in-link-2026-12-01))
+  is newer than the newest code (`RecentPill`: the code when both came at once). Who it is from and where it goes, small
+  ("Lumen Bank · accounts.lumen.example": the host never cut from its start), then "Sign in" with an arrow
+  (`arrow.up.right`) as large as a code. **A tap opens the link in the browser** (`openURL`: Safari on the iPhone, the
+  Mac's default browser), and only a link this app would open whatever the server said (`RecentLink.opens`: `https`,
+  no user name, password or port, the host the proved domain or under it; otherwise no pill at all). Nothing marks the
+  mail read, as the code pill doesn't. Its menu: Open Link, Copy Link (as a code is copied: this device only, until the
+  pill's end or two minutes on) and Open the Mail. VoiceOver: "Sign-in link from Lumen Bank, to
+  accounts.lumen.example", the hint "Opens the link in your browser.", the link trait, and actions to copy it and open
+  the mail. It goes five minutes after its mail arrived, as a code does; held in memory only.
 - **The code pill** (`Pieces/CodePill.swift`; the owner's request of 2026-11-28, "if there has been any OTP code in
   the last, let's say, five minutes, the last one should be shown on top in the header, in a liquid glass pill… It
   just needs to say what the code is for, and then the code"): the newest one-time code (`MailStore.recentCode`,

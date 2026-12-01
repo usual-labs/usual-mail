@@ -36,8 +36,84 @@ public struct RecentCode: Codable, Hashable, Sendable {
     public var from: String { name.isEmpty ? domain : "\(name) · \(domain)" }
 }
 
-/// `GET /v1/codes/recent`'s answer, with the server's time as it answered.
+/// `GET /v1/codes/recent`'s answer, with the server's time as it answered; `link` since 2026-12-01 (an older server
+/// leaves it out).
 struct RecentCodeAnswer: Codable, Sendable {
     var code: RecentCode?
+    var link: RecentLink?
     var now: Date?
+}
+
+/// The newest sign-in link, for the link pill (`core/src/codes.ts`; the owner's words of 2026-12-01: "give them a pill
+/// like codes instead of codes put the button with link there so user can click on it quick"). The server finds it by
+/// fixed rules in mail sorted as a one-time code, only an `https` link to the sender's proved domain or under it, next to
+/// words that sign in or confirm. A secret like a code: held in memory only, never logged, never fetched; a tap opens it
+/// in the browser.
+public struct RecentLink: Codable, Hashable, Sendable {
+    /// The link as the server's URL parser wrote it.
+    public var url: String
+    /// Its host as the pill shows it ("accounts.lumen.example"), at most 40 characters, cut in the middle.
+    public var host: String
+    /// The sender's display name, as `RecentCode.name`: not verified, so always shown with the host.
+    public var name: String
+    /// The sender's registrable domain, which the provider's checker proved.
+    public var domain: String
+    public var threadId: String
+    public var inboxId: String
+    /// When its mail arrived, by the server's clock.
+    public var receivedAt: Date
+
+    public init(
+        url: String, host: String, name: String, domain: String, threadId: String, inboxId: String, receivedAt: Date
+    ) {
+        self.url = url
+        self.host = host
+        self.name = name
+        self.domain = domain
+        self.threadId = threadId
+        self.inboxId = inboxId
+        self.receivedAt = receivedAt
+    }
+
+    /// When it stops being shown, by the server's clock: as long as a code (`RecentCode.shownFor`).
+    public var endsAt: Date { receivedAt.addingTimeInterval(RecentCode.shownFor) }
+
+    /// The link to open, only when this app would open it whatever the server said: `https`, no user name, password
+    /// or port, its host `domain` or under it. Nil otherwise, and then the pill isn't shown.
+    public var opens: URL? {
+        guard let parts = URLComponents(string: url), parts.scheme?.lowercased() == "https",
+            parts.user == nil, parts.password == nil, parts.port == nil,
+            let host = parts.host?.lowercased(), !domain.isEmpty, let url = parts.url
+        else { return nil }
+        let domain = domain.lowercased()
+        return host == domain || host.hasSuffix("." + domain) ? url : nil
+    }
+}
+
+/// What the pill shows: the newer of the newest code and the newest sign-in link, the code when they came at once.
+public enum RecentPill: Hashable, Sendable {
+    case code(RecentCode)
+    case link(RecentLink)
+
+    /// The newer of `code` and `link`, the code when they arrived at once; nil with neither. A link this app wouldn't
+    /// open (`RecentLink.opens`) counts as none.
+    public init?(code: RecentCode?, link: RecentLink?) {
+        let link = link.flatMap { $0.opens == nil ? nil : $0 }
+        switch (code, link) {
+        case (nil, nil): return nil
+        case (let code?, nil): self = .code(code)
+        case (nil, let link?): self = .link(link)
+        case (let code?, let link?): self = link.receivedAt > code.receivedAt ? .link(link) : .code(code)
+        }
+    }
+
+    public var receivedAt: Date {
+        switch self {
+        case .code(let code): code.receivedAt
+        case .link(let link): link.receivedAt
+        }
+    }
+
+    /// When it stops being shown, by the server's clock.
+    public var endsAt: Date { receivedAt.addingTimeInterval(RecentCode.shownFor) }
 }

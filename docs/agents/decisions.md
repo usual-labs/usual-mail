@@ -1190,3 +1190,26 @@ these choices:
 - **Next to a code for an app**, the address and the code are steps 1 and 2 in the app's own words, in its order.
 - **The iPhone's "Connect to your server"** suggests "mail.example.com" rather than a guess at a home network, and says
   under the field that the dashboard shows the address, on Devices and agents.
+
+## 2026-12-01: code mail in Notifications, and a pill for sign-in links
+
+The owner said they got a link email but couldn't see it in the app: mail sorted as `otp` showed in no tab (not Home,
+Feed, Receipts or Notifications), only in the Inbox page and search, and the code pill found codes only. Offered a pill
+for links or code mail in Notifications, the owner answered: "show the notification tab, and also give them a pill like
+codes instead of codes put the button with link there so user can click on it quick". Built on `swipe-back` after
+`cde2ea4`, with these choices:
+
+- **Notifications lists `otp` threads** on both apps; Home stays as it is. Code mail has no event, so it counts on the
+  day and at the time it arrived where the person is: a code that just came is under Today, at its time.
+- **The link is delivered as the code is, compatibly:** an optional `link` beside `code` in `GET /v1/codes/recent` and
+  `code.changed`, chosen apart, so an older app keeps showing the newest code. The apps show the newer; the code when
+  both came at once (the same mail).
+- **Only where it can't easily be a trap:** `https`, no user name, password or port; its host the sender's registrable
+  domain or under it, and only where Gmail's checker proved that domain (so never on IMAP); words that sign in or
+  confirm, on the link or just before it; nothing that unsubscribes, resets or reports; one such link, or none. The pill
+  shows the host. The apps check the same again before opening.
+- **A tap opens the link in the browser,** as the owner chose; it doesn't mark the mail read (the code pill doesn't).
+  Copying is in its menu, as a secret that ends, like a code.
+- **Never fetched, logged or sent to a model**, as many sign-in links work once.
+- **Not changed, for the owner to decide:** a stranger's mail with a link and no code still waits in Screening (the gate
+  lets mail skip it for a code only), so it shows in neither the tab nor the pill until the sender is let in.

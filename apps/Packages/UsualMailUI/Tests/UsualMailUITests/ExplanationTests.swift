@@ -25,6 +25,14 @@ struct ExplanationTests {
         #expect(AIWords.note(status: status("key_refused"), threads: summarized) == nil)
     }
 
+    @Test func aOneTimeCodeWaitsForNoSummary() throws {
+        // Notifications lists code mail since 2026-12-01: it is never summarized, so it says nothing is missing.
+        let code = try #require(sample.threads.first { $0.category == .otp })
+        #expect((code.summary ?? "").isEmpty)
+        let summarized = sample.threads.filter { !($0.summary ?? "").isEmpty }
+        #expect(AIWords.note(status: status("not_set_up"), threads: summarized + [code]) == nil)
+    }
+
     @Test func eachStateInWords() {
         let threads = unsummarized
         #expect(!threads.isEmpty)

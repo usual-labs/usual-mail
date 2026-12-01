@@ -8,7 +8,8 @@ enum AIWords {
     /// The line under Home's list, said only when something shown has no summary. While the AI works it says how many
     /// mails still wait; the AI works through all synced mail, so nothing is past its reach.
     static func note(status: AiStatus?, threads: [MailThread]) -> String? {
-        let missing = threads.filter { ($0.summary ?? "").isEmpty }
+        // A one-time code is never summarized, so it waits for nothing (Notifications lists them since 2026-12-01).
+        let missing = threads.filter { $0.category.listed != .otp && ($0.summary ?? "").isEmpty }
         guard !missing.isEmpty, let status else { return nil }
         if status.state != .working {
             return [sentence(for: status), waiting(status.pending)].compactMap(\.self).joined(separator: " ")

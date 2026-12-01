@@ -28,13 +28,13 @@ public enum MailEvent: Codable, Hashable, Sendable {
     case unsubscribeChanged(Unsubscribe)
     /// The newest one-time code changed: the code as `GET /v1/codes/recent` answers now, or nil, with the server's time
     /// as it sent it. People's devices only.
-    case codeChanged(RecentCode?, now: Date?)
+    case codeChanged(RecentCode?, link: RecentLink? = nil, now: Date?)
     /// A type a newer server sends. The app ignores it.
     case unknown(type: String)
 
     private enum Key: String, CodingKey {
         case type, inbox, inboxId, thread, threadId, record, draft, draftId, rule, ruleId, count, counts, status
-        case settings, briefId, address, blocked, sender, unsubscribe, code, now
+        case settings, briefId, address, blocked, sender, unsubscribe, code, link, now
     }
 
     /// The `type` in the JSON, which is also the SSE `event:` name.
@@ -102,6 +102,8 @@ public enum MailEvent: Codable, Hashable, Sendable {
         case "code.changed":
             self = .codeChanged(
                 try c.decodeIfPresent(RecentCode.self, forKey: .code),
+                // Since 2026-12-01; an older server leaves it out.
+                link: try c.decodeIfPresent(RecentLink.self, forKey: .link),
                 now: try c.decodeIfPresent(Date.self, forKey: .now))
         default: self = .unknown(type: type)
         }
@@ -139,8 +141,9 @@ public enum MailEvent: Codable, Hashable, Sendable {
             try c.encode(change.blocked, forKey: .blocked)
             try c.encodeIfPresent(change.sender, forKey: .sender)
         case .unsubscribeChanged(let unsubscribe): try c.encode(unsubscribe, forKey: .unsubscribe)
-        case .codeChanged(let code, let now):
+        case .codeChanged(let code, let link, let now):
             try c.encode(code, forKey: .code)
+            try c.encode(link, forKey: .link)
             try c.encodeIfPresent(now, forKey: .now)
         case .unknown: break
         }

@@ -112,7 +112,9 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
     marker and the three under it; `-UsualMailRead thr_8,thr_4` opens it with nothing new, and `-UsualMailArrive thr_8`
     brings thr_8 three seconds after launch, for the capsule (apps.md, launch options).
 - **Notifications** (`Lists/NotificationsView.swift`, `NotificationSections.swift`, `EventWords.swift`, owner's "Yes,
-  build both" of 2026-11-19): `notification` threads in sections Today (the event's date is the person's local
+  build both" of 2026-11-19): `notification` threads, and since 2026-12-01 `otp` ones (one-time codes and sign-in
+  links, which no tab listed before; the owner's "show the notification tab": `Tab.notifications.categories`), in
+  sections Today (the event's date is the person's local
   date; by time, a missing time last), Coming up (soonest date, then time) and Earlier (no date or a past one, newest
   mail first), headings like Home's "New", an empty section not shown, re-sorted each minute (`TimelineView`), so at
   midnight. A row with an event status reads "{status} · {when}" ("Out for delivery · today, 3:15–6:15 pm";
@@ -120,6 +122,12 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
   setting, a window with an en dash) over "Sender - about"; a status without a date of its own takes the mail's day
   in the same words ("Out for delivery · yesterday"), so it never reads as current; without a status, Home's row. The date is the mail's own
   reading, never converted. The mail page's box shows the event line over `about`. Home doesn't list them.
+  **Code mail** has no event: it counts on the day and at the time its newest mail arrived where the person is, so a
+  code that just came is under Today at its time among the day's events, and an older one under Earlier; its row is
+  Home's (the subject over "Sender - opening words": a code is never summarized), and the AI's note under the list
+  doesn't count it as waiting for a summary (`AIWords.note`). The tab's dot, the row menu (Move to offers no
+  one-time code; choosing Notification moves it from `otp` to `notification`, still on the tab), the swipes, Mark as
+  read and Undo treat it as any row; search's "Codes" chip is unchanged.
   One row per `event.group` (`Lists/NotificationRows.swift`): the group's newest thread, its section by that thread,
   unread if any is; a 10 pt "N updates" button at the subtitle's right end expands the older threads inline, 22 pt in,
   remembered per group for the session; opening the row marks every unread thread in the group read as one silent

@@ -11,6 +11,8 @@ import UsualMailKit
 @MainActor
 struct SeenTickTests {
     private let today = CalendarDay("2026-11-16")!
+    /// Where the sample's person is: Quillpad's code, which came at 10:12 there, sits under Today before the parcel.
+    private let berlin = TimeZone(identifier: "Europe/Berlin")!
 
     private func thread(_ id: String, group: String? = nil, hoursAgo: Double = 1, unread: Bool = false) -> MailThread {
         MailThread(
@@ -21,7 +23,7 @@ struct SeenTickTests {
 
     /// The sample's Notifications rows as the tab shows them, on its Monday.
     private func rows(_ store: MailStore) -> [NotificationRow] {
-        NotificationSections(store.lists, inbox: nil, today: today, now: store.now).rows
+        NotificationSections(store.lists, inbox: nil, today: today, now: store.now, timeZone: berlin).rows
     }
 
     @Test func anUnseenRowShowsAnEmptyRingAndOffersToMarkItSeen() {
@@ -79,14 +81,15 @@ struct SeenTickTests {
     @Test func tickingNeitherOpensTheRowNorMovesIt() async throws {
         let store = try await heldStore()
         func shown() -> [[String]] {
-            NotificationSections(store.lists, inbox: nil, today: today, now: store.now).parts.map { part in
+            NotificationSections(store.lists, inbox: nil, today: today, now: store.now, timeZone: berlin).parts.map {
+                part in
                 [part.title] + part.rows.map { $0.threadIDs.joined(separator: " ") }
             }
         }
         let before = shown()
         #expect(
             before == [
-                ["Today", "thr_19"], ["Coming up", "thr_25 thr_20"],
+                ["Today", "thr_15", "thr_19"], ["Coming up", "thr_25 thr_20"],
                 ["Earlier", "thr_11", "thr_22", "thr_21 thr_24 thr_23"],
             ])
         // Today's parcel is unread; the boots' parcel is read, all three threads.
@@ -122,14 +125,15 @@ struct SeenTickTests {
             let unread = menu.contains(.act("Mark as unread", .unread))
             return SeenState(row.threads).isSeen ? unread && !read : read && !unread
         }
-        #expect(rows(store).map { SeenState($0.threads).isSeen } == [false, true, true, true, true])
+        // Quillpad's code and today's parcel are unread.
+        #expect(rows(store).map { SeenState($0.threads).isSeen } == [false, false, true, true, true, true])
         #expect(rows(store).allSatisfy(agree))
 
         // Each row ticked: its menu turns with it.
         let ticks = rows(store).map { row in Task { await SeenState(row.threads).click.apply(to: store) } }
         defer { ticks.forEach { $0.cancel() } }
         try await waitUntil("every row turned") {
-            rows(store).map { SeenState($0.threads).isSeen } == [true, false, false, false, false]
+            rows(store).map { SeenState($0.threads).isSeen } == [true, true, false, false, false, false]
         }
         #expect(rows(store).allSatisfy(agree))
     }

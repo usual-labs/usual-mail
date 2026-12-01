@@ -29,22 +29,48 @@ struct NotificationSectionsTests {
         let store = try await MailStore.sample()
         let today = CalendarDay(store.now, in: berlin)
         #expect(today == monday)
-        let sections = NotificationSections(store.lists, inbox: nil, today: today, now: store.now)
-        // The parcel out for delivery today; the check-up next Monday, moved (15 Nov) after it was confirmed (14 Nov);
-        // the rest newest mail first: the order not read yet (15 Nov 13:12), the digest (15 Nov 06:00) and the boots
-        // delivered on 13 Nov (mail of 14 Nov), with the boots' two earlier mails behind it.
-        #expect(ids(sections.today) == ["thr_19"])
+        let sections = NotificationSections(store.lists, inbox: nil, today: today, now: store.now, timeZone: berlin)
+        // Quillpad's code, which came today at 10:12, and the parcel out for delivery today from 15:15; the check-up next
+        // Monday, moved (15 Nov) after it was confirmed (14 Nov); the rest newest mail first: the order not read yet
+        // (15 Nov 13:12), the digest (15 Nov 06:00) and the boots delivered on 13 Nov (mail of 14 Nov), with the boots'
+        // two earlier mails behind it.
+        #expect(ids(sections.today) == ["thr_15", "thr_19"])
         #expect(ids(sections.comingUp) == ["thr_25"])
         #expect(ids(sections.earlier) == ["thr_11", "thr_22", "thr_21"])
         #expect(sections.comingUp.map(\.threadIDs) == [["thr_25", "thr_20"]])
         #expect(sections.earlier.map(\.threadIDs) == [["thr_11"], ["thr_22"], ["thr_21", "thr_24", "thr_23"]])
-        #expect(sections.rows.map(\.count) == [nil, "2 updates", nil, nil, "3 updates"])
+        #expect(sections.rows.map(\.count) == [nil, nil, "2 updates", nil, nil, "3 updates"])
         #expect(sections.parts.map(\.title) == ["Today", "Coming up", "Earlier"])
         #expect(
-            ids(sections.all) == ["thr_19", "thr_25", "thr_20", "thr_11", "thr_22", "thr_21", "thr_24", "thr_23"])
-        // One profile shows one inbox; the sample's notifications are all the personal inbox's.
-        #expect(NotificationSections(store.lists, inbox: "inb_personal", today: today, now: store.now) == sections)
-        #expect(NotificationSections(store.lists, inbox: "inb_northwind", today: today, now: store.now).isEmpty)
+            ids(sections.all)
+                == ["thr_15", "thr_19", "thr_25", "thr_20", "thr_11", "thr_22", "thr_21", "thr_24", "thr_23"])
+        // One profile shows one inbox: the sample's notifications are all the personal inbox's, its code Northwind's.
+        let personal = NotificationSections(
+            store.lists, inbox: "inb_personal", today: today, now: store.now, timeZone: berlin)
+        #expect(ids(personal.all) == ["thr_19", "thr_25", "thr_20", "thr_11", "thr_22", "thr_21", "thr_24", "thr_23"])
+        let northwind = NotificationSections(
+            store.lists, inbox: "inb_northwind", today: today, now: store.now, timeZone: berlin)
+        #expect(ids(northwind.today) == ["thr_15"] && northwind.comingUp.isEmpty && northwind.earlier.isEmpty)
+    }
+
+    @Test func aCodeCountsOnTheDayAndAtTheTimeItCameWhereThePersonIs() {
+        // A one-time code has no event: it sits where its mail's arrival puts it, among the events of the day by time.
+        var code = thread("code", hoursAgo: 0)
+        code.category = .otp
+        code.event = nil
+        // 1_800_000_000 is 15 Jan 2027, 08:00 UTC: 09:00 in Berlin.
+        let moment = Date(timeIntervalSince1970: 1_800_000_000)
+        let day = CalendarDay(moment, in: berlin)
+        let sections = NotificationSections(
+            [
+                code, thread("early", date: "2027-01-15", time: "08:30", hoursAgo: 3),
+                thread("late", date: "2027-01-15", time: "11:00", hoursAgo: 4),
+            ],
+            today: day, timeZone: berlin)
+        #expect(ids(sections.today) == ["early", "code", "late"])
+        // The day before where the person is: under Earlier.
+        let tomorrow = CalendarDay(moment.addingTimeInterval(86_400), in: berlin)
+        #expect(ids(NotificationSections([code], today: tomorrow, timeZone: berlin).earlier) == ["code"])
     }
 
     @Test func todayByTimeAMissingTimeLastThenTheNewestMail() {
@@ -151,7 +177,8 @@ struct NotificationSectionsTests {
         parcel.event = nil
         parcel.version += 1
         await store.receive(.threadChanged(parcel))
-        #expect(sections().today.isEmpty)
+        // Only Quillpad's code, which came today, is left under Today.
+        #expect(ids(sections().today) == ["thr_15"])
         #expect(!ids(sections().all).contains("thr_19"))
         // A conversation re-sorted as a notification, not read yet: Earlier, by its mail (16 Nov 08:52, the newest).
         var joining = try #require(store.lists.thread(id: "thr_1"))

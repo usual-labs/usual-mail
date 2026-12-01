@@ -61,6 +61,7 @@ final class SampleServer: HTTPTransport {
         var browserAgentTest = BrowserAgentSettings(service: .browserUse, state: .working)
         /// What `GET /v1/codes/recent` answers: none unless a test gives one.
         var recentCode: RecentCode?
+        var recentLink: RecentLink?
     }
 
     let state: Mutex<State>
@@ -191,7 +192,8 @@ final class SampleServer: HTTPTransport {
         }
 
         if route("GET v1/codes/recent") != nil {
-            return .json(RecentCodeAnswer(code: state.withLock { $0.recentCode }, now: data.now))
+            let (code, link) = state.withLock { ($0.recentCode, $0.recentLink) }
+            return .json(RecentCodeAnswer(code: code, link: link, now: data.now))
         } else if route("GET v1/info") != nil {
             let owner = state.withLock { $0.ownerInfo }
             return .json(ServerInfo(name: "usual-mail", version: "0.1.0", apiVersion: 1, owner: owner))

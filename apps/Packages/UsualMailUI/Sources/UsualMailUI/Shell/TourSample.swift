@@ -6,6 +6,22 @@
     /// note, pill or opening words take the eye from the feature a clip shows. Debug builds only; the sample itself
     /// stays as core has it.
     extension SampleData {
+        /// The sample with a sign-in link on Quillpad's code mail (`thr_15`), a minute after its code, so the link pill
+        /// shows (`-UsualMailLink YES`): the link the mail's "Sign in to Quillpad" button would hold. Core's sample has
+        /// none; a server finds one only in mail whose sender's domain the provider proved.
+        var signInLink: SampleData {
+            var data = self
+            let code = data.recentCode
+            data.recentLink = RecentLink(
+                url: "https://quillpad.example/login/verify?token=sample-only", host: "quillpad.example",
+                // As a server sends it: "Quillpad" only repeats quillpad.example, so the host alone says who it is from.
+                name: "",
+                domain: "quillpad.example", threadId: code?.threadId ?? "thr_15",
+                inboxId: code?.inboxId ?? "inb_northwind",
+                receivedAt: (code?.receivedAt ?? data.now.addingTimeInterval(-120)).addingTimeInterval(60))
+            return data
+        }
+
         /// The sample with the threads `ids` read, and their messages (`-UsualMailRead`).
         func reading(_ ids: Set<String>) -> SampleData {
             guard !ids.isEmpty else { return self }

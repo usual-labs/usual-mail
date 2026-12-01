@@ -34,6 +34,8 @@ import UsualMailKit
 ///   is taken back.
 /// - `-UsualMailArrive thr_8`: with the sample, those threads arrive three seconds after launch, as new mail does by an
 ///   event (until then they are done, so in no list), for the Feed's "1 new post" capsule.
+/// - `-UsualMailLink YES`: with the sample, a sign-in link on Quillpad's code mail (`thr_15`), newer than its code, so
+///   the link pill shows in the code pill's place (`SampleData.signInLink`).
 public struct LaunchOptions: Sendable {
     private let lookup: @Sendable (String) -> String?
 
@@ -66,9 +68,14 @@ public struct LaunchOptions: Sendable {
                     .map { $0.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty })
         }
 
-        /// The sample the window shows: core's, or the tour's, with the threads asked for read.
+        /// `-UsualMailLink YES`: the sample with a sign-in link newer than its code (`SampleData.signInLink`).
+        var link: Bool { flag("UsualMailLink") }
+
+        /// The sample the window shows: core's, or the tour's, with the threads asked for read, and a sign-in link if
+        /// asked.
         var sampleData: SampleData {
-            (tour ? SampleData.tour : SampleData.bundled).reading(readThreads)
+            let data = (tour ? SampleData.tour : SampleData.bundled).reading(readThreads)
+            return link ? data.signInLink : data
         }
 
         /// `-UsualMailArrive <ids>`: the sample's threads that arrive after launch, comma separated.

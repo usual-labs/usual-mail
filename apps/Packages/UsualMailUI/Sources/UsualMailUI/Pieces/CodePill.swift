@@ -143,26 +143,34 @@ enum CodePillWords {
 }
 
 extension View {
-    /// The code pill while the store has a code, popping in and out with it; `ends` is when the store stops showing it.
-    func codePill(_ code: RecentCode?, ends: Date?, open: @escaping (String) -> Void) -> some View {
-        modifier(CodePillSlot(code: code, ends: ends, open: open))
+    /// The code pill, or the link pill (`LinkPill`) when the store's newest is a sign-in link, popping in and out with
+    /// it; `ends` is when the store stops showing it.
+    func codePill(_ pill: RecentPill?, ends: Date?, open: @escaping (String) -> Void) -> some View {
+        modifier(CodePillSlot(pill: pill, ends: ends, open: open))
     }
 }
 
 /// Where the pill shows: the view it is applied to holds it, or nothing.
 private struct CodePillSlot: ViewModifier {
-    let code: RecentCode?
+    let pill: RecentPill?
     let ends: Date?
     let open: (String) -> Void
 
     func body(content: Content) -> some View {
         content.overlay {
-            if let code {
+            switch pill {
+            case .code(let code):
                 CodePill(code: code, ends: ends ?? code.endsAt, open: open)
-                    .id(code)
+                    .id(pill)
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
+            case .link(let link):
+                LinkPill(link: link, ends: ends ?? link.endsAt, open: open)
+                    .id(pill)
+                    .transition(.scale(scale: 0.6).combined(with: .opacity))
+            case nil:
+                EmptyView()
             }
         }
-        .animation(Motion.move, value: code)
+        .animation(Motion.move, value: pill)
     }
 }

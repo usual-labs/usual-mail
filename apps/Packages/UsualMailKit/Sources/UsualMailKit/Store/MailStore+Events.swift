@@ -59,9 +59,9 @@ extension MailStore {
         case .unsubscribeChanged(let unsubscribe):
             apply(unsubscribe)
             return
-        case .codeChanged(let code, let now):
+        case .codeChanged(let code, let link, let now):
             codeEvents += 1
-            show(code, serverNow: now)
+            show(code, link: link, serverNow: now)
             return
         case .unknown:
             break
