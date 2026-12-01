@@ -146,9 +146,10 @@ struct LinkPill: View {
         }
     }
 
-    /// Opens the link in the browser, only as `RecentLink.opens` allows it.
+    /// Opens the link in the browser, only as `RecentLink.opens` allows it, and only a link a tap may open (a safety net:
+    /// nothing offers it otherwise; the third re-check of 2026-12-01).
     private func go() {
-        guard let url = link.opens else { return }
+        guard LinkPillWords.tapOpensLink(link), let url = link.opens else { return }
         openURL(url)
     }
 

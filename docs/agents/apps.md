@@ -121,7 +121,8 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   doesn't. Its menu leads with what a tap does: Open Link, Copy Link (as a code is copied: this device only, until the
   pill's end or two minutes on) and Open the Mail; for a stranger Open the Mail and Copy Link, and no Open Link, since
   a stranger's link opens only from its mail (the re-check of 2026-12-01); for a doubted link Open the Mail alone,
-  since only a direct link is copied (`LinkPillWords.menu(for:)`, `copies`). VoiceOver: "Sign-in link from Lumen Bank,
+  since only a direct link is copied (`LinkPillWords.menu(for:)`, `copies`); the pill's opener checks
+  `tapOpensLink` again before it opens anything (a safety net; nothing offers it otherwise). VoiceOver: "Sign-in link from Lumen Bank,
   to accounts.lumen.example" (a stranger's: "Sign-in link to …"), the hint "Opens the link in your browser." with the
   link trait and actions to open the mail and copy the link, or "Opens the mail, with the link in it." with the button
   trait and, for a direct link, an action to copy it. The sample's link (Quillpad, a stranger) is direct; a doubted
