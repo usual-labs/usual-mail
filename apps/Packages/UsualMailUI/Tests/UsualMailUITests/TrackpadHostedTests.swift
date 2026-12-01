@@ -37,7 +37,11 @@ import WebKit
 
         // MARK: The question
 
-        @Test func escapeCancelsTheQuestionAndReturnPressesNothing() async throws {
+        /// Shows the alert on the screen for about a second: a titled window and its sheet can't be kept offscreen
+        /// (AppKit moves them on, known-issues.md), so it runs only with `USUAL_MAIL_ONSCREEN_TESTS=1` (apps-tests.md;
+        /// the final check of 2026-12-01 saw it on the owner's screen in every run).
+        @Test(.enabled(if: ProcessInfo.processInfo.environment["USUAL_MAIL_ONSCREEN_TESTS"] == "1"))
+        func escapeCancelsTheQuestionAndReturnPressesNothing() async throws {
             // The re-check of 2026-12-01: making Cancel the default took Escape from it, and the red button, being
             // destructive, was never Return's. Read from the alert AppKit draws.
             let step = SwipeStep(

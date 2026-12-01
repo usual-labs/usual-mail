@@ -184,18 +184,21 @@ private struct ChecksForMail: ViewModifier {
         pulls(content)
             .environment(\.topWord, top)
             .overlay(alignment: .top) {
-                if let top {
-                    TopWordView(word: top)
-                        .padding(.horizontal, 16)
-                        .padding(.top, TopWord.inset)
-                        .onTapGesture {
-                            guard case .unreached = top else { return }
-                            withAnimation(Motion.move) { unreached = nil }
-                        }
-                        .transition(.blurReveal)
+                // Animated here only: the list under it (the Feed shown afresh) keeps its own (the final check).
+                ZStack {
+                    if let top {
+                        TopWordView(word: top)
+                            .padding(.horizontal, 16)
+                            .padding(.top, TopWord.inset)
+                            .onTapGesture {
+                                guard case .unreached = top else { return }
+                                withAnimation(Motion.move) { unreached = nil }
+                            }
+                            .transition(.blurReveal)
+                    }
                 }
+                .animation(Motion.reveal, value: top)
             }
-            .animation(Motion.reveal, value: top)
             .task(id: unreached) {
                 guard unreached != nil else { return }
                 // A newer pull's words cancel this wait; they aren't taken away by it.

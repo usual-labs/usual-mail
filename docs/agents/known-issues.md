@@ -862,8 +862,11 @@ against the test server with memory mailboxes) and the proposed fix; none is bui
   glide events sent by the test are damped at the edge; the flick test waits for a quiet main thread and flicks again
   until a bounce passes the threshold, and the phase rule is tested alone (`ListPull.fingersOn`). On a Mac alert,
   `.keyboardShortcut(.defaultAction)` on the `.cancel` button gives it Return and takes Escape from it; a
-  `.destructive` button never gets Return (read from the alert's `NSButton`s in an offscreen
-  window, `TrackpadHostedTests`).
+  `.destructive` button never gets Return (read from the alert's `NSButton`s in a
+  window, `TrackpadHostedTests`). A titled window and a sheet attached to it can't be kept off the screen: AppKit moves
+  a `.titled` window on screen when it is made, and pulls it back when a sheet attaches; neither `constrainFrameRect`
+  nor a transparent parent stops it (the final check of 2026-12-01, which saw the alert on the owner's screen in every
+  run). So that test runs only with `USUAL_MAIL_ONSCREEN_TESTS=1` (apps-tests.md); borderless windows stay offscreen.
 
 ## Fixed
 

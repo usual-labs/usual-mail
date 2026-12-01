@@ -46,9 +46,10 @@ extension View {
     }
 
     /// What a swipe asks before blocking or unsubscribing (`step.asks`): the system's action sheet on the iPhone, an
-    /// alert on the Mac, where a confirmation dialog reads its cancel "OK" (seen on the Mac, 2026-12-01). Its red button
-    /// does it (`yes`); Cancel is the system's, so Escape presses it, and Return presses nothing, the red button being
-    /// destructive (the re-check of 2026-12-01 read the alert's keys: making Cancel the default took Escape away).
+    /// alert on the Mac, where a confirmation dialog reads its cancel "OK" (seen on the Mac, 2026-12-01). Its red
+    /// button does it (`yes`); Cancel is the system's, so Escape presses it, and Return presses nothing, the red button
+    /// being destructive (the re-check of 2026-12-01 read the alert's keys: making Cancel the default took Escape
+    /// away).
     @ViewBuilder func swipeQuestion(
         _ title: String, isPresented: Binding<Bool>, presenting step: SwipeStep?,
         yes: @escaping (SwipeStep) -> Void

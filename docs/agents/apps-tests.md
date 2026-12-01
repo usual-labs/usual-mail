@@ -1,7 +1,15 @@
 # Apps: tests worth knowing
 
 Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps themselves are described in
-[apps.md](apps.md); `apps/scripts/check.sh` runs them all.
+[apps.md](apps.md); `apps/scripts/check.sh` runs them all, but one.
+
+- **On screen, opt in** (2026-12-01): `TrackpadHostedTests.escapeCancelsTheQuestionAndReturnPressesNothing` reads the
+  swipe question's keys from the alert AppKit draws, and a titled window with an attached sheet can't be kept off the
+  screen (known-issues.md), so it showed "Unsubscribe from Kestrel Roasters?" for about a second in every run. It runs
+  only with `USUAL_MAIL_ONSCREEN_TESTS=1` (`USUAL_MAIL_ONSCREEN_TESTS=1 swift test --filter TrackpadHostedTests` in
+  `Packages/UsualMailUI`); run it after changing the swipe's question. The other hosted tests stay offscreen.
+- **Hosted pulls on a busy machine** (`ListPullTests`): each pull waits for a quiet main thread, and a check is waited
+  for rather than read at once; the events' times are 16 milliseconds apart whatever the load.
 
 - **After the review of 0.1.9** (2026-11-29; each rule taken out made a test fail, 2 icon, 13 Kit and 8 UI mutations):
   - `MenuIconTests` (UI): the template's rule (the darkest whole, a much lighter fill gone, a grey drawing whole); every

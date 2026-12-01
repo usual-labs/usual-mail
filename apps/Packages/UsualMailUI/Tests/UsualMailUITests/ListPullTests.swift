@@ -138,8 +138,10 @@ struct ListPullTests {
             }
 
             /// Fingers on the trackpad moving the content `delta` points a step for `steps` steps, then off.
-            /// Its events' times are 16 milliseconds apart whatever the run's load, as a trackpad's are.
+            /// Its events' times are 16 milliseconds apart whatever the run's load, as a trackpad's are, and it waits
+            /// for a quiet main thread first (a busy machine made pulls miss: the final check of 2026-12-01).
             func pull(_ delta: Int32, steps: Int = 8, lift: Bool = true) async throws {
+                try await quiet()
                 guard let scroll = scrollView else { return }
                 let start = clock_gettime_nsec_np(CLOCK_UPTIME_RAW)
                 let at = { (step: Int) in start + UInt64(step) * 16_000_000 }
@@ -181,6 +183,8 @@ struct ListPullTests {
                 for _ in 0..<40 where (scrollView?.contentView.bounds.origin.y ?? 0) < 0 {
                     try await Task.sleep(for: .milliseconds(50))
                 }
+                // SwiftUI's scroll callbacks can come a little after the band, on a busy machine.
+                try await Task.sleep(for: .milliseconds(150))
             }
 
             func close() { window.contentView = nil }
@@ -282,9 +286,11 @@ struct ListPullTests {
             let hosted = Hosted(Self.list(checks))
             defer { hosted.close() }
             try await hosted.pull(30, steps: 24)
+            try await waitUntil("the pull checked") { checks.count == 1 }
             #expect(checks.count == 1)
             try await hosted.settle()
             try await hosted.pull(30, steps: 24)
+            try await waitUntil("the next pull checked") { checks.count == 2 }
             #expect(checks.count == 2, "the next pull checks again")
         }
 
@@ -295,6 +301,7 @@ struct ListPullTests {
             let hosted = Hosted(Self.list(checks))
             defer { hosted.close() }
             try await hosted.pull(30, steps: 12)
+            try await hosted.settle()
             #expect(checks.count == 0)
         }
 
@@ -305,6 +312,7 @@ struct ListPullTests {
             let hosted = Hosted(Self.list(checks, rows: 2))
             defer { hosted.close() }
             try await hosted.pull(30, steps: 24)
+            try await waitUntil("the pull checked") { checks.count == 1 }
             #expect(checks.count == 1)
         }
 
@@ -390,9 +398,11 @@ struct ListPullTests {
                 Self.rows(40).contentMargins(.top, 60, for: .scrollContent).pullsToCheck { checks.count += 1 })
             defer { hosted.close() }
             try await hosted.pull(30, steps: 12)
+            try await hosted.settle()
             #expect(checks.count == 0)
             try await hosted.settle()
             try await hosted.pull(30, steps: 24)
+            try await waitUntil("the pull checked") { checks.count == 1 }
             #expect(checks.count == 1)
         }
 
@@ -402,6 +412,7 @@ struct ListPullTests {
             let hosted = Hosted(Self.list(checks))
             defer { hosted.close() }
             try await hosted.pull(-30)
+            try await Task.sleep(for: .milliseconds(500))
             #expect(checks.count == 0)
         }
     #endif

@@ -11,7 +11,8 @@ import WebKit
 /// A message's HTML in its own web view, set up by `HTMLMail`: scripts off, nothing stored, nothing from the web,
 /// inline pictures through the attachment route and pictures from the web through the server's picture route, links
 /// opened outside. The view sizes itself to the page's height, so it sits inside the thread's scroll view: measured
-/// once the page loads, and again whenever the view's width changes, as text reflows. Always drawn light, as mail is written for a white page.
+/// once the page loads, and again whenever the view's width changes, as text reflows. Always drawn light, as mail is
+/// written for a white page.
 struct HTMLMailView: View {
     let message: Message
     let client: APIClient
