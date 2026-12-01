@@ -2,7 +2,7 @@
     import UsualMailKit
 
     /// The sample as the onboarding tour's clips show it (`-UsualMailTour YES`, made by `apps/scripts/make-tour.sh`):
-    /// every inbox syncing well, nothing left for the AI, a summary on every mail and no code pill, so no warning,
+    /// every inbox syncing well, nothing left for the AI, a summary on every mail and no code pill or code mail, so no warning,
     /// note, pill or opening words take the eye from the feature a clip shows. Debug builds only; the sample itself
     /// stays as core has it.
     extension SampleData {
@@ -13,7 +13,9 @@
             var data = self
             let code = data.recentCode
             data.recentLink = RecentLink(
-                url: "https://quillpad.example/login/verify?token=sample-only", host: "quillpad.example",
+                url: "https://quillpad.example/login/verify?token=sample-only", host: "quillpad.example", kind: .signIn,
+                // Its code let Quillpad's mail skip Screening, but Quillpad isn't let in.
+                letIn: false,
                 // As a server sends it: "Quillpad" only repeats quillpad.example, so the host alone says who it is from.
                 name: "",
                 domain: "quillpad.example", threadId: code?.threadId ?? "thr_15",
@@ -45,6 +47,11 @@
             }
             data.aiStatus.pending = 0
             data.recentCode = nil
+            // Nor its code mail, which Notifications lists since 2026-12-01: the tour's clips and screenshots show the tab
+            // without it (the review of 2026-12-01). The full sample keeps it.
+            for index in data.threads.indices where data.threads[index].category == .otp {
+                data.threads[index].done = true
+            }
             for index in data.threads.indices where (data.threads[index].summary ?? "").isEmpty {
                 data.threads[index].summary = tourSummaries[data.threads[index].id]
             }

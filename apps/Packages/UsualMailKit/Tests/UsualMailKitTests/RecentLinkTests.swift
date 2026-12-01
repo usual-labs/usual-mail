@@ -17,8 +17,9 @@ struct RecentLinkTests {
         -> RecentLink
     {
         RecentLink(
-            url: url, host: URLComponents(string: url)?.host ?? "", name: "Lumen Bank", domain: domain,
-            threadId: "thr_15", inboxId: "inb_northwind", receivedAt: sample.now.addingTimeInterval(-ago))
+            url: url, host: URLComponents(string: url)?.host ?? "", kind: .signIn, letIn: true, name: "Lumen Bank",
+            domain: domain, threadId: "thr_15", inboxId: "inb_northwind",
+            receivedAt: sample.now.addingTimeInterval(-ago))
     }
 
     func code(ago: TimeInterval = 60) -> RecentCode {
@@ -33,8 +34,9 @@ struct RecentLinkTests {
             from: Data(
                 #"""
                 {"type":"code.changed","code":null,"link":{"url":"https://lumen.example/login?t=Zk3q",
-                 "host":"lumen.example","name":"Lumen Bank","domain":"lumen.example","threadId":"thr_15",
-                 "inboxId":"inb_northwind","receivedAt":"2026-11-16T09:29:30Z"},"now":"2026-11-16T09:30:00Z"}
+                 "host":"lumen.example","kind":"sign_in","letIn":true,"name":"Lumen Bank","domain":"lumen.example",
+                 "threadId":"thr_15","inboxId":"inb_northwind","receivedAt":"2026-11-16T09:29:30Z"},
+                 "now":"2026-11-16T09:30:00Z"}
                 """#.utf8))
         #expect(event == .codeChanged(nil, link: link(), now: sample.now))
         #expect(try MailJSON.decoder().decode(MailEvent.self, from: MailJSON.encoder().encode(event)) == event)
@@ -54,6 +56,8 @@ struct RecentLinkTests {
         #expect(link("https://accounts.lumen.example/magic").opens != nil)
         for url in [
             "http://lumen.example/login", "https://user:pw@lumen.example/login", "https://user@lumen.example/login",
+            "https://:pw@lumen.example/login", "https://lumen.example./login", "https://evil.example%2F.lumen.example/",
+            "https://evil%2Eexample.lumen.example/",
             "https://lumen.example:8443/login", "https://lumen.example.evil.example/login",
             "https://xlumen.example/login",
             "https://evil.example/lumen.example", "javascript:alert(1)", "lumen.example/login", "",
@@ -61,6 +65,33 @@ struct RecentLinkTests {
             #expect(link(url).opens == nil, "\(url)")
         }
         #expect(link(domain: "").opens == nil)
+        // An empty domain never matches a host ending in a dot ("lumen.example.".hasSuffix(".")): the review of 2026-12-01.
+        #expect(link("https://lumen.example./login", domain: "").opens == nil)
+        // A final dot is refused even when the domain the server sent ends in one too.
+        #expect(link("https://a.lumen.example./login", domain: "lumen.example.").opens == nil)
+    }
+
+    @Test func itsKindAndWhetherItsSenderIsLetInDecodeAndAStrangeKindShowsNothing() throws {
+        let decoded = try MailJSON.decoder().decode(
+            RecentLink.self,
+            from: Data(
+                #"""
+                {"url":"https://lumen.example/c?t=1","host":"lumen.example","kind":"confirm","letIn":false,"name":"",
+                 "domain":"lumen.example","threadId":"thr_15","inboxId":"inb_northwind","receivedAt":"2026-11-16T09:29:30Z"}
+                """#.utf8))
+        #expect(decoded.kind == .confirm && !decoded.letIn && decoded.opens != nil)
+        // Without `letIn` (never sent so, but safest so): a stranger.
+        let bare = try MailJSON.decoder().decode(
+            RecentLink.self,
+            from: Data(
+                #"""
+                {"url":"https://lumen.example/c?t=1","host":"lumen.example","kind":"sign_in","name":"Lumen",
+                 "domain":"lumen.example","threadId":"thr_15","inboxId":"inb_northwind","receivedAt":"2026-11-16T09:29:30Z"}
+                """#.utf8))
+        #expect(!bare.letIn)
+        var strange = link()
+        strange.kind = .unknown("approve")
+        #expect(strange.opens == nil, "a kind this app doesn't know is no link")
     }
 
     @Test func thePillShowsTheNewerAndTheCodeWhenTheyCameAtOnce() {

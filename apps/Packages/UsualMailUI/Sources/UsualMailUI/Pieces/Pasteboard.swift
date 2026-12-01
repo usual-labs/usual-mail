@@ -19,9 +19,10 @@ enum Pasteboard {
         #endif
     }
 
-    /// Puts a one-time code on the pasteboard as a secret: for this device only (not Universal Clipboard), on the iPhone
-    /// gone at `end`; on the Mac also marked concealed and transient (nspasteboard.org's types), so clipboard managers
-    /// and history keep no copy. The Mac's pasteboard has no end of its own.
+    /// Puts a one-time code or a sign-in link on the pasteboard as a secret: for this device only (not Universal
+    /// Clipboard), gone at `end`; on the Mac also marked concealed and transient (nspasteboard.org's types), so clipboard
+    /// managers and history keep no copy. The iPhone's pasteboard ends it itself; the Mac's has no end of its own, so it
+    /// is cleared at `end` unless something else was copied since (the review of 2026-12-01).
     @MainActor
     static func copySecret(_ code: String, until end: Date) {
         #if os(macOS)
@@ -32,10 +33,30 @@ enum Pasteboard {
             // Clears it, and keeps what follows on this Mac (the review of 2026-11-28).
             NSPasteboard.general.prepareForNewContents(with: .currentHostOnly)
             NSPasteboard.general.writeObjects([item])
+            let written = NSPasteboard.general.changeCount
+            Task {
+                await clearAtEnd(
+                    written: written, end: end, now: Date(), changeCount: { NSPasteboard.general.changeCount },
+                    clear: { NSPasteboard.general.clearContents() })
+            }
         #else
             UIPasteboard.general.setItems(
                 [["public.utf8-plain-text": code]], options: [.localOnly: true, .expirationDate: end])
         #endif
+    }
+}
+
+extension Pasteboard {
+    /// Waits until `end`, then clears the pasteboard if it still holds what was written when its change count was
+    /// `written`: a copy made since keeps its own.
+    @MainActor
+    static func clearAtEnd(
+        written: Int, end: Date, now: Date,
+        sleep: (Duration) async -> Void = { try? await Task.sleep(for: $0) },
+        changeCount: () -> Int, clear: () -> Void
+    ) async {
+        await sleep(.seconds(max(0, end.timeIntervalSince(now))))
+        if changeCount() == written { clear() }
     }
 }
 

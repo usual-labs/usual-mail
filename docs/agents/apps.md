@@ -81,11 +81,14 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   codes put the button with link there so user can click on it quick"): in the code pill's place, glass and size, when
   the newest sign-in link (`MailStore.recentLink`, [the contract](../contract-ai.md#the-newest-sign-in-link-2026-12-01))
   is newer than the newest code (`RecentPill`: the code when both came at once). Who it is from and where it goes, small
-  ("Lumen Bank · accounts.lumen.example": the host never cut from its start), then "Sign in" with an arrow
-  (`arrow.up.right`) as large as a code. **A tap opens the link in the browser** (`openURL`: Safari on the iPhone, the
-  Mac's default browser), and only a link this app would open whatever the server said (`RecentLink.opens`: `https`,
-  no user name, password or port, the host the proved domain or under it; otherwise no pill at all). Nothing marks the
-  mail read, as the code pill doesn't. Its menu: Open Link, Copy Link (as a code is copied: this device only, until the
+  ("Lumen Bank · accounts.lumen.example": the host of the link it opens, never the server's word for it, never cut
+  from its start; a sender not let in has no name, only the host), then "Sign in" (or "Confirm", for a link that
+  confirms an address or an account: `RecentLink.kind`) with an arrow (`arrow.up.right`) as large as a code. **A tap
+  opens the link in the browser** (`openURL`: Safari on the iPhone, the Mac's default browser), and only a link this
+  app would open whatever the server said (`RecentLink.opens`: a kind it knows, `https`, no user name, password, port,
+  `%` in its host or final dot, the host the proved domain or under it; otherwise no pill at all). For a sender not let
+  in, the owner chooses whether a tap opens the link or the mail (`LinkPillWords.strangersOpenTheLink`, true until they
+  answer). Nothing marks the mail read, as the code pill doesn't. Its menu: Open Link, Copy Link (as a code is copied: this device only, until the
   pill's end or two minutes on) and Open the Mail. VoiceOver: "Sign-in link from Lumen Bank, to
   accounts.lumen.example", the hint "Opens the link in your browser.", the link trait, and actions to copy it and open
   the mail. It goes five minutes after its mail arrived, as a code does; held in memory only.
@@ -105,7 +108,9 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   `.localOnly` (not Universal Clipboard) and `.expirationDate` at the pill's end, or two minutes on if that is later
   (`CodePillWords.copyEnd`, so a late tap leaves time to paste); on the Mac `NSPasteboard` prepared with
   `.currentHostOnly` (not Universal Clipboard) and `org.nspasteboard.ConcealedType` and `TransientType` beside the
-  text, so clipboard managers and history skip it (the Mac's pasteboard has no end of its own). "Copied" takes the
+  text, so clipboard managers and history skip it; the Mac's pasteboard has no end of its own, so since the review of
+  2026-12-01 it is cleared at the same end unless something else was copied since (`Pasteboard.clearAtEnd`, by the
+  pasteboard's change count). "Copied" takes the
   sender's place for two seconds (`CopyFeedback.show`). Its context menu copies or opens the mail
   (`Navigation.openCode`: in the stack showing, from Settings in the mail stack, over search in search). VoiceOver
   reads "Code from Lumen Bank, lumen.example: 4 8 2 9 1 3", the code a character at a time, with "Open the mail" as an action. Nothing more (the coordinator's YAGNI). Seen in the simulator and the Mac's preview copy on the

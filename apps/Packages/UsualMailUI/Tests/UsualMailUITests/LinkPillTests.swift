@@ -10,18 +10,43 @@ import UsualMailKit
 struct LinkPillTests {
     let sample = SampleData.bundled
 
-    func link(name: String = "Lumen Bank", host: String = "accounts.lumen.example") -> RecentLink {
+    func link(
+        name: String = "Lumen Bank", host: String = "accounts.lumen.example", kind: RecentLinkKind = .signIn,
+        letIn: Bool = true
+    ) -> RecentLink {
         RecentLink(
-            url: "https://\(host)/login?t=1", host: host, name: name, domain: "lumen.example", threadId: "thr_15",
-            inboxId: "inb_northwind", receivedAt: sample.now.addingTimeInterval(-30))
+            url: "https://\(host)/login?t=1", host: host, kind: kind, letIn: letIn, name: name, domain: "lumen.example",
+            threadId: "thr_15", inboxId: "inb_northwind", receivedAt: sample.now.addingTimeInterval(-30))
     }
 
     @Test func itSaysWhoItIsFromAndWhereItGoes() {
-        #expect(LinkPillWords.title == "Sign in")
+        #expect(LinkPillWords.title(link()) == "Sign in")
+        #expect(LinkPillWords.title(link(kind: .confirm)) == "Confirm")
         #expect(LinkPillWords.from(link()) == "Lumen Bank · accounts.lumen.example")
         #expect(LinkPillWords.from(link(name: "")) == "accounts.lumen.example")
         #expect(LinkPillWords.spoken(link()) == "Sign-in link from Lumen Bank, to accounts.lumen.example")
         #expect(LinkPillWords.spoken(link(name: "")) == "Sign-in link to accounts.lumen.example")
+        #expect(
+            LinkPillWords.spoken(link(kind: .confirm)) == "Confirmation link from Lumen Bank, to accounts.lumen.example"
+        )
+    }
+
+    @Test func aStrangersNameIsNeverShownOnlyTheHost() {
+        // The server sends none for a sender not let in; whatever it sent, the pill shows the host alone.
+        #expect(LinkPillWords.from(link(letIn: false)) == "accounts.lumen.example")
+        #expect(LinkPillWords.spoken(link(letIn: false)) == "Sign-in link to accounts.lumen.example")
+    }
+
+    @Test func theHostShownIsTheOneOpenedNotTheServersWord() {
+        var told = link()
+        told.host = "lumen.example"
+        #expect(LinkPillWords.host(told) == "accounts.lumen.example")
+    }
+
+    @Test func aTapOpensTheLinkOrForAStrangerAsTheOwnerChooses() {
+        #expect(LinkPillWords.tapOpensLink(link(), strangersOpenTheLink: false))
+        #expect(LinkPillWords.tapOpensLink(link(letIn: false), strangersOpenTheLink: true))
+        #expect(!LinkPillWords.tapOpensLink(link(letIn: false), strangersOpenTheLink: false))
     }
 
     @Test func itOpensOnlyWhatTheAppWouldOpen() {
@@ -30,6 +55,40 @@ struct LinkPillTests {
         other.url = "https://evil.example/login"
         #expect(other.opens == nil)
         #expect(RecentPill(code: nil, link: other) == nil, "so no pill shows")
+    }
+
+    @Test func theMacClearsASecretAtItsEndUnlessSomethingElseWasCopied() async {
+        var cleared = 0
+        await Pasteboard.clearAtEnd(written: 7, end: sample.now, now: sample.now, sleep: { _ in }, changeCount: { 7 }) {
+            cleared += 1
+        }
+        #expect(cleared == 1)
+        await Pasteboard.clearAtEnd(written: 7, end: sample.now, now: sample.now, sleep: { _ in }, changeCount: { 8 }) {
+            cleared += 1
+        }
+        #expect(cleared == 1, "something copied since stays")
+        var waited: Duration?
+        await Pasteboard.clearAtEnd(
+            written: 1, end: sample.now.addingTimeInterval(90), now: sample.now, sleep: { waited = $0 },
+            changeCount: { 1 }
+        ) {}
+        #expect(waited == .seconds(90))
+    }
+
+    @Test func theToursSampleShowsNoCodeMailInNotificationsTheFullOneDoes() async throws {
+        #if DEBUG
+            // Its clips and screenshots show the tab without it (the review of 2026-12-01).
+            let tour = try await MailStore.sample(.tour)
+            #expect(
+                !CategoryList(tour.lists, tab: .notifications, inbox: nil, now: tour.now).threads.contains {
+                    $0.category == .otp
+                })
+            let full = try await MailStore.sample()
+            #expect(
+                CategoryList(full.lists, tab: .notifications, inbox: nil, now: full.now).threads.contains {
+                    $0.id == "thr_15"
+                })
+        #endif
     }
 
     @Test func theSampleShowsALinkWhenAsked() async throws {

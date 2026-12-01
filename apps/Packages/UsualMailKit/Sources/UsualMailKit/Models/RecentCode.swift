@@ -52,9 +52,17 @@ struct RecentCodeAnswer: Codable, Sendable {
 public struct RecentLink: Codable, Hashable, Sendable {
     /// The link as the server's URL parser wrote it.
     public var url: String
-    /// Its host as the pill shows it ("accounts.lumen.example"), at most 40 characters, cut in the middle.
+    /// Its host as the server shortened it ("accounts.lumen.example"), at most 40 characters, cut in the middle. The pill
+    /// shows the host of the link it opens instead (`opens`).
     public var host: String
-    /// The sender's display name, as `RecentCode.name`: not verified, so always shown with the host.
+    /// What its own words say it does: sign in, or confirm an address or an account. A kind this app doesn't know is
+    /// no link (`opens`).
+    public var kind: RecentLinkKind
+    /// Whether the person let the sender in. A stranger's link has no name, and the owner chooses whether its tap opens
+    /// it or the mail (`LinkPillWords.tapOpensLink`). Missing, it counts as a stranger.
+    public var letIn: Bool
+    /// The sender's display name, as `RecentCode.name`: not verified, so always shown with the host; "" for a sender
+    /// not let in.
     public var name: String
     /// The sender's registrable domain, which the provider's checker proved.
     public var domain: String
@@ -64,10 +72,13 @@ public struct RecentLink: Codable, Hashable, Sendable {
     public var receivedAt: Date
 
     public init(
-        url: String, host: String, name: String, domain: String, threadId: String, inboxId: String, receivedAt: Date
+        url: String, host: String, kind: RecentLinkKind, letIn: Bool, name: String, domain: String, threadId: String,
+        inboxId: String, receivedAt: Date
     ) {
         self.url = url
         self.host = host
+        self.kind = kind
+        self.letIn = letIn
         self.name = name
         self.domain = domain
         self.threadId = threadId
@@ -75,18 +86,57 @@ public struct RecentLink: Codable, Hashable, Sendable {
         self.receivedAt = receivedAt
     }
 
+    private enum Keys: String, CodingKey {
+        case url, host, kind, letIn, name, domain, threadId, inboxId, receivedAt
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        url = try c.decode(String.self, forKey: .url)
+        host = try c.decode(String.self, forKey: .host)
+        kind = try c.decode(RecentLinkKind.self, forKey: .kind)
+        letIn = try c.decodeIfPresent(Bool.self, forKey: .letIn) ?? false
+        name = try c.decode(String.self, forKey: .name)
+        domain = try c.decode(String.self, forKey: .domain)
+        threadId = try c.decode(String.self, forKey: .threadId)
+        inboxId = try c.decode(String.self, forKey: .inboxId)
+        receivedAt = try c.decode(Date.self, forKey: .receivedAt)
+    }
+
     /// When it stops being shown, by the server's clock: as long as a code (`RecentCode.shownFor`).
     public var endsAt: Date { receivedAt.addingTimeInterval(RecentCode.shownFor) }
 
-    /// The link to open, only when this app would open it whatever the server said: `https`, no user name, password
-    /// or port, its host `domain` or under it. Nil otherwise, and then the pill isn't shown.
+    /// The link to open, only when this app would open it whatever the server said: a kind it knows, `https`, no user
+    /// name, password or port, no `%` in its host (`URLComponents` decodes `%2F` there, which would hide another
+    /// site) and no final dot, its host `domain` or under it. Nil otherwise, and then the pill isn't shown. On Darwin
+    /// `URLComponents` re-encodes a few characters of the path and query (`|`, `{`, `^`); the host is never changed.
+    /// Two checks are belt and braces, each covered by another: a password (`:pw@` reads as an empty user, which the
+    /// user check refuses) and an empty domain (which matches only a host ending in a dot, which is refused).
     public var opens: URL? {
-        guard let parts = URLComponents(string: url), parts.scheme?.lowercased() == "https",
-            parts.user == nil, parts.password == nil, parts.port == nil,
-            let host = parts.host?.lowercased(), !domain.isEmpty, let url = parts.url
+        guard kind.isKnown, !domain.isEmpty, let parts = URLComponents(string: url),
+            parts.scheme?.lowercased() == "https", parts.user == nil, parts.password == nil, parts.port == nil,
+            let encoded = parts.percentEncodedHost, !encoded.contains("%"), !encoded.hasSuffix("."),
+            let host = parts.host?.lowercased(), let url = parts.url
         else { return nil }
         let domain = domain.lowercased()
         return host == domain || host.hasSuffix("." + domain) ? url : nil
+    }
+}
+
+/// What a sign-in link's own words say it does (`RecentLink.kind` in core).
+public enum RecentLinkKind: OpenEnum {
+    case signIn
+    case confirm
+    case unknown(String)
+
+    public static let known: [RecentLinkKind] = [.signIn, .confirm]
+
+    public var rawValue: String {
+        switch self {
+        case .signIn: "sign_in"
+        case .confirm: "confirm"
+        case .unknown(let raw): raw
+        }
     }
 }
 

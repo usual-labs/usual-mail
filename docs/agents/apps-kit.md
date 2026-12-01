@@ -291,8 +291,12 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
   **Since 2026-12-01 the newest sign-in link too** (`RecentLink`, `RecentPill`): the route's and the event's optional
   `link` (absent from an older server), and `MailStore.recentLink`. `show(_:link:serverNow:)` keeps the newer of the two
   (the code when they came at once) and sets the other nil, so `recentPill` is that one; `recentCodeEnd` is when it
-  ends, and the timer clears both. A link this app wouldn't open (`RecentLink.opens`: `https`, no user name, password or
-  port, its host `domain` or under it) counts as none, whatever the server sent. `.codeChanged(code, link:, now:)`
+  ends, and the timer clears both. A link this app wouldn't open (`RecentLink.opens`: a kind it knows, `https`, no user
+  name, password or port, no `%` in its percent-encoded host (`URLComponents` decodes `%2F` there) and no final dot,
+  its host `domain` or under it, a non-empty domain) counts as none, whatever the server sent. `kind`
+  (`RecentLinkKind`: `sign_in`, `confirm`, or one unknown, which is no link) and `letIn` (false when missing) since the
+  review of 2026-12-01. On Darwin `URLComponents` re-encodes a few path and query characters (`|`, `{`, `^`) of the URL
+  opened; the host never changes. The tour's sample marks its code mail done, as it drops the code pill. `.codeChanged(code, link:, now:)`
   defaults `link` to nil. The sample has none; `-UsualMailLink YES` gives it one on thr_15, a minute newer than the
   code (`SampleData.signInLink`, debug builds).
 - **What is new and what has been seen** (2026-11-29, `Seen/`; the owner's words, decisions.md): `ReadSplit`, a list's
