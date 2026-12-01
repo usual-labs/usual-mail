@@ -21,10 +21,10 @@ struct LinkPillTests {
     }
 
     @Test func itSaysWhatItIsWhoItIsFromAndWhereItGoes() {
-        #expect(LinkPillWords.from(link()) == "Sign-in link from Lumen Bank · accounts.lumen.example")
-        #expect(
-            LinkPillWords.from(link(kind: .confirm)) == "Confirmation link from Lumen Bank · accounts.lumen.example")
-        #expect(LinkPillWords.from(link(name: "")) == "Sign-in link · accounts.lumen.example")
+        // The small words before the host, on the Mac: "Sign-in link from Lumen Bank · accounts.lumen.example".
+        #expect(LinkPillWords.lead(link(), compact: false) == "Sign-in link from Lumen Bank")
+        #expect(LinkPillWords.lead(link(kind: .confirm), compact: false) == "Confirmation link from Lumen Bank")
+        #expect(LinkPillWords.lead(link(name: ""), compact: false) == "Sign-in link")
         #expect(LinkPillWords.spoken(link()) == "Sign-in link from Lumen Bank, to accounts.lumen.example")
         #expect(LinkPillWords.spoken(link(name: "")) == "Sign-in link to accounts.lumen.example")
         #expect(
@@ -40,10 +40,11 @@ struct LinkPillTests {
         #expect(LinkPillWords.hint == "Opens the mail, with the link in it.")
     }
 
-    @Test func aStrangersNameIsNeverShownOnlyTheHost() {
-        // The server sends none for a sender not let in; whatever it sent, the pill shows the host alone.
-        #expect(LinkPillWords.from(link(letIn: false)) == "Sign-in link · accounts.lumen.example")
-        #expect(LinkPillWords.from(link(letIn: false), compact: true) == "accounts.lumen.example")
+    @Test func aStrangersNameIsNeverShown() {
+        // The server sends none for a sender not let in; whatever it sent, the pill shows no name: "Sign-in link ·
+        // accounts.lumen.example" on the Mac, the host alone on the iPhone.
+        #expect(LinkPillWords.lead(link(letIn: false), compact: false) == "Sign-in link")
+        #expect(LinkPillWords.lead(link(letIn: false), compact: true) == nil)
         #expect(LinkPillWords.spoken(link(letIn: false)) == "Sign-in link to accounts.lumen.example")
     }
 
@@ -53,34 +54,15 @@ struct LinkPillTests {
         // alone over "Open mail", whoever sent it; the Mac's one line has room for all of it.
         #expect(LinkPillWords.title(compact: true) == "Open mail")
         #expect(LinkPillWords.lead(link(), compact: true) == nil)
-        #expect(LinkPillWords.from(link(), compact: true) == "accounts.lumen.example")
-        #expect(LinkPillWords.from(link(kind: .confirm, letIn: false), compact: true) == "accounts.lumen.example")
+        #expect(LinkPillWords.lead(link(kind: .confirm, letIn: false), compact: true) == nil)
         #expect(LinkPillWords.lead(link(), compact: false) == "Sign-in link from Lumen Bank")
     }
 
     @Test func theHostShownIsTheServersAsItSentIt() {
-        // The server cuts a long one in the middle, keeping its start and its domain.
+        // The server cuts a long one in the middle, keeping its start and its domain; the pill shows `host` as it is.
         #expect(
-            LinkPillWords.from(link(host: "aaaaaaaaaaaaaaaaaaa…bbbbbb.lumen.example"))
-                == "Sign-in link from Lumen Bank · aaaaaaaaaaaaaaaaaaa…bbbbbb.lumen.example")
-    }
-
-    @Test func theMacClearsASecretAtItsEndUnlessSomethingElseWasCopied() async {
-        var cleared = 0
-        await Pasteboard.clearAtEnd(written: 7, end: sample.now, now: sample.now, sleep: { _ in }, changeCount: { 7 }) {
-            cleared += 1
-        }
-        #expect(cleared == 1)
-        await Pasteboard.clearAtEnd(written: 7, end: sample.now, now: sample.now, sleep: { _ in }, changeCount: { 8 }) {
-            cleared += 1
-        }
-        #expect(cleared == 1, "something copied since stays")
-        var waited: Duration?
-        await Pasteboard.clearAtEnd(
-            written: 1, end: sample.now.addingTimeInterval(90), now: sample.now, sleep: { waited = $0 },
-            changeCount: { 1 }
-        ) {}
-        #expect(waited == .seconds(90))
+            LinkPillWords.spoken(link(host: "aaaaaaaaaaaaaaaaaaa…bbbbbb.lumen.example"))
+                == "Sign-in link from Lumen Bank, to aaaaaaaaaaaaaaaaaaa…bbbbbb.lumen.example")
     }
 
     @Test func theToursSampleShowsNoCodeMailInNotificationsTheFullOneDoes() async throws {

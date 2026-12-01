@@ -8,8 +8,8 @@ import UsualMailKit
 /// let in) and where the link goes, small ("Sign-in link from Lumen Bank · accounts.lumen.example"; the host alone on
 /// the iPhone's narrow pill), then "Open the mail" with an envelope, as large as a code. The
 /// host is the server's, of an `https` link to the sender's proved domain or under it; the app never has the link
-/// itself (`RecentLink`). Nothing marks the mail read, as the code pill doesn't. It has no menu: there is nothing to
-/// open or copy but the mail.
+/// itself (`RecentLink`). The pill itself marks nothing; opening the mail marks it read, as any open does. It has no
+/// menu: there is nothing to open or copy but the mail.
 struct LinkPill: View {
     let link: RecentLink
     /// Opens the link's mail.
@@ -131,12 +131,6 @@ enum LinkPillWords {
     static func lead(_ link: RecentLink, compact: Bool) -> String? {
         if compact { return nil }
         return name(link).map { "\(what(link)) from \($0)" } ?? what(link)
-    }
-
-    /// The small line: "Sign-in link from Lumen Bank · accounts.lumen.example", "Sign-in link · accounts.lumen.example",
-    /// or on the iPhone the host alone.
-    static func from(_ link: RecentLink, compact: Bool = false) -> String {
-        lead(link, compact: compact).map { "\($0) · \(link.host)" } ?? link.host
     }
 
     /// What VoiceOver says: "Sign-in link from Lumen Bank, to accounts.lumen.example".

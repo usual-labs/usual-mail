@@ -16,8 +16,8 @@ sign-in link, each in a glass pill at the top of the window, on the Mac and the 
   a stranger's with no name), then "Open the mail" with an envelope, as large as a code. On the iPhone's two narrow
   lines: the host alone, small, over "Open mail" (a name or "Sign-in link" was squeezed to nothing there, and even
   "Sign in" cut the host to "quillp…ample", seen on the simulator; VoiceOver still says what it is). The host is the
-  server's, cut in the middle when long. Only a kind this app knows (`RecentLink.shows`; otherwise no pill). Nothing
-  marks the mail read, as the code pill doesn't. No menu, no Open Link, no Copy Link, nothing on the pasteboard.
+  server's, cut in the middle when long. Only a kind this app knows (`RecentLink.shows`; otherwise no pill). The pill
+  itself marks nothing; opening the mail marks it read, as any open does. No menu, no Open Link, no Copy Link, nothing on the pasteboard.
   VoiceOver: "Sign-in link from Lumen Bank, to accounts.lumen.example" (a stranger's: "Sign-in link to …"), the button
   trait and the hint "Opens the mail, with the link in it." It goes five minutes after its mail arrived, as a code does;
   held in memory only.

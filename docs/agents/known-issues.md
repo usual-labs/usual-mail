@@ -9,9 +9,10 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   apps never have the link. What remains is its name: the finder refuses a link whose own words lead elsewhere (Deny,
   Approve, Verify login…), but a list can't be complete, so a link that approves someone else's sign-in under a
   button worded as an ordinary "Sign in" still gets a pill saying "Sign in" and its host. The mail it opens is where
-  the person sees what it is; an open redirect on the proved domain is the domain owner's. The paths, asides and
-  subjects that the entries under Fixed tightened (the third re-check) no longer decide anything: that machinery went
-  with the one-tap link.
+  the person sees what it is; an open redirect on the proved domain is the domain owner's. The paths, asides,
+  subjects, doubt (`direct`) and mail-wide words that the entries under Fixed tightened (the re-checks of 2026-12-01)
+  no longer decide anything: that machinery went with the one-tap link, and those entries say so. A mail that asks to
+  "Approve or deny it in the app" beside a "Sign in" button now gets a pill too, which opens the mail.
 - **The iPhone's two sets of tabs are unverified on a device and with VoiceOver** (apps, 2026-11-29). The swipe, its
   taps and the drum were tried only in the simulator, with the agent's synthesized touches; the haptic, VoiceOver's
   action and the gesture beside the system's own (the home indicator, Control Center) weren't. In the simulator's
@@ -876,7 +877,8 @@ against the test server with memory mailboxes) and the proposed fix; none is bui
   EUR"); and an approval worded only in the subject ("Sign-in request from Chrome on Windows — was this you?") opened
   in one tap. Now the long stems count anywhere in the decoded path, query and fragment, each aside only as its whole
   sentence, the subject is read, and a link opens in one tap only when it earns it (decisions.md, "Direct must be
-  earned").
+  earned"). **Superseded** by "Always open the mail" (`632ef3f`, the same day): no link opens in one tap any more, so
+  the paths, asides and subject decide nothing; a tap opens the mail.
 - **"Verify login" and "Confirm sign-in" buttons were taken for sign-in links** (server, the second re-check of
   `f6014ea`, 2026-12-01; fixed before release). A login-approval mail ("We received a login request from Chrome on
   Windows (Berlin, Germany)" over [Verify login] to `/session/verify`) gave a one-tap pill: "login" counted as sign-in
@@ -885,7 +887,9 @@ against the test server with memory mailboxes) and the proposed fix; none is bui
   link opens only through its mail (`direct: false`; decisions.md, "Refuse or doubt"). The same re-check: the path rule
   matched inside values and words (`email=grant.lee@…`, `utm_campaign=user_activation`, `/blocks`, `/clock`,
   `/unlock-magic`); now it reads words, skipping tokens, addresses, paths and `utm_`. `De<wbr>ny` and `De&shy;ny` read
-  "Deny".
+  "Deny". **Superseded** by "Always open the mail" (`632ef3f`, the same day): there is no doubt and no `direct` any
+  more, and no path rule; every link opens through its mail. The refusal of a button that verifies or confirms a
+  sign-in by its own words stays.
 - **A style sheet's `display: block` refused the sign-in link of nearly every ordinary HTML mail** (server, the
   re-check of `e089bd0`, 2026-12-01; fixed before release). The mail-wide check for "approve, deny, lock, block, delete"
   read the HTML's words with its `<style>` text in them, so `img { display: block }` or `display: inline-block`, in
@@ -895,6 +899,8 @@ against the test server with memory mailboxes) and the proposed fix; none is bui
   aside: 17 of 23 get one, the other six by design. The same re-check: approvals worded around the old list ("someone
   tried to log into your account from a new location; if this is you, [Verify login]" to `/session/approve`) were
   taken for a sign-in link; now more words refuse the mail, and a link's path and query refuse the link.
+  **Superseded** by "Always open the mail" (`632ef3f`, the same day): the mail-wide words and the path and query rules
+  went with the one-tap link; the words are still read without style sheets, scripts and comments.
 - **The dashboard's phone menu opened off the screen on a page scrolled down** (dashboard, the re-check of `b942f09`,
   2026-12-01; fixed before release). To keep a short screen scrolling through the menu, `b942f09` put the open panel
   in the page's flow and made the bar stop sticking while it was open; so on Home at 390 × 844 scrolled to 900, a tap
@@ -915,8 +921,11 @@ against the test server with memory mailboxes) and the proposed fix; none is bui
   person's, quoted in a platform's notice. An attacker who starts a sign-in from elsewhere could have had it approved by
   one tap. Now a link counts by its own words only (in plain text, its line, when it is the only link), confirm words
   only beside an address or an account, never with words that lead elsewhere, and never in a mail that asks to approve,
-  deny, lock or delete (`server/src/codes/link.ts`). The same review: a stranger's display name showed on the pill (now
-  the proved domain alone), the Mac never cleared a copied code or link (now at the pill's end), and the apps' re-check
+  deny, lock or delete (`server/src/codes/link.ts`). **Partly superseded** by "Always open the mail" (`632ef3f`, the
+  same day): a link still counts by its own words only, but the mail-wide refusal went, so "Approve or deny it in the
+  app" beside a "Sign in" button gets a pill (the Open entry above); its tap opens the mail, never the link. The same
+  review: a stranger's display name showed on the pill (now the proved domain alone), the Mac never cleared a copied
+  code or link (now at the pill's end), and the apps' re-check
   let `%2F` in a host and a final dot through.
 - **The dashboard offered a public IPv4 address as plain http, which the app refuses** (dashboard, the review of
   `cde2ea4`, 2026-12-01; fixed before release). A server on `0.0.0.0` whose machine has a public address (a VPS opened

@@ -4,7 +4,8 @@ import UsualMailKit
 
 @testable import UsualMailUI
 
-/// The code pill (`CodePill`): what VoiceOver says, and its "Open the mail" from wherever the window is.
+/// The code pill (`CodePill`): what VoiceOver says, how long a copy lasts and the Mac clearing it, and its "Open the
+/// mail" from wherever the window is.
 @MainActor
 struct CodePillTests {
     let code = RecentCode(
@@ -25,6 +26,26 @@ struct CodePillTests {
         stranger.letIn = false
         #expect(CodePillWords.spoken(stranger) == "Code from lumen.example: 4 8 2 9 1 3")
         #expect(CodePillWords.name(stranger) == nil && CodePillWords.name(code) == "Lumen Bank")
+    }
+
+    @Test func theMacClearsASecretAtItsEndUnlessSomethingElseWasCopied() async {
+        // A copied code, or before "Always open the mail" a link (the review of 2026-12-01).
+        let now = SampleData.bundled.now
+        var cleared = 0
+        await Pasteboard.clearAtEnd(written: 7, end: now, now: now, sleep: { _ in }, changeCount: { 7 }) {
+            cleared += 1
+        }
+        #expect(cleared == 1)
+        await Pasteboard.clearAtEnd(written: 7, end: now, now: now, sleep: { _ in }, changeCount: { 8 }) {
+            cleared += 1
+        }
+        #expect(cleared == 1, "something copied since stays")
+        var waited: Duration?
+        await Pasteboard.clearAtEnd(
+            written: 1, end: now.addingTimeInterval(90), now: now, sleep: { waited = $0 },
+            changeCount: { 1 }
+        ) {}
+        #expect(waited == .seconds(90))
     }
 
     @Test func aCopyLastsUntilThePillEndsAndAtLeastTwoMinutes() {
