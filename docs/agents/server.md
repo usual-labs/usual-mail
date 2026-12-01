@@ -296,7 +296,11 @@ rules that let another inbox's address and a colleague at the inbox's own domain
   link (its own words, now also "Verify login" and "Confirm sign-in", the word cap, a link also under other words,
   only one) and what doubts it (`direct: false`: the mail's doubt words, grown wide, after taking out its asides, and
   the path's words, read per segment, query key and short value at a word's start, tokens, addresses, paths and
-  `utm_` skipped); `wbr` joins a word and `&shy;` is nothing), chosen in `recentFinds` (`src/codes/recent.ts`) from the same rows as the code, apart from it, with the
+  `utm_` skipped); `wbr` joins a word and `&shy;` is nothing; since the third re-check, direct must be earned (plain
+  own words, `PLAIN`/`PLAIN_NAMING`/`SERVICE`; positive evidence, `EVIDENCE`; no doubt in the subject, words or
+  `alt`/`title`/`aria-label`, `labelWords`; clean path; the whole mail read), the path read for the long stems
+  anywhere once decoded to the end (`pathDoubts`, `decodedFully`), asides as whole sentences, and the subject passed
+  in), chosen in `recentFinds` (`src/codes/recent.ts`) from the same rows as the code, apart from it, with the
   sender's domain proved as the gate proves it (`avatarDomain` over `messages.fromVerified`, a Gmail inbox, the suffix
   list); what was found is kept per message with the proof it was found under, so a later proof reads the mail again;
   `letIn` from the sender's standing (`known`), and no name without it, for the code too since the re-check.

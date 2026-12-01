@@ -15,8 +15,9 @@ import { historyFromKnown, listen, makeServer, type TestServer } from "./helpers
 
 const PROVED = "lumen.example";
 type FoundKind = FoundLink["kind"];
+/** An ordinary sign-in mail, with positive evidence of a magic link ("click the button below to sign in", "this link expires"). */
 const button = (href: string, words = "Sign in to Lumen") =>
-  `<p>Hi, someone asked to sign in to your Lumen account.</p><p><a href="${href}" style="padding:12px">${words}</a></p><p>The link works for 15 minutes.</p>`;
+  `<p>Hi, click the button below to sign in to your Lumen account.</p><p><a href="${href}" style="padding:12px">${words}</a></p><p>This link expires in 15 minutes.</p>`;
 const LOGIN = "https://lumen.example/login/verify?token=Zk3q-9vXa&next=%2Fhome";
 /** The link the pill opens in one tap (for a sender let in), or null. */
 const direct = (found: FoundLink | null) => (found?.direct === true ? found.url : null);
@@ -297,12 +298,12 @@ describe("after the re-check of 2026-12-01", () => {
     }
   });
 
-  test("the path's words are words: none inside a value, an address, a token or another word (should-fix 3)", () => {
+  test("an address, a utm_ parameter and lock or block inside another word don't doubt a path (should-fix 3, the third re-check)", () => {
     for (const path of [
       "/api/auth/callback/email?email=grant.lee%40example.com&token=Zk3q", "/login?utm_campaign=user_activation&t=1",
-      "/login?next=%2Fsettings%2Fdevices", "/blocks/login", "/clock/login", "/unlock-magic?t=1", "/vagrant/login",
-      "/login/Zk3qLockA9xDeleteB7", "/login?t=ApproveRemoveGrantX", "/login/qZxLockTkWpRbYd", "/login?state=cancelledxyz123",
-      "/login?u=grant.lee",
+      "/blocks/login", "/clock/login", "/unlock-magic?t=1", "/login/qZxLockTkWpRbYd",
+      // A redirect encoded three times over, as some sign-in services nest one: decoded to the end, clean.
+      "/login?t=1&next=%25252Fhome",
     ]) {
       assert.equal(direct(findLink(null, button(`https://lumen.example${path}`, "Sign in"), PROVED)), `https://lumen.example${path}`, path);
     }
@@ -404,12 +405,130 @@ describe("after the re-check of 2026-12-01", () => {
 
   test("ordinary lines don't doubt a link (the second re-check's should-fix 4)", () => {
     for (const words of [
-      "Ignore this email or delete it.", "Sie können diese E-Mail einfach löschen.", "Ignorieren Sie sie oder einfach löschen.",
+      "Ignore this email or delete it.", "Sie können diese E-Mail einfach löschen.",
       "Tip: learn to spot phishing attempts.", "If you didn't attempt to sign in, ignore this.",
       "Enter this code if you're on a different device: 482913.", "Lumen, Block 71, Example Street.",
       "We never ask for a money transfer.",
     ]) {
       assert.equal(direct(findLink(null, `${button(LOGIN)}<p>${words}</p>`, PROVED)), LOGIN, words);
+    }
+  });
+
+  test("any stem anywhere in the path, query or fragment doubts, decoded to the end (the third re-check's must-fix 1)", () => {
+    // The 36 that f6014ea refused and 3cafee8 let through, by kind, and the reviewer's others; behind a mail with
+    // evidence, so only the path decides.
+    for (const path of [
+      "/approve;jsessionid=A1B2C3D4", "/s;action=approve/x", "/session;approve", "/x/approve;jsessionid=abc", "/approve;v=1",
+      "/approve1", "/approve-2", "/approve_v2", "/sessions/approve-7f3a", "/s?a=approve1", "/s?a=approve%20login",
+      "/s?a=approve+login", "/approve%20login", "/s?action=approve.login", `/s?action=${"approve_the_sign_in_request".padEnd(40, "x")}`,
+      "/Auth/ApproveNewDeviceLogin", "/Account/ConfirmDeviceLoginRequest", "/ApproveSignInRequest", "/APPROVE_LOGIN",
+      "/account/deactivate", "/confirmdelete", "/confirmdeletion", "/accountdelete", "/userdelete", "/selfdelete",
+      "/loginapprove", "/autoapprove", "/doapprove", "/disapprove", "/preapprove", "/unauthorize", "/deauthorize",
+      "/s?do=confirmtransfer", "/s?do=confirm_transfer", "/s?do=confirmTransfer", "/s#action=approve", "/s#approve",
+      "/s#!/approve", "/s?next=approve", "/s?next=%2Fapprove", "/s?next=/account/delete", "/s?%61pprove=1",
+      "/s?a=%2561pprove", "/s?a=%252561pprove", "/mfa/remove", "/login?next=%2Fsettings%2Fdevices", "/vagrant/login",
+      "/login?u=grant.lee", "/login?state=cancelledxyz123", "/disable2fa", "/sessions/terminate", "/payout/confirm",
+    ]) {
+      assert.equal(doubted(findLink(null, button(`https://lumen.example${path}`, "Sign in"), PROVED)), `https://lumen.example${path}`, path);
+    }
+    // Still encoded after three decodings: doubted, whatever it hides.
+    assert.equal(doubted(findLink(null, button("https://lumen.example/s?a=%25252561pprove", "Sign in"), PROVED)), "https://lumen.example/s?a=%25252561pprove");
+    assert.equal(doubted(findLink(null, button("https://lumen.example/s/%2525252570", "Sign in"), PROVED)), "https://lumen.example/s/%2525252570");
+  });
+
+  test("an aside hides no request: each counts only as its whole sentence (the third re-check's must-fix 2)", () => {
+    for (const words of [
+      "Please confirm the money transfer of 500 EUR to IBAN DE00 0000 0000.", "We received a request to close your Lumen account and delete it.",
+      "Your data will be removed. Sign in to keep it, or delete it now.", "Ihr Konto wird gelöscht. Melden Sie sich an, um es einfach löschen zu lassen.",
+      "Ignorieren Sie sie oder einfach löschen.", "We stopped a phishing attempt on your account.",
+    ]) {
+      assert.equal(doubted(findLink(null, `${button(LOGIN)}<p>${words}</p>`, PROVED)), LOGIN, words);
+    }
+  });
+
+  test("the subject's words doubt too, and its evidence counts (the third re-check's must-fix 3)", () => {
+    const thin = `<p>Hi Grant,</p><p>Tap below to continue.</p><p><a href="${LOGIN}">Sign in to Lumen</a></p>`;
+    assert.equal(doubted(findLink(null, thin, PROVED, "Sign-in request from Chrome on Windows (Berlin) — was this you?")), LOGIN);
+    assert.equal(doubted(findLink(null, button(LOGIN), PROVED, "Was this you?")), LOGIN);
+    assert.equal(direct(findLink(null, thin, PROVED, "Your magic link for Lumen")), LOGIN);
+    assert.equal(direct(findLink(null, button(LOGIN), PROVED, "Sign in to Lumen")), LOGIN);
+  });
+
+  test("direct must be earned: plain own words, evidence of a magic link or an email to confirm, no doubt, all read", () => {
+    // The coordinator's call of 2026-12-01. With all of it: direct.
+    assert.equal(direct(findLink(null, button(LOGIN), PROVED)), LOGIN);
+    // No evidence in the mail: only through it.
+    assert.equal(doubted(findLink(null, `<p>Hi.</p><p><a href="${LOGIN}">Sign in to Lumen</a></p>`, PROVED)), LOGIN);
+    // "Someone requested to sign in" is no evidence, and doubts.
+    assert.equal(doubted(findLink(null, `<p>Someone requested to sign in to your account.</p><p><a href="${LOGIN}">Sign in</a></p>`, PROVED)), LOGIN);
+    // Own words that sign in but aren't a plain wording: only through the mail.
+    for (const words of [
+      "Continue to sign in", "Sign in to continue reviewing", "Sign in to continue", "Sign in to the app", "Yes, sign me in",
+      "Sign in on the web now please", "Bei unserem neuen Dienst anmelden",
+    ]) {
+      assert.notEqual(findLink(null, button(LOGIN, words), PROVED)?.direct, true, words);
+    }
+    // Plain wordings in every language the finder reads.
+    for (const words of [
+      "Sign in", "Log in", "Log In", "Sign in to Lumen Blocks", "Click here to log in with this magic link", "Magic link",
+      "Sign in to your account", "Log in to your Lumen account", "Sign in to lumen.example", "Sign in to the Lumen Shop",
+      "Confirm my email address", "Verify your account", "Activate your account", "Jetzt anmelden", "Bei Lumen anmelden",
+      "E-Mail-Adresse bestätigen", "Se connecter", "Connexion", "Iniciar sesión", "Confirmar mi correo", "Sign in →",
+    ]) {
+      assert.ok(findLink(null, button(LOGIN, words), PROVED)?.direct, words);
+    }
+    // A doubt word in a picture's alt, an element's title or aria-label.
+    for (const label of [`<img alt="Approve this sign-in">`, `<span title="Was this you?">i</span>`, `<div aria-label="New device">x</div>`]) {
+      assert.equal(doubted(findLink(null, `${button(LOGIN)}${label}`, PROVED)), LOGIN, label);
+    }
+    // The link written out before its button: plain by its button's words all the same.
+    assert.equal(direct(findLink(null, `<p>Paste <a href="${LOGIN}">${LOGIN}</a>, or:</p>${button(LOGIN)}`, PROVED)), LOGIN);
+    // A subject longer than what is read: only through it.
+    assert.equal(doubted(findLink(null, button(LOGIN), PROVED, `Sign in ${"x".repeat(1_000)}`)), LOGIN);
+    // A mail longer than what is read: only through it.
+    assert.equal(doubted(findLink(null, `${button(LOGIN)}${"<p>x</p>".repeat(30_000)}`, PROVED)), LOGIN);
+    assert.equal(doubted(findLink(`Click the link below to sign in:\n${LOGIN}\n${"x".repeat(25_000)}`, null, PROVED)), LOGIN);
+    // Each kind of evidence alone, in a mail with nothing else.
+    for (const evidence of [
+      "Here's your login link.", "This link expires in 10 minutes.", "You have requested an email link.", "You asked for a link.",
+      "If you did not request this link, ignore this email.", "Tap the button below to log in.", "Follow this link to login.",
+      "Please confirm your email address.", "Verify your email to get started.", "Finish signing up.", "Complete your registration.",
+      "Der Link ist 15 Minuten gültig.", "Klicken Sie auf den Button, um sich anzumelden.", "Bitte bestätigen Sie Ihre E-Mail-Adresse.",
+      "Cliquez sur le bouton ci-dessous pour vous connecter.", "Ce lien expire dans 15 minutes.", "El enlace caduca en 15 minutos.",
+      "Haz clic en el botón para iniciar sesión.",
+    ]) {
+      assert.equal(direct(findLink(null, `<p>${evidence}</p><p><a href="${LOGIN}">Sign in</a></p>`, PROVED)), LOGIN, evidence);
+    }
+  });
+
+  test("the noun and joined forms of an approval button are refused (the third re-check)", () => {
+    for (const words of [
+      "Login confirmation", "Sign-in verification", "Verify &amp; log in", "Confirm and sign in", "Complete login", "Complete sign-in",
+      "Confirm your recent login", "Verify this new login", "Confirm your new sign-in", "Verify the new login",
+      "Confirmer la connexion", "Iniciar sesión y confirmar", "Confirmar inicio de sesión",
+      "Confirmar e iniciar sesión", "Anmeldung bestätigen", "Validate login", "Authenticate login",
+    ]) {
+      assert.equal(findLink(null, button("https://lumen.example/session/c?id=1", words), PROVED), null, words);
+    }
+  });
+
+  test("the third re-check's doubt words, each alone", () => {
+    for (const words of [
+      "Someone requested to sign in to your account.", "Lumen Desktop is waiting.", "Allow this sign-in?", "Zapier wants to connect.",
+      "Chrome, macOS", "Chrome 131 / Windows 11", "A Windows device using Chrome.", "Waren das Sie?", "Nouveau navigateur.",
+      "Navegador nuevo.", "Change your email address.", "Your login email is changing.", "Remove it.", "Two-factor is on.",
+      "2FA", "MFA", "A new passkey.", "Recovery email added.", "Close your Lumen account.", "Deactivate your account.",
+      "Your payout.", "IBAN DE00", "Your bank account.", "Combine accounts.", "Confirm it's you.", "Sign in on the mobile app.",
+      "Click to sign in on the computer where you requested this link.",
+    ]) {
+      assert.equal(doubted(findLink(null, `<p>${words}</p>${button(LOGIN)}`, PROVED)), LOGIN, words);
+    }
+  });
+
+  test("more inline tags join a word (the third re-check)", () => {
+    for (const deny of ["De<code>ny</code>", "De<mark>ny</mark>", "De<label>ny</label>", "De<abbr>ny</abbr>", "De<ins>ny</ins>",
+      "De<del>ny</del>", "De<kbd>ny</kbd>", "De<q>ny</q>", "De<cite>ny</cite>", "De<tt>ny</tt>", "De<s>ny</s>", "De<strike>ny</strike>"]) {
+      assert.equal(doubted(findLink(null, `${button(LOGIN)}<p>Not you? <a href="https://lumen.example/x">${deny}</a></p>`, PROVED)), LOGIN, deny);
     }
   });
 
@@ -521,6 +640,21 @@ describe("the newest link, through the server", () => {
     await receiveLink(box, { ...LINK_MAIL, html, text: `Sign-in request from Chrome on Windows.\nSign in to Lumen:\n${LOGIN}` });
     const link = (await answer()).link;
     assert.deepEqual([link?.url, link?.letIn, link?.direct], [LOGIN, true, false]);
+  });
+
+  test("a let-in sender's approval worded only in its subject: not direct (the third re-check's must-fix 3)", async () => {
+    const box = await inbox();
+    await aiSaysCode();
+    const continueLink = "https://lumen.example/session/continue?id=Zk3q9vXa";
+    await receiveLink(box, {
+      ...LINK_MAIL,
+      subject: "Sign-in request from Chrome on Windows (Berlin) — was this you?",
+      // With evidence in the body, so only the subject doubts it.
+      text: `Hi Grant,\nClick the link below to sign in:\n${continueLink}\nThis link expires in 15 minutes.\n`,
+      html: button(continueLink),
+    });
+    const link = (await answer()).link;
+    assert.deepEqual([link?.url, link?.letIn, link?.direct], [continueLink, true, false]);
   });
 
   test("no link from a public mailbox provider's or a shared platform's proved domain", async () => {

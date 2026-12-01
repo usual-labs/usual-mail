@@ -45,6 +45,8 @@ export interface FoundLink {
 /** The most of the HTML and of the text read. */
 const HTML_READ = 200_000;
 const TEXT_READ = 20_000;
+/** The most of the subject read, as the code's finder reads it. */
+const SUBJECT_READ = 1_000;
 /** How much of a plain-text line before a link is read for its words, in characters. */
 const BEFORE_READ = 160;
 /** How much of that, nearest the link, may say nothing that leads elsewhere. */
@@ -80,6 +82,73 @@ const CONFIRMED = phrases([
   "correo", "cuenta", "registro", "direcci[oó]n", "compte", "inscription",
 ]);
 
+/**
+ * A link's own words that are a plain sign-in or confirm wording and nothing more, as a whole (the coordinator's call of
+ * 2026-12-01: a link is direct only with these): "Sign in", "Log in to Lumen", "Click here to log in with this magic
+ * link", "Confirm my email address", "Verify your account", "Activate your account", and the German, French and
+ * Spanish ones. Where a wording names what it signs in to, that is a name (`SERVICE`): "Sign in to Lumen Blocks", "Log
+ * in to lumen.example", "Sign in to your account"; never "Sign in to continue reviewing".
+ */
+const PLAIN_NAMING = [
+  /^(?:click (?:here )?to |tap (?:here )?to )?(?:sign|log)[\s-]?(?:in|on)(?: (?:to|into) (.{1,40}?))?(?: now| here)?(?: with (?:this|your|a|the) magic link)?$/iu,
+  /^(?:jetzt )?bei (.{1,40}?) (?:anmelden|einloggen)$/iu,
+  /^se connecter(?: (?:à|a) (.{1,40}?))?$/iu,
+  /^inici(?:ar|a|e) sesi[óo]n(?: en (.{1,40}?))?$/iu,
+];
+const PLAIN = new RegExp(
+  `^(?:${[
+    "(?:your |the |this )?magic link",
+    "(?:confirm|verify)(?: (?:my|your|the))? (?:e[\\s-]?mail(?: address)?|address|account|registration|sign[\\s-]?up)",
+    "activate (?:my|your) account", "(?:jetzt )?(?:anmelden|einloggen)",
+    "(?:e[\\s-]?mail[\\s-]?adresse|e[\\s-]?mail|konto) (?:best[äa]tigen|verifizieren|aktivieren)",
+    "connexion", "connectez[\\s-]vous",
+    "(?:confirmer|v[ée]rifier) (?:mon|votre|ton) (?:adresse(?: e[\\s-]?mail)?|e[\\s-]?mail|compte)",
+    "(?:confirmar|verificar) (?:mi|tu|su) (?:correo(?: electr[óo]nico)?|direcci[óo]n de correo|cuenta)",
+  ].join("|")})$`,
+  "iu",
+);
+/** What a plain wording signs in to: a name in capitals (after "the"), a domain, or "your … account". Case counts. */
+const SERVICE =
+  /^(?:your (?:[\p{L}\p{N}]+ )?account|(?:the )?[\p{Lu}\p{N}][\p{L}\p{N}.&'’-]*(?: [\p{Lu}\p{N}][\p{L}\p{N}.&'’-]*){0,3}|[\p{L}\p{N}-]+(?:\.[\p{L}\p{N}-]+)+)$/u;
+
+/** Whether a link's own words are a plain wording (`PLAIN_NAMING`, `PLAIN`), their spaces and trailing marks aside. */
+function plainWords(own: string): boolean {
+  const label = own.replace(/\s+/gu, " ").trim().replace(/[\s.:!→›»]+$/u, "");
+  for (const naming of PLAIN_NAMING) {
+    const match = naming.exec(label);
+    if (match) return match[1] === undefined || SERVICE.test(match[1]);
+  }
+  return PLAIN.test(label);
+}
+
+/**
+ * Positive evidence, in the subject or the words, of a magic link or an email to confirm (the coordinator's call of
+ * 2026-12-01; a link is direct only with it): a magic, sign-in or login link; "this link expires"; "you requested" or
+ * "asked for" such a link, "here's your … link"; "click the button below to sign in"; "confirm your email address",
+ * "verify your email"; "finish signing up", "complete your registration"; and the German, French and Spanish ones.
+ * Specific on purpose: "someone requested to sign in" is none.
+ */
+const EVIDENCE = phrases([
+  "magic link", "(?:sign|log) ?in link", "login link", "link to (?:securely )?(?:sign|log) ?in(?:to)?",
+  "(?:this|the) link(?: and (?:the |this )?code)? (?:will )?expires?", "link will expire",
+  "(?:you|you've|you have) (?:just )?(?:requested|asked for|asked us to send you) (?:an? |the |this )?(?:e mail |email )?(?:(?:sign|log) ?in |login |magic )?link",
+  "(?:didn['’]t|did not|not) request this link",
+  "here(?:['’]s| is) (?:your|the) (?:(?:sign|log) ?in |login |magic )?link",
+  "(?:click|tap|press|use|follow) (?:on )?(?:the button|the link|this link|here|below)(?: below)? to (?:securely )?(?:sign|log) ?in",
+  "confirm your (?:e mail|email)(?: address)?", "verify your (?:e mail|email)(?: address)?",
+  "confirm your account", "verify your account", "confirm your sign ?up",
+  "finish signing up", "complete (?:your |the )?(?:registration|sign ?up)",
+  "anmeldelink", "login link", "(?:der |dieser )?link (?:ist|bleibt) (?:\\d+ [\\p{L}]+ )?g[üu]ltig",
+  "um (?:sich|dich) (?:bei [\\p{L}\\p{N}\\s]{1,40} )?anzumelden", "best[äa]tigen sie (?:ihre|deine) e mail",
+  "best[äa]tige (?:deine|ihre) e mail", "registrierung abschlie(?:ß|ss)en",
+  "lien de connexion", "lien magique", "ce lien expire",
+  "(?:cliquez|appuyez) (?:sur le bouton |sur le lien |ci dessous )+pour vous connecter",
+  "confirmez (?:votre|ton) adresse", "finalisez (?:votre|ton) inscription",
+  "enlace (?:m[áa]gico|de inicio de sesi[óo]n|de acceso)", "(?:el |este )?enlace (?:caduca|expira)",
+  "(?:haz|haga) clic (?:en el bot[óo]n |en el enlace |aqu[íi] )?para iniciar sesi[óo]n",
+  "confirma (?:tu|su) (?:correo|direcci[óo]n)", "completa (?:tu|su) registro",
+]);
+
 /** A link's own words that lead elsewhere than signing in or confirming an address: never the pill's. */
 const ELSEWHERE = phrases([
   "unsubscribe", "opt out", "preferences", "preference", "privacy", "terms", "policy", "policies", "help", "support",
@@ -95,7 +164,13 @@ const ELSEWHERE = phrases([
   "link (?:an|a|your|this) (?:app|account|device)", "two step", "two factor", "2fa", "mfa", "turn off", "turn on",
   "purchase", "checkout",
   // A button that verifies or confirms a sign-in is an approval of someone's sign-in (the second re-check of 2026-12-01).
-  "(?:verify|confirm)(?:[\\s-]{1,3}(?:your|this|the|my|new))?[\\s-]{1,3}(?:sign[\\s-]{0,3}(?:in|on)|log[\\s-]{0,3}(?:in|on))",
+  "(?:verify|confirm)(?:[\\s-]{1,3}(?:your|this|the|my|new|recent)){0,2}[\\s-]{1,3}(?:sign[\\s-]{0,3}(?:in|on)|log[\\s-]{0,3}(?:in|on))",
+  // Its noun and joined forms (the third re-check of 2026-12-01).
+  "(?:sign[\\s-]{0,3}(?:in|on)|log[\\s-]{0,3}(?:in|on)) (?:confirmation|verification)",
+  "(?:confirm|verify) (?:and|&) (?:sign|log)[\\s-]{0,3}(?:in|on)",
+  "(?:complete|validate|authenticate) (?:the |your |this )?(?:sign[\\s-]{0,3}(?:in|on)|log[\\s-]{0,3}(?:in|on))",
+  "confirmer la connexion", "iniciar sesi[óo]n y confirmar", "confirmar (?:e |el )?inicio de sesi[óo]n",
+  "confirmar e iniciar sesi[óo]n", "anmeldung best[äa]tigen",
 ]);
 
 /**
@@ -128,32 +203,50 @@ const DOUBT = phrases([
   "eres t[úu]", "fuiste t[úu]", "es usted", "fue usted", "anmeldeversuch", "anmeldeanfrage", "neue anmeldung",
   "tentative de connexion", "demande de connexion", "nouvelle connexion", "intento de inicio de sesi[óo]n",
   "solicitud de inicio de sesi[óo]n", "nuevo inicio de sesi[óo]n", "fernseher", "t[ée]l[ée]viseur", "televisor",
+  // The third re-check's: someone else's request, something waiting, another browser or app, account changes.
+  "requested to (?:sign|log) in(?:to)?", "is waiting", "allow this (?:sign|log)[\\s-]{0,3}(?:in|on)", "wants to connect",
+  "(?:chrome|safari|firefox|edge|opera|brave)(?: \\d+(?:\\.\\d+)*)? ?(?:,|/|·|on|for|unter|sur|en) ?(?:windows|mac ?os|os ?x|mac|linux|android|ios|ipados|iphone|ipad|chrome ?os)",
+  "device using (?:chrome|safari|firefox|edge|opera|brave)", "new browser", "other browser", "neuen browser",
+  "nouveau navigateur", "navegador nuevo", "waren das sie", "it['’]s you", "hopefully you", "your ok", "pending",
+  "mobile app", "apple watch", "streaming stick", "extension", "xbox", "playstation", "activation code",
+  "change (?:of |to |your )?(?:account |login )?(?:e mail|email|address|password)",
+  "(?:e mail|email|password|address) (?:is )?chang(?:e|ed|es|ing)", "remove", "removed", "two factor", "two step",
+  "2fa", "mfa", "passkey", "passkeys", "recovery (?:e mail|email|address)", "close (?:your |my )?(?:[\\p{L}]+ )?account",
+  "deactivate (?:your |my )?(?:[\\p{L}]+ )?account", "payout", "payouts", "iban", "bank account", "combine",
+  // A handoff to where the sign-in began.
+  "(?:computer|device|browser|phone|tablet) (?:where|from which|on which) you (?:requested|started|asked|began)",
 ]);
 
 /**
- * Asides nearly every sign-in mail has, which ask for nothing: "ignore or delete this email", a tip to spot phishing
- * attempts, "if you didn't attempt to sign in", a code for another device, a money-transfer warning. Taken out before
- * the doubt words are read (the second re-check: they doubted ordinary mail).
+ * Asides nearly every sign-in mail has, which ask for nothing, each as its whole sentence says it, so none hides a real
+ * request (the third re-check: "or delete it", "einfach löschen" and "money transfer" alone did): "ignore this email
+ * or delete it", "ignore or delete this email", "we never ask for a money transfer", "spot phishing attempts", "if you
+ * didn't attempt to sign in", a code for another device. Taken out before the doubt words are read.
  */
 const ASIDES = phrases([
-  "delete this (?:e mail|email|mail|message)", "(?:or|and) delete it", "diese (?:e mail|email|nachricht) l[öo]schen",
-  "einfach l[öo]schen", "supprimer (?:cet|ce) (?:e mail|email|courriel|message)", "phishing attempts?",
+  "ignore (?:it|this (?:e mail|email|message|mail)) (?:or|and) delete it", "delete this (?:e mail|email|mail|message)",
+  "never ask (?:you )?(?:for|to make) a money transfer", "(?:spot|avoid|report) phishing attempts?",
+  "diese (?:e mail|email|nachricht) (?:einfach )?l[öo]schen", "supprimer (?:cet|ce) (?:e mail|email|courriel|message)",
   "(?:didn['’]t|did not) attempt to (?:sign|log) in(?:to)?",
-  "(?:enter|type|use) (?:this|the) code if you(?:['’]re| are) on (?:a different|another) device", "money transfers?",
+  "(?:enter|type|use) (?:this|the) code if you(?:['’]re| are) on (?:a different|another) device",
 ], "giu");
 
 /**
- * The link's path segments, query keys and short words in its query that lead elsewhere than signing in, each at a
- * word's start (`approveLogin`, `/devices`, `user_activation`), or a word itself (`block`, `unblock`, `lock`, so
- * `/blocks`, `/clock` and `/unlock-magic` don't count): they doubt the link, whatever its own words say. A value that
- * is a token, an address or a path, and `utm_` parameters, are never read (the second re-check: `email=grant.lee@…`,
- * `next=/settings/devices` and `utm_campaign=user_activation` doubted ordinary links).
+ * Words in a link's path, query and fragment, decoded to the end, that lead elsewhere than signing in, as parts of
+ * anything (`/approve;jsessionid=…`, `/approve_v2`, `/Auth/ApproveNewDeviceLogin`, `/account/deactivate`,
+ * `#action=approve`, `?next=%2Fapprove`), and `block`, `unblock` and `lock` as whole words (so `/blocks`, `/clock` and
+ * `/unlock-magic` don't count): they doubt the link. `utm_` parameters and values with an `@` in them (an address)
+ * aren't read; a part still encoded after three decodings doubts. A random token may hold one by chance: one tap more
+ * (the third re-check measured at most 0.034%).
  */
-const PATH_STARTS = [
+const PATH_STEMS = [
   "approv", "deny", "denie", "reject", "delet", "remov", "revok", "cancel", "unsubscrib", "authoriz", "authoris", "grant",
-  "transfer", "device", "unlink", "activat",
+  // "activat" holds deactivate too.
+  "transfer", "device", "unlink", "activat", "disabl", "terminat", "suspend", "payout", "signout", "logout",
 ];
 const PATH_WORDS = new Set(["block", "unblock", "lock"]);
+
+const LABELS = /\s(?:alt|title|aria-label)\s*=\s*(?:"([^"]{0,500})"|'([^']{0,500})')/giu;
 
 /** The longest opening tag read. */
 const TAG_MAX = 4_096;
@@ -166,6 +259,8 @@ const TEXT_URL = /https?:\/\/[^\s<>"'`{}|\\^[\]]+/giu;
 interface Candidate {
   raw: string;
   kind: RecentLink["kind"];
+  /** Its own words are a plain sign-in or confirm wording (`PLAIN`). */
+  plain: boolean;
 }
 
 /** A mail's links that may be its sign-in link, and those that stand under words leading elsewhere. */
@@ -176,9 +271,15 @@ interface Read {
 
 /**
  * The one sign-in link in a message, or null. `proved` is the sender's registrable domain where the provider's checker
- * proved it (lower-case ASCII), or null: then there is none. `text` and `html` are the message's as stored.
+ * proved it (lower-case ASCII), or null: then there is none. `text`, `html` and `subject` are the message's as stored.
+ * The link is `direct` only when it earns it (the coordinator's call of 2026-12-01, "direct must be earned"): its own
+ * words a plain sign-in or confirm wording, the mail's words positive evidence of a magic link or an email to confirm
+ * (`EVIDENCE`), no doubt word in the subject, the words, the pictures' `alt`, `title` or `aria-label`, nor in its path,
+ * and the whole mail read (within `HTML_READ`, `TEXT_READ` and `SUBJECT_READ`).
  */
-export function findLink(text: string | null, html: string | null, proved: string | null): FoundLink | null {
+export function findLink(
+  text: string | null, html: string | null, proved: string | null, subject: string | null = null,
+): FoundLink | null {
   if (!proved) return null;
   // The HTML as a person sees it: a style sheet, a script, the head and comments are no words of the mail's.
   const shown = html ? withoutComments(withoutBlocks(html.slice(0, HTML_READ))) : "";
@@ -187,14 +288,24 @@ export function findLink(text: string | null, html: string | null, proved: strin
   const { candidates, refused } = shown ? fromHtml(shown) : fromText(textRead, proved);
   const chosen = distinct(candidates, proved, new Set(refused.map(written)));
   if (chosen.size !== 1) return null;
-  const [url, kind] = [...chosen.values()][0]!;
-  const direct = !doubts(shown ? visible(shown) : "") && !doubts(words(textRead)) && !pathDoubts(url);
+  const { url, kind, plain } = [...chosen.values()][0]!;
+  const wholeRead =
+    (html ?? "").length <= HTML_READ && (text ?? "").length <= TEXT_READ && (subject ?? "").length <= SUBJECT_READ;
+  const said = [words((subject ?? "").slice(0, SUBJECT_READ)), shown ? visible(shown) : "", words(textRead)];
+  const labels = shown ? labelWords(shown) : "";
+  const direct =
+    wholeRead && plain && EVIDENCE.test(said.join("\n")) && ![...said, labels].some(doubts) && !pathDoubts(url);
   return { url: url.href, host: shortHost(url.hostname), kind, direct };
 }
 
 /** Whether a mail's words doubt its link (`DOUBT`), its asides apart. */
 function doubts(mail: string): boolean {
   return DOUBT.test(mail.replace(ASIDES, " "));
+}
+
+/** The words of every `alt`, `title` and `aria-label` in the HTML (at most 500 characters each, so one pass). */
+function labelWords(html: string): string {
+  return words(decode([...html.matchAll(LABELS)].map((m) => m[1] ?? m[2] ?? "").join(" ")));
 }
 
 /** A link as a URL parser writes it, to compare two; as it is when it can't be read. */
@@ -206,12 +317,20 @@ function written(raw: string): string {
   }
 }
 
-/** The links that may be opened, by what a URL parser writes, each with its kind; none that is also `refused`. */
-function distinct(candidates: Candidate[], proved: string, refused: ReadonlySet<string> = new Set()): Map<string, [URL, RecentLink["kind"]]> {
-  const found = new Map<string, [URL, RecentLink["kind"]]>();
+/**
+ * The links that may be opened, by what a URL parser writes, each with its kind and whether any of its own words are
+ * plain; none that is also `refused`.
+ */
+function distinct(
+  candidates: Candidate[], proved: string, refused: ReadonlySet<string> = new Set(),
+): Map<string, { url: URL; kind: RecentLink["kind"]; plain: boolean }> {
+  const found = new Map<string, { url: URL; kind: RecentLink["kind"]; plain: boolean }>();
   for (const candidate of candidates) {
     const url = acceptable(candidate.raw, proved);
-    if (url && !refused.has(url.href) && !found.has(url.href)) found.set(url.href, [url, candidate.kind]);
+    if (!url || refused.has(url.href)) continue;
+    const seen = found.get(url.href);
+    if (seen) seen.plain ||= candidate.plain;
+    else found.set(url.href, { url, kind: candidate.kind, plain: candidate.plain });
   }
   return found;
 }
@@ -230,58 +349,35 @@ function acceptable(raw: string, proved: string): URL | null {
   return host === proved || host.endsWith(`.${proved}`) ? url : null;
 }
 
-/** Whether a link's path, query keys or short query words name something other than signing in (`PATH_STARTS`). */
+/** Whether a link's path, query or fragment, decoded to the end, names something other than signing in. */
 function pathDoubts(url: URL): boolean {
-  return pathWords(url).some((word) => PATH_WORDS.has(word) || PATH_STARTS.some((start) => word.startsWith(start)));
+  const query = [...url.searchParams]
+    .filter(([key, value]) => !/^utm_/iu.test(key) && !decodedFully(value).text.includes("@"))
+    .map(([key, value]) => `${key}=${value}`)
+    .join("&");
+  const { text, stillEncoded } = decodedFully(`${url.pathname}?${query}#${url.hash.slice(1)}`);
+  if (stillEncoded) return true;
+  const lower = text.toLowerCase();
+  return PATH_STEMS.some((stem) => lower.includes(stem)) || lower.split(/[^\p{L}]+/u).some((word) => PATH_WORDS.has(word));
 }
 
-/**
- * The words of a link's path segments, its query keys (but `utm_` ones) and its query's short values, decoded; a
- * fragment is read as a path and a query too (`#/approve?x=1`). A segment or value is read only when it is wordy:
- * letters (and `_`, `-`, `.`), no digits, at most three capitals; a token (`Zk3qLockA9`, `qZxLockTkWpRbYd`), an address
- * or a path isn't. Words split at anything but a letter and between a lower-case letter and a capital.
- */
-function pathWords(url: URL): string[] {
-  const [fragmentPath = "", fragmentQuery = ""] = url.hash.slice(1).split("?");
-  const parts: string[] = [];
-  for (const segment of `${url.pathname}/${fragmentPath}`.split("/")) {
-    const word = decodedPart(segment);
-    if (wordy(word, 40)) parts.push(word);
-  }
-  for (const query of [url.searchParams, new URLSearchParams(fragmentQuery)]) {
-    for (const [key, value] of query) {
-      if (/^utm_/iu.test(key)) continue;
-      parts.push(key);
-      const word = decodedPart(value);
-      if (wordy(word, 32) && !word.includes(".")) parts.push(word);
-    }
-  }
-  return parts.flatMap((part) => part.replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2").toLowerCase().split(/[^\p{L}]+/u)).filter(Boolean);
-}
-
-/**
- * Whether a part of a URL reads as words rather than a token: letters, `_`, `-` and `.`, and at most three capitals
- * unless it is all capitals (`APPROVE`).
- */
-function wordy(part: string, max: number): boolean {
-  if (part.length > max || !/^[\p{L}._~-]+$/u.test(part)) return false;
-  return (part.match(/\p{Lu}/gu)?.length ?? 0) <= 3 || !/\p{Ll}/u.test(part);
-}
-
-/** A part of a URL decoded until it stays the same, at most three times, so `%2564elete` reads as "delete" too. */
-function decodedPart(part: string): string {
-  let out = part;
+/** A part of a URL decoded at most three times, and whether it would decode again after that. */
+function decodedFully(part: string): { text: string; stillEncoded: boolean } {
+  let text = part;
   for (let i = 0; i < 3; i++) {
-    let decoded: string;
-    try {
-      decoded = decodeURIComponent(out);
-    } catch {
-      break;
-    }
-    if (decoded === out) break;
-    out = decoded;
+    const decoded = decodedOnce(text);
+    if (decoded === text) return { text, stillEncoded: false };
+    text = decoded;
   }
-  return out;
+  return { text, stillEncoded: decodedOnce(text) !== text };
+}
+
+function decodedOnce(part: string): string {
+  try {
+    return decodeURIComponent(part);
+  } catch {
+    return part;
+  }
 }
 
 /**
@@ -314,7 +410,7 @@ function fromHtml(read: string): Read {
     const own = `${visible(inside)} ${decode(alts)}`;
     if (ELSEWHERE.test(own)) found.refused.push(decode(href));
     const kind = kindOf(own);
-    if (kind) found.candidates.push({ raw: decode(href), kind });
+    if (kind) found.candidates.push({ raw: decode(href), kind, plain: plainWords(own) });
   }
   return found;
 }
@@ -381,7 +477,9 @@ function fromText(read: string, proved: string): Read {
       continue;
     }
     const kind = SIGN_IN.test(before) ? "sign_in" : CONFIRM.test(before) && CONFIRMED.test(before) ? "confirm" : null;
-    if (kind) found.candidates.push({ raw, kind });
+    // A plain-text link's words are its line and the line before, already held to sign-in words with nothing leading
+    // elsewhere near them, the only link under the domain: plain as they are. The mail's evidence still decides.
+    if (kind) found.candidates.push({ raw, kind, plain: true });
   }
   // Counted as links that may be opened at all, whatever their words or path.
   const opened = new Set(all.map((raw) => acceptable(raw, proved)?.href).filter(Boolean));
@@ -410,7 +508,7 @@ function words(text: string): string {
  * Tags that run on inside a word, as a browser shows them: `De<span>ny</span>` and `De<wbr>ny` read "Deny" (the
  * re-checks of 2026-12-01). Each runs to its nearest ">" or the end, so a text full of unclosed ones is still one pass.
  */
-const INLINE_TAG = /<\/?(?:span|b|i|em|strong|a|font|u|small|sup|sub|wbr)(?![\p{L}\p{N}-])[^>]*>?/giu;
+const INLINE_TAG = /<\/?(?:span|b|i|em|strong|a|font|u|small|sup|sub|wbr|code|mark|label|abbr|ins|del|kbd|q|cite|tt|s|strike)(?![\p{L}\p{N}-])[^>]*>?/giu;
 
 /**
  * HTML as the words a person sees, on one line: inline tags out, other tags read as a space, references made

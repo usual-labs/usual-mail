@@ -81,7 +81,7 @@ export async function recentFinds(ctx: Ctx): Promise<RecentFinds> {
       const words = await ctx.db.select({ subject: messages.subject, text: messages.text, html: messages.html })
         .from(messages).where(eq(messages.id, row.id)).get();
       entry = words
-        ? { code: findCode(words.subject, words.text, words.html), link: findLink(words.text, words.html, proved), proved }
+        ? { code: findCode(words.subject, words.text, words.html), link: findLink(words.text, words.html, proved, words.subject), proved }
         : { code: null, link: null, proved };
     }
     kept.set(row.id, entry);

@@ -1279,6 +1279,18 @@ codes instead of codes put the button with link there so user can click on it qu
   warning) were taken out, and the path's words are read as words (segments, query keys, short values; never a token,
   an address, a path or `utm_`). Residual: a cross-device magic link (a CLI, a TV, a desktop app) whose let-in
   sender's mail says nothing of the other device opens in one tap; the contract says so.
+- **Direct must be earned: the coordinator's call of 2026-12-01, after the third re-check of `3cafee8` (NO-GO, server
+  side).** Not doubting a link isn't enough to open it in one tap: a link is direct only when its own words are a plain
+  sign-in or confirm wording (a name after "to" being a name), the subject or words hold positive evidence of a magic
+  link or an email to confirm ("this link expires", "you requested a link", "click the button below to sign in",
+  "confirm your email address"…; "someone requested to sign in" is none), nothing in the subject, words, `alt`,
+  `title`, `aria-label` or path doubts it, and the whole mail was read. Everything else that passes the refusals
+  opens through the mail. The same re-check: the path rule went back to substrings of the long stems over the whole
+  decoded path, query and fragment (the word reading let `/approve;jsessionid=…`, `/approve_v2`, `/account/deactivate`
+  and `#action=approve` through), with `utm_` and address values left out and `lock`/`block` whole words; the asides
+  became whole sentences (alone, "or delete it", "einfach löschen" and "money transfer" hid real requests); and the
+  subject is read. Cost: of the reviewer's 40 ordinary mails, 23 open in one tap (30 before), five lost for want of
+  evidence; of 47 approvals and account actions, none.
   - The Mac clears a copied code or link at the pill's end, unless something else was copied since.
   - The tour's sample leaves code mail out of Notifications, as it leaves out the code pill, so its clips and
     screenshots stay right; the full sample shows it.

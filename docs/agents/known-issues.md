@@ -832,6 +832,15 @@ against the test server with memory mailboxes) and the proposed fix; none is bui
 
 ## Fixed
 
+- **Paths that hid an approval, asides that hid a request, and a subject never read** (server, the third re-check of
+  `3cafee8`, 2026-12-01; fixed before release). The path rule, read as words, let through 36 of 67 approval paths
+  that `f6014ea` had refused (`/approve;jsessionid=…`, `/approve_v2`, `/Auth/ApproveNewDeviceLogin`,
+  `/account/deactivate`, `#action=approve`, `?next=%2Fapprove`); the asides "or delete it", "einfach löschen" and
+  "money transfer" removed real requests ("close your account and delete it", "confirm the money transfer of 500
+  EUR"); and an approval worded only in the subject ("Sign-in request from Chrome on Windows — was this you?") opened
+  in one tap. Now the long stems count anywhere in the decoded path, query and fragment, each aside only as its whole
+  sentence, the subject is read, and a link opens in one tap only when it earns it (decisions.md, "Direct must be
+  earned").
 - **"Verify login" and "Confirm sign-in" buttons were taken for sign-in links** (server, the second re-check of
   `f6014ea`, 2026-12-01; fixed before release). A login-approval mail ("We received a login request from Chrome on
   Windows (Berlin, Germany)" over [Verify login] to `/session/verify`) gave a one-tap pill: "login" counted as sign-in
