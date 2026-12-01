@@ -128,30 +128,19 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
 - **The link pill** (`Pieces/LinkPill.swift`, 2026-12-01; the owner's words: "give them a pill like codes instead of
   codes put the button with link there so user can click on it quick"): in the code pill's place, glass and size, when
   the newest sign-in link (`MailStore.recentLink`, [the contract](../contract-ai.md#the-newest-sign-in-link-2026-12-01))
-  is newer than the newest code (`RecentPill`: the code when both came at once). **For a sender the person let in**:
-  who it is from and where it goes, small ("Lumen Bank · accounts.lumen.example": the host of the link it opens, never
-  the server's word for it, never cut from its start), then "Sign in" (or "Confirm", for a link that confirms an
-  address or an account: `RecentLink.kind`) with an arrow out (`arrow.up.right`) as large as a code; **a tap opens the
-  link in the browser** (`openURL`: Safari on the iPhone, the Mac's default browser). **For a sender not let in**, as
-  the owner chose on 2026-12-01 ("Open the mail first", `LinkPillWords.strangersOpenTheLink` false, pinned by a test):
-  what it is and where it goes ("Sign-in link · accounts.lumen.example", or "Confirmation link"), never the name the
-  sender chose, then "Open the mail" with an envelope (on the iPhone's narrow pill the host alone over "Open mail");
-  **a tap opens the mail**, where the person opens the link
-  themselves, and once they let the sender in its links open at once. **A doubted link** (`RecentLink.direct` false:
-  words of an approval, an attempt, another device or an account action in its mail or its path; the coordinator's
-  call of 2026-12-01, extending the owner's choice) behaves as a stranger's even from a sender let in: "Open the mail",
-  the sender's name or "Sign-in link" beside the host, and a tap opens the mail. Only a link this app would open whatever the
-  server said (`RecentLink.opens`: a kind it knows, `https`, no user name, password, port, `%` in its host or final
-  dot, the host the proved domain or under it; otherwise no pill at all). Nothing marks the mail read, as the code pill
-  doesn't. Its menu leads with what a tap does: Open Link, Copy Link (as a code is copied: this device only, until the
-  pill's end or two minutes on) and Open the Mail; for a stranger Open the Mail and Copy Link, and no Open Link, since
-  a stranger's link opens only from its mail (the re-check of 2026-12-01); for a doubted link Open the Mail alone,
-  since only a direct link is copied (`LinkPillWords.menu(for:)`, `copies`); the pill's opener checks
-  `tapOpensLink` again before it opens anything (a safety net; nothing offers it otherwise). VoiceOver: "Sign-in link from Lumen Bank,
-  to accounts.lumen.example" (a stranger's: "Sign-in link to …"), the hint "Opens the link in your browser." with the
-  link trait and actions to open the mail and copy the link, or "Opens the mail, with the link in it." with the button
-  trait and, for a direct link, an action to copy it. The sample's link (Quillpad, a stranger) is direct; a doubted
-  one from a sender let in looks the same, with the sender's name, when it has one, in "Sign-in link"'s place. It goes five minutes after its mail arrived, as a code does; held in memory only.
+  is newer than the newest code (`RecentPill`: the code when both came at once). **The pill no longer opens links:
+  every tap opens the link's mail** (the owner's "Always open the mail", 2026-12-01, which replaced "Open the mail
+  first" for strangers and the doubt and "direct must be earned" rules of the same day), where the person reads the
+  mail and opens the link themselves. The app never has the link: the server sends its host and kind only. On the Mac,
+  one line: what it is and, for a sender the person let in, who it is from, then where it goes, small ("Sign-in link
+  from Lumen Bank · accounts.lumen.example", "Confirmation link · …" for a link that confirms an address or an account,
+  a stranger's with no name), then "Open the mail" with an envelope, as large as a code. On the iPhone's two narrow
+  lines: the host alone, small, over "Open mail" (a name or "Sign-in link" was squeezed to nothing there, and even
+  "Sign in" cut the host to "quillp…ample", seen on the simulator; VoiceOver still says what it is). The host is the server's, cut in the middle when long. Only a kind this app knows
+  (`RecentLink.shows`; otherwise no pill). Nothing marks the mail read, as the code pill doesn't. No menu, no Open Link,
+  no Copy Link, nothing on the pasteboard. VoiceOver: "Sign-in link from Lumen Bank, to accounts.lumen.example" (a
+  stranger's: "Sign-in link to …"), the button trait and the hint "Opens the mail, with the link in it." It goes five
+  minutes after its mail arrived, as a code does; held in memory only.
 - **The code pill** (`Pieces/CodePill.swift`; the owner's request of 2026-11-28, "if there has been any OTP code in
   the last, let's say, five minutes, the last one should be shown on top in the header, in a liquid glass pill… It
   just needs to say what the code is for, and then the code"): the newest one-time code (`MailStore.recentCode`,

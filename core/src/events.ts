@@ -44,8 +44,8 @@ export type MailEvent =
    * counting (its thread screened, trashed or out of `otp`, its sender blocked, its inbox paused). Carries the code as
    * the route would answer it now, or null, with the server's time as it was sent (`RecentCodeAnswer.now`). Nothing is
    * sent when a code simply ages out: an app hides it itself, `RECENT_CODE_MS` after `receivedAt`. Sent at most once a
-   * second, to people's devices only. Since 2026-12-01 it carries the newest sign-in link too (`RecentCodeAnswer.link`), and
-   * is sent when either changes.
+   * second, to people's devices only. Since 2026-12-01 it carries the newest sign-in link too (`RecentCodeAnswer.link`:
+   * its host and kind, never the link), and is sent when either changes.
    */
   | { type: "code.changed"; code: RecentCode | null; link?: RecentLink | null; now: IsoTime };
 

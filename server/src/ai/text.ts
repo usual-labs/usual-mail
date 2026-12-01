@@ -80,7 +80,7 @@ const BLOCK_OPEN = /<(style|script|head|title)/gi;
 /**
  * The HTML with each style, script, head and title block taken out, up to its nearest closing tag; one never closed
  * stays. In linear time: once no closing tag of a name follows, none follows a later opening either. Also the sign-in
- * link's finder's (codes/link.ts): a style sheet's `display: block` is no request to block anything.
+ * link's finder's (codes/link.ts): a link in a script or a style sheet is none the person sees.
  */
 export function withoutBlocks(html: string): string {
   const unclosed = new Set<string>();

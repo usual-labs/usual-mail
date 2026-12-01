@@ -169,7 +169,7 @@ private struct CodePillSlot: ViewModifier {
                     .id(pill)
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
             case .link(let link):
-                LinkPill(link: link, ends: ends ?? link.endsAt, open: open)
+                LinkPill(link: link, open: open)
                     .id(pill)
                     .transition(.scale(scale: 0.6).combined(with: .opacity))
             case nil:

@@ -291,18 +291,16 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
   **Since 2026-12-01 the newest sign-in link too** (`RecentLink`, `RecentPill`): the route's and the event's optional
   `link` (absent from an older server), and `MailStore.recentLink`. `show(_:link:serverNow:)` keeps the newer of the two
   (the code when they came at once) and sets the other nil, so `recentPill` is that one; `recentCodeEnd` is when it
-  ends, and the timer clears both. A link this app wouldn't open (`RecentLink.opens`: a kind it knows, `https`, no user
-  name, password or port, no `%` in its percent-encoded host (`URLComponents` decodes `%2F` there) and no final dot,
-  its host `domain` or under it, a non-empty domain, which isn't redundant: `https:///login` has an empty host) counts
-  as none, whatever the server sent. `kind` (`RecentLinkKind`: `sign_in`, `confirm`, or one unknown, which is no link)
-  and `letIn` (false when missing) since the review of 2026-12-01. Since its re-check, a `link` this app can't read
-  (no `kind`, say) is no link, and the answer's and the event's code stay (`RecentCodeAnswer`'s and `MailEvent`'s
-  decoders take it with `try?`); and `RecentCode.letIn` (false when missing, so an older server's codes show the domain
-  alone), with `shownName` and `from` naming only a sender let in. Since the second re-check, `RecentLink.direct`
-  (false when missing): only a direct link from a sender let in opens in one tap. On Darwin `URLComponents` re-encodes a few path and query characters (`|`, `{`, `^`) of the URL
-  opened; the host never changes. The tour's sample marks its code mail done, as it drops the code pill. `.codeChanged(code, link:, now:)`
-  defaults `link` to nil. The sample has none; `-UsualMailLink YES` gives it one on thr_15, a minute newer than the
-  code (`SampleData.signInLink`, debug builds).
+  ends, and the timer clears both. Since the owner's "Always open the mail" (2026-12-01) a `RecentLink` is the link's
+  `host` and `kind`, `letIn`, `name`, `domain`, thread, inbox and time, never the link: a server that still sends
+  `url` or `direct` has them ignored, so the app neither holds nor writes the link (`RecentLinkTests`). A link of a kind
+  this app doesn't know (`RecentLinkKind.unknown`) counts as none (`RecentLink.shows`). `letIn` is false when missing. A
+  `link` this app can't read (no `kind`, say) is no link, and the answer's and the event's code stay
+  (`RecentCodeAnswer`'s and `MailEvent`'s decoders take it with `try?`); `RecentCode.letIn` (false when missing, so an
+  older server's codes show the domain alone), with `shownName` and `from` naming only a sender let in. The tour's
+  sample marks its code mail done, as it drops the code pill. `.codeChanged(code, link:, now:)` defaults `link` to nil.
+  The sample has none; `-UsualMailLink YES` gives it one on thr_15, a minute newer than the code
+  (`SampleData.signInLink`, debug builds).
 - **What is new and what has been seen** (2026-11-29, `Seen/`; the owner's words, decisions.md): `ReadSplit`, a list's
   unread threads then its read ones, each in the list's order (Receipts' New and Seen, the Feed's posts above and under
   its marker); `FeedShowing`, the Feed's split held from one showing to the next (`split(_:)` places today's threads as

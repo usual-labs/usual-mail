@@ -747,7 +747,7 @@ version rises.**
 | `GET /v1/senders` | none (`state=blocked`, `inboxId`, `limit`, `cursor`) | `Page<BlockedSender>`: the blocked senders, newest block first ([blocked senders](#blocked-senders)) |
 | `POST /v1/senders/allow` | `{ inboxId, address }` | `ActResult`: the `allow_sender` record, if one was made, and the threads it changed |
 | `POST /v1/threads/:id/unsubscribe` | none | `Unsubscribe`, `working`: asking the thread's sender to stop, in the background ([unsubscribing](#unsubscribing)) |
-| `GET /v1/codes/recent` | none | `RecentCodeAnswer`: the newest one-time code whose mail arrived in the last five minutes, or `null`, and the server's `now`; a person only ([the newest one-time code](contract-ai.md#the-newest-one-time-code)) |
+| `GET /v1/codes/recent` | none | `RecentCodeAnswer`: the newest one-time code whose mail arrived in the last five minutes, or `null`, the newest sign-in link's host and kind (never the link), or `null`, and the server's `now`; a person only ([the newest one-time code](contract-ai.md#the-newest-one-time-code), [the newest sign-in link](contract-ai.md#the-newest-sign-in-link-2026-12-01)) |
 | `GET /healthz` | none | `{ "ok": true }` |
 | `POST /v1/google/sign-ins` | `GoogleSignInInput` | `GoogleSignInStart` |
 | `GET /v1/google/sign-ins/:id` | none | `GoogleSignIn` |
@@ -776,8 +776,8 @@ version rises.**
   never carries the key. `sender.changed` (also people's devices only) carries no version: it says a sender is now
   blocked, with their item, or no longer blocked ([blocked senders](#blocked-senders)). `unsubscribe.changed` (people's
   devices only) carries an `Unsubscribe` with its `version` ([unsubscribing](#unsubscribing)). `code.changed` (people's
-  devices only, at most once a second, no version) carries the newest one-time code as `GET /v1/codes/recent` would
-  answer it now, or `null`, with the server's `now`; none is sent when a code merely ages out
+  devices only, at most once a second, no version) carries the newest one-time code and sign-in link as
+  `GET /v1/codes/recent` would answer them now, or `null`, with the server's `now`; none is sent when a code merely ages out
   ([the newest one-time code](contract-ai.md#the-newest-one-time-code)).
 - **Syncing alone is not a change to an inbox.** When only `lastSyncedAt` moved, the inbox's version stays and no
   `inbox.changed` is sent; a client learns `lastSyncedAt` when it loads the inbox list. Any other change to the

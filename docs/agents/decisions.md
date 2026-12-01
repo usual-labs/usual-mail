@@ -1236,8 +1236,9 @@ codes instead of codes put the button with link there so user can click on it qu
   domain or under it, and only where Gmail's checker proved that domain (so never on IMAP); words that sign in or
   confirm, on the link or just before it; nothing that unsubscribes, resets or reports; one such link, or none. The pill
   shows the host. The apps check the same again before opening.
-- **A tap opens the link in the browser,** as the owner chose; it doesn't mark the mail read (the code pill doesn't).
-  Copying is in its menu, as a secret that ends, like a code.
+- ~~**A tap opens the link in the browser,** as the owner chose; it doesn't mark the mail read (the code pill doesn't).
+  Copying is in its menu, as a secret that ends, like a code.~~ Superseded by "Always open the mail" (below): a tap
+  opens the mail, and there is no copying.
 - **Never fetched, logged or sent to a model**, as many sign-in links work once.
 - ~~**Not changed, for the owner to decide:** a stranger's mail with a link and no code still waits in Screening.~~
   **Wrong, corrected after the review of 2026-12-01:** such mail skips Screening as the gate's `sign_in` pass (0.1.4)
@@ -1253,7 +1254,8 @@ codes instead of codes put the button with link there so user can click on it qu
   - The link says what it does (`kind`: sign in or confirm), and whether its sender is let in (`letIn`); a stranger's
     has no name, only the proved domain. Whether a stranger's link opens at once or the mail first was the owner's to
     choose: below.
-- **The owner's choice for a stranger's link (2026-12-01): "Open the mail first".** A sender the person let in: one
+- **The owner's choice for a stranger's link (2026-12-01): "Open the mail first"** (superseded the same day by "Always
+  open the mail", below). A sender the person let in: one
   tap opens the link. A sender not let in: the pill still shows, with the domain and never a name, and says so ("Sign-in
   link · accounts.lumen.example", then "Open the mail" with an envelope rather than "Sign in" with an arrow out); a tap
   opens the mail, and the person opens the link there; once they let the sender in, its links open at once
@@ -1277,7 +1279,8 @@ codes instead of codes put the button with link there so user can click on it qu
   - **The apps:** no Open Link in a stranger's menu or VoiceOver actions; a code from a sender not let in shows its
     domain alone, as a link does (`letIn` on the code, false from an older server); a link the app can't read loses
     only the link, never the code; the empty-domain check is pinned (`https:///login`).
-- **Refuse or doubt: the coordinator's call of 2026-12-01, extending the owner's "Open the mail first"** (after the
+- **Refuse or doubt: the coordinator's call of 2026-12-01, extending the owner's "Open the mail first"** (its doubt half
+  superseded the same day by "Always open the mail", below; the refusals stay) (after the
   second re-check of `f6014ea`, NO-GO only just): a deny list can't be complete (21 of 22 fresh approval wordings and
   all 14 account actions the reviewer wrote still got a one-tap link), so the finder's rules split in two. **What makes
   a link the one** still refuses (its own words, now also a button that verifies or confirms a sign-in, "Verify login",
@@ -1293,7 +1296,7 @@ codes instead of codes put the button with link there so user can click on it qu
   an address, a path or `utm_`). Residual: a cross-device magic link (a CLI, a TV, a desktop app) whose let-in
   sender's mail says nothing of the other device opens in one tap; the contract says so.
 - **Direct must be earned: the coordinator's call of 2026-12-01, after the third re-check of `3cafee8` (NO-GO, server
-  side).** Not doubting a link isn't enough to open it in one tap: a link is direct only when its own words are a plain
+  side)** (superseded the same day by "Always open the mail", below). Not doubting a link isn't enough to open it in one tap: a link is direct only when its own words are a plain
   sign-in or confirm wording (a name after "to" being a name), the subject or words hold positive evidence of a magic
   link or an email to confirm ("this link expires", "you requested a link", "click the button below to sign in",
   "confirm your email address"…; "someone requested to sign in" is none), nothing in the subject, words, `alt`,
@@ -1304,7 +1307,21 @@ codes instead of codes put the button with link there so user can click on it qu
   became whole sentences (alone, "or delete it", "einfach löschen" and "money transfer" hid real requests); and the
   subject is read. Cost: of the reviewer's 40 ordinary mails, 23 open in one tap (30 before), five lost for want of
   evidence; of 47 approvals and account actions, none.
-  - The Mac clears a copied code or link at the pill's end, unless something else was copied since.
+  - The Mac clears a copied code (then also a link) at the pill's end, unless something else was copied since.
   - The tour's sample leaves code mail out of Notifications, as it leaves out the code pill, so its clips and
     screenshots stay right; the full sample shows it.
   - Residual: an open redirect on the proved domain isn't guarded (the contract says so).
+- **Always open the mail: the owner's decision of 2026-12-01**, superseding "Open the mail first", the doubt half of
+  "Refuse or doubt" and "Direct must be earned". Three re-checks showed that no list of words can tell an approval of
+  someone else's sign-in from a person's own magic link, so the pill never opens a link: **every tap opens the link's
+  mail**, for a sender let in as for a stranger, and the person opens the link there, having read the mail. The pill
+  still names it: on the Mac "Sign-in link from Lumen Bank · accounts.lumen.example" (a stranger's without the name)
+  and "Open the mail" with an envelope; on the iPhone the host alone over "Open mail" (with "Sign in" before it the host was cut to "quillp…ample" on the
+  simulator; where the link goes matters more there than what it is, which VoiceOver says). No Open
+  Link and no Copy Link anywhere (menu, VoiceOver, keyboard); the pill has no menu. **The link never leaves the
+  server:** `RecentLink` lost `url` and `direct`, the finder returns only the host and kind, and the apps ignore both
+  fields from a server built before (0.1.9 and 0.1.10 never read `link` at all). The refusals stay, so the pill's
+  "Sign in" and host are the mail's own and a Deny, Lock or Cancel link is never named; the doubt words, path words,
+  asides, subject reading, plain wordings, evidence and the whole-read rule went (`link.ts` 526 lines to 310). Cost:
+  one tap more for every magic link, from every sender. Residual: an approval worded around every refusal still gets a
+  "Sign in" pill, which opens its mail, where the person sees what it is.

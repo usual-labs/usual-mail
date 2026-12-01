@@ -85,7 +85,7 @@ public final class MailStore {
     /// 0.1.6, which has no such route. Not kept on disk. Nil too while a newer sign-in link is shown (`recentLink`).
     public internal(set) var recentCode: RecentCode?
     /// The newest sign-in link, for the link pill (since 2026-12-01), as the code: only while it is newer than the
-    /// code, and only one this app would open (`RecentLink.opens`). Nil from a server that sends none.
+    /// code, and only one the pill shows (`RecentLink.shows`). Nil from a server that sends none.
     public internal(set) var recentLink: RecentLink?
     /// When the code or link shown stops being shown, by this device's clock: five minutes after its mail arrived by
     /// the server's, moved by how far the two clocks are apart. Nil while there is neither.

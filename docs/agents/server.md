@@ -285,37 +285,31 @@ rules that let another inbox's address and a colleague at the inbox's own domain
   event once per code and at most once a second, nothing in logs, records or usage; 17); `ai-linear`'s gate sweep reads every 1 MB body
   with the code's reader too, uncut.
 - **The newest sign-in link** (2026-12-01, the owner's request; [the contract](../contract-ai.md#the-newest-sign-in-link-2026-12-01)):
-  `src/codes/link.ts` (`findLink`: fixed rules, the HTML's anchors by their own words (read by a one-pass tag scanner
-  that keeps quoted attribute values whole) or a plain-text mail's only link by the line before, in bounded slices;
-  none in a mail that asks to approve, deny, lock or delete, since the review of 2026-12-01; since its re-check, the
-  mail's words read without its style sheet, script, head and comments (`withoutBlocks` and `withoutComments` from
-  `src/ai/text.ts`, linear) and without the "delete this email" aside, inline tags joining a word, approvals worded
-  around the old list (attempt, new location, other device, "if this was you", "on your TV", shared or invited), a
-  link's path and query naming nothing that leads elsewhere, at most ten own words, more labels leading elsewhere,
-  and never a link that also stands under such a label; since the second re-check two kinds of rule: what refuses a
-  link (its own words, now also "Verify login" and "Confirm sign-in", the word cap, a link also under other words,
-  only one) and what doubts it (`direct: false`: the mail's doubt words, grown wide, after taking out its asides, and
-  the path's words, read per segment, query key and short value at a word's start, tokens, addresses, paths and
-  `utm_` skipped); `wbr` joins a word and `&shy;` is nothing; since the third re-check, direct must be earned (plain
-  own words, `PLAIN`/`PLAIN_NAMING`/`SERVICE`; positive evidence, `EVIDENCE`; no doubt in the subject, words or
-  `alt`/`title`/`aria-label`, `labelWords`; clean path; the whole mail read), the path read for the long stems
-  anywhere once decoded to the end (`pathDoubts`, `decodedFully`), asides as whole sentences, and the subject passed
-  in), chosen in `recentFinds` (`src/codes/recent.ts`) from the same rows as the code, apart from it, with the
-  sender's domain proved as the gate proves it (`avatarDomain` over `messages.fromVerified`, a Gmail inbox, the suffix
-  list); what was found is kept per message with the proof it was found under, so a later proof reads the mail again;
-  `letIn` from the sender's standing (`known`), and no name without it, for the code too since the re-check.
-  The route answers `{ code, link, now }` and `code.changed` carries both. No store change. Tests: `codes-link` (the
-  rules: https only, no user name, password or port, the proved domain or under it, look-alikes and trackers, words
-  on the link or just before, words that lead elsewhere, two links, plain text, a long host cut, IDN, a long link,
-  speed on crafted mail; and through the server: the answer, a code and a link apart, IMAP and unproved senders,
-  five minutes and leaving `otp`, the event to a person only, nothing logged, recorded or fetched; since the review of
-  2026-12-01 also the review's mails that approve, deny, lock or delete, confirm words alone, words leading elsewhere,
-  the tag scanner, plain text's windows and only link, a stranger's sign-in mail skipping Screening as `sign_in` with no
-  name, public mail and platform domains, and a later proof; since the re-check, four whole templates with a style
-  sheet, script and comments (magic link, confirm email, German, French), the "delete this email" aside, Spanish and
-  French words, the re-check's approvals, path words, typed titles and the ten-word cap, "Sign in to" other actions,
-  inline tags, a link under two labels, plain text's window edges (60/61 and 160/161), and speed on unclosed inline
-  tags and blocks; 41).
+  `src/codes/link.ts` (`findLink(text, html, proved)`: fixed rules, the HTML's anchors by their own words (read by a
+  one-pass tag scanner that keeps quoted attribute values whole, inline tags joining a word, `wbr` and `&shy;` nothing)
+  or a plain-text mail's only link by the line before, in bounded slices; the HTML read without its style sheet,
+  script, head and comments (`withoutBlocks` and `withoutComments` from `src/ai/text.ts`, linear), so a link there is
+  none). It returns only the link's host and kind, never the link (the owner's "Always open the mail", 2026-12-01: the
+  pill opens the mail). Only the refuse rules remain: `https`, the proved domain, the link's own words (sign in or
+  confirm, at most ten, nothing in `ELSEWHERE`, "Verify login" and "Confirm sign-in" and their forms among it), never
+  a link also under such words, only one. The doubt words, the path's words, the asides, the subject's and labels'
+  words and "direct must be earned" (plain wordings, positive evidence, the whole mail read) were removed with it:
+  `link.ts` went from 526 lines to 310. Chosen in `recentFinds` (`src/codes/recent.ts`) from the same rows as the
+  code, apart from it, with the sender's domain proved as the gate proves it (`avatarDomain` over
+  `messages.fromVerified`, a Gmail inbox, the suffix list); what was found is kept per message with the proof it was
+  found under, so a later proof reads the mail again; `letIn` from the sender's standing (`known`), and no name without
+  it, for the code too. The route answers `{ code, link, now }` and `code.changed` carries both; `link` holds `host`,
+  `kind`, `letIn`, `name`, `domain`, the thread, the inbox and the time. No store change. Tests: `codes-link` (the
+  rules: https only, no user name, password, port or final dot, the proved domain or under it, look-alikes and
+  trackers, own words only, confirm words alone, words leading elsewhere, approvals' buttons and their noun forms,
+  typed titles, the ten-word cap, "Sign in to" other actions, inline and block tags, a link under two labels, two
+  links, a link in a comment or a script, plain text's windows (60/61, 160/161) and only link, a full stop after it,
+  a long host cut, IDN, 2,048 and 2,049 characters, four whole templates, every language's wordings, the rest of the
+  mail deciding nothing, speed on crafted mail; and through the server: the answer's fields and no link in it, a
+  confirm link, a stranger's sign-in mail skipping Screening as `sign_in` with no name, a mail naming a sign-in
+  request elsewhere, public mail and platform domains, a later proof, a code and a link apart, IMAP and unproved
+  senders, five minutes and leaving `otp`, the event to a person only and without the link, nothing logged,
+  recorded, sent or fetched; 45).
 - **Unsubscribing from a sender** (2026-11-27): the `unsubscribe` route, its queue and the browser agent's key are in
   [server-unsubscribe.md](server-unsubscribe.md); the store gained `unsubscribes`, `messages.list_unsubscribe_post` and
   the browser agent's fields on `server_state` (migration 0023).

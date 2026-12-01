@@ -727,15 +727,22 @@ through its indexes.
 The owner's words: "show the notification tab, and also give them a pill like codes instead of codes put the button
 with link there so user can click on it quick". Shapes in `core/src/codes.ts` (`RecentLink`). Narrowed the same day
 after an independent review found links that do the opposite of signing in ("Deny this sign-in", "Approve sign-in",
-"Confirm account deletion") taken for one, and again after its re-check: approvals worded around those words ("someone
-tried to log into your account from a new location; if this is you, [Verify login]"), a typed title as a link's words,
-and a style sheet's `display: block` that refused nearly every ordinary HTML mail.
+"Confirm account deletion") taken for one, and again after its re-checks (a typed title as a link's words, "Verify
+login" buttons). **The pill opens the mail, never the link** (the owner's decision of 2026-12-01, "Always open the
+mail", after three re-checks showed that no word list can tell an approval of someone else's sign-in from one's own
+magic link): it says that the newest code mail holds a sign-in link, where it goes and what for, and a tap opens that
+mail, where the person reads it whole and opens the link themselves.
 
 - **Delivered as the code is**, compatibly: `RecentCodeAnswer.link` and `code.changed`'s `link`, the newest sign-in link
   whose mail arrived in the last five minutes, or `null`; the event is sent when the code or the link changes. An older
-  server leaves `link` out; an older app ignores it. The two are chosen apart: `code` stays the newest code whatever
-  links came after it, so an older app still shows that. An app shows the newer of the two (the code when both came
-  at once, being in the same mail) and stops `RECENT_CODE_MS` after its `receivedAt`, as for a code.
+  server leaves `link` out; an older app ignores it (0.1.9 and 0.1.10 decode the answer without it). The two are chosen
+  apart: `code` stays the newest code whatever links came after it, so an older app still shows that. An app shows the
+  newer of the two (the code when both came at once, being in the same mail) and stops `RECENT_CODE_MS` after its
+  `receivedAt`, as for a code.
+- **What it holds:** the link's `host`, its `kind`, whether the person let the sender in (`letIn`), the sender's `name`
+  (`""` for a stranger), the proved `domain`, the thread, the inbox and when it came. **Never the link itself.** Until
+  this decision the answer also held the link (`url`) and whether one tap might open it (`direct`); the apps that read
+  them were never released, and no app reads them now.
 - **Which mail counts:** the same mail as for a code (threads in `otp`, not screened, trashed or gone, sender not
   blocked, inbox not paused, each thread by its newest mail someone else sent), **and** a sender's domain the
   provider proved: a Gmail inbox, whose checker proved the From address's own domain (`fromVerified`), which has a
@@ -744,26 +751,11 @@ and a style sheet's `display: block` that refused nearly every ordinary HTML mai
   mail reaches it once [the gate](#mail-is-untrusted-input-to-a-model) let it skip Screening (`sign_in`: the proved
   domain, machine-sent, the sole sender, a signed To or Cc, a link beside sign-in words, and the AI's two answers,
   `otp` then `sign_in`; or `code`, beside a code); then `letIn` is false and `name` is `""`: the display name is the
-  sender's own to write, and only the proved domain says who it is from. The apps open a stranger's link only from
-  its mail: a tap on the pill opens the mail, where the person opens the link themselves, and once they let the
-  sender in its links open at once (the owner's choice of 2026-12-01, "Open the mail first").
-- **Direct or doubted** (`direct`, since the second re-check of 2026-12-01, the coordinator's call extending the owner's
-  choice; since the third, **direct must be earned**): a link is direct only when all of these hold: its own words are
-  a plain sign-in or confirm wording and nothing more ("Sign in", "Log in to Lumen", "Click here to log in with this
-  magic link", "Confirm my email address", "Verify your account", "Activate your account", "Jetzt anmelden",
-  "E-Mail-Adresse bestätigen", "Se connecter", "Iniciar sesión"…; a name after "to" is a name: capitalised words, a
-  domain or "your … account", never "Sign in to continue"); the subject or the words hold positive evidence of a magic
-  link or an email to confirm (a magic, sign-in or login link; "this link expires"; "you requested" or "asked for" a
-  link; "here's your … link"; "click the button below to sign in"; "confirm your email address", "verify your email";
-  "finish signing up", "complete your registration"; and their German, French and Spanish forms; "someone requested
-  to sign in" is none); nothing in the subject, the words, the pictures' `alt`, `title` or `aria-label`, nor in its
-  path doubts it (below); and the whole mail was read (at most 200,000 characters of HTML, 20,000 of text and 1,000 of
-  subject). The apps open a link in one tap only when it is direct **and** its sender is let in. Otherwise the pill behaves as a stranger's: it shows the host,
-  a tap opens the mail, its menu offers Open the Mail and no Open Link, and only a direct link can be copied. No app
-  released before had the link pill; an app takes a missing `direct` as false.
-- **The link is found by fixed rules, never by a model** (`server/src/codes/link.ts`). It must be:
-  - `https`, with no user name, password, port or final dot, at most 2,048 characters as a URL parser writes it (that
-    form is the one sent; a name in another script as `xn--`);
+  sender's own to write, and only the proved domain says who it is from.
+- **The link is found by fixed rules, never by a model** (`server/src/codes/link.ts`), so that the pill's host and its
+  "Sign in" are the mail's own. It must be:
+  - `https`, with no user name, password, port or final dot, at most 2,048 characters as a URL parser writes it (a
+    name in another script as `xn--`);
   - to the proved domain or under it (`lumen.example`, `accounts.lumen.example`; never `lumen.example.evil.example`,
     a tracker's address or another site);
   - **in HTML** (its first 200,000 characters, as a person sees it: no style sheet, script, head, title or comment), a
@@ -784,58 +776,30 @@ and a style sheet's `display: block` that refused nearly every ordinary HTML mai
     two-step, 2FA, turn off, purchase, checkout, secure, a button that verifies or confirms a sign-in ("Verify login",
     "Confirm sign-in", "Confirm your login", "Verify this new login", and their noun and joined forms, "Login
     confirmation", "Sign-in verification", "Confirm and sign in", "Verify & log in", "Complete login", "Validate login",
-    "Confirmer la connexion", "Iniciar sesión y confirmar", "Anmeldung bestätigen": an approval of someone's sign-in), "not me", "it was me", "it's me",
-    "wasn't me", "didn't request", "new device", "another device" and the like; and never a link that also stands
-    under such words elsewhere in the mail ("Sign in" and "Cancel my subscription" to one address);
+    "Confirmer la connexion", "Iniciar sesión y confirmar", "Anmeldung bestätigen": an approval of someone's sign-in),
+    "not me", "it was me", "it's me", "wasn't me", "didn't request", "new device", "another device" and the like; and
+    never a link that also stands under such words elsewhere in the mail ("Sign in" and "Cancel my subscription" to
+    one address);
   - the only one: of different such links, none; the same link twice (a button and its words written out) is one.
     **When unsure, there is none.**
-- **What doubts it** (`direct` false; it never removes the link, so the lists are wide):
-  - the mail's words, as a person sees them, its subject and its HTML's text part read too, and its asides taken out,
-    each only as its whole sentence ("ignore this email or delete it", "ignore or delete this email", "we never ask
-    for a money transfer", "spot phishing attempts", "diese E-Mail einfach löschen", "if you didn't attempt to sign
-    in", "enter this code if you're on a different device"): approve, deny, lock, block
-    (not before a number: "Block 71"), delete, transfer, authorize, an approval or authorization, an attempt, someone
-    who tried, is trying or wants to sign in, "did you just", "is it you", "was this (that, it) you", "this is you",
-    "needs your OK", a sign-in or login request, a new sign-in, an IP address, a browser on a system ("Chrome on
-    Windows"), `Browser:`, `Device:` or `Location:` lines, a new location, a new, another, different, other, unknown or
-    unrecognized device or computer, a TV, a console, a CLI, a terminal, a desktop app, pairing, recovery or backup
-    codes, account recovery, merging or linking accounts, something shared with the person or an invitation; since the
-    third re-check also someone who "requested to sign in", "is waiting", "allow this sign-in", "wants to connect", a
-    browser beside a system ("Chrome, macOS", "Chrome 131 / Windows 11", "a Windows device using Chrome"), a new or
-    other browser, "it's you", "pending", a mobile app, a watch, a console, an extension, an activation code, a change
-    of email, address or password, remove, two-factor, 2FA, MFA, a passkey, a recovery address, closing or deactivating
-    an account, a payout, an IBAN, a bank account, combining accounts, and "the computer where you requested"; and the
-    same in German, French and Spanish ("Bist du das?", "Waren das Sie?", "Est-ce vous ?", "nouveau navigateur",
-    "¿Eres tú?", "navegador nuevo", "Anmeldeversuch", "tentative de connexion", "Fernseher"…);
-  - the link's path, query and fragment, decoded to the end, holding anywhere (since the third re-check: inside words,
-    beside digits, after `;`, in a value of any length) approv, deny, denie, reject, delet, remov, revok, cancel,
-    unsubscrib, authoriz, authoris, grant, transfer, device, unlink, activat (and so deactivate), disabl, terminat,
-    suspend, payout, signout or logout (`/approve;jsessionid=…`, `/Auth/ApproveNewDeviceLogin`, `/account/deactivate`,
-    `#action=approve`, `?next=%2Fapprove`, `/vagrant`), or the whole words block, unblock or lock (so not `/blocks`,
-    `/clock` or `/unlock-magic`); `utm_` parameters and values with an `@` (an address) aren't read, and a part still
-    encoded after three decodings doubts. A random token may hold a stem by chance: one tap more (the re-check
-    measured at most 0.034%).
-- **Its kind** (`kind`): `sign_in`, or `confirm` for a link that confirms an address or an account; the pill says "Sign
-  in" or "Confirm". **Its host** (`host`) is the link's, in ASCII, at most `RECENT_LINK_HOST_MAX` (40) characters, cut
-  in the middle; the apps show the host of the link they open, so the person sees where it goes. `domain` is the proved
+
+  The rest of the mail (its subject, its other words, the link's path) decides nothing: the person reads it, opened
+  by the pill. Until "Always open the mail" those words and paths could doubt a link (`direct` false) and a plain,
+  evidenced one from a sender let in opened in one tap; that machinery is gone.
+- **Its kind** (`kind`): `sign_in`, or `confirm` for a link that confirms an address or an account; the Mac's pill says
+  "Sign-in link" or "Confirmation link", and VoiceOver says so on both (the iPhone's narrow pill has room only for the
+  host). **Its host** (`host`) is the link's, in ASCII,
+  at most `RECENT_LINK_HOST_MAX` (40) characters, cut in the middle; the apps show it as sent. `domain` is the proved
   one.
-- **A secret, like a code:** only a person's devices get it; never a log, an error's words, a record, the AI's usage
-  or a notification, and no model sees it. **The server never fetches it** (many sign-in links work once): nothing
-  opens, previews or checks it. The apps open it only on a tap, in the browser, and only a link of a kind they know,
-  `https` without a user name, password, port, `%` in its host or final dot, to `domain` or under it, whatever the
-  server said; they put it on the pasteboard only when the person chooses Copy Link, for that device only, until the
-  pill's end (on the Mac cleared then, unless something else was copied since).
-- **Known residual risk:** an open redirect on the proved domain itself (`https://lumen.example/out?to=…`) isn't
-  guarded: the domain's owner is trusted with its own links. **The word lists are lists:** an approval, a device
-  pairing or another action worded around every one of them, to a path that names none, can still be taken for a
-  direct sign-in link. That is why the apps open a stranger's link only from its mail; a sender the person let in is
-  trusted with its own wording. In particular **a cross-device magic link** (one that signs in a CLI, a TV or a desktop
-  app rather than this browser) reads like an ordinary one: the doubt words catch what its mail says about the other
-  device, and a let-in sender's mail that says nothing of it opens in one tap. **What mail gets** (made-up mails from a sender let in, written as sending services write them,
-  2026-12-01, direct / open the mail / none): the third re-check's 40 ordinary sign-in and confirm mails 23 / 17 / 0
-  (30 / 10 / 0 before direct had to be earned: two lost to browser lines, five to no positive evidence, among them
-  Auth.js's default mail and a bare plain-text "Sign in to Lumen:"); its 47 approvals and account actions 0 / 39 / 8
-  (38 / 8 / 1 before); this team's 23 ordinary 14 / 7 / 2 and 20 approvals 0 / 17 / 3.
+- **The link stays a secret on the server:** it never leaves the finder: not in the answer, the event, a log, an error's
+  words, a record, the AI's usage or a notification, and no model is asked about it. **The server never fetches it**
+  (many sign-in links work once): nothing opens, previews or checks it. The apps never have it, so they can neither open
+  nor copy it; the person does that from the mail.
+- **Known residual risk:** the pill names a link the person may then open from the mail. Its words can make an approval
+  of someone else's sign-in look like one's own ("Sign in" over a link that approves a sign-in elsewhere, worded around
+  every refused phrase): the pill would say "Sign in", and the mail is where the person sees what it is. An open
+  redirect on the proved domain itself (`https://lumen.example/out?to=…`) is the domain owner's, as before. What the
+  person does in the mail is theirs: the pill no longer opens a link in one tap for anyone.
 - **Not built:** links in IMAP inboxes (no proof); telling whether a link was already used.
 
 ## Records and correcting

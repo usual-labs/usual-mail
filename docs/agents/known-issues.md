@@ -4,6 +4,14 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
 
 ## Open
 
+- **The link pill names an approval worded around every refusal as "Sign in"** (server and apps, 2026-12-01, the
+  owner's "Always open the mail"). The pill no longer opens links: a tap opens the mail, for every sender, and the
+  apps never have the link. What remains is its name: the finder refuses a link whose own words lead elsewhere (Deny,
+  Approve, Verify login…), but a list can't be complete, so a link that approves someone else's sign-in under a
+  button worded as an ordinary "Sign in" still gets a pill saying "Sign in" and its host. The mail it opens is where
+  the person sees what it is; an open redirect on the proved domain is the domain owner's. The paths, asides and
+  subjects that the entries under Fixed tightened (the third re-check) no longer decide anything: that machinery went
+  with the one-tap link.
 - **The iPhone's two sets of tabs are unverified on a device and with VoiceOver** (apps, 2026-11-29). The swipe, its
   taps and the drum were tried only in the simulator, with the agent's synthesized touches; the haptic, VoiceOver's
   action and the gesture beside the system's own (the home indicator, Control Center) weren't. In the simulator's

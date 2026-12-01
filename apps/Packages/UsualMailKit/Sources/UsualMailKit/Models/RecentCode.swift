@@ -88,24 +88,17 @@ struct RecentCodeAnswer: Codable, Sendable {
 
 /// The newest sign-in link, for the link pill (`core/src/codes.ts`; the owner's words of 2026-12-01: "give them a pill
 /// like codes instead of codes put the button with link there so user can click on it quick"). The server finds it by
-/// fixed rules in mail sorted as a one-time code, only an `https` link to the sender's proved domain or under it, next to
-/// words that sign in or confirm. A secret like a code: held in memory only, never logged, never fetched; a tap opens it
-/// in the browser.
+/// fixed rules in mail sorted as a one-time code, only an `https` link to the sender's proved domain or under it, whose
+/// own words sign in or confirm. Since the owner's "Always open the mail" (2026-12-01) the pill opens the mail, never
+/// the link, so this says only where it goes and what for: the link itself never reaches the app. A server built before
+/// that day also sent the link (`url`) and `direct`; this app reads neither, so it never holds or writes the link.
 public struct RecentLink: Codable, Hashable, Sendable {
-    /// The link as the server's URL parser wrote it.
-    public var url: String
-    /// Its host as the server shortened it ("accounts.lumen.example"), at most 40 characters, cut in the middle. The pill
-    /// shows the host of the link it opens instead (`opens`).
+    /// Its host as the server shortened it ("accounts.lumen.example"), at most 40 characters, cut in the middle.
     public var host: String
     /// What its own words say it does: sign in, or confirm an address or an account. A kind this app doesn't know is
-    /// no link (`opens`).
+    /// no link (`shows`).
     public var kind: RecentLinkKind
-    /// Whether nothing doubts it: no words of an approval, an attempt, another device or an account action in its mail
-    /// or its path (core's `RecentLink.direct`, since the second re-check of 2026-12-01). Only a direct link from a
-    /// sender let in opens in one tap; missing (an older server), it counts as doubted.
-    public var direct: Bool
-    /// Whether the person let the sender in. A stranger's link has no name, and a tap on its pill opens the mail, as the
-    /// owner chose, rather than the link (`LinkPillWords.tapOpensLink`). Missing, it counts as a stranger.
+    /// Whether the person let the sender in. A stranger's link has no name. Missing, it counts as a stranger.
     public var letIn: Bool
     /// The sender's display name, as `RecentCode.name`: not verified, so always shown with the host; "" for a sender
     /// not let in.
@@ -118,14 +111,11 @@ public struct RecentLink: Codable, Hashable, Sendable {
     public var receivedAt: Date
 
     public init(
-        url: String, host: String, kind: RecentLinkKind, direct: Bool = false, letIn: Bool, name: String,
-        domain: String,
-        threadId: String, inboxId: String, receivedAt: Date
+        host: String, kind: RecentLinkKind, letIn: Bool, name: String, domain: String, threadId: String,
+        inboxId: String, receivedAt: Date
     ) {
-        self.url = url
         self.host = host
         self.kind = kind
-        self.direct = direct
         self.letIn = letIn
         self.name = name
         self.domain = domain
@@ -134,16 +124,14 @@ public struct RecentLink: Codable, Hashable, Sendable {
         self.receivedAt = receivedAt
     }
 
-    private enum Keys: String, CodingKey {
-        case url, host, kind, direct, letIn, name, domain, threadId, inboxId, receivedAt
+    private enum CodingKeys: String, CodingKey {
+        case host, kind, letIn, name, domain, threadId, inboxId, receivedAt
     }
 
     public init(from decoder: any Decoder) throws {
-        let c = try decoder.container(keyedBy: Keys.self)
-        url = try c.decode(String.self, forKey: .url)
+        let c = try decoder.container(keyedBy: CodingKeys.self)
         host = try c.decode(String.self, forKey: .host)
         kind = try c.decode(RecentLinkKind.self, forKey: .kind)
-        direct = try c.decodeIfPresent(Bool.self, forKey: .direct) ?? false
         letIn = try c.decodeIfPresent(Bool.self, forKey: .letIn) ?? false
         name = try c.decode(String.self, forKey: .name)
         domain = try c.decode(String.self, forKey: .domain)
@@ -155,22 +143,8 @@ public struct RecentLink: Codable, Hashable, Sendable {
     /// When it stops being shown, by the server's clock: as long as a code (`RecentCode.shownFor`).
     public var endsAt: Date { receivedAt.addingTimeInterval(RecentCode.shownFor) }
 
-    /// The link to open, only when this app would open it whatever the server said: a kind it knows, `https`, no user
-    /// name, password or port, no `%` in its host (`URLComponents` decodes `%2F` there, which would hide another
-    /// site) and no final dot, its host `domain` or under it. Nil otherwise, and then the pill isn't shown. On Darwin
-    /// `URLComponents` re-encodes a few characters of the path and query (`|`, `{`, `^`); the host is never changed.
-    /// The password check is belt and braces (`:pw@` reads as an empty user, which the user check refuses). The empty
-    /// domain's isn't: `https:///login` has an empty host, which an empty domain would equal (the re-check of
-    /// 2026-12-01).
-    public var opens: URL? {
-        guard kind.isKnown, !domain.isEmpty, let parts = URLComponents(string: url),
-            parts.scheme?.lowercased() == "https", parts.user == nil, parts.password == nil, parts.port == nil,
-            let encoded = parts.percentEncodedHost, !encoded.contains("%"), !encoded.hasSuffix("."),
-            let host = parts.host?.lowercased(), let url = parts.url
-        else { return nil }
-        let domain = domain.lowercased()
-        return host == domain || host.hasSuffix("." + domain) ? url : nil
-    }
+    /// Whether the pill shows it: only a kind this app knows.
+    public var shows: Bool { kind.isKnown }
 }
 
 /// What a sign-in link's own words say it does (`RecentLink.kind` in core).
@@ -195,10 +169,10 @@ public enum RecentPill: Hashable, Sendable {
     case code(RecentCode)
     case link(RecentLink)
 
-    /// The newer of `code` and `link`, the code when they arrived at once; nil with neither. A link this app wouldn't
-    /// open (`RecentLink.opens`) counts as none.
+    /// The newer of `code` and `link`, the code when they arrived at once; nil with neither. A link the pill wouldn't
+    /// show (`RecentLink.shows`) counts as none.
     public init?(code: RecentCode?, link: RecentLink?) {
-        let link = link.flatMap { $0.opens == nil ? nil : $0 }
+        let link = link.flatMap { $0.shows ? $0 : nil }
         switch (code, link) {
         case (nil, nil): return nil
         case (let code?, nil): self = .code(code)

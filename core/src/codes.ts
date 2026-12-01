@@ -55,14 +55,14 @@ export const RECENT_LINK_HOST_MAX = 40;
  * model, in mail sorted as a one-time code that arrived in the last five minutes. Only where it can't easily be a trap:
  * an `https` link without a user name, password or port, whose host is the sender's registrable domain or under it,
  * where the mail's provider proved that domain (Gmail's checker, as the screening gate and sender pictures take it),
- * and whose own words say it signs in or confirms an address or an account, in a mail that asks to approve, deny or lock
- * nothing; when unsure, there is none. A secret like a code: only a person's devices get it, never a log, a
- * notification or a model, and the server never fetches it (many work once). **Not guarded:** an open redirect on the
- * proved domain itself; the domain's owner is trusted with its own links.
+ * and whose own words say it signs in or confirms an address or an account, and none that leads elsewhere; when unsure,
+ * there is none. **The pill opens the mail, never the link** (the owner's "Always open the mail", 2026-12-01): this says
+ * only that the mail holds such a link, where to and what for; the link itself never leaves the server. It stays a
+ * secret like a code there: never in a log, a notification or a model's request, and never fetched (many work once).
+ * Until that day the answer also carried the link (`url`) and whether one tap might open it (`direct`); no app released
+ * reads them.
  */
 export interface RecentLink {
-  /** The link, as a URL parser writes it: always `https:`. An app opens it as it is; nothing fetches it first. */
-  url: string;
   /**
    * The link's host, as the pill shows it ("accounts.lumen.example"): in ASCII, a name in another script as `xn--`,
    * at most `RECENT_LINK_HOST_MAX` characters, cut in the middle. It is `domain` or under it.
@@ -74,17 +74,9 @@ export interface RecentLink {
    */
   kind: "sign_in" | "confirm";
   /**
-   * Whether nothing doubts it (since the second re-check of 2026-12-01): no words in the mail of an approval, an
-   * attempt, a sign-in request, a browser or place, another device (a TV, a terminal, a pairing), an account action,
-   * a transfer, something shared or an invitation, and no such word in the link's path or query. The apps open a link
-   * in one tap only when it is direct **and** its sender is let in; otherwise a tap opens the mail, as for a stranger.
-   * An app takes a missing one as false.
-   */
-  direct: boolean;
-  /**
    * Whether the person let the sender in. A stranger's sign-in mail reaches the pill when the screening gate let it
    * skip Screening (`sign_in`, or `code` beside a code); then `name` is "" and only the proved `domain` says who it is
-   * from. The apps may open such a link only after showing the mail (the owner's choice).
+   * from.
    */
   letIn: boolean;
   /** As `RecentCode.name`: the sender's display name, not verified, or "" (always "" while `letIn` is false). */

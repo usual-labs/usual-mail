@@ -5,22 +5,16 @@ import Testing
 
 /// The newest sign-in link for the link pill (`core/src/codes.ts`; the owner's words of 2026-12-01: "give them a pill
 /// like codes instead of codes put the button with link there so user can click on it quick"): delivered as the code
-/// is, shown while it is newer than the code, for five minutes, and never one this app wouldn't open, whatever the
-/// server said.
+/// is, shown while it is newer than the code, for five minutes. Since the owner's "Always open the mail" (2026-12-01)
+/// only where it goes and what for: the pill opens the mail, and the link itself never reaches the app.
 @MainActor
 struct RecentLinkTests {
     let sample = SampleData.bundled
 
-    func link(
-        _ url: String = "https://lumen.example/login?t=Zk3q", domain: String = "lumen.example", ago: TimeInterval = 30
-    )
-        -> RecentLink
-    {
+    func link(kind: RecentLinkKind = .signIn, ago: TimeInterval = 30) -> RecentLink {
         RecentLink(
-            url: url, host: URLComponents(string: url)?.host ?? "", kind: .signIn, direct: true, letIn: true,
-            name: "Lumen Bank",
-            domain: domain, threadId: "thr_15", inboxId: "inb_northwind",
-            receivedAt: sample.now.addingTimeInterval(-ago))
+            host: "lumen.example", kind: kind, letIn: true, name: "Lumen Bank", domain: "lumen.example",
+            threadId: "thr_15", inboxId: "inb_northwind", receivedAt: sample.now.addingTimeInterval(-ago))
     }
 
     func code(ago: TimeInterval = 60) -> RecentCode {
@@ -34,10 +28,9 @@ struct RecentLinkTests {
             MailEvent.self,
             from: Data(
                 #"""
-                {"type":"code.changed","code":null,"link":{"url":"https://lumen.example/login?t=Zk3q",
-                 "host":"lumen.example","kind":"sign_in","direct":true,"letIn":true,"name":"Lumen Bank","domain":"lumen.example",
-                 "threadId":"thr_15","inboxId":"inb_northwind","receivedAt":"2026-11-16T09:29:30Z"},
-                 "now":"2026-11-16T09:30:00Z"}
+                {"type":"code.changed","code":null,"link":{"host":"lumen.example","kind":"sign_in","letIn":true,
+                 "name":"Lumen Bank","domain":"lumen.example","threadId":"thr_15","inboxId":"inb_northwind",
+                 "receivedAt":"2026-11-16T09:29:30Z"},"now":"2026-11-16T09:30:00Z"}
                 """#.utf8))
         #expect(event == .codeChanged(nil, link: link(), now: sample.now))
         #expect(try MailJSON.decoder().decode(MailEvent.self, from: MailJSON.encoder().encode(event)) == event)
@@ -52,11 +45,26 @@ struct RecentLinkTests {
         #expect(answer.code == code() && answer.link == link() && answer.now == sample.now)
     }
 
+    @Test func theLinkItselfIsNeverKeptNorSentOnEvenFromAServerThatSendsIt() throws {
+        // A server built before "Always open the mail" sent the link and whether one tap might open it: the app reads
+        // neither, so nothing it holds or writes has the link.
+        let decoded = try MailJSON.decoder().decode(
+            RecentLink.self,
+            from: Data(
+                #"""
+                {"url":"https://lumen.example/login?t=Zk3q","direct":true,"host":"lumen.example","kind":"sign_in",
+                 "letIn":true,"name":"Lumen Bank","domain":"lumen.example","threadId":"thr_15","inboxId":"inb_northwind",
+                 "receivedAt":"2026-11-16T09:29:30Z"}
+                """#.utf8))
+        #expect(decoded == link())
+        let written = String(decoding: try MailJSON.encoder().encode(decoded), as: UTF8.self)
+        #expect(!written.contains("t=Zk3q") && !written.contains("url") && !written.contains("direct"), "\(written)")
+    }
+
     @Test func aLinkThisAppCantReadLosesOnlyTheLinkNeverTheCode() async throws {
         // A link with no kind, as a server could send by mistake: the event and the answer keep their code (the
         // re-check of 2026-12-01: the whole event and the whole answer were dropped).
-        let badLink =
-            #"{"url":"https://lumen.example/login","host":"lumen.example","name":"","domain":"lumen.example"}"#
+        let badLink = #"{"host":"lumen.example","name":"","domain":"lumen.example"}"#
         let event = try MailJSON.decoder().decode(
             MailEvent.self,
             from: Data(
@@ -76,52 +84,25 @@ struct RecentLinkTests {
         #expect(got.code == sample.recentCode && got.link == nil && got.now == sample.now)
     }
 
-    @Test func onlyALinkThisAppWouldOpenWhateverTheServerSaid() {
-        #expect(link().opens?.absoluteString == "https://lumen.example/login?t=Zk3q")
-        #expect(link("https://accounts.lumen.example/magic").opens != nil)
-        for url in [
-            "http://lumen.example/login", "https://user:pw@lumen.example/login", "https://user@lumen.example/login",
-            "https://:pw@lumen.example/login", "https://lumen.example./login", "https://evil.example%2F.lumen.example/",
-            "https://evil%2Eexample.lumen.example/",
-            "https://lumen.example:8443/login", "https://lumen.example.evil.example/login",
-            "https://xlumen.example/login",
-            "https://evil.example/lumen.example", "javascript:alert(1)", "lumen.example/login", "",
-        ] {
-            #expect(link(url).opens == nil, "\(url)")
-        }
-        #expect(link(domain: "").opens == nil)
-        // An empty domain never matches a host ending in a dot ("lumen.example.".hasSuffix(".")): the review of 2026-12-01.
-        #expect(link("https://lumen.example./login", domain: "").opens == nil)
-        // Nor an empty host, which `URLComponents` gives `https:///login` and which an empty domain would equal (the
-        // re-check of 2026-12-01: the domain's own check isn't belt and braces).
-        #expect(link("https:///login", domain: "").opens == nil)
-        // A final dot is refused even when the domain the server sent ends in one too.
-        #expect(link("https://a.lumen.example./login", domain: "lumen.example.").opens == nil)
-    }
-
     @Test func itsKindAndWhetherItsSenderIsLetInDecodeAndAStrangeKindShowsNothing() throws {
         let decoded = try MailJSON.decoder().decode(
             RecentLink.self,
             from: Data(
                 #"""
-                {"url":"https://lumen.example/c?t=1","host":"lumen.example","kind":"confirm","letIn":false,"name":"",
+                {"host":"lumen.example","kind":"confirm","letIn":false,"name":"",
                  "domain":"lumen.example","threadId":"thr_15","inboxId":"inb_northwind","receivedAt":"2026-11-16T09:29:30Z"}
                 """#.utf8))
-        #expect(decoded.kind == .confirm && !decoded.letIn && decoded.opens != nil)
-        // Without `direct` (a server before the second re-check of 2026-12-01): doubted, so it opens only through its mail.
-        #expect(!decoded.direct)
+        #expect(decoded.kind == .confirm && !decoded.letIn && decoded.shows)
         // Without `letIn` (never sent so, but safest so): a stranger.
         let bare = try MailJSON.decoder().decode(
             RecentLink.self,
             from: Data(
                 #"""
-                {"url":"https://lumen.example/c?t=1","host":"lumen.example","kind":"sign_in","name":"Lumen",
+                {"host":"lumen.example","kind":"sign_in","name":"Lumen",
                  "domain":"lumen.example","threadId":"thr_15","inboxId":"inb_northwind","receivedAt":"2026-11-16T09:29:30Z"}
                 """#.utf8))
         #expect(!bare.letIn)
-        var strange = link()
-        strange.kind = .unknown("approve")
-        #expect(strange.opens == nil, "a kind this app doesn't know is no link")
+        #expect(!link(kind: .unknown("approve")).shows, "a kind this app doesn't know is no link")
     }
 
     @Test func thePillShowsTheNewerAndTheCodeWhenTheyCameAtOnce() {
@@ -130,8 +111,8 @@ struct RecentLinkTests {
         #expect(RecentPill(code: code(ago: 30), link: link(ago: 30)) == .code(code(ago: 30)))
         #expect(RecentPill(code: nil, link: link()) == .link(link()))
         #expect(RecentPill(code: nil, link: nil) == nil)
-        // A link it wouldn't open is no link: the older code shows.
-        #expect(RecentPill(code: code(), link: link("http://lumen.example/login")) == .code(code()))
+        // A link of a kind this app doesn't know is no link: the older code shows.
+        #expect(RecentPill(code: code(), link: link(kind: .unknown("approve"))) == .code(code()))
     }
 
     @Test func aRefreshShowsTheServersLinkWhenItIsNewer() async throws {
@@ -159,8 +140,8 @@ struct RecentLinkTests {
         // A newer code takes its place at once.
         await store.receive(.codeChanged(code(ago: 5), link: link(ago: 30), now: sample.now))
         #expect(store.recentCode == code(ago: 5) && store.recentLink == nil)
-        // A link it wouldn't open never shows, even alone.
-        await store.receive(.codeChanged(nil, link: link("http://lumen.example/x"), now: sample.now))
+        // A link of a kind this app doesn't know never shows, even alone.
+        await store.receive(.codeChanged(nil, link: link(kind: .unknown("approve")), now: sample.now))
         #expect(store.recentPill == nil)
     }
 

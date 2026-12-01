@@ -19,7 +19,7 @@ enum Pasteboard {
         #endif
     }
 
-    /// Puts a one-time code or a sign-in link on the pasteboard as a secret: for this device only (not Universal
+    /// Puts a one-time code on the pasteboard as a secret: for this device only (not Universal
     /// Clipboard), gone at `end`; on the Mac also marked concealed and transient (nspasteboard.org's types), so clipboard
     /// managers and history keep no copy. The iPhone's pasteboard ends it itself; the Mac's has no end of its own, so it
     /// is cleared at `end` unless something else was copied since (the review of 2026-12-01).

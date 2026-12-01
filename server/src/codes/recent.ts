@@ -18,7 +18,8 @@
 // an older app still shows it; the link from the first of those mails that holds one (link.ts), where the provider's
 // checker proved the sender's domain (`avatarDomain`, as the screening gate takes it: a Gmail inbox, the From address's
 // own domain, no shared platform or public mail domain). Each with whether its sender is let in and, if not, no name.
-// Neither is ever logged.
+// Of the link, only its host and kind: the pill opens its mail (the owner's "Always open the mail", 2026-12-01), so the
+// link itself never leaves link.ts. Neither is ever logged.
 
 import { RECENT_CODE_MS, type ProviderKind, type RecentCode, type RecentLink } from "@usualmail/core";
 import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
@@ -34,7 +35,7 @@ import { findLink, type FoundLink } from "./link.ts";
 /** The most threads whose newest mail is read for one answer, newest first. */
 const READ_THREADS = 20;
 
-/** What a mail holds: its code, and its link for the domain proved when it was read (a later proof reads it again). */
+/** What a mail holds: its code, and its link's host and kind for the domain proved when read (a later proof reads again). */
 interface Found {
   code: string | null;
   link: FoundLink | null;
@@ -81,7 +82,7 @@ export async function recentFinds(ctx: Ctx): Promise<RecentFinds> {
       const words = await ctx.db.select({ subject: messages.subject, text: messages.text, html: messages.html })
         .from(messages).where(eq(messages.id, row.id)).get();
       entry = words
-        ? { code: findCode(words.subject, words.text, words.html), link: findLink(words.text, words.html, proved, words.subject), proved }
+        ? { code: findCode(words.subject, words.text, words.html), link: findLink(words.text, words.html, proved), proved }
         : { code: null, link: null, proved };
     }
     kept.set(row.id, entry);
@@ -93,10 +94,7 @@ export async function recentFinds(ctx: Ctx): Promise<RecentFinds> {
     const name = letIn ? given : "";
     const where = { threadId: row.threadId, inboxId: row.inboxId, receivedAt: iso(row.arrived) };
     if (!code && entry.code) code = { code: entry.code, letIn, name, domain, ...where };
-    if (!link && entry.link) {
-      const { url, host, kind, direct } = entry.link;
-      link = { url, host, kind, direct, letIn, name, domain, ...where };
-    }
+    if (!link && entry.link) link = { host: entry.link.host, kind: entry.link.kind, letIn, name, domain, ...where };
   }
   return { code, link };
 }
