@@ -46,6 +46,19 @@ describe("dashboard.css", () => {
     for (const query of widths) assert.match(query, /^\(min-width: (40|60|64|90)em\)$/, query);
   });
 
+  test("the open menu is in the page's flow, so it scrolls and covers nothing (the review of 2026-12-01)", () => {
+    // A sticky bar with an absolute panel ran past a short viewport (200% zoom, a phone on its side): Sign out couldn't
+    // be scrolled to, and a field tabbed to next lay hidden under the panel.
+    const rule = (selector: string) => {
+      const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      return [...own.matchAll(new RegExp(`(?:^|[}\\s,])${escaped}\\s*\\{([^}]*)\\}`, "g"))].map((m) => m[1]!).join(";");
+    };
+    assert.match(rule(".top:has(.menu[open])"), /position:\s*static/);
+    assert.doesNotMatch(rule(".menu-panel"), /position:\s*(absolute|fixed)/);
+    assert.match(rule(".menu-panel"), /position:\s*static/);
+    assert.match(rule(".top-inner:has(.menu[open])"), /flex-wrap:\s*wrap/);
+  });
+
   test("type comes only from the type roles and font families", () => {
     for (const [property, value] of declarations) {
       if (property === "font") assert.match(value, /^(var\(--type-[a-z]+\)|inherit)$/, value);

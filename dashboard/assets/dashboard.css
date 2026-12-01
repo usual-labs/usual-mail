@@ -59,7 +59,7 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
   background: var(--color-surface);
   border-bottom: var(--size-line) solid var(--color-line);
 }
-.top-inner { display: flex; align-items: center; gap: var(--space-16); min-height: calc(var(--size-target) + var(--space-16)); }
+.top-inner { position: relative; display: flex; align-items: center; gap: var(--space-16); min-height: calc(var(--size-target) + var(--space-16)); }
 .brand { text-decoration: none; display: inline-flex; align-items: center; min-height: var(--size-target); flex: none; }
 .wordmark { font: var(--type-wordmark); letter-spacing: var(--type-wordmark-tracking); color: var(--color-ink); }
 .wordmark span { color: var(--color-suffix); }
@@ -99,18 +99,14 @@ button, input, select, textarea { font: inherit; color: inherit; letter-spacing:
 .menu > summary:hover { background: var(--color-hover); }
 .menu > summary .icon-sm:last-child { color: var(--color-meta); transition: rotate var(--motion-duration-fast) var(--motion-easing-standard); }
 .menu[open] > summary .icon-sm:last-child { rotate: 0.5turn; }
-.menu-panel {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 100%;
-  display: grid;
-  gap: var(--space-8);
-  padding: var(--space-8) var(--space-16) var(--space-16);
-  background: var(--color-surface);
-  border-bottom: var(--size-line) solid var(--color-line);
-  box-shadow: var(--elevation-floating);
-}
+/* Open, the menu's panel takes its own row under the wordmark, in the page's flow, and the bar stops sticking, so the
+   page scrolls on through it: on a short screen (a phone on its side, 200% zoom) every section and Sign out can be
+   reached, and nothing the panel would cover can take the focus (the review of 2026-12-01). The button stays put. */
+.menu-panel { position: static; display: grid; gap: var(--space-8); padding: 0 0 var(--space-16); }
+.top:has(.menu[open]) { position: static; }
+.top-inner:has(.menu[open]) { flex-wrap: wrap; padding-top: var(--space-8); }
+.menu[open] { flex-basis: 100%; margin-left: 0; }
+.menu[open] > summary { position: absolute; top: var(--space-8); right: var(--space-16); }
 .menu-panel nav { display: grid; gap: var(--space-2); }
 .menu-panel nav a { display: flex; border-radius: var(--radius-md); }
 .menu-sign-out { border-top: var(--size-line) solid var(--color-line); padding-top: var(--space-8); }
@@ -469,6 +465,7 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-8); }
   .top-inner, .page, .foot-inner { padding-left: var(--space-32); padding-right: var(--space-32); }
   .page { padding-top: var(--space-32); gap: var(--space-32); }
   .card { padding: var(--space-24); }
+  .menu[open] > summary { right: var(--space-32); }
   .address.large { font: var(--type-heading); font-family: var(--font-family-mono); }
 }
 
