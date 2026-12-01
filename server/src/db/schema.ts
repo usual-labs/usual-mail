@@ -270,6 +270,12 @@ export const messages = sqliteTable("messages", {
   signedRecipients: json<Array<"to" | "cc">>("signed_recipients"),
   /** Where the provider has it, as last read from or written to the provider. */
   placement: json<ProviderPlacement>("placement").notNull(),
+  /**
+   * Left in the provider's trash when new mail brought its thread back out of it (Gmail; the coordinator's decision of
+   * 2026-12-01: mail that lands in the inbox stays there, and only it): write-back doesn't take it out. Cleared when
+   * the provider reports it out of the trash.
+   */
+  leftInTrash: bool("left_in_trash").notNull().default(false),
   /** The provider's seen flag, as last read or written. */
   seen: bool("seen").notNull(),
   /**

@@ -108,6 +108,13 @@ describe("a move in Gmail", () => {
     assert.deepEqual([untouched.done, untouched.keptOut], [true, false], "a label taken away leaves it done");
   });
 
+  test("a label added there to an open thread's message out of the inbox keeps nothing out", () => {
+    // A filtered message joining an open thread, before the server's write reaches it (the re-check of 8b56f62, F8).
+    const open = state();
+    const stacked = follow(open, at({ inInbox: false }), at({ inInbox: false, stack: "reply_later" }));
+    assert.deepEqual([stacked.done, stacked.stack, stacked.keptOut], [false, "reply_later", false]);
+  });
+
   test("a thread kept out of the inbox put back there is in the inbox from then on", () => {
     const kept = state({ category: "receipt", keptOut: true });
     const back = follow(kept, at({ inInbox: false, category: "receipt" }), at({ category: "receipt" }));
@@ -169,7 +176,9 @@ describe("undoing done", () => {
     assert.equal(withGroups(groups, now, old({ category: "newsletter" })).keptOut, true, "filed: was out");
     assert.equal(withGroups(groups, now, old({ screened: true })).keptOut, true, "screened: was out");
     assert.equal(withGroups(groups, now, old({ stack: "set_aside" })).keptOut, true, "stacked: was out");
-    assert.equal(withGroups(groups, now, old({ comeBackAt: LATER })).keptOut, true, "snoozed: was out");
+    assert.equal(withGroups(groups, now, old({ comeBackAt: LATER }), NOW).keptOut, true, "snoozed then: was out");
+    // A snooze that had come back before the done was in the inbox (the re-check of 8b56f62): read at the record's time.
+    assert.equal(withGroups(groups, now, old({ comeBackAt: NOW - 1 }), NOW).keptOut, false, "come back by then: was in");
     assert.equal(withGroups(groups, now, old({})).keptOut, false, "in Home: was in the inbox");
     assert.equal(withGroups(groups, now, old({ category: "newsletter", done: true })).keptOut, false, "done: never kept out");
   });

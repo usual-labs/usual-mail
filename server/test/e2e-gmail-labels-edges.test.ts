@@ -8,6 +8,8 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import { createGmailProvider } from "@usualmail/mail";
 import { FakeGmail } from "@usualmail/mail/testing";
+import { eq } from "drizzle-orm";
+import { actions } from "../src/db/index.ts";
 import { rawMail } from "./e2e/imap-server.ts";
 import { HOUR, startWorld, type Json, type World } from "./e2e/world.ts";
 
@@ -226,5 +228,122 @@ describe("Gmail, label only: the server never moves mail into the inbox on its o
     w.clock.advance(2 * HOUR);
     await w.idle();
     assert.equal((await w.ok("GET", "/v1/home")).items.some((item: Json) => item.id === mail.id), true, "back when its time came");
+  });
+
+});
+
+describe("Gmail, label only: new mail that lands in the inbox stays there (the coordinator's decisions of 2026-12-01)", () => {
+  test("A: it brings a done thread back whatever its date; a blocked sender's is still done on arrival", async () => {
+    const inbox = await connect();
+    await fake.deliver(rawMail({ from: DANA, to: ADDRESS, subject: "Dinner", messageId: mid("dinner"), date: new Date(w.clock.now()) }), ["INBOX", "UNREAD"], w.clock.now());
+    await w.sync(inbox.id);
+    const dinner = await w.thread("Dinner");
+    const written = w.clock.now() + 60_000;
+    w.clock.advance(5 * 60_000);
+    // The person's own reply in Gmail, then done in Usual Mail.
+    await fake.deliver(rawMail({ from: ADDRESS, to: "dana@lumen.example", subject: "Dinner", messageId: mid("mine"), inReplyTo: msgs("Dinner")[0]!.messageId!, date: new Date(w.clock.now()) }), ["SENT"], w.clock.now());
+    await w.sync(inbox.id);
+    await act(dinner.id, { kind: "done" });
+    writes.length = 0;
+    // Dana's reply, written before the person's and delayed on its way, lands in Gmail's inbox now.
+    w.clock.advance(10 * 60_000);
+    await fake.deliver(rawMail({ from: DANA, to: ADDRESS, subject: "Dinner", messageId: mid("late"), inReplyTo: msgs("Dinner")[0]!.messageId!, date: new Date(written) }), ["INBOX", "UNREAD"], w.clock.now());
+    await w.sync(inbox.id);
+    await w.idle();
+    assert.equal((await w.thread("Dinner")).done, false, "back, whatever its date");
+    assert.deepEqual(writes.filter((x) => x.body?.removeLabelIds?.includes("INBOX")), [], "never taken out of the inbox");
+
+    // A blocked sender's mail is done on arrival, as the person chose.
+    await fake.deliver(rawMail({ from: "Spam King <king@spam.example>", to: ADDRESS, subject: "Deal", messageId: mid("deal") }), ["INBOX", "UNREAD"]);
+    await w.sync(inbox.id);
+    const deal = await w.thread("Deal");
+    await act(deal.id, { kind: "block_sender" });
+    w.clock.advance(60_000);
+    await fake.deliver(rawMail({ from: "Spam King <king@spam.example>", to: ADDRESS, subject: "Deal", messageId: mid("deal-2"), inReplyTo: msgs("Deal")[0]!.messageId!, date: new Date(w.clock.now()) }), ["INBOX", "UNREAD"], w.clock.now());
+    await w.sync(inbox.id);
+    await w.idle();
+    assert.equal((await w.ok("GET", `/v1/threads/${deal.id}`)).thread.done, true);
+    assert.deepEqual(inInbox("Deal"), [false, false], "archived: the person blocked them");
+  });
+
+  test("C: a reply into a thread the person trashed stays in the inbox and brings the thread back; the old mail stays in Gmail's trash", async () => {
+    const inbox = await connect();
+    await fake.deliver(rawMail({ from: DANA, to: ADDRESS, subject: "Old offer", messageId: mid("offer") }), ["INBOX", "UNREAD"]);
+    await w.sync(inbox.id);
+    const offer = await w.thread("Old offer");
+    await act(offer.id, { kind: "trash" });
+    assert.ok(names("Old offer")[0]!.includes("TRASH"));
+    writes.length = 0;
+    w.clock.advance(60_000);
+    await fake.deliver(rawMail({ from: DANA, to: ADDRESS, subject: "Old offer", messageId: mid("offer-2"), inReplyTo: msgs("Old offer")[0]!.messageId!, date: new Date(w.clock.now()) }), ["INBOX", "UNREAD"], w.clock.now());
+    await w.sync(inbox.id);
+    await w.idle();
+    const back = (await w.ok("GET", `/v1/threads/${offer.id}`));
+    assert.deepEqual([back.thread.trashed, back.thread.done], [false, false], "back in the app");
+    assert.equal(back.messages.length, 2, "the whole conversation, the old message too");
+    assert.ok((await w.ok("GET", "/v1/home")).items.some((item: Json) => item.id === offer.id), "in Home");
+    const [old, reply] = names("Old offer");
+    assert.ok(old!.includes("TRASH"), `the old message stays in Gmail's trash: ${old}`);
+    assert.ok(reply!.includes("INBOX") && !reply!.includes("TRASH"), `the reply stays in the inbox: ${reply}`);
+    assert.deepEqual(writes.filter((x) => x.path.endsWith("/trash") || x.path.endsWith("/untrash")), [], "nothing trashed or untrashed");
+    // Trashed again and that undone: as it was, the old message still in the trash.
+    const again = await act(offer.id, { kind: "trash" });
+    assert.ok(names("Old offer").every((labels) => labels.includes("TRASH")));
+    await w.ok("POST", `/v1/actions/${again.records[0].id}/undo`);
+    await w.idle();
+    const [oldAfter, replyAfter] = names("Old offer");
+    assert.deepEqual([oldAfter!.includes("TRASH"), replyAfter!.includes("TRASH"), replyAfter!.includes("INBOX")], [true, false, true]);
+    // The person takes the old message out of Gmail's trash: nothing is left there, so a later trash and its undo
+    // bring both back.
+    fake.mailbox.untrash(msgs("Old offer")[0]!);
+    await w.sync(inbox.id);
+    const third = await act(offer.id, { kind: "trash" });
+    await w.ok("POST", `/v1/actions/${third.records[0].id}/undo`);
+    await w.idle();
+    assert.deepEqual(names("Old offer").map((labels) => labels.includes("TRASH")), [false, false]);
+  });
+
+  test("C: a done thread trashed comes back not done; filtered mail into a trashed thread leaves it trashed", async () => {
+    const inbox = await connect();
+    await fake.deliver(rawMail({ from: DANA, to: ADDRESS, subject: "Finished", messageId: mid("fin") }), ["INBOX", "UNREAD"]);
+    await fake.deliver(rawMail({ from: DANA, to: ADDRESS, subject: "Binned", messageId: mid("bin") }), ["INBOX", "UNREAD"]);
+    await w.sync(inbox.id);
+    const finished = await w.thread("Finished");
+    const binned = await w.thread("Binned");
+    await act(finished.id, { kind: "done" });
+    await act(finished.id, { kind: "trash" });
+    await act(binned.id, { kind: "trash" });
+    writes.length = 0;
+    w.clock.advance(60_000);
+    await fake.deliver(rawMail({ from: DANA, to: ADDRESS, subject: "Finished", messageId: mid("fin-2"), inReplyTo: msgs("Finished")[0]!.messageId!, date: new Date(w.clock.now()) }), ["INBOX", "UNREAD"], w.clock.now());
+    // A person's filter keeps this reply out of the inbox: it doesn't land there, so it brings nothing back.
+    await fake.deliver(rawMail({ from: DANA, to: ADDRESS, subject: "Binned", messageId: mid("bin-2"), inReplyTo: msgs("Binned")[0]!.messageId!, date: new Date(w.clock.now()) }), [label("Bank").id, "UNREAD"], w.clock.now());
+    await w.sync(inbox.id);
+    await w.idle();
+    const back = (await w.ok("GET", `/v1/threads/${finished.id}`)).thread;
+    assert.deepEqual([back.trashed, back.done], [false, false], "back, and no longer done");
+    assert.deepEqual(writes.filter((x) => x.body?.removeLabelIds?.includes("INBOX")), [], "the reply stays in the inbox");
+    assert.equal((await w.ok("GET", `/v1/threads/${binned.id}`)).thread.trashed, true, "still trashed: its new mail didn't land in the inbox");
+  });
+
+  test("B: undoing a done recorded before the kept-out mark reads a snooze at the record's time", async () => {
+    const inbox = await connect();
+    await fake.deliver(rawMail({ from: DANA, to: ADDRESS, subject: "Back later", messageId: mid("later") }), ["INBOX", "UNREAD"]);
+    await w.sync(inbox.id);
+    const thread = await w.thread("Back later");
+    await act(thread.id, { kind: "come_back", at: new Date(w.clock.now() + HOUR).toISOString() });
+    w.clock.advance(2 * HOUR);
+    await w.idle();
+    const done = await act(thread.id, { kind: "done" });
+    assert.deepEqual(inInbox("Back later"), [false]);
+    // As a server from before the mark recorded it: no keptOut in the state it kept; the come-back time still there.
+    const id = done.records[0].id;
+    const row = (await w.host.db.select({ before: actions.before }).from(actions).where(eq(actions.id, id)).get())!;
+    for (const entry of row.before.threads) delete entry.state.keptOut;
+    assert.ok(row.before.threads[0]!.state.comeBackAt, "the snooze's time stays on the thread after it came back");
+    await w.host.db.update(actions).set({ before: row.before }).where(eq(actions.id, id));
+    await w.ok("POST", `/v1/actions/${id}/undo`);
+    await w.idle();
+    assert.deepEqual(inInbox("Back later"), [true], "it was in the inbox when it was done: back there");
   });
 });

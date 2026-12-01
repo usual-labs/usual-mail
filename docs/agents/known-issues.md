@@ -20,7 +20,9 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   doing just that. (2) What Gmail's untrash puts back: the thread follows wherever Gmail puts it (in the inbox, not
   done; out of it, done), its labels its category, and the server writes no INBOX for it. (3) Whether Gmail takes the
   name `Usual Mail/Snoozed`: if it refuses it, the write goes on without the label, the record notes it, the snooze
-  holds in Usual Mail, the label isn't asked for again until the server restarts, and syncs go on.
+  holds in Usual Mail, and syncs go on. The label is asked for again once each time the inbox's provider is opened
+  afresh (a restart, a pause and resume, a reconnect, new credentials), not on every write. Only a 400 counts as a
+  refusal; a 5xx or a 429 fails the write, which is tried again.
 - **The privacy policy's wording on writes predates label only** (site, 2026-12-01). It says the server moves mail
   "into or out of your inbox", still true (done archives), but no longer says that sorting only labels or names the
   Snoozed label. Changing it needs a new effective date and a note of what changed, which the owner decides.

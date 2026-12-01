@@ -63,6 +63,8 @@ export async function takeProviderState(
     patch.unread = !reported.seen;
   }
   const moved = placementMoved(existing.placement, reported.placement);
+  // Out of the trash at the provider: nothing is left in it any more.
+  if (existing.leftInTrash && !reported.placement.trashed) patch.leftInTrash = false;
   // Kept as the provider last reported it, so the next report compares with that.
   if (JSON.stringify(existing.placement) !== JSON.stringify(reported.placement)) patch.placement = reported.placement;
   if (Object.keys(patch).length === 0) return false;

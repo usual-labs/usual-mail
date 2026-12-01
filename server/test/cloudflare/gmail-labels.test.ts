@@ -57,7 +57,7 @@ test("sorting only labels, done and archiving move, and mail already out of the 
 });
 
 test("0024's selection on the Durable Object's SQLite is Node's (the review of 63d93b7)", async () => {
-  const update = readFileSync(new URL("../../migrations/0024_kept_out.sql", import.meta.url), "utf8").split("--> statement-breakpoint")[1]!;
+  const update = readFileSync(new URL("../../migrations/0024_kept_out.sql", import.meta.url), "utf8").split("--> statement-breakpoint").at(-1)!;
   const now = Date.now();
   await server.sql("INSERT INTO inboxes (id, name, address, color, provider, trust, status, created_at, credentials) VALUES ('inb_r', 'G', 'g@old.example', '#000000', 'gmail', 'act_with_undo', 'ok', ?, 'sealed')", now);
   const thread = (id: string, flags: { done?: number; trashed?: number; removed?: number } = {}) => server.sql(

@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "1965a34b-7403-4aae-ab4b-d3b987226afd",
+  "id": "5bfbde7d-094d-4c14-aa49-48491973dd5a",
   "prevId": "8510c6ae-b77d-4dd9-85cd-d600c7335e3e",
   "tables": {
     "actions": {
@@ -1323,6 +1323,14 @@
           "primaryKey": false,
           "notNull": true,
           "autoincrement": false
+        },
+        "left_in_trash": {
+          "name": "left_in_trash",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         },
         "seen": {
           "name": "seen",

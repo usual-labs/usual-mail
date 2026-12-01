@@ -1242,6 +1242,15 @@ or shows it by the label." Asked about mail already moved out: "Leave them where
   put it back in the inbox); an undo record from before the mark reads it from the old placement (a filed thread was
   out); 0024 ignores trashed and spam messages. A Snoozed label Gmail won't make is noted and skipped, never a failed
   write: a refused write takes back the person's action, and a snooze must not fail for a label.
+- **After the re-check of `8b56f62`** (GO, with two older behaviours that broke the owner's rule, decided by the
+  coordinator in its words "in line with that rule"): (A) in Gmail, new mail that lands in the inbox brings a done
+  thread back whatever its date (a late reply dated before the thread's newest message was archived on arrival); (C)
+  a reply into a thread the person trashed stays in the inbox and brings the thread back in the app, no longer
+  trashed, while its older messages stay in Gmail's trash (`left_in_trash` per message, so write-back leaves them
+  there; cleared when Gmail reports one out of the trash). A blocked sender's mail is still done on arrival, as the
+  person chose; rules run on a thread's first mail only, so a done rule is untouched. IMAP is unchanged: there the
+  old rules stand (older mail brings nothing back, a trashed thread's new mail is trashed). And undoing an old record
+  reads a snooze at the record's time (`withGroups(…, record.at)`): one that had come back by then was in the inbox.
 
 ## 2026-12-01: the dashboard's redesign, and the server's address
 

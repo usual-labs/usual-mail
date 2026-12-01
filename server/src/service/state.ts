@@ -193,13 +193,16 @@ export function sameIn(groups: readonly Group[], a: ThreadState, b: ThreadState)
  * So undoing an old done on a filed newsletter puts it back under its label, out of the inbox, as before (the review
  * of 63d93b7).
  */
-function keptOutBefore(state: ThreadState): boolean {
+function keptOutBefore(state: ThreadState, at?: number): boolean {
   if (state.done) return false;
-  return !(inInboxCategory(state.category) && !state.screened && !state.stack && state.comeBackAt === null);
+  // Waiting when the record was made: a snooze that had come back by then left the thread in the inbox (the re-check
+  // of 8b56f62). Without a time, any come-back time reads as waiting.
+  const waitingThen = at === undefined ? state.comeBackAt !== null : waiting(state, at);
+  return !(inInboxCategory(state.category) && !state.screened && !state.stack && !waitingThen);
 }
 
-/** `base` with the given parts taken from `from`. */
-export function withGroups(groups: readonly Group[], base: ThreadState, from: ThreadState): ThreadState {
+/** `base` with the given parts taken from `from`, a state a record kept at `at`. */
+export function withGroups(groups: readonly Group[], base: ThreadState, from: ThreadState, at?: number): ThreadState {
   const next = { ...base };
   for (const group of groups) {
     switch (group) {
@@ -217,7 +220,7 @@ export function withGroups(groups: readonly Group[], base: ThreadState, from: Th
         break;
       case "done":
         next.done = from.done;
-        next.keptOut = from.keptOut ?? keptOutBefore(from);
+        next.keptOut = from.keptOut ?? keptOutBefore(from, at);
         break;
       case "stack":
         next.stack = from.stack;

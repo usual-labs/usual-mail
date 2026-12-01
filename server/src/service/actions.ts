@@ -277,7 +277,7 @@ export async function undoRecord(ctx: Ctx, caller: Caller, record: ActionRow): P
     if (!row || row.removed || !putsBack(record, row, revision)) continue;
     const current = await threadState(ctx, row);
     preUndo.threads.push({ id, state: current });
-    let next = withGroups(groups, current, before);
+    let next = withGroups(groups, current, before, record.at);
     if (id === record.threadId) {
       if (record.kind === "categorize") {
         // Undoing a category decides it: whoever undid it has, so the AI doesn't decide it again

@@ -519,10 +519,15 @@ rules that let another inbox's address and a colleague at the inbox's own domain
   the inbox in Gmail clear it; new mail a person's filter keeps out of the inbox, bringing a done thread back, sets it,
   and so does a Usual Mail label added in Gmail to a done thread out of the inbox. A place op that doesn't move the
   message carries `keepInbox` (Gmail leaves INBOX alone), and a Snoozed label Gmail won't make comes back as
-  `withoutSnoozed`, never stored as there. Tested: `gmail-labels.test.ts` (the rules), `e2e-gmail-labels.test.ts` and
-  `e2e-gmail-labels-edges.test.ts` (against the fake Gmail; the second has the review's F1 to F7, untrash, "Move to" in
-  two syncs and a refused Snoozed label), `gmail-labels-upgrade.test.ts` (0024 on a store as 0023 left it), `test/cloudflare/gmail-labels.test.ts`
-  (in workerd).
+  `withoutSnoozed`, never stored as there. In Gmail new mail that lands in the inbox stays there (the coordinator's
+  decisions after the re-check of `8b56f62`): it brings a done thread back whatever its date, and a trashed thread out
+  of the trash, its older messages marked `messages.left_in_trash` (0024) so write-back leaves them in Gmail's trash;
+  the mark clears when Gmail reports the message out of the trash. Undo reads a pre-mark record's snooze at
+  `record.at`. Tested: `gmail-labels.test.ts` (the rules), `e2e-gmail-labels.test.ts` and
+  `e2e-gmail-labels-edges.test.ts` (against the fake Gmail; the second has the reviews' F1 to F7, untrash, "Move to"
+  in two syncs, a refused Snoozed label, late mail, a reply into a trashed thread, an old undo record),
+  `gmail-labels-upgrade.test.ts` (0024 on a store as 0023 left it), `sync-provider.test.ts` (late mail in each kind),
+  `test/cloudflare/gmail-labels.test.ts` (in workerd).
 - **Inbox icons** are core's `INBOX_ICONS` (fourteen since 2026-11-20): `PATCH /v1/inboxes/:id` (`schemas.ts`) and
   Google sign-in (`google/sign-in.ts`, which had its own list of six until then) check against it; a new inbox takes
   `INBOX_ICONS[count % 3]`.

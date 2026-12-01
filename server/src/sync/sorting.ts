@@ -4,9 +4,10 @@
 
 import type { FiledCategory, ProviderMessage, ProviderPlacement } from "@usualmail/core";
 import { FILED_CATEGORIES } from "@usualmail/core";
-import { and, eq } from "drizzle-orm";
-import { messages, threads, type InboxRow, type ThreadRow } from "../db/index.ts";
+import { and, eq, sql } from "drizzle-orm";
+import { inboxes, messages, threads, type InboxRow, type ThreadRow } from "../db/index.ts";
 import type { Ctx } from "../service/context.ts";
+import { labelsOnly } from "./writeback.ts";
 import { retireUndo } from "../service/records.ts";
 import { applyRule, firstIncoming, firstMatch } from "../service/rules.ts";
 import { BY_MAILBOX, doneState, NO_COME_BACK, sameIn, type Group, type ThreadState } from "../service/state.ts";
@@ -159,7 +160,9 @@ async function asFiled(
 /**
  * Someone else wrote into a thread that already existed. It ends a come-back-if-no-reply wait that is still
  * running, and brings a done thread back unless the writer is blocked or the thread is trashed. Mail older
- * than the thread's newest message (a provider catching up out of order) brings nothing back. Incoming mail that
+ * than the thread's newest message (a provider catching up out of order) brings nothing back. In Gmail, label only,
+ * mail that lands in the inbox brings a done thread back whatever its date, and a trashed one out of the trash, its
+ * older mail left in Gmail's trash (`leftInTrash`); a blocked sender's still brings nothing. Incoming mail that
  * isn't from a blocked sender makes the summary out of date (unless it is a one-time code), and the category too when
  * nobody has decided it or the AI filed it elsewhere than `conversation`. Mail from someone not let in joining a
  * thread that skipped Screening while its sender isn't let in screens it again, and the gate judges the newest message
@@ -168,26 +171,38 @@ async function asFiled(
  */
 export async function newMailInThread(ctx: Ctx, thread: ThreadRow, message: ProviderMessage, lastBefore: number, aiNow: boolean): Promise<boolean> {
   const row = await getThread(ctx, thread.id);
-  if (!row || row.trashed || row.removed) return false;
+  if (!row || row.removed) return false;
   // A blocked sender writing in changes nothing a person sees: no wait ends, nothing comes back, nothing is due.
   const standing = await senderStatus(ctx, row.inboxId, message.from.email.toLowerCase());
   if (standing === "blocked") return false;
+  // In Gmail, label only, mail that lands in the inbox stays there (the coordinator's decisions of 2026-12-01, after
+  // the re-check of 8b56f62): it brings its thread back from done whatever its date, and from the trash, where the
+  // thread's older mail stays.
+  const inbox = await ctx.db.select({ provider: inboxes.provider }).from(inboxes).where(eq(inboxes.id, row.inboxId)).get();
+  const staysInInbox = inbox !== undefined && labelsOnly(inbox.provider) && message.placement.inInbox;
+  if (row.trashed && !staysInInbox) return false;
   const skipped = await skippedWhileUnknown(ctx, row);
   const rejudge = skipped && standing !== "known";
   const date = dateOf(message, ctx.now());
   const state = await threadState(ctx, row);
   let next = state;
+  if (row.trashed) {
+    // Out of the trash; the lines below bring it back from done and into the inbox, as for any mail landing there.
+    next = { ...next, trashed: false };
+    await ctx.db.update(messages).set({ leftInTrash: true })
+      .where(and(eq(messages.threadId, row.id), sql`json_extract(${messages.placement}, '$.trashed') = 1`));
+  }
   if (row.comeBackAt !== null && row.comeBackAt > ctx.now() && row.comeBackIfNoReply
     && row.comeBackSetAt !== null && date > row.comeBackSetAt) {
     next = { ...next, ...NO_COME_BACK };
   }
   // Back from done, it stays where the new mail arrived: a person's filter that keeps mail out of the inbox keeps the
   // thread out of it too (the review of 63d93b7).
-  if (row.done && date > lastBefore) next = { ...next, done: false, keptOut: !message.placement.inInbox };
+  if (row.done && (date > lastBefore || staysInInbox)) next = { ...next, done: false, keptOut: !message.placement.inInbox };
   // Mail that joins a thread kept out of the inbox and arrives in it brings the thread there: Gmail shows it there.
   else if (state.keptOut && message.placement.inInbox) next = { ...next, keptOut: false };
   if (rejudge) next = { ...next, screened: true, screenedByMailbox: false, skippedScreening: null };
-  const changed = (["done", "comeBack", "screened"] as Group[]).filter((group) => !sameIn([group], state, next));
+  const changed = (["done", "comeBack", "screened", "trashed"] as Group[]).filter((group) => !sameIn([group], state, next));
   if (changed.length || next.keptOut !== state.keptOut) {
     await saveThreadState(ctx, row.id, next);
     if (changed.length) await retireUndo(ctx, [row.id], changed);

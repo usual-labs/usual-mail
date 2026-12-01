@@ -189,7 +189,10 @@ describe("a reset", () => {
 
 /** A provider that answers `sync` with batches a test lines up, and accepts every write. */
 class ScriptedProvider implements MailProvider {
-  readonly kind = "gmail" as const;
+  readonly kind: "gmail" | "imap";
+  constructor(kind: "gmail" | "imap" = "gmail") {
+    this.kind = kind;
+  }
   readonly batches: SyncBatch[] = [];
   readonly applied: ProviderOp[] = [];
   /** Older mail the mailbox holds and no sync sends: what a person opens from a search of the mailbox. */
@@ -245,29 +248,32 @@ function message(ref: string, subject: string, date: string, extra: Partial<Prov
 
 describe("batches in any order", () => {
   let provider: ScriptedProvider;
-  const connect = async () => {
-    provider = new ScriptedProvider();
-    t.providers.register("gmail", () => provider);
+  const connect = async (kind: "gmail" | "imap" = "gmail") => {
+    provider = new ScriptedProvider(kind);
+    t.providers.register(kind, () => provider);
     provider.batches.push({ upserted: [message("h1", "History", at(-10 * DAY), { threadKey: "history" })], removed: [], cursor: "1", more: false });
-    const inbox = await t.server.connectInbox(t.person, { name: "Scripted", color: "#000000", provider: "gmail", credentials: {} });
+    const inbox = await t.server.connectInbox(t.person, { name: "Scripted", color: "#000000", provider: kind, credentials: {} });
     await t.sync(inbox);
     return inbox;
   };
 
-  test("a reply that arrives before its original joins the same thread; the thread is ordered by date", async () => {
-    const inbox = await connect();
-    provider.batches.push({ upserted: [message("r2", "Re: Plan", at(-HOUR))], removed: [], cursor: "2", more: false });
-    await t.sync(inbox);
-    const thread = await t.threadBySubject("Re: Plan");
-    await t.server.act(t.person, { threadIds: [thread.id], action: { kind: "done" } });
-    provider.batches.push({ upserted: [message("r1", "Plan", at(-5 * HOUR))], removed: [], cursor: "3", more: false });
-    await t.sync(inbox);
-    const detail = await t.server.thread(t.person, thread.id);
-    assert.deepEqual(detail.messages.map((m) => m.subject), ["Plan", "Re: Plan"]);
-    assert.deepEqual([detail.thread.subject, detail.thread.lastMessageAt], ["Plan", at(-HOUR).replace(".000Z", "Z")]);
-    // Older mail catching up is not new mail: the done thread stays done.
-    assert.equal(detail.thread.done, true);
-  });
+  for (const kind of ["imap", "gmail"] as const) {
+    test(`a reply that arrives before its original joins the same thread; the thread is ordered by date (${kind})`, async () => {
+      const inbox = await connect(kind);
+      provider.batches.push({ upserted: [message("r2", "Re: Plan", at(-HOUR))], removed: [], cursor: "2", more: false });
+      await t.sync(inbox);
+      const thread = await t.threadBySubject("Re: Plan");
+      await t.server.act(t.person, { threadIds: [thread.id], action: { kind: "done" } });
+      provider.batches.push({ upserted: [message("r1", "Plan", at(-5 * HOUR))], removed: [], cursor: "3", more: false });
+      await t.sync(inbox);
+      const detail = await t.server.thread(t.person, thread.id);
+      assert.deepEqual(detail.messages.map((m) => m.subject), ["Plan", "Re: Plan"]);
+      assert.deepEqual([detail.thread.subject, detail.thread.lastMessageAt], ["Plan", at(-HOUR).replace(".000Z", "Z")]);
+      // In IMAP older mail catching up is not new mail: the done thread stays done. In Gmail mail that lands in the
+      // inbox stays there, so it brings the thread back whatever its date (the coordinator's decision of 2026-12-01).
+      assert.equal(detail.thread.done, kind === "imap");
+    });
+  }
 
   test("within one batch the oldest message starts the thread", async () => {
     const inbox = await connect();

@@ -4,6 +4,9 @@
 -- not done is marked here, so the server never puts it back. A thread counts as out when it has incoming messages
 -- write-back places (not trashed or in spam) and none of them is in the inbox (Gmail shows a thread in its inbox when
 -- any message is). Trashed and gone threads are left unmarked. IMAP's placement doesn't read the mark.
+-- Also (the coordinator's decision of 2026-12-01, after the re-check of 8b56f62): a message left in Gmail's trash when
+-- new mail brought its thread back out of it (`left_in_trash`), which write-back doesn't take out.
+ALTER TABLE `messages` ADD `left_in_trash` integer DEFAULT false NOT NULL;--> statement-breakpoint
 ALTER TABLE `threads` ADD `kept_out` integer DEFAULT false NOT NULL;--> statement-breakpoint
 UPDATE `threads` SET `kept_out` = 1
 WHERE `done` = 0 AND `trashed` = 0 AND `removed` = 0
