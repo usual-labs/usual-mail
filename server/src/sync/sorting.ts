@@ -126,6 +126,7 @@ function isFiled(category: unknown): category is FiledCategory {
  * As the provider has it: a filed category's label or folder is that category (decided by the mailbox), the
  * Screening label or folder screens it, and a stack's label or keyword is that stack. A thread out of the inbox, in
  * the first sync's history or new, is done only when nothing else holds it: no category, no Screening and no stack.
+ * Held there, it is kept out of the inbox (`keptOut`): the server never moves it in, as Gmail's sorting only labels.
  * So a new server's category lists show the mail the first sync took (all of it since 2026-11-18, when the AI's
  * history became all synced mail; before, only what was inside the history days) (docs/contract.md, "Rules and
  * learning").
@@ -150,6 +151,7 @@ async function asFiled(
     screenedByMailbox: placement.screened,
     stack,
     done: !inInbox && !held,
+    keptOut: !inInbox && held,
   };
   return saveState(ctx, threadId, next);
 }
@@ -180,11 +182,13 @@ export async function newMailInThread(ctx: Ctx, thread: ThreadRow, message: Prov
     next = { ...next, ...NO_COME_BACK };
   }
   if (row.done && date > lastBefore) next = { ...next, done: false };
+  // Mail that joins a thread kept out of the inbox and arrives in it brings the thread there: Gmail shows it there.
+  if (state.keptOut && message.placement.inInbox) next = { ...next, keptOut: false };
   if (rejudge) next = { ...next, screened: true, screenedByMailbox: false, skippedScreening: null };
   const changed = (["done", "comeBack", "screened"] as Group[]).filter((group) => !sameIn([group], state, next));
-  if (changed.length) {
+  if (changed.length || next.keptOut !== state.keptOut) {
     await saveThreadState(ctx, row.id, next);
-    await retireUndo(ctx, [row.id], changed);
+    if (changed.length) await retireUndo(ctx, [row.id], changed);
   }
   // Otherwise a thread that skipped Screening while its sender isn't let in is never asked again (someone let in wrote
   // into it): the AI may only move it to `conversation`, and that would put a stranger's mail in Home.

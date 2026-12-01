@@ -168,12 +168,14 @@ The contract is split by subject. This page is the entry point.
 - **Home:** the conversations that need the person and what nobody has categorized yet (see [Lists](#lists)). It
   replaces Now. Notifications live in their own list and tab, not Home: the owner's decision of 2026-11-19 ("since we
   have a notification tab now, the Home should [not] show notifications anymore"), replacing that of 2026-11-18 which
-  had put them in Home. At the provider they stayed out of the inbox under their label or folder throughout.
+  had put them in Home. In an IMAP mailbox they stay out of the inbox in their folder; in Gmail, since 2026-12-01, in
+  the inbox under their label until done ([Providers](contract-sync.md#providers)).
 - **Stack:** where a person puts a thread on purpose: `reply_later` or `set_aside`. At most one. A thread on a
   stack is never done.
-- **Done:** finished with. A done thread is in no list but search. A done `conversation` or `unknown` thread is
-  archived at the provider. A done thread of a filed category, a notification made done from its list included,
-  changes nothing there: it already sits out of the inbox, under its label or folder.
+- **Done:** finished with. A done thread is in no list but search. In Gmail a done thread is archived, whatever its
+  category (the server's sorting only labels there, since 2026-12-01). In an IMAP mailbox a done `conversation` or
+  `unknown` thread is archived, and a done thread of a filed category, a notification made done from its list
+  included, changes nothing there: it already sits out of the inbox, in its folder.
 - **Come back:** hidden from Home and from its category's list until a time (in the waiting list and search only: the
   owner's decision of 2026-11-20), then at the top of Home again. With `comeBackIfNoReply`, a reply from
   someone else before that time ends the wait and brings the thread back at once. Until then the thread is

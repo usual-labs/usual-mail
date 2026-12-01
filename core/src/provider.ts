@@ -62,6 +62,11 @@ export interface ProviderPlacement {
    * without custom keywords): the server then keeps the stack itself and doesn't read anything into it.
    */
   stack?: Stack | null;
+  /**
+   * True while the provider's Snoozed label holds it (Gmail, since 2026-12-01: a thread waiting to come back keeps the
+   * inbox and carries the label). Left out otherwise, and always where the mailbox keeps no snooze (IMAP).
+   */
+  snoozed?: boolean;
   trashed: boolean;
   spam: boolean;
 }
@@ -207,10 +212,11 @@ export type ProviderOp =
   /**
    * Put a message where Usual Mail has it: in or out of the provider's inbox, under the label or folder for its
    * category (`null` for none), under the Screening label or folder while `screened`, with or without a stack
-   * label. `inInbox` is true only with `category: null` and `screened: false`, and only for a conversation or
-   * undecided thread that shows in Home (not done, on no stack, not waiting to come back); a notification shows in
-   * Home but stays under its label or folder. A mailbox with one folder per message (IMAP) puts a
-   * screened message in Screening and keeps no category for it.
+   * label, and with the Snoozed label while `snoozed`. Gmail keeps labels beside its inbox, so there the server's
+   * sorting only labels: `inInbox` is false only for a done thread, or one kept out of the inbox (docs/contract-sync.md,
+   * "Providers"). A mailbox with one folder per message (IMAP) has `inInbox` true only with `category: null` and
+   * `screened: false`, for a conversation or undecided thread that shows in Home (not done, on no stack, not waiting
+   * to come back); it puts a screened message in Screening and keeps no category for it, and is never sent `snoozed`.
    */
   | {
     op: "place";
@@ -219,6 +225,7 @@ export type ProviderOp =
     category: FiledCategory | null;
     screened: boolean;
     stack?: Stack;
+    snoozed?: boolean;
   }
   | { op: "trash"; ref: ProviderRef }
   /** Take a message out of the trash and put it where Usual Mail has it, as `place` would, with the same limits. */
@@ -229,6 +236,7 @@ export type ProviderOp =
     category: FiledCategory | null;
     screened: boolean;
     stack?: Stack;
+    snoozed?: boolean;
   };
 
 export interface ProviderOpResult {
@@ -392,8 +400,11 @@ export interface ProviderOptions {
    * later is taken whatever its date.
    */
   since?: string;
-  /** Names for the labels or folders that hold categories, screening and stacks. Defaults under "Usual Mail/". */
-  names?: Partial<Record<FiledCategory | "screening" | Stack, string>>;
+  /**
+   * Names for the labels or folders that hold categories, screening and stacks, and Gmail's Snoozed label. Defaults
+   * under "Usual Mail/".
+   */
+  names?: Partial<Record<FiledCategory | "screening" | Stack | "snoozed", string>>;
   /**
    * When given, a provider whose own checker the server trusts says what it proved about each message's From domain
    * (`ProviderMessage.fromCheck`, `fromChecks`). The server gives it when it shows sender pictures.

@@ -501,11 +501,24 @@ rules that let another inbox's address and a colleague at the inbox's own domain
   sets `categorizedBy` rule even when proposed; not screened; the AI categorizes only when the rule didn't), a sender
   not let in (screened, `gate_pending` while the AI may answer at once, so a one-time code is never placed under
   Screening), otherwise the AI. Then the AI summarizes unless `otp`.
-- **The provider's inbox follows Home.** Write-back places each incoming message: in the inbox exactly when the thread
-  is a conversation or undecided and in Home (`inInboxCategory` in `service/state.ts`; a notification stays under its
-  label, so neither Home decision moved anything at any provider), under its filed category's label or folder, under Screening while screened, with its stack's label or
-  keyword. A thread at the gate isn't written until the AI answers or can't. A placement's category is compared only
-  where the provider reports one (IMAP's Screening folder keeps none).
+- **Gmail is label only; IMAP's inbox follows Home** (`belongsAt` in `sync/writeback.ts`, by the inbox's provider,
+  `labelsOnly`; the owner's decision of 2026-12-01). In Gmail write-back keeps each incoming message in the inbox unless
+  its thread is done or kept out (`threads.kept_out`), and only adds and takes away labels: its filed category's,
+  Screening's, its stack's and `Usual Mail/Snoozed` while it waits to come back. The reverse sync goes by moves only
+  (`followLabels` in `sync/placement.ts`): out of the inbox is done, unless a label came at the same moment ("Move to":
+  filed there and kept out); into it is not done and no longer kept out; `Snoozed` taken away ends the snooze. In IMAP
+  a message is in the inbox exactly when the thread is a conversation or undecided and in Home (`inInboxCategory` in
+  `service/state.ts`), in its filed category's folder, in Screening while screened, with its stack's keyword. A thread
+  at the gate isn't written until the AI answers or can't. A placement's category is compared only where the provider
+  reports one (IMAP's Screening folder keeps none).
+- **Kept out of the inbox** (`kept_out`, migration 0024): a thread out of the inbox while not done stays there in
+  Gmail. Migration 0024 marks every such thread when the server upgrades (incoming mail, none in the inbox, not done,
+  trashed or gone), so mail the old sorting moved out stays out; the first sync's history and a person's filter mark
+  what they file out of the inbox (`asFiled`). `stateColumns` clears it whenever the thread is done, and undoing that
+  done puts it back (it goes with the `done` group); new mail arriving in the inbox (`newMailInThread`) and a move into
+  the inbox in Gmail clear it. Tested: `gmail-labels.test.ts` (the rules), `e2e-gmail-labels.test.ts` (against the fake
+  Gmail), `gmail-labels-upgrade.test.ts` (0024 on a store as 0023 left it), `test/cloudflare/gmail-labels.test.ts`
+  (in workerd).
 - **Inbox icons** are core's `INBOX_ICONS` (fourteen since 2026-11-20): `PATCH /v1/inboxes/:id` (`schemas.ts`) and
   Google sign-in (`google/sign-in.ts`, which had its own list of six until then) check against it; a new inbox takes
   `INBOX_ICONS[count % 3]`.

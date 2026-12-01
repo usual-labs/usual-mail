@@ -195,6 +195,14 @@ export const threads = sqliteTable("threads", {
   reason: text("reason"),
   /** The first incoming message's sender, lower case. Screening, allow and block are about this address. */
   sender: text("sender"),
+  /**
+   * Out of the provider's inbox though not done, and left there: as the provider had it when the server first took it
+   * (the first sync's history, or a person's own filter filing new mail), or as the server's sorting before Gmail went
+   * label only left it (migration 0024, the owner's decision of 2026-12-01: "Leave them where they are"). The server
+   * then never puts it into the inbox; done, its undo, new mail arriving in the inbox or a move into the inbox at the
+   * provider ends it. Only Gmail's placement reads it (docs/contract-sync.md, "Providers").
+   */
+  keptOut: bool("kept_out").notNull().default(false),
   /** Trashed here or at the provider. Hidden from every list; still reachable by id for undo. */
   trashed: bool("trashed").notNull().default(false),
   /** Every message is gone at the provider. Kept so the action history still resolves. */

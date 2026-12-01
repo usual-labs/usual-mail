@@ -152,8 +152,9 @@ describe("stacks changed at the provider", () => {
     mailbox.update(refOf(mailbox, "Hmm"), { placement: { screened: false } });
     await t.sync(inbox);
     const unscreened = (await t.server.thread(t.person, thread.id)).thread;
-    // Out of the inbox, undecided, on no stack and not waiting: it reads as done.
-    assert.deepEqual([unscreened.screened, unscreened.done], [false, true]);
+    // Gmail goes by moves only (since 2026-12-01): it was moved out to Screening, not archived, so it isn't done.
+    assert.deepEqual([unscreened.screened, unscreened.done], [false, false]);
+    assert.equal(mailbox.get(refOf(mailbox, "Hmm"))!.placement.inInbox, false, "and stays where the person moved it");
   });
 });
 

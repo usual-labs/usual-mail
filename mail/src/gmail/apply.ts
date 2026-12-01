@@ -1,14 +1,15 @@
 /**
  * Writing Usual Mail's changes back to Gmail with labels: INBOX for "in the inbox", one label per filed category,
- * one for Screening and one per stack under "Usual Mail/", UNREAD for seen, and Gmail's own trash. Gmail keeps every
- * label on a message, so a screened message carries its category's label too. Refs never change in Gmail.
+ * one for Screening, one per stack and one for a snooze under "Usual Mail/", UNREAD for seen, and Gmail's own trash.
+ * Gmail keeps every label on a message, so a screened message carries its category's label too, and a message in the
+ * inbox carries any of them: the server's sorting only labels there (docs/contract-sync.md, "Providers"). Refs never
+ * change in Gmail.
  */
 import { FILED_CATEGORIES, STACKS, type OutgoingMessage, type ProviderOp, type ProviderOpResult, type SendResult } from "@usualmail/core";
 import { GmailApiError, type GmailClient } from "./client.ts";
 import type { LabelBook } from "./labels.ts";
 import { COST } from "./limits.ts";
 import { composeMessage } from "../message/compose.ts";
-import { IN_INBOX_ONLY_UNFILED } from "../names.ts";
 
 export async function applyGmail(client: GmailClient, labels: LabelBook, ops: ProviderOp[]): Promise<ProviderOpResult[]> {
   labels.reset();
@@ -26,8 +27,6 @@ export async function applyGmail(client: GmailClient, labels: LabelBook, ops: Pr
 
 async function applyOne(client: GmailClient, labels: LabelBook, op: ProviderOp): Promise<void> {
   const path = `/messages/${encodeURIComponent(op.ref)}`;
-  // The server never asks for both (docs/contract-sync.md, "Providers"); IMAP can't express it, so neither does Gmail.
-  if ((op.op === "place" || op.op === "untrash") && op.inInbox && (op.category !== null || op.screened)) throw new Error(IN_INBOX_ONLY_UNFILED);
   if (op.op === "trash") {
     await client.request("POST", `${path}/trash`, { cost: COST.messagesTrash });
     return;
@@ -55,6 +54,8 @@ async function applyOne(client: GmailClient, labels: LabelBook, op: ProviderOp):
       if (stack === op.stack) add.push(await labels.ensure(stack));
       else if (existing[stack]) remove.push(existing[stack]!);
     }
+    if (op.snoozed) add.push(await labels.ensure("snoozed"));
+    else if (existing.snoozed) remove.push(existing.snoozed);
   }
   await client.request("POST", `${path}/modify`, { cost: COST.messagesModify, body: { addLabelIds: add, removeLabelIds: remove } });
 }

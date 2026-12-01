@@ -1,9 +1,9 @@
 // Keeping the provider in step: what each incoming message should look like there, given its thread, and
 // recording what the provider did. Only the differences are sent. Runs under `ctx.lock`.
 
-import { FILED_CATEGORIES, type Category, type FiledCategory, type ProviderOp, type ProviderOpResult, type ProviderPlacement, type Stack } from "@usualmail/core";
+import { FILED_CATEGORIES, type Category, type FiledCategory, type ProviderKind, type ProviderOp, type ProviderOpResult, type ProviderPlacement, type Stack } from "@usualmail/core";
 import { and, asc, eq } from "drizzle-orm";
-import { messages, threads } from "../db/index.ts";
+import { inboxes, messages, threads } from "../db/index.ts";
 import { inList } from "../db/params.ts";
 import type { Ctx } from "../service/context.ts";
 import { inInboxCategory, waiting } from "../service/state.ts";
@@ -28,19 +28,38 @@ export interface Belongs {
   category: FiledCategory | null;
   screened: boolean;
   stack?: Stack;
+  /** With the Snoozed label: Gmail's, while the thread waits to come back. Never for IMAP. */
+  snoozed?: true;
 }
 
 /**
- * Where a thread's messages belong at the provider (docs/contract-sync.md, "Providers"): a conversation or undecided
- * thread in the provider's inbox exactly when it shows in Home (not screened, not done, on no stack, not waiting), a
- * filed category's thread under its label or folder (a notification too, though Home shows it), under Screening while
- * screened, and with its stack's label or keyword.
+ * Whether the provider keeps labels beside its inbox, so the server's own sorting only labels there and never moves
+ * mail (Gmail; the owner's decision of 2026-12-01), or keeps one folder per message (IMAP), where sorting moves it.
+ */
+export function labelsOnly(provider: ProviderKind): boolean {
+  return provider === "gmail";
+}
+
+/**
+ * Where a thread's messages belong at the provider (docs/contract-sync.md, "Providers"). In Gmail, in the inbox unless
+ * done or kept out of it (`keptOut`), under its filed category's label, the Screening label while screened, its
+ * stack's label and the Snoozed label while it waits to come back: the server's own sorting only labels. In IMAP, a
+ * conversation or undecided thread in the inbox exactly when it shows in Home (not screened, not done, on no stack, not
+ * waiting), a filed category's thread in its folder (a notification too, though Home shows it), in Screening while
+ * screened, and with its stack's keyword.
  */
 export function belongsAt(
-  thread: { category: Category; screened: boolean; done: boolean; stack: Stack | null; comeBackAt: number | null },
+  thread: { category: Category; screened: boolean; done: boolean; stack: Stack | null; comeBackAt: number | null; keptOut?: boolean },
   now: number,
+  provider: ProviderKind,
 ): Belongs {
   const filed = (FILED_CATEGORIES as readonly string[]).includes(thread.category) ? thread.category as FiledCategory : null;
+  if (labelsOnly(provider)) {
+    const place: Belongs = { inInbox: !thread.done && !thread.keptOut, category: filed, screened: thread.screened };
+    if (thread.stack) place.stack = thread.stack;
+    if (!thread.done && waiting(thread, now)) place.snoozed = true;
+    return place;
+  }
   const inInbox = inInboxCategory(thread.category) && !thread.screened && !thread.done && !thread.stack && !waiting(thread, now);
   const place: Belongs = { inInbox, category: filed, screened: thread.screened };
   return thread.stack ? { ...place, stack: thread.stack } : place;
@@ -49,19 +68,22 @@ export function belongsAt(
 /**
  * Whether the provider has a message where it belongs. A category is compared only where the provider reports one:
  * IMAP's Screening folder keeps none, and the server keeps it then. A mailbox that can't keep stacks reports none; a
- * stack alone is then no reason to write.
+ * stack alone is then no reason to write. A snooze is compared where the mailbox keeps one (Gmail), which reports the
+ * Snoozed label only while it is there.
  */
-function placedRight(current: ProviderPlacement, want: Belongs): boolean {
+function placedRight(current: ProviderPlacement, want: Belongs, provider: ProviderKind): boolean {
   if (current.inInbox !== want.inInbox || Boolean(current.screened) !== want.screened) return false;
   if (current.category !== undefined && (current.category ?? null) !== want.category) return false;
+  if (labelsOnly(provider) && Boolean(current.snoozed) !== Boolean(want.snoozed)) return false;
   return current.stack === undefined || (current.stack ?? null) === (want.stack ?? null);
 }
 
 export async function planOps(ctx: Ctx, scope: Scope, phase: Phase): Promise<PlannedOp[]> {
   const now = ctx.now();
   if ("threadIds" in scope && scope.threadIds.length === 0) return [];
-  const rows = await ctx.db.select({ thread: threads, message: messages }).from(messages)
+  const rows = await ctx.db.select({ thread: threads, message: messages, provider: inboxes.provider }).from(messages)
     .innerJoin(threads, eq(threads.id, messages.threadId))
+    .innerJoin(inboxes, eq(inboxes.id, messages.inboxId))
     .where(and(
       "threadIds" in scope ? inList(messages.threadId, scope.threadIds) : eq(messages.inboxId, scope.inboxId),
       // The server never places or flags outgoing mail, so Sent stays as the provider keeps it.
@@ -70,7 +92,7 @@ export async function planOps(ctx: Ctx, scope: Scope, phase: Phase): Promise<Pla
     .orderBy(asc(messages.date), asc(messages.id));
   const seenOps: PlannedOp[] = [];
   const otherOps: PlannedOp[] = [];
-  for (const { thread, message } of rows) {
+  for (const { thread, message, provider } of rows) {
     // A stranger's thread waiting for the AI's first answer isn't written back yet (docs/contract.md, "Rules and
     // learning"); it is once the answer is in or the AI can't give one.
     if (thread.removed || message.placement.spam || thread.gatePending) continue;
@@ -79,13 +101,13 @@ export async function planOps(ctx: Ctx, scope: Scope, phase: Phase): Promise<Pla
     const ids = { messageId: message.id, threadId: thread.id };
     if (phase === "trash") {
       if (thread.trashed && !current.trashed) otherOps.push({ op: { op: "trash", ref }, ...ids });
-      if (!thread.trashed && current.trashed) otherOps.push({ op: { op: "untrash", ref, ...belongsAt(thread, now) }, ...ids });
+      if (!thread.trashed && current.trashed) otherOps.push({ op: { op: "untrash", ref, ...belongsAt(thread, now, provider) }, ...ids });
       continue;
     }
     if (thread.trashed || current.trashed) continue;
     if (message.seen === message.unread) seenOps.push({ op: { op: "seen", ref, seen: !message.unread }, ...ids });
-    const want = belongsAt(thread, now);
-    if (!placedRight(current, want)) otherOps.push({ op: { op: "place", ref, ...want }, ...ids });
+    const want = belongsAt(thread, now, provider);
+    if (!placedRight(current, want, provider)) otherOps.push({ op: { op: "place", ref, ...want }, ...ids });
   }
   return [...seenOps, ...otherOps];
 }
@@ -125,8 +147,10 @@ export async function recordResults(ctx: Ctx, planned: PlannedOp[], results: Pro
           spam: row.placement.spam,
         };
         // Stored as the provider will report it: a mailbox that reported no stack keeps reporting none. A provider
-        // that keeps no category while screened (IMAP) reports none then; comparing skips it.
+        // that keeps no category while screened (IMAP) reports none then; comparing skips it. The Snoozed label only
+        // while it is there.
         if (row.placement.stack !== undefined) placement.stack = op.stack ?? null;
+        if (op.snoozed) placement.snoozed = true;
         patch.placement = placement;
         break;
       }

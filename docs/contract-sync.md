@@ -50,6 +50,9 @@ new mail are on the contract's main page.
     only those within the AI's history days, a setting since removed, were);
   - filed under Screening: screened and not done, however old;
   - in the inbox or on a stack: not done.
+
+  What a filed category, Screening or a stack holds out of the inbox there is kept out of it: the server never moves it
+  in (in Gmail; IMAP's folders hold it out anyway). The same goes for new mail a person's filter files out of the inbox.
 - **How many days the first sync takes is a setting of the server that persists** (2026-11-17, after the owner's
   first run against Gmail). It is `syncDays` in `<data-dir>/settings.json`, which `usual-mail init` asks for and
   `usual-mail sync-days` changes; the data directory is what Node mode and Docker mode both keep, so every start finds
@@ -108,7 +111,8 @@ new mail are on the contract's main page.
   and it makes no work for the AI. The server still holds it, as the mailbox does. (A thread the blocked sender started
   still shows their messages; it is done, so only search finds it.)
 - **New mail joining a thread isn't a move.** Wherever the provider delivers mail that joins a thread, the server
-  writes it to where its thread belongs (see [Providers](#providers)).
+  writes it to where its thread belongs (see [Providers](#providers)). In Gmail, new mail arriving in the inbox to a
+  thread kept out of it brings the thread there: Gmail shows a thread in its inbox when any of its messages is.
 - **A host may keep a message only up to a size** (2026-11-21). On Node every message is kept as it came. On
   Cloudflare a stored message's text, HTML and headers together stay within 1,900,000 bytes (a Durable Object's row
   holds at most 8 MB): over that, headers no message needs that long are cut when they alone take more than a quarter
@@ -120,7 +124,20 @@ new mail are on the contract's main page.
   ignored, and never reaches the AI. When such mail is taken out of spam there (Gmail's "Not spam", or a move out of
   the junk folder), the provider sends it whole (see [Providers](#providers)) and it arrives as new mail delivered
   wherever it now sits: in the inbox it goes through the steps for a new thread, anywhere else it keeps that filing.
-- **Changes made at the provider win:**
+- **Changes made at the provider win.** In Gmail (label only, since 2026-12-01; see [Providers](#providers)) by moves,
+  never by where a thread is:
+  - Archiving a thread there (out of the inbox with the labels it had) marks it done here, whatever its category,
+    Screening included; a stack and a snooze go with it.
+  - Moving it into the inbox there makes it not done, and in the inbox from then on (no longer kept out). Its labels
+    still say its category, Screening and stack: it isn't made a conversation.
+  - Moving it out of the inbox to a label (Gmail's "Move to": a filed category's, Screening's or a stack's label added
+    at the same moment) files it there: that category, screened or that stack, not done, and kept out of the inbox.
+  - A filed category's, Screening's or a stack's label added or taken away maps as for IMAP below, but changes no
+    done: a thread out of the inbox with no label left is not read as done.
+  - Taking `Snoozed` away ends the snooze now; adding it does nothing, and the server takes it away again.
+  - Trashing, untrashing and the seen flag as for IMAP.
+
+  In an IMAP mailbox (and in Gmail before 2026-12-01):
   - Archiving a thread there (out of the inbox, under no filed category's label or folder) marks it done here.
   - Moving it into the inbox there puts it in Home: `conversation` (decided by the mailbox), not screened, not
     done, off its stack and no longer waiting. The server then removes the stack's label or keyword and any
@@ -202,23 +219,56 @@ settings).
 ## Providers
 
 The server keeps the provider in step, so the provider's own app shows roughly the same picture and a new server can
-read back what this one worked out. **A conversation or undecided thread is in the provider's inbox exactly when it
-shows in Home.** A notification (in its own list, not Home, since 2026-11-19) stays as every filed category does,
-out of the inbox under its label or folder, so making it done changes nothing at the provider; the person's own mail
-app shows it under that label, done or not.
+read back what this one worked out.
 
-| In Usual Mail | At the provider |
+**Gmail: label only** (the owner's decision of 2026-12-01: "dont move them anywhere. just label them. it wont change
+how we show them in our app. just dont move them. changes like seen and archive or actions like this will still affect
+the gmail."). Gmail keeps labels beside its inbox, so the server's own sorting only adds and takes away its labels: a
+thread is in Gmail's inbox unless it is done (or kept out, below), whatever its category, Screening, stack or snooze.
+Only the person's own placement moves it: done archives it, undoing done or `not_done` brings it back, trash and
+untrash, and the seen flag. A block makes the sender's threads done, so they are archived, and so are later threads
+from them, and a rule's `done` archives what it matches: both are the person's own choices. The app's lists are the
+same as before.
+
+| In Usual Mail | In Gmail |
 |---|---|
-| In Home: `conversation` or `unknown`, not screened, not done, on no stack, not waiting | In the inbox, under no category's or Screening label |
-| `conversation` or `unknown`, not screened, and done, on a stack or waiting | Out of the inbox (archived), under no category's label |
-| A filed category, not screened, whatever its state | Out of the inbox, under that category's label or folder |
-| Screened | Out of the inbox, under the Screening label; with Gmail also under its filed category's label. IMAP keeps one folder per message, so a screened message is in the Screening folder and only the server keeps its category |
-| On a stack | Also carries the stack's label (Gmail) or keyword (IMAP) |
+| Not done | In the inbox, unless kept out |
+| Done | Out of the inbox (archived) |
+| A filed category | Under that category's label |
+| Screened | Under the Screening label, beside its category's |
+| On a stack | Under the stack's label |
+| Waiting to come back (snoozed), not done | Under the `Snoozed` label |
+| Read or unread | Seen flag (`UNREAD`) |
+| Trashed | Gmail's trash |
+
+- **Kept out of the inbox.** A thread out of the inbox while not done is left there (`keptOut`, the server's own mark):
+  mail the server's sorting moved out before 2026-12-01 (marked when the server upgrades; the owner, asked: "Leave them
+  where they are"), mail the first sync's history or a person's filter filed out of the inbox, and mail the person
+  moved out of the inbox to a label in Gmail. The server never moves it in through a re-sort, an AI or agent decision,
+  a stack, a snooze or any sync. Done ends the keeping out (undoing that done puts it back as it was), and so do new
+  mail joining the thread in the inbox and a move into the inbox in Gmail. The app shows it as before.
+- **`Snoozed`** is written only: added while a thread waits to come back, taken away when the time passes, when the
+  person cancels it, or when the thread is done or trashed. Taken away in Gmail, the snooze ends now (the thread comes
+  back); added in Gmail it says no time, so it does nothing, and the server takes it away again. The come-back time is
+  the server's alone. IMAP keeps no snooze.
+
+**IMAP: folders, as before.** A message is in one folder, so sorting moves it. **A conversation or undecided thread is in
+the inbox exactly when it shows in Home.** A notification (in its own list, not Home, since 2026-11-19) stays as every
+filed category does, out of the inbox in its folder, so making it done changes nothing at the provider.
+
+| In Usual Mail | In an IMAP mailbox |
+|---|---|
+| In Home: `conversation` or `unknown`, not screened, not done, on no stack, not waiting | In the inbox |
+| `conversation` or `unknown`, not screened, and done, on a stack or waiting | Out of the inbox (archived) |
+| A filed category, not screened, whatever its state | In that category's folder |
+| Screened | In the Screening folder; only the server keeps its category |
+| On a stack | Also carries the stack's keyword |
 | Read or unread | Seen flag |
-| Trashed | The provider's trash |
+| Trashed | The mailbox's trash |
 
 - **Labels and folders** live under `Usual Mail/`: `Newsletters`, `Invoices`, `Receipts`, `Notifications`,
-  `One-Time Codes`, `Screening`, `Reply Later`, `Set Aside`. `conversation` and `unknown` have none.
+  `One-Time Codes`, `Screening`, `Reply Later`, `Set Aside`, and in Gmail `Snoozed`. `conversation` and `unknown` have
+  none.
 - **No label means `conversation` or `unknown`,** so the mailbox can't tell them apart: a new server reads a thread in
   the inbox under no label as `unknown`, and its AI decides it again (about two requests for each thread in the
   inbox); an archived one stays `unknown` until new mail brings it back. So a person's correction to `conversation`
@@ -227,8 +277,9 @@ app shows it under that label, done or not.
 - **Known only to the server, and lost with it:** come-back times, summaries, whether a thread in a filed category is
   done (a new server reads those its first sync takes as not done), and whether a sender is
   let in or blocked (a new server lets in the senders of its first sync's history, except those filed under
-  Screening, and knows no block). At the provider a waiting `conversation` thread looks done, and so does a stacked
-  one in a mailbox that can't keep stacks.
+  Screening, and knows no block). In an IMAP mailbox a waiting `conversation` thread looks done, and so does a stacked
+  one in a mailbox that can't keep stacks. In Gmail a snoozed thread carries `Snoozed`, but a new server reads no
+  time from it and leaves it in the inbox.
 - **Earlier revisions' piles.** No real mailbox has been connected to any build, so nothing at a provider needs
   moving. A server store from the fourth revision upgrades: `people` becomes `conversation`, `reads` becomes
   `newsletter`, `receipts` becomes `receipt`, a `screening` thread becomes screened in `unknown`; `triage` becomes
@@ -252,8 +303,10 @@ app shows it under that label, done or not.
     before a sync saw it where it was moved to): without that removal the server takes the copy where it went for
     someone else's copy, and holds it.
   - Report a placement exactly as `apply` last wrote it: `category` as the filed category or `null` for none,
-    `screened` for the Screening label or folder. Anything else reads as a change made elsewhere. While a message is
-    trashed or in spam, only that counts in its placement.
+    `screened` for the Screening label or folder, `snoozed` only while Gmail's Snoozed label is there. Anything else
+    reads as a change made elsewhere. While a message is trashed or in spam, only that counts in its placement.
+  - Gmail takes a message in the inbox together with a category's, Screening's, a stack's or the Snoozed label. An IMAP
+    mailbox refuses `inInbox` with a category or Screening (a message is in one folder) and is never sent `snoozed`.
   - Leave `category` out where it can't keep one: IMAP while a message sits in the Screening folder. The server then
     keeps the category itself.
   - Report mail delivered outside the inbox where it landed: a filed category's label or folder as that category,

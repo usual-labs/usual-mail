@@ -1,6 +1,6 @@
 /**
- * Gmail labels for the filed categories, Screening and the stacks, created on demand under "Usual Mail/", and the
- * reverse mapping from a message's label ids to Usual Mail's placement.
+ * Gmail labels for the filed categories, Screening, the stacks and a snooze, created on demand under "Usual Mail/",
+ * and the reverse mapping from a message's label ids to Usual Mail's placement.
  */
 import { FILED_CATEGORIES, STACKS, type ProviderPlacement } from "@usualmail/core";
 import { GmailApiError, type GmailClient } from "./client.ts";
@@ -13,7 +13,7 @@ export interface GmailLabel {
   type?: string;
 }
 
-export type LabelKey = Filing | (typeof STACKS)[number];
+export type LabelKey = Filing | (typeof STACKS)[number] | "snoozed";
 
 export class LabelBook {
   readonly client: GmailClient;
@@ -37,18 +37,18 @@ export class LabelBook {
     return this.#byName;
   }
 
-  /** The label ids that exist for each category, Screening and stack. Missing ones are absent. */
+  /** The label ids that exist for each category, Screening, stack and the snooze. Missing ones are absent. */
   async ids(): Promise<Partial<Record<LabelKey, string>>> {
     const byName = await this.#load();
     const out: Partial<Record<LabelKey, string>> = {};
-    for (const key of [...FILINGS, ...STACKS]) {
+    for (const key of [...FILINGS, ...STACKS, "snoozed"] as const) {
       const label = byName.get(this.names[key].toLowerCase());
       if (label) out[key] = label.id;
     }
     return out;
   }
 
-  /** The label id for a category, Screening or a stack, creating the label when it doesn't exist yet. */
+  /** The label id for a category, Screening, a stack or the snooze, creating the label when it doesn't exist yet. */
   async ensure(key: LabelKey): Promise<string> {
     const name = this.names[key];
     const existing = (await this.#load()).get(name.toLowerCase());
@@ -88,12 +88,16 @@ export const STATE_BITS = {
   screening: 512,
   reply_later: 1024,
   set_aside: 2048,
+  snoozed: 4096,
 } as const;
 
 export type StateKey = keyof typeof STATE_BITS;
 export const STATE_KEYS = Object.keys(STATE_BITS) as StateKey[];
 
-/** The label id behind each state bit: system labels by name, categories, Screening and stacks where their labels exist. */
+/**
+ * The label id behind each state bit: system labels by name, categories, Screening, stacks and the snooze where their
+ * labels exist.
+ */
 export function stateLabelIds(ids: Partial<Record<LabelKey, string>>): Partial<Record<StateKey, string>> {
   return { INBOX: "INBOX", UNREAD: "UNREAD", TRASH: "TRASH", SPAM: "SPAM", ...ids };
 }
@@ -109,10 +113,10 @@ export function stateBits(labelIds: readonly string[], ids: Partial<Record<Label
 /**
  * A message's labels in Usual Mail's terms. Gmail keeps every label on a message, so `category` is the filed
  * category whose label it carries (the first in `FILED_CATEGORIES` order if a person added two) or null, also while
- * it is screened, and `stack` is the stack or null.
+ * it is screened, and `stack` is the stack or null. `snoozed` is there only while the Snoozed label is.
  */
 export function placementFromBits(bits: number): ProviderPlacement {
-  return {
+  const placement: ProviderPlacement = {
     inInbox: (bits & STATE_BITS.INBOX) !== 0,
     category: FILED_CATEGORIES.find((c) => (bits & STATE_BITS[c]) !== 0) ?? null,
     screened: (bits & STATE_BITS.screening) !== 0,
@@ -120,6 +124,8 @@ export function placementFromBits(bits: number): ProviderPlacement {
     trashed: (bits & STATE_BITS.TRASH) !== 0,
     spam: (bits & STATE_BITS.SPAM) !== 0,
   };
+  if ((bits & STATE_BITS.snoozed) !== 0) placement.snoozed = true;
+  return placement;
 }
 
 export function seenFromBits(bits: number): boolean {

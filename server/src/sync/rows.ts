@@ -38,6 +38,7 @@ export async function createThread(ctx: Ctx, inbox: InboxRow, first: ProviderMes
     categorizedByActor: null,
     screened: false,
     screenedByMailbox: false,
+    keptOut: false,
     gatePending: false,
     skippedScreening: null,
     summary: null,

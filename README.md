@@ -41,6 +41,7 @@ Already have a server? [Get the Mac or iPhone app](docs/get-started.md#get-the-a
   synced mail and, when you choose, find older mail in Gmail too.
 - **Keep control.** You host the server and bring your own AI key. Your mailbox stays the main copy, and your own
   agent can connect to the server too. Once you add an AI key, the server processes mail from every inbox with it.
+  In Gmail, sorting only adds labels: mail leaves your inbox only when you mark it done.
 
 **Usual Mail is early.** Use a test mailbox for IMAP while the [known sync issues](docs/self-hosting.md#6-connect-gmail) are open.
 

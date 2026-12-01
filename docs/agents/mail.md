@@ -116,12 +116,12 @@ batch's `progress`.
   `Inbox.connection`.
 - `limit` in `sync` bounds `upserted` and `changed` together, in every batch. Removals don't count. IMAP's
   default is 100, Gmail's 50.
-- `place` and `untrash` with `inInbox: true` together with a `category` or `screened` answer `ok: false` ("A message
-  can be in the inbox only without a category's label or folder and without Screening.", `IN_INBOX_ONLY_UNFILED`),
-  and the other ops go on. The server never sends that; IMAP can't express it, so Gmail refuses it too rather than
-  reporting a placement IMAP never could.
+- In IMAP, `place` and `untrash` with `inInbox: true` together with a `category` or `screened` answer `ok: false` ("A
+  message can be in the inbox only without a category's label or folder and without Screening.",
+  `IN_INBOX_ONLY_UNFILED`), and the other ops go on. Gmail keeps labels beside its inbox and takes them (since
+  2026-12-01, when its sorting became label only; it had refused them too). The contract test checks each way.
 - `names` in the options (core's `ProviderOptions.names`) renames the folders and labels: `newsletter`, `invoice`,
-  `receipt`, `notification`, `otp`, `screening`, `reply_later`, `set_aside`.
+  `receipt`, `notification`, `otp`, `screening`, `reply_later`, `set_aside`, and Gmail's `snoozed`.
 
 ## Libraries
 
@@ -300,17 +300,18 @@ Folders, keywords and placement, the cursor, sync, sending, watching and connect
 | A filed category | Labels `Usual Mail/Newsletters`, `/Invoices`, `/Receipts`, `/Notifications`, `/One-Time Codes`, created on demand |
 | Screened | Label `Usual Mail/Screening`, together with the category's label when it has one (Gmail keeps both) |
 | Stack | Labels `Usual Mail/Reply Later`, `/Set Aside` |
+| Waiting to come back (`snoozed`) | Label `Usual Mail/Snoozed` (since 2026-12-01; IMAP keeps no snooze) |
 | Seen | No `UNREAD` |
 | Trash | `messages.trash` and `messages.untrash` |
 | Spam (read; `place` removes it) | `SPAM` |
 
-- `place` adds or removes `INBOX` as asked, adds the category's label, the Screening label and the stack's as asked,
-  removes the other Usual Mail labels and `SPAM`. It leaves `TRASH` alone. A stacked or waiting conversation comes
-  without `INBOX`, a stacked one with its stack's label.
+- `place` adds or removes `INBOX` as asked, adds the category's label, the Screening label, the stack's and `Snoozed`
+  as asked, removes the other Usual Mail labels and `SPAM`. It leaves `TRASH` alone. Since 2026-12-01 the server asks
+  for `INBOX` with any of them (Gmail's sorting is label only), and takes it away only for a done thread.
 - A message's labels read as: `category` the filed category whose label it carries (the first in core's
   `FILED_CATEGORIES` order if someone added two) or `null`, also while screened; `screened` the Screening label;
-  `stack` the stack or `null`. The reset's label bits now hold the five categories, Screening and both stacks (16 to
-  2048); a reset cursor a fourth-revision build wrote would read its pile bits as categories (only mid-reset; no real
+  `stack` the stack or `null`; `snoozed: true` only while the Snoozed label is there. The reset's label bits now hold
+  the five categories, Screening, both stacks and the snooze (16 to 4096); a reset cursor a fourth-revision build wrote would read its pile bits as categories (only mid-reset; no real
   mailbox was connected).
 - Trashing keeps a message's other labels; while it carries `TRASH` only that counts (contract).
 - `untrash` calls `messages.untrash`, then sets the labels as `place` would. Google's reference doesn't say

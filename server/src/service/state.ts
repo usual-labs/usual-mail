@@ -72,6 +72,11 @@ export interface ThreadState {
   trashed: boolean;
   need: Need | null;
   reason: string | null;
+  /**
+   * Out of the provider's inbox though not done, and left there (`threads.keptOut`); never while done. It goes with
+   * `done`, so undoing done puts it back. Absent in a state a record kept from before it existed: not kept out.
+   */
+  keptOut?: boolean;
 }
 
 /**
@@ -154,6 +159,7 @@ export function stateOf(row: ThreadRow, messages: Array<{ id: string; unread: bo
     trashed: row.trashed,
     need: row.need,
     reason: row.reason,
+    keptOut: row.keptOut,
   };
 }
 
@@ -200,6 +206,7 @@ export function withGroups(groups: readonly Group[], base: ThreadState, from: Th
         break;
       case "done":
         next.done = from.done;
+        next.keptOut = from.keptOut ?? false;
         break;
       case "stack":
         next.stack = from.stack;
@@ -342,6 +349,8 @@ export function stateColumns(state: ThreadState): Partial<ThreadRow> {
     trashed: state.trashed,
     need: state.need,
     reason: state.reason,
+    // Done ends keeping it out: undone, it goes back to the inbox, unless an undo puts back how it was.
+    keptOut: !state.done && (state.keptOut ?? false),
   };
 }
 

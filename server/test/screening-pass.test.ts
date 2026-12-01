@@ -75,7 +75,7 @@ describe("a kind that skips Screening", () => {
     assert.deepEqual(t.models.requests.map((r) => r.kind), ["choose", "choose"], "categorized, asked once, no summary");
     assert.deepEqual((await t.server.category(t.person, "otp", {})).items.map((x) => x.id), [thread.id]);
     const placed = mailbox.messages().find((m) => m.subject === SIGN_IN.subject)!.placement;
-    assert.deepEqual([placed.inInbox, placed.category, placed.screened], [false, "otp", false], "under One-Time Codes");
+    assert.deepEqual([placed.inInbox, placed.category, placed.screened], [true, "otp", false], "in the inbox, under One-Time Codes");
     assert.ok(!mailbox.applied.some((op) => op.op === "place" && op.screened), "never placed under Screening");
     const record = (await t.server.handled(t.person, { includeSilent: true })).items.find((item) => item.thread.id === thread.id)!.record;
     assert.deepEqual([record.actor.kind, record.silent, record.reason], ["ai", true, undefined], "one silent record, no reason");

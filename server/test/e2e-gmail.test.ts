@@ -1,6 +1,7 @@
 // End to end with Gmail: the real server and the real Gmail provider against mail's fake of Gmail's REST API,
 // driven through REST only. What the tests check at the mailbox they read from the fake's labels. No AI credentials
-// are set here (e2e-ai-gmail.test.ts has the AI on), so undecided threads stay `unknown` in Home.
+// are set here (e2e-ai-gmail.test.ts has the AI on), so undecided threads stay `unknown` in Home. Since 2026-12-01 the
+// server's sorting only labels in Gmail (e2e-gmail-labels.test.ts): sorted mail keeps the inbox.
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
@@ -65,11 +66,11 @@ describe("Gmail end to end", () => {
     assert.deepEqual(labels("Your receipt"), [["UNREAD", "Usual Mail/Receipts"]]);
     const stranger = await deliver(inbox, "Tomas <tomas@brightfield.example>", "Pricing?");
     assert.deepEqual([stranger.category, stranger.screened], ["unknown", true]);
-    assert.deepEqual(labels("Pricing?"), [["UNREAD", "Usual Mail/Screening"]]);
+    assert.deepEqual(labels("Pricing?"), [["INBOX", "UNREAD", "Usual Mail/Screening"]]);
     // Deciding a category keeps it screened; Gmail keeps both labels on it.
     await act(stranger.id, { kind: "categorize", category: "invoice" });
     await w.idle();
-    assert.deepEqual(labels("Pricing?"), [["UNREAD", "Usual Mail/Invoices", "Usual Mail/Screening"]]);
+    assert.deepEqual(labels("Pricing?"), [["INBOX", "UNREAD", "Usual Mail/Invoices", "Usual Mail/Screening"]]);
     const known = await deliver(inbox, DANA, "Status update");
     assert.deepEqual([known.category, known.categorizedBy, known.screened], ["unknown", undefined, false]);
     assert.deepEqual(labels("Status update"), [["INBOX", "UNREAD"]]);
@@ -85,7 +86,7 @@ describe("Gmail end to end", () => {
     assert.deepEqual(labels("Weekly digest"), [["INBOX", "UNREAD"]]);
     await w.ok("POST", "/v1/actions/approve", { body: { actionIds: [proposal.records[0].id] } });
     await w.idle();
-    assert.deepEqual(labels("Weekly digest"), [["UNREAD", "Usual Mail/Newsletters"]]);
+    assert.deepEqual(labels("Weekly digest"), [["INBOX", "UNREAD", "Usual Mail/Newsletters"]]);
 
     await w.ok("PATCH", `/v1/inboxes/${inbox.id}`, { body: { trust: "act_with_undo" } });
     const photos = await deliver(inbox, DANA, "Photos");
@@ -94,11 +95,11 @@ describe("Gmail end to end", () => {
       await w.idle();
       return labels("Photos")[0];
     };
-    assert.deepEqual(await step({ kind: "stack", stack: "reply_later" }, agent), ["UNREAD", "Usual Mail/Reply Later"]);
+    assert.deepEqual(await step({ kind: "stack", stack: "reply_later" }, agent), ["INBOX", "UNREAD", "Usual Mail/Reply Later"]);
     assert.deepEqual(await step({ kind: "unstack" }), ["INBOX", "UNREAD"]);
     assert.deepEqual(await step({ kind: "read" }), ["INBOX"]);
     assert.deepEqual(await step({ kind: "done" }), []);
-    assert.deepEqual(await step({ kind: "come_back", at: new Date(w.clock.now() + HOUR).toISOString() }), []);
+    assert.deepEqual(await step({ kind: "come_back", at: new Date(w.clock.now() + HOUR).toISOString() }), ["INBOX", "Usual Mail/Snoozed"]);
     w.clock.advance(2 * HOUR);
     await w.idle();
     assert.deepEqual(labels("Photos")[0], ["INBOX"], "back in the inbox once the time passed");
@@ -123,14 +124,14 @@ describe("Gmail end to end", () => {
     await w.sync(inbox.id);
     assert.equal((await w.ok("GET", "/v1/home")).items[0].id, thread.id);
     const back = (await w.ok("GET", `/v1/threads/${thread.id}`)).thread;
-    assert.deepEqual([back.category, back.categorizedBy], ["conversation", "mailbox"], "moved into the inbox there: a conversation");
-    // A filed category's label added there: that category, out of Home; the server archives it to match.
+    assert.deepEqual([back.done, back.category, back.categorizedBy], [false, "unknown", undefined], "moved into the inbox there: not done, as it was");
+    // A filed category's label added there: that category, out of Home; the mail stays in Gmail's inbox.
     const otp = fake.mailbox.createLabel("Usual Mail/One-Time Codes", {})!;
     fake.mailbox.modify(message, [otp.id], []);
     await w.sync(inbox.id);
     const filed = (await w.ok("GET", `/v1/threads/${thread.id}`)).thread;
     assert.deepEqual([filed.category, filed.categorizedBy, filed.done], ["otp", "mailbox", false]);
-    assert.deepEqual(labels("Lunch?"), [["Usual Mail/One-Time Codes"]], "out of the inbox, under its label");
+    assert.deepEqual(labels("Lunch?"), [["INBOX", "Usual Mail/One-Time Codes"]], "in the inbox, under its label");
     fake.mailbox.modify(message, ["INBOX"], [otp.id]);
     await w.sync(inbox.id);
     assert.equal((await w.ok("GET", "/v1/home")).items[0].id, thread.id);
@@ -196,6 +197,6 @@ describe("Gmail end to end: mail a filter filed", () => {
     await w.sync(inbox.id);
     const thread = await w.thread("Not spam after all");
     assert.deepEqual([thread.category, thread.screened, thread.done, thread.trashed], ["unknown", true, false, false], "sorted as new mail in the inbox");
-    assert.deepEqual(labels("Not spam after all"), [["UNREAD", "Usual Mail/Screening"]]);
+    assert.deepEqual(labels("Not spam after all"), [["INBOX", "UNREAD", "Usual Mail/Screening"]]);
   });
 });

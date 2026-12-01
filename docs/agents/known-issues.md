@@ -4,6 +4,19 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
 
 ## Open
 
+- **Gmail's label-only placement reaches the owner only when their server is updated** (server, 2026-12-01, the owner's
+  "label only"). Until then their server keeps moving sorted mail out of Gmail's inbox. After it: new sorted mail stays
+  in the inbox with its `Usual Mail/` labels (and `Usual Mail/Snoozed` while snoozed); mail the old server moved out
+  stays where it is (migration 0024 marks it kept out), so the inbox doesn't fill with old newsletters. Done archives as
+  before. Some edges: a thread kept out stays out of Gmail's inbox while the app shows it in Home (a stacked or
+  snoozed conversation the old server archived, once its stack or time ends), until it is done and undone in the app or
+  moved into the inbox in Gmail; and a "Move to" a `Usual Mail/` label in Gmail now files the mail there, kept out,
+  where a plain archive is done. IMAP is unchanged: sorting still moves mail into folders. Tested against the fake
+  Gmail and in workerd, not on a real mailbox.
+- **The privacy policy's wording on writes predates label only** (site, 2026-12-01). It says the server moves mail
+  "into or out of your inbox", still true (done archives), but no longer says that sorting only labels or names the
+  Snoozed label. Changing it needs a new effective date and a note of what changed, which the owner decides.
+
 - **The link pill names an approval worded around every refusal as "Sign in"** (server and apps, 2026-12-01, the
   owner's "Always open the mail"). The pill no longer opens links: a tap opens the mail, for every sender, and the
   apps never have the link. What remains is its name: the finder refuses a link whose own words lead elsewhere (Deny,

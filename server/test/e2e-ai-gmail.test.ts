@@ -1,6 +1,7 @@
 // End to end with the server's AI and Gmail: the real server and the real Gmail provider against mail's fake of
 // Gmail's REST API, with fake models (no real model is called), through REST only. Mail arrives and is categorized
-// and summarized, the category's label appears at Gmail, a person's correction is written back and teaches a rule,
+// and summarized, the category's label appears at Gmail (the mail kept in the inbox: the server's sorting only labels
+// there since 2026-12-01), a person's correction is written back and teaches a rule,
 // a stranger's one-time code is never screened, the key shows nowhere, and a second server on the same mailbox reads
 // the categories back from the labels.
 
@@ -75,7 +76,7 @@ test("Gmail with the AI: categorized, summarized, labelled, corrected and taught
   // New mail: categorized, then summarized, and the label appears at Gmail.
   const news = await deliver(inbox, ROASTERS, "November cupping notes", { headers: { "List-Id": "Roasters <monthly.roasters.example>" }, body: "Washed Ethiopians are back." });
   assert.deepEqual([news.category, news.categorizedBy, news.screened, news.summary], ["newsletter", "ai", false, "About november cupping notes"]);
-  assert.deepEqual(labels("November cupping notes"), [["UNREAD", "Usual Mail/Newsletters"]]);
+  assert.deepEqual(labels("November cupping notes"), [["INBOX", "UNREAD", "Usual Mail/Newsletters"]]);
   const sent = w.models.requests.find((r) => r.kind === "choose" && subjectOf(r.request.data) === "November cupping notes")!.request;
   assert.match(sent.data, /^<usual-mail-data id="[0-9a-f]{18}">\n.*\n<\/usual-mail-data id="[0-9a-f]{18}">$/s, "the mail inside one marked block");
   assert.match(sent.data, /"listId":"monthly\.roasters\.example"/);
@@ -88,12 +89,12 @@ test("Gmail with the AI: categorized, summarized, labelled, corrected and taught
   // The AI gets one wrong; the person corrects it. It is written back as the label and offers to teach a rule.
   const invoice = await deliver(inbox, KESTREL, "Invoice 7", { body: "1,240.00 EUR, due 30 November." });
   assert.deepEqual([invoice.category, invoice.categorizedBy], ["notification", "ai"]);
-  assert.deepEqual(labels("Invoice 7"), [["UNREAD", "Usual Mail/Notifications"]]);
+  assert.deepEqual(labels("Invoice 7"), [["INBOX", "UNREAD", "Usual Mail/Notifications"]]);
   const corrected = await w.ok("POST", "/v1/actions", { body: { threadIds: [invoice.id], action: { kind: "categorize", category: "invoice" } } });
   assert.deepEqual([corrected.threads[0].category, corrected.threads[0].categorizedBy], ["invoice", "person"]);
   assert.match(corrected.teach.question, /^Always treat mail from Kestrel Roasters \(accounts@kestrel\.example\) as an invoice\?$/);
   await w.idle();
-  assert.deepEqual(labels("Invoice 7"), [["UNREAD", "Usual Mail/Invoices"]], "the correction is written back");
+  assert.deepEqual(labels("Invoice 7"), [["INBOX", "UNREAD", "Usual Mail/Invoices"]], "the correction is written back");
   const details = await w.thread("Invoice 7");
   assert.deepEqual(details.payment, { party: "Kestrel Roasters", amount: { minor: 124000, currency: "EUR" }, refund: false, state: null, dueDate: null, what: "Invoice 7" },
     "now an invoice, it is asked for its details, each checked against the mail");
@@ -105,7 +106,7 @@ test("Gmail with the AI: categorized, summarized, labelled, corrected and taught
   assert.deepEqual([taught.category, taught.categorizedBy, taught.reason], ["invoice", "rule", rule.text]);
   assert.equal(w.models.sent("choose").length, asked, "the rule decided it: no categorize request");
   assert.equal(taught.summary, "Invoice 8", "the AI still processes it: an invoice's details, whose what is its summary");
-  assert.deepEqual(labels("Invoice 8"), [["UNREAD", "Usual Mail/Invoices"]]);
+  assert.deepEqual(labels("Invoice 8"), [["INBOX", "UNREAD", "Usual Mail/Invoices"]]);
 
   // A stranger's one-time code: categorized first, never screened, never summarized, never under Screening.
   assert.ok(!labelNames().includes("Usual Mail/Screening"));
@@ -119,19 +120,19 @@ test("Gmail with the AI: categorized, summarized, labelled, corrected and taught
   };
   const code = await deliver(inbox, "Quillpad <no-reply@quillpad.example>", "Your sign-in code", { body: "Your code is 482 913.", headers: proved });
   assert.deepEqual([code.category, code.screened, code.summary], ["otp", false, undefined]);
-  assert.deepEqual(labels("Your sign-in code"), [["UNREAD", "Usual Mail/One-Time Codes"]]);
+  assert.deepEqual(labels("Your sign-in code"), [["INBOX", "UNREAD", "Usual Mail/One-Time Codes"]]);
   assert.ok(!labelNames().includes("Usual Mail/Screening"), "no message was ever put under Screening");
   assert.ok(!w.models.requests.some((r) => r.kind === "write" && subjectOf(r.request.data) === "Your sign-in code"));
 
   // Any other stranger is screened, in the category the AI gave it, and summarized for the screening list.
   const stranger = await deliver(inbox, "Tomas <tomas@brightfield.example>", "Pricing?");
   assert.deepEqual([stranger.category, stranger.screened, stranger.summary], ["conversation", true, "About pricing?"]);
-  assert.deepEqual(labels("Pricing?"), [["UNREAD", "Usual Mail/Screening"]]);
+  assert.deepEqual(labels("Pricing?"), [["INBOX", "UNREAD", "Usual Mail/Screening"]]);
   assert.deepEqual((await w.ok("GET", "/v1/screening")).items.map((x: Json) => x.id), [stranger.id]);
   // Gmail keeps every label on a message: a screened thread carries its category's label too.
   const screenedInvoice = await deliver(inbox, "Billing <billing@newvendor.example>", "Invoice 9");
   assert.deepEqual([screenedInvoice.category, screenedInvoice.screened], ["notification", true]);
-  assert.deepEqual(labels("Invoice 9"), [["UNREAD", "Usual Mail/Notifications", "Usual Mail/Screening"]]);
+  assert.deepEqual(labels("Invoice 9"), [["INBOX", "UNREAD", "Usual Mail/Notifications", "Usual Mail/Screening"]]);
 
   const status = await w.ok("GET", "/v1/ai/status");
   assert.deepEqual([status.state, status.pending], ["working", 0]);

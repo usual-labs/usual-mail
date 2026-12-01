@@ -87,6 +87,14 @@ function keepsCategoryWhileScreened(h: ContractHarness): boolean {
   return h.supports?.categoryWhileScreened ?? h.provider.kind !== "imap";
 }
 
+/**
+ * Whether the provider keeps labels beside its inbox, so a message can be in the inbox and under a category, Screening
+ * or the Snoozed label at once (Gmail; docs/contract-sync.md, "Providers"), or has one folder per message (IMAP).
+ */
+function labelsBesideInbox(h: ContractHarness): boolean {
+  return h.provider.kind === "gmail";
+}
+
 /** The placement a provider reports for a message placed at `wanted`, apart from its stack. */
 function expectedPlacement(h: ContractHarness, wanted: Omit<Destination, "stack">): Omit<ProviderPlacement, "stack"> {
   const base: Omit<ProviderPlacement, "stack"> = { inInbox: wanted.inInbox, screened: wanted.screened, trashed: false, spam: false };
@@ -401,10 +409,29 @@ export function providerContract(name: string, makeHarness: () => Promise<Contra
       for (const id of ids) assert.equal(byMessageId(state, id)?.seen, true);
     });
 
-    it("refuses inInbox with a category or Screening, and goes on with the rest", async () => {
-      const id = await deliver("Not in two places");
+    it("keeps inInbox with a category, Screening or a snooze where labels sit beside the inbox, and refuses it where a message has one folder", async () => {
+      const id = await deliver("In the inbox and labelled");
       const state = await syncAll(h.provider, null);
       const ref = byMessageId(state, id)!.ref;
+      if (labelsBesideInbox(h)) {
+        // Gmail: the server's sorting only labels (the owner's decision of 2026-12-01).
+        const results = await applyTracked(h.provider, state, [
+          { op: "place", ref, inInbox: true, category: "newsletter", screened: true, snoozed: true },
+        ]);
+        checkSuccess(results[0], "in the inbox, labelled");
+        const labelled = byMessageId(await syncAll(h.provider, state), id)!;
+        assert.deepEqual(
+          { ...labelled.placement, stack: undefined },
+          { inInbox: true, category: "newsletter", screened: true, snoozed: true, trashed: false, spam: false, stack: undefined },
+          "in the inbox with its labels",
+        );
+        const [plain] = await applyTracked(h.provider, state, [{ op: "place", ref, inInbox: true, category: null, screened: false }]);
+        checkSuccess(plain, "the labels taken away");
+        const after = byMessageId(await syncAll(h.provider, state), id)!;
+        assert.equal(after.placement.snoozed, undefined, "no Snoozed label: none reported");
+        checkPlacement(h, after.placement, { inInbox: true, category: null, screened: false }, undefined, "plain again");
+        return;
+      }
       const results = await applyTracked(h.provider, state, [
         { op: "place", ref, inInbox: true, category: "newsletter", screened: false },
         { op: "place", ref, inInbox: true, category: null, screened: true },
@@ -420,6 +447,7 @@ export function providerContract(name: string, makeHarness: () => Promise<Contra
       const message = byMessageId(after, id);
       assert.ok(message, "still there");
       checkPlacement(h, message.placement, { inInbox: true, category: null, screened: false }, undefined, "where it was");
+      assert.equal(message.placement.snoozed, undefined, "a mailbox with folders keeps no snooze");
     });
 
     it("one failing op doesn't stop the rest, and results keep their order", async () => {

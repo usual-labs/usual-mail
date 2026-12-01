@@ -286,7 +286,8 @@ export class MemoryMailbox {
     if (refusal) return { ok: false, error: refusal };
     const entry = this.#entries.get(op.ref);
     if (!entry) return { ok: false, error: `No message ${op.ref}` };
-    if ((op.op === "place" || op.op === "untrash") && op.inInbox && (op.category !== null || op.screened)) {
+    // Gmail keeps labels beside its inbox; a mailbox of folders keeps one per message.
+    if (this.kind !== "gmail" && (op.op === "place" || op.op === "untrash") && op.inInbox && (op.category !== null || op.screened)) {
       return { ok: false, error: "A message can be in the inbox only without a category's label and without Screening" };
     }
     const before = folderOf(entry.message.placement);
@@ -307,6 +308,8 @@ export class MemoryMailbox {
         };
         if (this.keepsStacks) entry.message.placement.stack = op.stack ?? null;
         else if (op.stack) note = NO_STACKS_NOTE;
+        // Gmail's Snoozed label, reported only while it is there.
+        if (this.kind === "gmail" && op.snoozed) entry.message.placement.snoozed = true;
         break;
       case "trash":
         placement.trashed = true;

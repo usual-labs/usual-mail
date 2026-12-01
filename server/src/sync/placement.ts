@@ -1,16 +1,17 @@
-// Changes made at the provider win (docs/contract-sync.md, "Sync"): archived there is done here, moved into the inbox
-// there is in Home, a filed category's label or folder is that category, the Screening label or folder screens the
-// thread, a stack's label or keyword is that stack, trashed there is trashed here, and the seen flag is read and
-// unread. Runs under `ctx.lock`.
+// Changes made at the provider win (docs/contract-sync.md, "Sync"): archived there is done here; moved into the inbox
+// there is not done (in Gmail, whose inbox only means that since it went label only, 2026-12-01) or in Home (IMAP); a
+// filed category's label or folder is that category, the Screening label or folder screens the thread, a stack's label
+// or keyword is that stack, Gmail's Snoozed label taken away ends a snooze, trashed there is trashed here, and the seen
+// flag is read and unread. Runs under `ctx.lock`.
 
-import { FILED_CATEGORIES, type FiledCategory, type ProviderPlacement } from "@usualmail/core";
+import { FILED_CATEGORIES, type FiledCategory, type ProviderKind, type ProviderPlacement } from "@usualmail/core";
 import { and, eq } from "drizzle-orm";
-import { messages, type MessageRow } from "../db/index.ts";
+import { inboxes, messages, type MessageRow } from "../db/index.ts";
 import type { Ctx } from "../service/context.ts";
 import { retireUndo } from "../service/records.ts";
 import { BY_MAILBOX, inInboxCategory, NO_COME_BACK, sameIn, waiting, type Group, type ThreadState } from "../service/state.ts";
 import { getThread, saveThreadState, threadState } from "../service/store.ts";
-import { belongsAt } from "./writeback.ts";
+import { belongsAt, labelsOnly } from "./writeback.ts";
 import { forgetFoundCode } from "../codes/recent.ts";
 
 /** A stack the provider reports: the stack, null for none, or undefined when the mailbox can't keep stacks. */
@@ -31,10 +32,12 @@ function isFiled(category: unknown): category is FiledCategory {
  * Whether `after` says the message moved since `before`. While a message is trashed only that counts. A category
  * is compared only when both report one: IMAP's Screening folder keeps none, and that says nothing. A stack is
  * compared only when the provider reports one: a mailbox that can't keep stacks reports none, and that says nothing.
+ * Gmail reports the Snoozed label only while it is there; IMAP never does.
  */
 export function placementMoved(before: ProviderPlacement, after: ProviderPlacement): boolean {
   if (out(before) || out(after)) return out(before) !== out(after);
   if (before.inInbox !== after.inInbox || Boolean(before.screened) !== Boolean(after.screened)) return true;
+  if (Boolean(before.snoozed) !== Boolean(after.snoozed)) return true;
   if (before.category !== undefined && after.category !== undefined && (before.category ?? null) !== (after.category ?? null)) return true;
   const reported = stackOf(after);
   if (reported === undefined) return false;
@@ -77,6 +80,8 @@ async function movedAtProvider(ctx: Ctx, threadId: string, before: ProviderPlace
   if (!row) return;
   const state = await threadState(ctx, row);
   const now = ctx.now();
+  const inbox = await ctx.db.select({ provider: inboxes.provider }).from(inboxes).where(eq(inboxes.id, row.inboxId)).get();
+  const provider: ProviderKind = inbox?.provider ?? "imap";
   let next: ThreadState = { ...state };
   if (out(after)) {
     // Trashed there: trashed here once every incoming message is.
@@ -89,26 +94,29 @@ async function movedAtProvider(ctx: Ctx, threadId: string, before: ProviderPlace
     let was: Placed = before;
     if (out(before)) {
       next.trashed = false;
-      const belongs = belongsAt(state, now);
-      was = { inInbox: belongs.inInbox, category: belongs.category, screened: belongs.screened, stack: belongs.stack ?? null };
+      const belongs = belongsAt(state, now, provider);
+      was = { inInbox: belongs.inInbox, category: belongs.category, screened: belongs.screened, stack: belongs.stack ?? null, snoozed: belongs.snoozed };
     }
-    next = followProvider(next, state, was, after, now);
+    next = followProvider(next, state, was, after, now, provider);
   }
   const changed = (["category", "screened", "done", "stack", "comeBack", "trashed"] as Group[]).filter((group) => !sameIn([group], state, next));
-  if (changed.length === 0) return;
+  if (changed.length === 0 && Boolean(next.keptOut) === Boolean(state.keptOut)) return;
   await saveThreadState(ctx, threadId, next);
   // Earlier actions on these parts can't be undone exactly any more.
-  await retireUndo(ctx, [threadId], changed);
+  if (changed.length) await retireUndo(ctx, [threadId], changed);
 }
 
-type Placed = Pick<ProviderPlacement, "inInbox" | "category" | "screened" | "stack">;
+type Placed = Pick<ProviderPlacement, "inInbox" | "category" | "screened" | "stack" | "snoozed">;
 
 /**
  * Where a thread is once the provider's own app moved one of its messages from `was` to `after` (not trashed).
  * `current` is the thread as the server had it. A category the mailbox changes is decided by the mailbox; deciding
- * it lets nobody in, and changing the Screening label lets nobody in or out either.
+ * it lets nobody in, and changing the Screening label lets nobody in or out either. In Gmail only a move out of the
+ * inbox or into it changes done (`followLabels`); IMAP's folders say more.
  */
-export function followProvider(next: ThreadState, current: ThreadState, was: Placed, after: ProviderPlacement, now: number): ThreadState {
+export function followProvider(
+  next: ThreadState, current: ThreadState, was: Placed, after: ProviderPlacement, now: number, provider: ProviderKind,
+): ThreadState {
   // A mailbox that can't keep stacks says nothing about them; the server keeps the stack itself.
   const reportedWas = stackOf(was);
   const stackWas = reportedWas === undefined ? current.stack : reportedWas;
@@ -117,6 +125,7 @@ export function followProvider(next: ThreadState, current: ThreadState, was: Pla
   const stackRemoved = stackNow === null && stackWas !== null;
   const decided = (result: ThreadState, category: ThreadState["category"]): ThreadState =>
     ({ ...result, category, ...BY_MAILBOX, ...(category === "otp" && { summary: null }) });
+  if (labelsOnly(provider)) return followLabels(next, current, was, after, now, { stackAdded, stackRemoved, stackNow, decided });
 
   if (after.inInbox && !was.inInbox) {
     // Moved into the inbox there: in Home, so a conversation, not screened, not done, off its stack and no longer
@@ -146,5 +155,41 @@ export function followProvider(next: ThreadState, current: ThreadState, was: Pla
   // At the provider a conversation or undecided thread out of the inbox, not screened, on no stack and not waiting,
   // looks done; read it so.
   if (homeKind && !after.inInbox && result.stack === null && !waiting(result, now)) result.done = true;
+  return result;
+}
+
+/**
+ * Gmail, label only (the owner's decision of 2026-12-01): its inbox means not done, and its labels say the rest. A
+ * thread archived there (out of the inbox with the labels it had) is done, whatever its category, Screening included;
+ * one that comes back is not done and in the inbox from then on (no longer kept out). One moved out of the inbox to a
+ * label (Gmail's "Move to": a category's, Screening's or a stack's label added at the same moment) is filed there, not
+ * done, and kept out, so the server doesn't move it back, as for a filter's filing. Never by where it is, only by a
+ * move: a thread the old sorting left out of the inbox stays as it is. Labels map as for IMAP's folders: a filed
+ * category's label is that category, taking it away makes a conversation, the Screening label screens, a stack's
+ * label is that stack. The Snoozed label taken away ends a snooze now; added there it says no time, so it does
+ * nothing (the server takes it away again).
+ */
+function followLabels(
+  next: ThreadState, current: ThreadState, was: Placed, after: ProviderPlacement, now: number,
+  stack: { stackAdded: boolean; stackRemoved: boolean; stackNow: ThreadState["stack"] | undefined; decided: (result: ThreadState, category: ThreadState["category"]) => ThreadState },
+): ThreadState {
+  let result = { ...next };
+  if (isFiled(after.category) && after.category !== current.category) result = stack.decided(result, after.category);
+  else if (after.category === null && isFiled(was.category) && isFiled(current.category)) result = stack.decided(result, "conversation");
+  if (Boolean(after.screened) !== Boolean(was.screened)) {
+    result.screened = after.screened;
+    result.screenedByMailbox = after.screened;
+  }
+  if (stack.stackAdded) result = { ...result, stack: stack.stackNow ?? null, done: false };
+  else if (stack.stackRemoved) result.stack = null;
+  if (was.snoozed && !after.snoozed && waiting(result, now)) result = { ...result, ...NO_COME_BACK };
+  const filedThere = stack.stackAdded || (Boolean(after.screened) && !was.screened)
+    || (isFiled(after.category) && after.category !== was.category);
+  if (after.inInbox && !was.inInbox) {
+    result = { ...result, done: false, keptOut: false };
+  } else if (was.inInbox && !after.inInbox) {
+    // Moved to a label there: filed, kept out. Archived there: done here.
+    result = filedThere ? { ...result, done: false, keptOut: true } : { ...result, done: true, stack: null, ...NO_COME_BACK, keptOut: false };
+  }
   return result;
 }

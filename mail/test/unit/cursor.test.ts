@@ -142,4 +142,12 @@ describe("Gmail label state", () => {
     assert.deepEqual(placementFromBits(STATE_BITS.UNREAD | STATE_BITS.TRASH), { inInbox: false, category: null, screened: false, stack: null, trashed: true, spam: false });
     assert.equal(seenFromBits(STATE_BITS.UNREAD), false);
   });
+
+  it("reads the Snoozed label beside the inbox, and says nothing of a snooze without it", () => {
+    // Since 2026-12-01 a snoozed thread keeps Gmail's inbox and carries the label (docs/contract-sync.md, "Providers").
+    const bits = stateBits(["INBOX", "Label_9", "Label_1"], { newsletter: "Label_1", snoozed: "Label_9" });
+    assert.equal(bits, STATE_BITS.INBOX | STATE_BITS.snoozed | STATE_BITS.newsletter);
+    assert.deepEqual(placementFromBits(bits), { inInbox: true, category: "newsletter", screened: false, stack: null, snoozed: true, trashed: false, spam: false });
+    assert.equal("snoozed" in placementFromBits(STATE_BITS.INBOX), false);
+  });
 });

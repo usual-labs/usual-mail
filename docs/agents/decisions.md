@@ -51,7 +51,8 @@ From the contract's third revision. The contract has the details.
   thread is in the inbox exactly when it shows in Home). The provider's own app then
   shows the same "what needs you" as Usual Mail; stacked and waiting threads are archived with their stack's
   label. Moving a thread back into the inbox there wins, as every change made at the provider does. The cost,
-  more moves at the provider, is accepted; providers avoid fetching again what they moved themselves.
+  more moves at the provider, is accepted; providers avoid fetching again what they moved themselves. **Superseded for
+  Gmail** on 2026-12-01 ("Gmail: label only", below): there the server's sorting only labels; IMAP keeps this.
 - **A sender is screened until let in,** and the ways of letting in are listed in one place, so the server,
   the apps and agents agree on what Screening holds. Sorting a thread out of Screening counts as letting its
   sender in for later mail, since the person or agent has answered for that sender. (Since the fifth revision
@@ -157,7 +158,8 @@ The owner decided the first five points; the coordinator turned them into decisi
 - **Home is `conversation` and `unknown`,** not screened, done, stacked or waiting (notifications joined it on
   2026-11-18, below). Read from two decisions together:
   Home holds conversations, and what the AI couldn't decide shows in Home so nothing is hidden. **A thread is in the
-  provider's inbox exactly when it shows in Home.**
+  provider's inbox exactly when it shows in Home** (in IMAP; in Gmail since 2026-12-01 unless done, "Gmail: label
+  only", below).
 - **`conversation` has no label,** as decided, so the mailbox can't tell a conversation from an undecided thread. A
   new server reads such a thread in the inbox as `unknown` and decides it again: a few requests, against a label on
   every conversation in the person's Gmail.
@@ -1202,6 +1204,37 @@ gives far less than the fingers scroll (about a fifteenth in the tests); it is u
 points is the fallback if it feels heavy. What the top of a list says is one capsule saying one thing at a time
 (`TopWord`): four capsules had shared one place (the same review). No menu command or shortcut was added; it is a pull,
 as asked.
+
+## 2026-12-01: Gmail: label only, never move
+
+The owner asked why sorted mail never showed in their Gmail inbox: the server removed `INBOX` for every filed
+category, Screening, stacks and a snooze. Their decision, in their words: "dont move them anywhere. just label them.
+it wont change how we show them in our app. just dont move them. changes like seen and archive or actions like this
+will still affect the gmail. but I dont like the emails to be moved out of inboxed by us by default. we just lable by
+default and lables will be how we manage what to show in our own app." Asked about snooze, To reply and Pinned: "Just
+label", then "Snooze, To reply and Pinned add a Usual Mail label only; the mail stays in Gmail's Inbox. The app hides
+or shows it by the label." Asked about mail already moved out: "Leave them where they are".
+
+- **Gmail only.** IMAP keeps one folder per message, so there sorting still moves mail; the label-only equivalent
+  (keywords, the message staying in INBOX) is for the owner to decide. `belongsAt` reads the inbox's provider.
+- **The server's sorting only labels:** categories, Screening, stacks and a snooze add and take away their
+  `Usual Mail/` labels and never touch `INBOX`. Only the person's placement moves mail: done archives it (for any
+  category), undoing it or `not_done` brings it back, trash and untrash, and the seen flag. A block's done and a rule's
+  `done` archive too, as the person's own choices. The app's lists don't change.
+- **Gmail's inbox means not done.** Archived there is done, whatever its category; back in the inbox there is not
+  done, and its labels keep saying its category (it is no longer made a conversation). By moves only, never by where a
+  thread is. A move out of the inbox with a category's, Screening's or a stack's label added at the same moment (Gmail's
+  "Move to") files it there, not done, as a stack's label added at the same moment already did: archiving and filing
+  look alike except for the label, and the person who files mail under a label wants it there.
+- **A `Usual Mail/Snoozed` label**, written only: while a thread waits to come back. Taken away in Gmail it ends the
+  snooze; added there it says no time, so it does nothing and the server takes it away again (no loop: the server's own
+  change is stored before Gmail reports it). The come-back time stays the server's.
+- **Mail already out stays out** (`kept_out`, migration 0024): every thread out of the inbox while not done when the
+  server upgrades, and what the first sync's history, a person's filter or a "Move to" puts out of it. The server never
+  moves it back, through re-sorts, the AI, agents, stacks, snoozes or syncs; done (and undoing that done, exactly),
+  new mail arriving in the inbox, and a move into the inbox in Gmail end it. The app shows it as before. A stored
+  column rather than a reading of where it is: a thread undone by the person must go back to the inbox, and one the
+  old sorting moved must not, and only a mark tells them apart.
 
 ## 2026-12-01: the dashboard's redesign, and the server's address
 

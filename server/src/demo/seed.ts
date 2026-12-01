@@ -344,9 +344,9 @@ function connection(status: InboxStatus): "connecting" | "ok" | "needs_attention
 }
 
 /**
- * Where the sample's thread would sit at the provider, as write-back would have put it: a conversation or undecided
- * thread in the inbox exactly when it shows in Home, under its category's and Screening's labels or folders (IMAP's
- * Screening folder keeps no category); a notification in Home stays under its label.
+ * Where the sample's thread would sit at the provider, as write-back would have put it: in Gmail in the inbox unless
+ * done, with its labels; in IMAP a conversation or undecided thread in the inbox exactly when it shows in Home, under
+ * its category's and Screening's folders (IMAP's Screening folder keeps no category).
  */
 function placementFor(thread: Thread, now: number, kind: "imap" | "gmail"): Partial<ProviderPlacement> {
   const belongs = belongsAt({
@@ -355,8 +355,9 @@ function placementFor(thread: Thread, now: number, kind: "imap" | "gmail"): Part
     done: thread.done,
     stack: thread.stack ?? null,
     comeBackAt: thread.comeBackAt ? Date.parse(thread.comeBackAt) : null,
-  }, now);
+  }, now, kind);
   const placement: Partial<ProviderPlacement> = { inInbox: belongs.inInbox, category: belongs.category, screened: belongs.screened, stack: thread.stack ?? null };
+  if (belongs.snoozed) placement.snoozed = true;
   if (belongs.screened && kind === "imap") delete placement.category;
   if (thread.trashed) placement.trashed = true;
   return placement;
