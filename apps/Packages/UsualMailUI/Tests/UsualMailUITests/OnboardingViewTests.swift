@@ -9,10 +9,13 @@ import UsualMailKit
 @MainActor
 struct OnboardingViewTests {
     @Test func theServerAddressExampleSuitsTheDevice() {
-        // On the Mac the server often runs on the same machine; on the iPhone 127.0.0.1 is the phone itself.
+        // On the Mac the server often runs on the same machine; on the iPhone 127.0.0.1 is the phone itself, and a home
+        // network's address is a guess: a neutral example, and the dashboard for the real one.
         #expect(ServerStep.addressPrompt(phone: false) == "127.0.0.1:8484 or mail.example.com")
-        #expect(ServerStep.addressPrompt(phone: true) == "192.168.1.20:8484 or mail.example.com")
+        #expect(ServerStep.addressPrompt(phone: true) == "mail.example.com")
         #expect(!ServerStep.addressPrompt(phone: true).contains("127.0.0.1"))
+        #expect(ServerStep.addressHelp.contains("dashboard"))
+        #expect(ServerStep.addressHelp.contains("Devices and agents"), "the dashboard page that shows it, in its words")
     }
 
     @Test func everySlideHasItsClipBundledForEachApp() throws {

@@ -129,12 +129,17 @@ struct ServerStep: View {
         "The password you set for your server, the same one its dashboard takes in a browser. Forgot it? Open the "
         + "server's address in a browser and choose \"Forgot your password?\"."
 
-    /// The address field's example, on the server's default port, 8484 (the approved copy named 8585): on the Mac, where
-    /// the server often runs on the same machine, `127.0.0.1`; on the iPhone, where `127.0.0.1` would be the phone
-    /// itself, an address on the home network (until 2026-11-29 the iPhone suggested `127.0.0.1` too).
+    /// The address field's example: on the Mac, where the server often runs on the same machine, `127.0.0.1` on the
+    /// server's default port, 8484 (the approved copy named 8585); on the iPhone, where `127.0.0.1` would be the phone
+    /// itself, a neutral one (until 2026-11-29 the iPhone suggested `127.0.0.1` too, then until 2026-12-01 a home
+    /// network's `192.168.1.20:8484`). The real one is on the server's dashboard (`addressHelp`).
     static func addressPrompt(phone: Bool) -> String {
-        phone ? "192.168.1.20:8484 or mail.example.com" : "127.0.0.1:8484 or mail.example.com"
+        phone ? "mail.example.com" : "127.0.0.1:8484 or mail.example.com"
     }
+
+    /// Where to find the address, under its field (the owner's request of 2026-12-01: people setting up the app forget
+    /// it): the dashboard shows it on Devices and agents, and next to a code made for an app.
+    static let addressHelp = "Your server's dashboard shows the address to type here, on Devices and agents."
 
     /// Setting up a server nobody owns yet.
     static let claimHelp =
@@ -146,6 +151,7 @@ struct ServerStep: View {
             StepTitle(mode == .claim ? "Set up your server" : "Connect to your server")
             VStack(alignment: .leading, spacing: 10) {
                 StepField(label: "Server address", prompt: Self.addressPrompt(phone: !Pointer.exists), text: $address)
+                StepText(Self.addressHelp, size: 10, color: Theme.time)
                 switch mode {
                 case .password:
                     StepField(label: "Password", text: $password, secure: true)

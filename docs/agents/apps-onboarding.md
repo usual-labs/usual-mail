@@ -282,9 +282,11 @@ longer a `DisclosureGroup`) takes `rowHover()`. Link-style buttons (`QuietButton
 
 ## Words changed from the approved copy, and why
 
-- Server address placeholder: "127.0.0.1:8484 or mail.example.com" on the Mac and, since 2026-11-29, "192.168.1.20:8484
-  or mail.example.com" on the iPhone, where 127.0.0.1 is the phone itself (`ServerStep.addressPrompt`; the approved
-  copy named another port). The
+- Server address placeholder: "127.0.0.1:8484 or mail.example.com" on the Mac and, since 2026-12-01, "mail.example.com"
+  on the iPhone, where 127.0.0.1 is the phone itself (`ServerStep.addressPrompt`; the approved copy named another port;
+  from 2026-11-29 the iPhone suggested "192.168.1.20:8484 or mail.example.com", a guess at a home network). Under the
+  field on both, since 2026-12-01 (the owner's request: people forget the address): "Your server's dashboard shows the
+  address to type here, on Devices and agents." (`ServerStep.addressHelp`). The
   server's and the command's default port, and `docs/self-hosting.md`, say 8484.
 - The pairing help (the coordinator's words, 2026-11-17): "Get a code with usual-mail pair on your server, or from the
   file owner-pairing-code in its data folder. A code works once." The approved "Your server prints a pairing code when
