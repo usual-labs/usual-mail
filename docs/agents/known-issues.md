@@ -828,9 +828,20 @@ against the test server with memory mailboxes) and the proposed fix; none is bui
   showed them and "OK" (which snoozes nothing), even with a `Button("Cancel", role: .cancel)`; an `alert` with three
   times and a Cancel drew the first three only; an alert of two with no cancel adds its own "Cancel". The swipe's
   snooze is a popover on the Mac, and its questions alerts with one cancel. Also: in a SwiftUI list on the Mac a
-  hosted view's `visibleRect` can reach past its bounds; cut it to them.
+  hosted view's `visibleRect` can reach past its bounds; cut it to them. And an `NSViewRepresentable` added inside the
+  rail, even an empty one behind it, changed the rail's rendered picture (`RailChosenTests`); the trackpad's shields
+  keep only frames.
 
 ## Fixed
+
+- **A wide newsletter's sideways scroll in the Feed swiped its post** (Mac app, the review of `7f6ce0f`, 2026-12-01;
+  fixed before release). Each Feed post's body is a swipe row and its HTML view keeps sideways scrolling for a mail
+  wider than the card, but the trackpad routing looked only at the row: two fingers left asked to unsubscribe, right
+  past 88 points archived the post, and the mail couldn't be scrolled sideways. Now a gesture that begins over a mail
+  whose page is wider than it (measured with its height), or not measured yet, stays the mail's; the header still
+  swipes. The same review: the gesture was decided after 4 points and never given back, a row leaving the window
+  mid-swipe stayed out, the snooze popover was a copy of `SnoozeMenu` that cut its longest time, Return confirmed
+  Unsubscribe, and the undo strip and the open rail let a swipe through to the row beneath.
 
 - **Paths that hid an approval, asides that hid a request, and a subject never read** (server, the third re-check of
   `3cafee8`, 2026-12-01; fixed before release). The path rule, read as words, let through 36 of 67 approval paths

@@ -82,7 +82,7 @@
                             .zIndex(1)
                         Card { content }
                             .overlay(alignment: .bottom) {
-                                UndoStrip().padding(.bottom, 20)
+                                UndoStrip().trackpadSwipeShield().padding(.bottom, 20)
                             }
                     }
                     .frame(width: layout.center)

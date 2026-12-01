@@ -119,6 +119,12 @@ private struct HTMLMailWebView: Representable {
 final class MailWebView: WKWebView {
     var onWidthChange: (() -> Void)?
     private var widths = WidthWatch()
+    /// How wide its page is, measured with its height; nil until then.
+    var pageWidth: CGFloat?
+
+    /// Whether it keeps a sideways scroll: its page is wider than it, or not measured yet (so a trackpad swipe over it
+    /// is the mail's, never its row's: the review of 2026-12-01).
+    var keepsSideways: Bool { Self.keepsSideways(pageWidth: pageWidth, viewWidth: bounds.width) }
 
     #if os(macOS)
         override func layout() {
@@ -142,6 +148,12 @@ final class MailWebView: WKWebView {
 }
 
 extension MailWebView {
+    /// Whether a page `pageWidth` wide (nil: not measured yet) scrolls sideways in a view `viewWidth` wide.
+    nonisolated static func keepsSideways(pageWidth: CGFloat?, viewWidth: CGFloat) -> Bool {
+        guard let pageWidth else { return true }
+        return pageWidth > viewWidth + 1
+    }
+
     /// Whether a scroll goes to the page around the mail: mostly up or down. A sideways one stays with the mail.
     nonisolated static func passesOn(deltaX: CGFloat, deltaY: CGFloat) -> Bool {
         abs(deltaY) >= abs(deltaX)
@@ -187,11 +199,21 @@ final class HTMLMailCoordinator: NSObject, WKNavigationDelegate {
         if loaded { measure(webView) }
     }
 
+    /// The page's content width, from the same script world: what a sideways scroll can reach.
+    nonisolated static let widthScript = """
+        Math.ceil(Math.max(document.documentElement.scrollWidth, document.body ? document.body.scrollWidth : 0))
+        """
+
     func measure(_ webView: WKWebView) {
         let key = loadedKey
         webView.evaluateJavaScript(Self.heightScript, in: nil, in: .defaultClient) { [weak self] result in
             guard case .success(let value) = result, let number = value as? NSNumber else { return }
             self?.onHeight?(CGFloat(truncating: number), key)
+        }
+        // Measured where the height is, so a trackpad swipe over a wide mail stays the mail's (`keepsSideways`).
+        webView.evaluateJavaScript(Self.widthScript, in: nil, in: .defaultClient) { result in
+            guard case .success(let value) = result, let number = value as? NSNumber else { return }
+            (webView as? MailWebView)?.pageWidth = CGFloat(truncating: number)
         }
     }
 

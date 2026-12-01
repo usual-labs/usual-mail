@@ -78,28 +78,35 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   glass capsules 32 high, the selected one lit (see Navigation) and named, the others icons with the name on hover; at the right the
   screening queue with how many wait (`counts.screened`, or the copy's screening list before the first counts).
 - **Swiping a row with two fingers on the trackpad** (2026-12-01; the owner's words: "also the swipe controls on
-  iphone should also be on mac. user can swipe with trackpad"): the iPhone's row swipes (`SwipeRow`, apps-phone.md)
-  on Home, the Feed, Receipts and Notifications, with the same settings, now in the Mac's Settings, Appearance ("Swiping
-  on Home"…, kept on this Mac), the same thresholds (`SwipeDrag`: 88 points to act, resisting past 132, never past
-  200, a flick judged 0.15 seconds on), the same box behind the row, the same actions and questions, and the Force
-  Touch trackpad's tap at the threshold. The Mac's input is `TrackpadPan` (`Home/TrackpadSwipe.swift`): one local
-  monitor of the app's scroll events, held while any row can be swiped, gives a gesture that begins over a row (the
-  innermost under the pointer, in the part the list shows; `visibleRect` is cut to the row's bounds, as it can reach
-  past the row in a SwiftUI list) and comes from the trackpad (precise deltas, with phases; a mouse's wheel only
-  scrolls) to `TrackpadSwipeTracker`, which decides after 4 points: more sideways than up or down (1.2 times, as the
-  iPhone's pan), the row's; otherwise the list's. The row follows the fingers (with natural scrolling the deltas do;
-  without, they're turned). What the row takes, its momentum included, the list still gets with every delta 0, so its
-  own scroll begins and ends as AppKit expects and doesn't drift. A gesture that begins while a row is still out lets
-  that row go back. On the Mac, snooze's times come in a popover at the row (all five; a confirmation dialog there
-  reads its cancel "OK", and an alert of four buttons drew only three), and block's and unsubscribe's questions in an
-  alert with Cancel. VoiceOver keeps the actions. Tested: `TrackpadSwipeTests` (the decision, the distance, the speed,
-  a stop before lifting, a cancel, the momentum, events without a beginning, the innermost row). Seen on this Mac with
-  synthetic trackpad events posted to a sample-mode preview copy (`-UsualMailSample YES`): a right swipe on a Home row
-  moved it and showed Snooze, letting go opened the popover; a left swipe showed Seen; a short one sprang back; an up
-  and down gesture left the row; a Feed post moved header and body together from its HTML, and its left swipe asked
-  "Unsubscribe from Coffee Roasters Monthly?" with Cancel. Not seen: a real trackpad (posted events carry no window,
-  so the app places them by their screen point), and the list's own scroll with posted events, which reach no list
-  even without this change.
+  iphone should also be on mac. user can swipe with trackpad"; sharpened after its review the same day): the iPhone's
+  row swipes (`SwipeRow`, apps-phone.md) on Home, the Feed, Receipts and Notifications, with the same settings, now in
+  the Mac's Settings, Appearance ("Swiping on Home"…, kept on this Mac; "two fingers on the trackpad, or one on a Magic
+  Mouse"), the same thresholds (`SwipeDrag`: 88 points to act, resisting past 132, never past 200), the same box behind
+  the row, the same actions and questions, and the Force Touch trackpad's tap at the threshold. The Mac's input is
+  `TrackpadPan` (`Home/TrackpadSwipe.swift`): one local monitor of the app's scroll events, held while any row can be
+  swiped. `TrackpadScroll` reads an event (a trackpad's: precise and with phases; a mouse's wheel only scrolls; the
+  fingers' way, with natural scrolling or without); `TrackpadRouting` (no AppKit, tested) gives a gesture that begins
+  over a row to that row, holds it weakly, and tells a row still out when another gesture begins, or when it leaves
+  the window, to go back; `TrackpadSwipeTracker` decides after 10 points (the first events are the noisiest about
+  their way): more than 1.2 times sideways as up or down, the row's; otherwise the list's. A row's gesture that turns
+  more than twice as far up or down while the row is within 20 points goes back to the list; a flick counts only after
+  26 points of travel, so a brush does nothing. What the row takes, its momentum included, the list still gets with
+  every delta 0. The row is the innermost under the pointer in the part the list shows (`visibleRect` cut to its
+  bounds), unless a shield is there (`trackpadSwipeShield`: the undo strip, the rail at its open width; only their
+  frames, from `onGeometryChange`, as a view of AppKit's inside the rail changed how it renders) or a mail that
+  keeps its sideways scroll (`MailWebView.keepsSideways`: its page, measured with its height, wider than the card, or
+  not measured yet; the review found a wide newsletter's body in the Feed swiping its post). Snooze's times come in a
+  popover at the row with the mail page's own `SnoozeMenu`; block's and unsubscribe's questions in an alert whose
+  default is Cancel, so Return never unsubscribes. VoiceOver keeps the actions. Tested: `TrackpadSwipeTests` (the
+  tracker's thresholds, speed window, hand-back, flick travel, cancels, momentum; the routing with fake rows; AppKit's
+  phases, precise deltas and empty copies from `NSEvent(cgEvent:)`; a wide mail; Return). Seen on this Mac with
+  synthetic trackpad events posted to a sample-mode preview copy (`-UsualMailSample YES`; `-UsualMailWide YES` widens
+  the Feed's first post to 1,400 pixels): a right swipe on a Home row opened the snooze popover; a left swipe showed
+  Seen; a short one sprang back; an up-and-down gesture left the row; a narrow Feed post moved header and body together
+  from its HTML; over the wide post's body nothing moved, from its header it swiped; Return in "Unsubscribe from Coffee
+  Roasters Monthly?" cancelled it. Not seen: a real trackpad or Magic Mouse (posted events carry no window, so the app
+  places them by their screen point), the list's own scroll with posted events (they reach no list even without this
+  change), the shields, and the wide mail's own sideways scroll.
 - **The link pill** (`Pieces/LinkPill.swift`, 2026-12-01; the owner's words: "give them a pill like codes instead of
   codes put the button with link there so user can click on it quick"): in the code pill's place, glass and size, when
   the newest sign-in link (`MailStore.recentLink`, [the contract](../contract-ai.md#the-newest-sign-in-link-2026-12-01))

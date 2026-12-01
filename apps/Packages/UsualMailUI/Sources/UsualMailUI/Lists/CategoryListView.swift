@@ -5,8 +5,8 @@ import UsualMailKit
 /// newsletters as posts instead, `FeedView`, and Notifications its notifications in sections, `NotificationsView`): its
 /// mail with Home's row and Home's look; Receipts' rows say how much, to or from whom and what for (`PaymentWords`). The
 /// Figma frames for these tabs ("MacBook Pro 14" - 2 and - 4) show only the tab chosen over Home's card, so Home's
-/// layout stands. Clicking a row opens the mail page. On the iPhone a row swiped either way does what Settings says for
-/// the tab (`SwipeList(tab)`; Receipts: by default left marks it seen, right archives it).
+/// layout stands. Clicking a row opens the mail page. A row swiped either way (a finger on the iPhone, the Mac's
+/// trackpad) does what Settings says for the tab (`SwipeList(tab)`; Receipts: by default left marks it seen, right archives it).
 ///
 /// What is new and what has been seen (the owner's words of 2026-11-29: "first we will bring everything which is not
 /// read, sorted by date, and then … all the stuff which are read, but sorted by date"): the unread rows under Home's
@@ -34,7 +34,7 @@ struct CategoryListView: View {
                         thread: thread, inbox: store.lists.inbox(id: thread.inboxId),
                         words: CategoryList.words(for: thread, on: tab), dimsWhenRead: true
                     ) { open(thread.id) }
-                    // On the iPhone, a swipe either way does what Settings says for the tab (`SwipeList(tab)`).
+                    // A swipe either way (iPhone or trackpad) does what Settings says for the tab (`SwipeList(tab)`).
                     .swipes(SwipeList(tab), [thread])
                 }
                 if list.threads.isEmpty && store.hasLoadedFromDisk {

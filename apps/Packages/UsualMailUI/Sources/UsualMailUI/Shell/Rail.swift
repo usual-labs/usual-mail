@@ -93,6 +93,10 @@
                     .frame(width: min(look.width, room + MailLayout.gap))
                     .allowsHitTesting(false)
             }
+            // Open over the card in a narrow window, a trackpad swipe over the rail never swipes the row beneath.
+            .background(alignment: .leading) {
+                Color.clear.frame(width: look.width).trackpadSwipeShield()
+            }
             .environment(\.railWindow, window)
             .environment(\.railLook, look)
             .animation(RailOpening.animation(reduceMotion: reduceMotion), value: look.isOpen)

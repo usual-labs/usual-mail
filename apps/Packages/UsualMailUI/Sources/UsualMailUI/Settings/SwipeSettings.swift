@@ -55,6 +55,6 @@ enum SwipeWords {
     #if os(iOS)
         static let how = "Swipe a row with your finger."
     #else
-        static let how = "Swipe a row with two fingers on the trackpad."
+        static let how = "Swipe a row with two fingers on the trackpad, or one on a Magic Mouse."
     #endif
 }

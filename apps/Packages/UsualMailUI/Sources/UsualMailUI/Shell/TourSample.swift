@@ -26,6 +26,18 @@
             return data
         }
 
+        /// The sample with the Feed's first post (`thr_8`) wider than the card, as a newsletter of a fixed width is
+        /// (`-UsualMailWide YES`): a trackpad swipe over it scrolls the mail sideways, never swiping the post.
+        var widePost: SampleData {
+            var data = self
+            for index in data.messages.indices where data.messages[index].threadId == "thr_8" {
+                let wide =
+                    #"<div style="width:1400px;padding:8px 0">A table as wide as a newsletter's, 1,400 pixels.</div>"#
+                data.messages[index].html = (data.messages[index].html ?? "") + wide
+            }
+            return data
+        }
+
         /// The sample with the threads `ids` read, and their messages (`-UsualMailRead`).
         func reading(_ ids: Set<String>) -> SampleData {
             guard !ids.isEmpty else { return self }

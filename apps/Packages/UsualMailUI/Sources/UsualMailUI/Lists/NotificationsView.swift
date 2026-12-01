@@ -17,7 +17,7 @@ import UsualMailKit
 /// seen once all its threads are read; a click marks the row seen or unseen silently without opening it, and a seen
 /// row is dimmed in its place.
 ///
-/// On the iPhone a row swiped either way does what Settings says (`SwipeList.notifications`: by default left marks it
+/// A row swiped either way (a finger on the iPhone, the Mac's trackpad) does what Settings says (`SwipeList.notifications`: by default left marks it
 /// seen, right archives it, which takes it off the tab and archives the mail; the owner's words of 2026-11-27), to
 /// every thread the row stands for; an older row shown under its group, to its own.
 struct NotificationsView: View {
@@ -106,7 +106,7 @@ private struct NotificationList: View {
                     }
                 }
             ) { openRow(row) }
-            // On the iPhone, a swipe either way does what Settings says (`SwipeList.notifications`), to every thread
+            // A swipe either way (iPhone or trackpad) does what Settings says (`SwipeList.notifications`), to every thread
             // the row stands for.
             .swipes(.notifications, row.threads)
             if isExpanded {

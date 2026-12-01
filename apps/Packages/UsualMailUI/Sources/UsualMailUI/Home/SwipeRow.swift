@@ -21,8 +21,8 @@ extension View {
 }
 
 extension View {
-    /// Snooze's times after a swipe: the system's action sheet on the iPhone; on the Mac a popover at the row, the
-    /// times as buttons, closed by Escape or a click outside. A confirmation dialog there reads its cancel "OK", and an
+    /// Snooze's times after a swipe: the system's action sheet on the iPhone; on the Mac a popover at the row with the
+    /// mail page's snooze menu, closed by Escape or a click outside. A confirmation dialog there reads its cancel "OK", and an
     /// alert of four buttons draws only three (seen on the Mac, 2026-12-01).
     @ViewBuilder fileprivate func snoozeChoices(
         isPresented: Binding<Bool>, choose: @escaping (SnoozeChoice) -> Void
@@ -35,30 +35,12 @@ extension View {
                 }
             }
         #else
+            // The Mac's own snooze menu, as the mail page's (`SnoozeMenu`: 260 wide, its longest time whole).
             popover(isPresented: isPresented, arrowEdge: .bottom) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text("Snooze until")
-                        .font(Theme.sans(12, weight: .medium))
-                        .foregroundStyle(Theme.secondary)
-                        .padding(.horizontal, 8)
-                        .padding(.bottom, 4)
-                    ForEach(SnoozeChoice.choices(now: Date())) { choice in
-                        Button {
-                            isPresented.wrappedValue = false
-                            choose(choice)
-                        } label: {
-                            Text(choice.title)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .padding(.horizontal, 8)
-                                .padding(.vertical, 5)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .pointer()
-                    }
+                SnoozeMenu { choice in
+                    isPresented.wrappedValue = false
+                    choose(choice)
                 }
-                .padding(10)
-                .frame(minWidth: 220)
             }
         #endif
     }
@@ -183,6 +165,9 @@ struct SwipeRow: ViewModifier {
                 .swipeQuestion(questionTitle, isPresented: confirmingBinding, presenting: model.confirming) { step in
                     Button(step.asks?.button ?? step.spoken, role: .destructive) { answerYes(step) }
                     Button("Cancel", role: .cancel) {}
+                        // Return never blocks or unsubscribes on the Mac: Cancel is the alert's default (the review of
+                        // 2026-12-01; an unsubscribe request can't be taken back).
+                        .keyboardShortcut(SwipeQuestion.returnPresses == .cancel ? .defaultAction : nil)
                 } message: { step in
                     Text(verbatim: step.asks?.words ?? "")
                 }

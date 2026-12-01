@@ -2,8 +2,8 @@ import SwiftUI
 import UsualMailKit
 
 /// Home: conversations and what nobody has sorted yet, New above Seen, each one or two quiet lines. Notifications have
-/// their own tab (owner's decision of 2026-11-19). On the iPhone a row swiped either way does what Settings says
-/// (`SwipeAction`: by default left marks it seen, right snoozes it).
+/// their own tab (owner's decision of 2026-11-19). A row swiped either way, with a finger on the iPhone or on the
+/// Mac's trackpad, does what Settings says (`SwipeAction`: by default left marks it seen, right snoozes it).
 struct HomeView: View {
     /// The inbox the profile switch picked, or nil for every inbox.
     let inboxId: String?
@@ -19,7 +19,7 @@ struct HomeView: View {
             LazyVStack(alignment: .leading, spacing: 24) {
                 TitledRowsContent(rows: rows) { thread in
                     HomeItem(thread: thread, inbox: store.lists.inbox(id: thread.inboxId)) { open(thread.id) }
-                        // On the iPhone, a swipe either way does what Settings says (`SwipeAction`).
+                        // A swipe either way, on the iPhone or the Mac's trackpad, does what Settings says (`SwipeAction`).
                         .homeSwipes(thread)
                 }
                 if list.isEmpty && store.hasLoadedFromDisk {
