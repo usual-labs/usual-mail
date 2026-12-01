@@ -5,10 +5,12 @@ import CoreGraphics
 /// gone sideways and, at its end, how fast they were going, so `SwipeRow` reads it as it reads a finger on the iPhone
 /// (`SwipeDrag`). A gesture is undecided until it has gone `decides` points (the first trackpad events are the noisiest
 /// about their way); the row takes it when it went more sideways than up or down (by `sideways`, as the iPhone's pan
-/// decides), and the list keeps it otherwise. A row whose gesture turns mostly up or down while the row is still near
-/// its place (`handsBack`) gives it back to the list. A flick counts only after `flickTravel` points, so a small fast
-/// brush does nothing. What the row took, the momentum after it included, the list gets with nothing in it, so it
-/// doesn't drift. Kept apart from AppKit so it is tested (the review of 2026-12-01).
+/// decides), and the list keeps it otherwise. A row whose gesture turns mostly up or down while the row has never gone
+/// far from its place (`handsBack`) gives it back to the list; one that went farther keeps it, even swinging back
+/// through its place to the other side, as a finger does on the iPhone (the re-check of 2026-12-01). A flick counts
+/// only after `flickTravel` points, so a small fast brush does nothing. What the row took, the momentum after it
+/// included, the list gets with nothing in it, so it doesn't drift. Kept apart from AppKit so it is tested (the review
+/// of 2026-12-01).
 struct TrackpadSwipeTracker {
     /// A scroll event's phase, as AppKit gives it (`NSEvent.phase`).
     enum Phase: Equatable {
@@ -33,8 +35,8 @@ struct TrackpadSwipeTracker {
     static let decides: CGFloat = 10
     /// How much more sideways than up or down a gesture goes for the row to take it.
     static let sideways: CGFloat = 1.2
-    /// How much more up or down than sideways a row's gesture goes, while the row is within `handsBackWithin` of its
-    /// place, for the list to take it back.
+    /// How much more up or down than sideways a row's gesture goes, while the row has stayed within `handsBackWithin`
+    /// of its place the whole gesture, for the list to take it back.
     static let handsBack: CGFloat = 2
     static let handsBackWithin: CGFloat = 20
     /// How far the fingers go sideways before their speed can carry a swipe on (a flick).
@@ -46,7 +48,8 @@ struct TrackpadSwipeTracker {
         case idle
         case deciding(dx: CGFloat, dy: CGFloat)
         case scrolling
-        case swiping(translation: CGFloat, vertical: CGFloat, samples: [Sample])
+        /// `farthest`: how far from its place the row has been in this gesture.
+        case swiping(translation: CGFloat, vertical: CGFloat, farthest: CGFloat, samples: [Sample])
         /// The momentum after a swipe, still the row's.
         case coasting
     }
@@ -72,17 +75,20 @@ struct TrackpadSwipeTracker {
                 state = .scrolling
                 return .pass
             }
-            state = .swiping(translation: sumX, vertical: sumY, samples: Self.recorded([], time, sumX))
+            state = .swiping(
+                translation: sumX, vertical: sumY, farthest: abs(sumX), samples: Self.recorded([], time, sumX))
             return .moved(sumX)
-        case (.swiping(let translation, let vertical, let samples), .changed):
+        case (.swiping(let translation, let vertical, let farthest, let samples), .changed):
             let (moved, upDown) = (translation + dx, vertical + dy)
-            if abs(moved) < Self.handsBackWithin, abs(upDown) > abs(moved) * Self.handsBack {
+            let reach = max(farthest, abs(moved))
+            if reach < Self.handsBackWithin, abs(upDown) > abs(moved) * Self.handsBack {
                 state = .scrolling
                 return .released
             }
-            state = .swiping(translation: moved, vertical: upDown, samples: Self.recorded(samples, time, moved))
+            state = .swiping(
+                translation: moved, vertical: upDown, farthest: reach, samples: Self.recorded(samples, time, moved))
             return .moved(moved)
-        case (.swiping(let translation, _, let samples), .ended):
+        case (.swiping(let translation, _, _, let samples), .ended):
             let moved = translation + dx
             state = .coasting
             let speed = abs(moved) < Self.flickTravel ? 0 : Self.speed(Self.recorded(samples, time, moved))
@@ -206,13 +212,13 @@ struct TrackpadRouting<Row: AnyObject> {
         return Routed(passes: false, calls: calls)
     }
 
-    /// `row` left the window: whether it was out, so it goes back; the gesture is over for it.
+    /// `row` left the window: whether it was out, so it goes back; the gesture is over for it. A swipe's momentum stays
+    /// held (a flick that archives a row in Receipts or Notifications removes it mid-momentum: the re-check of
+    /// 2026-12-01 saw the rest scroll the list).
     mutating func removed(_ row: Row) -> Bool {
         guard owner === row else { return false }
         owner = nil
-        let wasOut = tracker.abandon()
-        tracker = TrackpadSwipeTracker()
-        return wasOut
+        return tracker.abandon()
     }
 }
 
@@ -346,14 +352,19 @@ struct TrackpadRouting<Row: AnyObject> {
         }
 
         private func handle(_ event: NSEvent) -> NSEvent? {
-            let routed = routing.route(TrackpadScroll(event)) { row(under: event) }
+            handle(TrackpadScroll(event)) { row(under: event) } ? event : Self.empty(event)
+        }
+
+        /// Routes one scroll and tells the rows; whether the list gets it as it is.
+        func handle(_ scroll: TrackpadScroll, rowAt: () -> TrackpadPanView?) -> Bool {
+            let routed = routing.route(scroll, rowAt: rowAt)
             for (row, call) in routed.calls {
                 switch call {
                 case .changed(let translation): row.changed(translation)
                 case .ended(let translation, let velocity): row.ended(translation, velocity)
                 }
             }
-            return routed.passes ? event : Self.empty(event)
+            return routed.passes
         }
 
         /// The innermost row under the event, in its window and in the part of it the list shows, unless a shield or a
@@ -384,7 +395,7 @@ struct TrackpadRouting<Row: AnyObject> {
         }
 
         /// Whether the view under `point` is in a mail that keeps sideways scrolling (`MailWebView.keepsSideways`).
-        private static func mailScrollingSideways(at point: CGPoint, in window: NSWindow) -> Bool {
+        static func mailScrollingSideways(at point: CGPoint, in window: NSWindow) -> Bool {
             guard let content = window.contentView else { return false }
             var view = content.hitTest(content.superview?.convert(point, from: nil) ?? point)
             while let current = view {

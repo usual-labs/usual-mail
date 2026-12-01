@@ -78,6 +78,26 @@ struct TrackpadSwipeTests {
         #expect(run([(.began, 0, 0, 0), (.changed, 19.5, 0, 0.01), (.changed, 0, 50, 0.02)]).last == .released)
     }
 
+    @Test func aSwipeThatSwingsBackThroughItsPlaceKeepsTheRow() {
+        // The re-check of 2026-12-01: 60 points right with a little drift each step, then back left through the row's
+        // place. A finger on the iPhone keeps the row the whole way; so does this, as the row went far.
+        var steps: [(Phase, CGFloat, CGFloat, Double)] = [(.began, 0, 0, 0)]
+        for index in 0..<6 { steps.append((.changed, 10, 2, 0.01 * Double(index + 1))) }
+        for index in 0..<7 { steps.append((.changed, -10, 2, 0.07 + 0.01 * Double(index))) }
+        let out = run(steps)
+        #expect(!out.contains(.released))
+        #expect(Array(out.suffix(3)) == [.moved(10), .moved(0), .moved(-10)])
+        // The move that decided counts as far as it went: 22 points out at once, then back to 5 and down 11.
+        let decided = run([(.began, 0, 0, 0), (.changed, 22, 0, 0.01), (.changed, -17, 11, 0.02)])
+        #expect(decided.last == .moved(5))
+    }
+
+    @Test func handingBackCountsTheUpAndDownOfTheDecidingTravel() {
+        // 9 across and 4 down decides for the row; 15 more down makes 19, more than twice the 9 across: the list's.
+        let out = run([(.began, 0, 0, 0), (.changed, 9, 4, 0.01), (.changed, 0, 15, 0.02)])
+        #expect(out == [.pass, .moved(9), .released])
+    }
+
     @Test func aSmallFastBrushIsNoFlick() {
         // Under 26 points the speed counts for nothing, so a brush can't mark seen or archive.
         let brush = end(
@@ -301,6 +321,25 @@ struct TrackpadSwipeTests {
         #expect(r22 == false, "once")
     }
 
+    @Test func aRowRemovedByItsSwipeLeavesItsMomentumHeld() {
+        // The re-check of 2026-12-01: a flick that archives a row in Receipts removes it mid-momentum; the rest of the
+        // momentum never scrolls the list.
+        var routing = TrackpadRouting<Row>()
+        let row = Row()
+        _ = routing.route(scroll(.began)) { row }
+        _ = routing.route(scroll(.changed, dx: 60, time: 0.02)) { row }
+        let ended = routing.route(scroll(.ended, time: 0.03)) { row }
+        #expect(calls(ended).count == 1)
+        let wasOut = routing.removed(row)
+        #expect(!wasOut, "it had ended")
+        let r23 = routing.route(scroll(.other, momentum: .moving, time: 0.05)) { nil }
+        #expect(!r23.passes)
+        let r24 = routing.route(scroll(.other, momentum: .ending, time: 0.06)) { nil }
+        #expect(!r24.passes)
+        let r25 = routing.route(scroll(.other, momentum: .moving, time: 0.07)) { nil }
+        #expect(r25.passes, "after its end, the list's")
+    }
+
     @Test func theRoutingNeverKeepsARowAlive() {
         var routing = TrackpadRouting<Row>()
         var row: Row? = Row()
@@ -389,8 +428,4 @@ struct TrackpadSwipeTests {
         #expect(!MailWebView.keepsSideways(pageWidth: 600, viewWidth: 700))
     }
 
-    @Test func returnNeverBlocksOrUnsubscribes() {
-        // The review of 2026-12-01: Cancel is the question's default, as an unsubscribe request can't be taken back.
-        #expect(SwipeQuestion.returnPresses == .cancel)
-    }
 }

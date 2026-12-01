@@ -838,7 +838,9 @@ against the test server with memory mailboxes) and the proposed fix; none is bui
   snooze is a popover on the Mac, and its questions alerts with one cancel. Also: in a SwiftUI list on the Mac a
   hosted view's `visibleRect` can reach past its bounds; cut it to them. And an `NSViewRepresentable` added inside the
   rail, even an empty one behind it, changed the rail's rendered picture (`RailChosenTests`); the trackpad's shields
-  keep only frames.
+  keep only frames. On a Mac alert, `.keyboardShortcut(.defaultAction)` on the `.cancel` button gives it Return and
+  takes Escape from it; a `.destructive` button never gets Return (read from the alert's `NSButton`s in an offscreen
+  window, `TrackpadHostedTests`).
 
 ## Fixed
 
@@ -848,8 +850,14 @@ against the test server with memory mailboxes) and the proposed fix; none is bui
   past 88 points archived the post, and the mail couldn't be scrolled sideways. Now a gesture that begins over a mail
   whose page is wider than it (measured with its height), or not measured yet, stays the mail's; the header still
   swipes. The same review: the gesture was decided after 4 points and never given back, a row leaving the window
-  mid-swipe stayed out, the snooze popover was a copy of `SnoozeMenu` that cut its longest time, Return confirmed
-  Unsubscribe, and the undo strip and the open rail let a swipe through to the row beneath.
+  mid-swipe stayed out, the snooze popover was a copy of `SnoozeMenu` that cut its longest time, and the undo strip
+  and the open rail let a swipe through to the row beneath. The review also said Return confirmed Unsubscribe; it
+  never did (the red button is destructive, and AppKit gives such a button no Return), and its fix, Cancel made the
+  default, took Escape from Cancel. The re-check of `e70cc9e` (the same day) read the alert's keys and undid it, and
+  found three more: a swipe that swung back through the row's place let go of the row as it passed, the momentum
+  after a flick that archived its row scrolled the list, and a mail whose page fits but holds a part that scrolls
+  sideways on its own (a `pre` with `overflow-x: auto`) was swiped as its post, as was one whose new page kept the
+  last page's width until measured. All fixed and tested (`TrackpadSwipeTests`, `TrackpadHostedTests`).
 
 - **Paths that hid an approval, asides that hid a request, and a subject never read** (server, the third re-check of
   `3cafee8`, 2026-12-01; fixed before release). The path rule, read as words, let through 36 of 67 approval paths

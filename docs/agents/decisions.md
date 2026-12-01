@@ -1178,8 +1178,9 @@ local monitor of the app's scroll events (SwiftUI's `.swipeActions` needs a `Lis
 of their own rows; an overlay view would take the clicks). The same settings, thresholds, box and actions; the
 settings come to the Mac's Settings, kept on that Mac. A gesture is the row's only when it goes clearly sideways; what
 the row takes, the list still gets with nothing in it. On the Mac snooze's times are a popover at the row and the block
-and unsubscribe questions an alert with Cancel as its default, the Mac's own shapes (its confirmation dialog reads
-Cancel "OK"). After the review of the same day, a mail that scrolls sideways, a shield over the list (the undo strip,
+and unsubscribe questions an alert, the Mac's own shapes (its confirmation dialog reads Cancel "OK"); its Cancel is the
+system's, so Escape cancels and Return presses nothing (making Cancel the default took Escape from it: the re-check of
+the same day). After the review of the same day, a mail that scrolls sideways, a shield over the list (the undo strip,
 the open rail) and an up-and-down turn near the row's place keep the gesture from the row.
 
 ## 2026-12-01: pulling a list down on the Mac

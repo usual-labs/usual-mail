@@ -10,8 +10,8 @@ import WebKit
 
 /// A message's HTML in its own web view, set up by `HTMLMail`: scripts off, nothing stored, nothing from the web,
 /// inline pictures through the attachment route and pictures from the web through the server's picture route, links
-/// opened outside. The view sizes itself to the page's height, so it sits inside the thread's scroll view: measured once the page loads, and again whenever
-/// the view's width changes, as text reflows. Always drawn light, as mail is written for a white page.
+/// opened outside. The view sizes itself to the page's height, so it sits inside the thread's scroll view: measured
+/// once the page loads, and again whenever the view's width changes, as text reflows. Always drawn light, as mail is written for a white page.
 struct HTMLMailView: View {
     let message: Message
     let client: APIClient
@@ -105,8 +105,7 @@ private struct HTMLMailWebView: Representable {
         // The HTML too: a sender let in brings the same message back with its pictures.
         let key = Self.key(for: message)
         guard coordinator.loadedKey != key else { return }
-        coordinator.loadedKey = key
-        coordinator.loaded = false
+        coordinator.willLoad(webView, key: key)
         coordinator.attachments.message = message
         webView.loadHTMLString(HTMLMail.document(for: message), baseURL: nil)
     }
@@ -119,12 +118,16 @@ private struct HTMLMailWebView: Representable {
 final class MailWebView: WKWebView {
     var onWidthChange: (() -> Void)?
     private var widths = WidthWatch()
-    /// How wide its page is, measured with its height; nil until then.
+    /// How wide its page is, measured with its height; nil until then, and again while a new page loads.
     var pageWidth: CGFloat?
+    /// Whether a part of the page scrolls sideways on its own (a code block with `overflow-x: auto`, say), measured
+    /// with the width.
+    var scrollsInside = false
 
-    /// Whether it keeps a sideways scroll: its page is wider than it, or not measured yet (so a trackpad swipe over it
-    /// is the mail's, never its row's: the review of 2026-12-01).
-    var keepsSideways: Bool { Self.keepsSideways(pageWidth: pageWidth, viewWidth: bounds.width) }
+    /// Whether it keeps a sideways scroll: its page is wider than it, a part of it scrolls sideways, or it isn't
+    /// measured yet (so a trackpad swipe over it is the mail's, never its row's: the review of 2026-12-01 and its
+    /// re-check).
+    var keepsSideways: Bool { scrollsInside || Self.keepsSideways(pageWidth: pageWidth, viewWidth: bounds.width) }
 
     #if os(macOS)
         override func layout() {
@@ -199,10 +202,24 @@ final class HTMLMailCoordinator: NSObject, WKNavigationDelegate {
         if loaded { measure(webView) }
     }
 
-    /// The page's content width, from the same script world: what a sideways scroll can reach.
+    /// The page's content width, from the same script world: what a sideways scroll can reach; and whether any part of
+    /// it scrolls sideways on its own (a box wider inside than out whose `overflow-x` scrolls), stopping at the first.
     nonisolated static let widthScript = """
-        Math.ceil(Math.max(document.documentElement.scrollWidth, document.body ? document.body.scrollWidth : 0))
+        (() => { const d = document.documentElement, b = document.body; \
+        const width = Math.ceil(Math.max(d.scrollWidth, b ? b.scrollWidth : 0)); let inner = false; \
+        if (b) { for (const e of b.getElementsByTagName('*')) { \
+        if (e.clientWidth > 0 && e.scrollWidth > e.clientWidth + 1) { \
+        const o = getComputedStyle(e).overflowX; if (o === 'auto' || o === 'scroll') { inner = true; break; } } } } \
+        return { width: width, inner: inner }; })()
         """
+
+    /// A new page `key` is about to load into `webView`: until it is measured, nothing is known of it.
+    func willLoad(_ webView: WKWebView, key: String) {
+        loadedKey = key
+        loaded = false
+        (webView as? MailWebView)?.pageWidth = nil
+        (webView as? MailWebView)?.scrollsInside = false
+    }
 
     func measure(_ webView: WKWebView) {
         let key = loadedKey
@@ -211,10 +228,20 @@ final class HTMLMailCoordinator: NSObject, WKNavigationDelegate {
             self?.onHeight?(CGFloat(truncating: number), key)
         }
         // Measured where the height is, so a trackpad swipe over a wide mail stays the mail's (`keepsSideways`).
-        webView.evaluateJavaScript(Self.widthScript, in: nil, in: .defaultClient) { result in
-            guard case .success(let value) = result, let number = value as? NSNumber else { return }
-            (webView as? MailWebView)?.pageWidth = CGFloat(truncating: number)
+        webView.evaluateJavaScript(Self.widthScript, in: nil, in: .defaultClient) { [weak self, weak webView] result in
+            guard case .success(let value) = result, let webView else { return }
+            self?.widthMeasured(value, key: key, in: webView)
         }
+    }
+
+    /// The width script's answer for page `key`: kept only while that page is still the one loaded (a page's answer
+    /// landing after the next began to load isn't: the re-check of 2026-12-01).
+    func widthMeasured(_ value: Any, key: String?, in webView: WKWebView) {
+        guard key == loadedKey, let mail = webView as? MailWebView, let answer = value as? [String: Any],
+            let width = answer["width"] as? NSNumber
+        else { return }
+        mail.pageWidth = CGFloat(truncating: width)
+        mail.scrollsInside = (answer["inner"] as? Bool) ?? false
     }
 
     func webView(

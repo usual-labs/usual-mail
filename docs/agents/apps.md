@@ -89,22 +89,35 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   over a row to that row, holds it weakly, and tells a row still out when another gesture begins, or when it leaves
   the window, to go back; `TrackpadSwipeTracker` decides after 10 points (the first events are the noisiest about
   their way): more than 1.2 times sideways as up or down, the row's; otherwise the list's. A row's gesture that turns
-  more than twice as far up or down while the row is within 20 points goes back to the list; a flick counts only after
+  more than twice as far up or down, counted from the gesture's start, while the row has stayed within 20 points of
+  its place the whole gesture goes back to the list; one that went farther keeps it, even swinging back through its
+  place to the other side, as a finger does on the iPhone (the re-check of the same day). A flick counts only after
   26 points of travel, so a brush does nothing. What the row takes, its momentum included, the list still gets with
-  every delta 0. The row is the innermost under the pointer in the part the list shows (`visibleRect` cut to its
-  bounds), unless a shield is there (`trackpadSwipeShield`: the undo strip, the rail at its open width; only their
-  frames, from `onGeometryChange`, as a view of AppKit's inside the rail changed how it renders) or a mail that
-  keeps its sideways scroll (`MailWebView.keepsSideways`: its page, measured with its height, wider than the card, or
-  not measured yet; the review found a wide newsletter's body in the Feed swiping its post). Snooze's times come in a
-  popover at the row with the mail page's own `SnoozeMenu`; block's and unsubscribe's questions in an alert whose
-  default is Cancel, so Return never unsubscribes. VoiceOver keeps the actions. Tested: `TrackpadSwipeTests` (the
-  tracker's thresholds, speed window, hand-back, flick travel, cancels, momentum; the routing with fake rows; AppKit's
-  phases, precise deltas and empty copies from `NSEvent(cgEvent:)`; a wide mail; Return). Seen on this Mac with
+  every delta 0, also after the row has left the window by its own swipe (a flick that archives a row in Receipts or
+  Notifications). The row is the innermost under the pointer in the part the list shows (`visibleRect` cut to its
+  bounds), unless a shield is there (`trackpadSwipeShield`: the undo strip, the rail at its open width, the Feed's
+  "N new posts" capsule; only their frames, from `onGeometryChange`, as a view of AppKit's inside the rail changed
+  how it renders) or a mail that keeps its sideways scroll (`MailWebView.keepsSideways`: its page, measured with its
+  height, wider than the card; a part of it that scrolls sideways on its own, wider inside than out with `overflow-x`
+  auto or scroll, the search ending at the first; or not measured yet, again from the moment a new page starts to
+  load, a late answer for the page before being dropped; the review found a wide newsletter's body in the Feed
+  swiping its post). Snooze's times come in a popover at the row with the mail page's own `SnoozeMenu`; block's and
+  unsubscribe's questions in an alert (an action sheet on the iPhone) whose Cancel is the system's: Escape cancels,
+  and Return presses nothing, the red button being destructive. The review's fix had made Cancel the default
+  (`.keyboardShortcut(.defaultAction)`), which gave it Return and took Escape away; the re-check read the alert's
+  keys and it is gone, on the iPhone's sheet too. VoiceOver keeps the actions. Tested: `TrackpadSwipeTests` (the
+  tracker's thresholds, speed window, hand-back counted from the start, a swing back through the row's place, flick
+  travel, cancels, momentum, a removed row's momentum still held; the routing with fake rows; AppKit's phases, precise
+  deltas and empty copies from `NSEvent(cgEvent:)`; a wide mail) and `TrackpadHostedTests` (in offscreen windows: the
+  question's keys as AppKit draws its alert; a row leaving the window mid-swipe through `TrackpadSwipes.shared`; which
+  mail keeps the gesture; WebKit's own measure of a mail of text, a 1,400-pixel one, a `pre` with `overflow-x: auto`
+  and a cut-off wide part; a late answer dropped; the Feed's capsule's shield). Seen on this Mac with
   synthetic trackpad events posted to a sample-mode preview copy (`-UsualMailSample YES`; `-UsualMailWide YES` widens
   the Feed's first post to 1,400 pixels): a right swipe on a Home row opened the snooze popover; a left swipe showed
   Seen; a short one sprang back; an up-and-down gesture left the row; a narrow Feed post moved header and body together
   from its HTML; over the wide post's body nothing moved, from its header it swiped; Return in "Unsubscribe from Coffee
-  Roasters Monthly?" cancelled it. Not seen: a real trackpad or Magic Mouse (posted events carry no window, so the app
+  Roasters Monthly?" cancelled it, while Cancel was the default (since the re-check Return presses nothing there and
+  Escape cancels: read from the alert in the tests, not seen in the app). Not seen: a real trackpad or Magic Mouse (posted events carry no window, so the app
   places them by their screen point), the list's own scroll with posted events (they reach no list even without this
   change), the shields, and the wide mail's own sideways scroll.
 - **Pulling a list down with two fingers on the trackpad checks for new mail** (2026-12-01; the owner's words: "also

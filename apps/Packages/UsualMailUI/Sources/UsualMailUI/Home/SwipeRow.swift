@@ -45,19 +45,33 @@ extension View {
         #endif
     }
 
-    /// What a swipe asks before blocking or unsubscribing: the system's action sheet on the iPhone, an alert on the
-    /// Mac, where a confirmation dialog reads its cancel "OK" (seen on the Mac, 2026-12-01).
-    @ViewBuilder fileprivate func swipeQuestion<Data, Actions: View, Message: View>(
-        _ title: String, isPresented: Binding<Bool>, presenting data: Data?,
-        @ViewBuilder actions: @escaping (Data) -> Actions, @ViewBuilder message: @escaping (Data) -> Message
+    /// What a swipe asks before blocking or unsubscribing (`step.asks`): the system's action sheet on the iPhone, an
+    /// alert on the Mac, where a confirmation dialog reads its cancel "OK" (seen on the Mac, 2026-12-01). Its red button
+    /// does it (`yes`); Cancel is the system's, so Escape presses it, and Return presses nothing, the red button being
+    /// destructive (the re-check of 2026-12-01 read the alert's keys: making Cancel the default took Escape away).
+    @ViewBuilder func swipeQuestion(
+        _ title: String, isPresented: Binding<Bool>, presenting step: SwipeStep?,
+        yes: @escaping (SwipeStep) -> Void
     ) -> some View {
         #if os(iOS)
             confirmationDialog(
-                title, isPresented: isPresented, titleVisibility: .visible, presenting: data, actions: actions,
-                message: message)
+                title, isPresented: isPresented, titleVisibility: .visible, presenting: step,
+                actions: { Self.questionButtons($0, yes: yes) }, message: { Self.questionWords($0) })
         #else
-            alert(title, isPresented: isPresented, presenting: data, actions: actions, message: message)
+            alert(
+                title, isPresented: isPresented, presenting: step, actions: { Self.questionButtons($0, yes: yes) },
+                message: { Self.questionWords($0) })
         #endif
+    }
+
+    @ViewBuilder private static func questionButtons(_ step: SwipeStep, yes: @escaping (SwipeStep) -> Void) -> some View
+    {
+        Button(step.asks?.button ?? step.spoken, role: .destructive) { yes(step) }
+        Button("Cancel", role: .cancel) {}
+    }
+
+    private static func questionWords(_ step: SwipeStep) -> some View {
+        Text(verbatim: step.asks?.words ?? "")
     }
 }
 
@@ -163,13 +177,7 @@ struct SwipeRow: ViewModifier {
                     act(choice.input, on: threadIDs)
                 }
                 .swipeQuestion(questionTitle, isPresented: confirmingBinding, presenting: model.confirming) { step in
-                    Button(step.asks?.button ?? step.spoken, role: .destructive) { answerYes(step) }
-                    Button("Cancel", role: .cancel) {}
-                        // Return never blocks or unsubscribes on the Mac: Cancel is the alert's default (the review of
-                        // 2026-12-01; an unsubscribe request can't be taken back).
-                        .keyboardShortcut(SwipeQuestion.returnPresses == .cancel ? .defaultAction : nil)
-                } message: { step in
-                    Text(verbatim: step.asks?.words ?? "")
+                    answerYes(step)
                 }
                 .accessibilityActions {
                     // The same actions without a swipe, for VoiceOver, in the row menu's words; one when both ways

@@ -43,6 +43,8 @@ struct FeedMarker: View {
 
 /// The capsule at the top of the Feed when posts have come since it was shown ("1 new post", "3 new posts"), in the look
 /// of the pull's words on the iPhone: pressing it shows the feed afresh, from its top, the new posts above the marker.
+/// On the Mac a trackpad gesture over it never swipes the post beneath (`trackpadSwipeShield`, the re-check of
+/// 2026-12-01).
 struct NewPostsCapsule: View {
     let count: Int
     let show: () -> Void
@@ -60,6 +62,7 @@ struct NewPostsCapsule: View {
         .buttonStyle(PlainControlStyle())
         .accessibilityLabel(FeedWords.newPosts(count))
         .accessibilityHint("Shows them at the top of the feed.")
+        .trackpadSwipeShield()
         .padding(.top, 12)
         .transition(.blurReveal)
     }

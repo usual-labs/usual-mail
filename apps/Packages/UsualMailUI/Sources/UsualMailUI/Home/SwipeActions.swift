@@ -206,10 +206,6 @@ enum SwipeQuestion: Equatable, Sendable {
         }
     }
 
-    /// What Return presses in the question: Cancel, never the red button (the review of 2026-12-01).
-    enum ReturnPresses { case cancel, action }
-    static let returnPresses = ReturnPresses.cancel
-
     /// The red button's name.
     var button: String {
         switch self {
