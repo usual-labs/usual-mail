@@ -838,8 +838,17 @@ against the test server with memory mailboxes) and the proposed fix; none is bui
   snooze is a popover on the Mac, and its questions alerts with one cancel. Also: in a SwiftUI list on the Mac a
   hosted view's `visibleRect` can reach past its bounds; cut it to them. And an `NSViewRepresentable` added inside the
   rail, even an empty one behind it, changed the rail's rendered picture (`RailChosenTests`); the trackpad's shields
-  keep only frames. On a Mac alert, `.keyboardShortcut(.defaultAction)` on the `.cancel` button gives it Return and
-  takes Escape from it; a `.destructive` button never gets Return (read from the alert's `NSButton`s in an offscreen
+  keep only frames. Scroll events made in a test with `CGEvent` have time 0 unless given one: AppKit then never
+  glides after the fingers leave and never reports the scroll `decelerating`, so SwiftUI's phase seems to stay
+  `interacting` until the rubber band has sprung back. The pull's first version took that for the system's way (the
+  review of `842aac1`); give such events a real time (`clock_gettime_nsec_np(CLOCK_UPTIME_RAW)`, `ListPullTests`),
+  spaced as a trackpad spaces them (16 milliseconds) rather than as sent: in the full test run, whose suites run at
+  once, a pull sent with wall-clock times often never checked. AppKit's own glide after the fingers leave hardly
+  moves while the run holds the main thread (a flick from 250 points down bounced 0 points instead of about 60), and
+  glide events sent by the test are damped at the edge; the flick test waits for a quiet main thread and flicks again
+  until a bounce passes the threshold, and the phase rule is tested alone (`ListPull.fingersOn`). On a Mac alert,
+  `.keyboardShortcut(.defaultAction)` on the `.cancel` button gives it Return and takes Escape from it; a
+  `.destructive` button never gets Return (read from the alert's `NSButton`s in an offscreen
   window, `TrackpadHostedTests`).
 
 ## Fixed

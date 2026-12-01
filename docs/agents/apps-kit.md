@@ -7,7 +7,8 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
 
 - **Models** mirror `core/src/domain.ts`, `ai.ts`, `service.ts` and `events.ts`, field for field, on the contract's
   **fifth revision** (2026-11-17, with its follow-ups: the contract in three pages, `docs/contract.md`,
-  `contract-ai.md`, `contract-sync.md`). A test encodes the decoded `sample.json` back and compares it with the original.
+  `contract-ai.md`, `contract-sync.md`). A test encodes the decoded `sample.json` back and compares it with the
+  original.
   - Fifth revision (`Models/Category.swift`, `AI.swift`, `Counts.swift`): a thread's `category` (`Category`:
     `.conversation, .newsletter, .invoice, .receipt, .notification, .otp`, and `.uncategorized` for the contract's
     `"unknown"`; a value this app doesn't know stays `.unknown(raw)`, kept whole, and lists and counts treat it as
@@ -56,8 +57,9 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
   - `MailThread.payment` (`Models/Payment.swift`, 2026-11-19; core's `PaymentDetails`): party, amount {minor,
     currency}, refund, dueDate (a calendar date), what, `state` (`PaymentState` paid, scheduled or due; unknown or
     absent is nil); `MailThread.event` (`Models/NotificationEvent.swift`, 2026-11-19): status, about, when {date,
-    time, endTime}, `group` (opaque, only compared), the mail's local reading, written only when present; re-sorting a thread clears it; only on processed receipt and invoice threads; kept in the
-    copy's thread JSON (no schema change); re-sorting a thread clears it at once in the app.
+    time, endTime}, `group` (opaque, only compared), the mail's local reading, written only when present; re-sorting a
+    thread clears it; only on processed receipt and invoice threads; kept in the copy's thread JSON (no schema change);
+    re-sorting a thread clears it at once in the app.
   - `MailThread.skippedScreening` (`ScreeningPass`, an open enum of core's kinds: code, sign-in, email confirmation,
     security, account, order, booking, payment): why a thread whose sender isn't let in is out of Screening; nil
     from a server before 0.1.4, written only when present (`ScreeningPassTests`).
@@ -73,16 +75,16 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
     `BROWSER_AGENT_DISCLOSURE` copied word for word (no route serves it); `BrowserAgentDisclosureTests` reads
     core/src/unsubscribe.ts and fails when the two differ. `APIClient.unsubscribe(threadId:)`
     (`POST /v1/threads/:id/unsubscribe`, no body, `APIClient+Senders.swift`).
-  - Sender pictures (2026-11-19, `docs/contract-avatars.md`; `Models/SenderPicture.swift`, `Storage/SenderPictures.swift`):
-    `MailThread.avatar`/`Message.avatar` (`SenderPicture`: picture, `fit` fill or inset with unknown as inset, size;
-    written only when present). Only a picture of exactly `/v1/avatars/<32 lowercase hex>` has an `id`; anything else
-    is initials. `APIClient.avatar(id:)`. `MailStore.senderPictures` caches: memory (`NSCache`, 400, which a critical memory-pressure event empties, and which
-    then keeps no new stills until the pressure is back to normal: a row fades the picture in from disk; tests give a
-    stand-in), disk under
-    `Caches/UsualMail/Avatars/<id>` for good, one request per id at a time, a 404 or a refused picture remembered
-    until the id changes or the app restarts, offline retried. Decoding: Content-Type PNG, JPEG or WebP and ImageIO
-    agreeing, at most 4096 px a side read from the header, a still of the first frame at most 64 px. A
-    `thread.changed` with a higher version for the open thread now refetches its detail (without marking read).
+  - Sender pictures (2026-11-19, `docs/contract-avatars.md`; `Models/SenderPicture.swift`,
+    `Storage/SenderPictures.swift`): `MailThread.avatar`/`Message.avatar` (`SenderPicture`: picture, `fit` fill or inset
+    with unknown as inset, size; written only when present). Only a picture of exactly `/v1/avatars/<32 lowercase hex>`
+    has an `id`; anything else is initials. `APIClient.avatar(id:)`. `MailStore.senderPictures` caches: memory
+    (`NSCache`, 400, which a critical memory-pressure event empties, and which then keeps no new stills until the
+    pressure is back to normal: a row fades the picture in from disk; tests give a stand-in), disk under
+    `Caches/UsualMail/Avatars/<id>` for good, one request per id at a time, a 404 or a refused picture remembered until
+    the id changes or the app restarts, offline retried. Decoding: Content-Type PNG, JPEG or WebP and ImageIO agreeing,
+    at most 4096 px a side read from the header, a still of the first frame at most 64 px. A `thread.changed` with a
+    higher version for the open thread now refetches its detail (without marking read).
   - The amendment of 2026-11-17 (after the fifth revision, final): a thread's `sender` (the address screening, letting
     in and blocking are about) and `categorizedByActor` (who decided, by name). Letting a sender in or blocking them now
     changes, at once, every thread the copy's lists hold from that sender in that inbox (`MailLists.everyThread`;
@@ -200,9 +202,10 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
     uncategorized, not screened, not done, on no stack, not waiting; by the later of the last message and a passed
     come-back time), `threads(in: Category, inbox:)`, `threads(on: Stack, inbox:)`, `waiting(inbox:)` (soonest first)
     and `screening(inbox:)`. Every list but screening leaves out screened threads and every list trashed ones; they sort
-    newest first, equal times by id descending. `inboxes` by `position`. Handled: rules', agents' and the AI's records in the asked states (default proposed and
-    applied), each with its thread; silent ones only when asked, with a count of the ones left out. Drafts: `draft`
-    and `failed` only, so a sent draft never shows there. Rules: each inbox's, oldest first.
+    newest first, equal times by id descending. `inboxes` by `position`. Handled: rules', agents' and the AI's records
+    in the asked states (default proposed and applied), each with its thread; silent ones only when asked, with a count
+    of the ones left out. Drafts: `draft` and `failed` only, so a sent draft never shows there. Rules: each inbox's,
+    oldest first.
   - **What needs a look** (`MailLists.attention`): records that failed or carry an error or a note, from every state
     and whoever made them (the person's own change the provider refused too, since the final review's decisions of
     2026-11-17), never silent, newest first. The same records Handled with `attentionOnly` gives. Handled's own list
@@ -222,10 +225,10 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
     the stacks and waiting), the counts, the AI status and, for a person, the AI settings (a refusal leaves them as
     they were), the newest Handled page with silent records, the newest page of what needs a look (`attentionOnly`),
     every proposal, drafts, the latest brief and each inbox's rules.
-  - **`checkForMail(inboxId:)`** (a list pulled down, on the iPhone or with the Mac's trackpad): `syncInbox` for that inbox, or every inbox, paused ones
-    left out, all at once and beside a refresh in a task of its own (not after them: they are only queued, and what
-    they find comes as events). Returns, and puts in `problem`, why the server couldn't be reached when the refresh
-    or a sync went offline; a refused sync says nothing.
+  - **`checkForMail(inboxId:)`** (a list pulled down, on the iPhone or with the Mac's trackpad): `syncInbox` for that
+    inbox, or every inbox, paused ones left out, all at once and beside a refresh in a task of its own (not after them:
+    they are only queued, and what they find comes as events). Returns, and puts in `problem`, why the server couldn't
+    be reached when the refresh or a sync went offline; a refused sync says nothing.
   - **Counts and the AI** (`counts`, `aiStatus`, `aiSettings`): from the refresh and their events, the higher version
     kept, also on disk. Badges and Home's New count come from `counts`, so they don't move with an action until
     `counts.changed` arrives. `updateAiSettings(_:)` (the key is taken out of any error words) and `testAi()`.
@@ -319,8 +322,9 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
   asked for meanwhile runs again); `refreshed()` waits for one under way (the pull), and `refreshed(within:)` for at
   most a limit, saying whether it ended (the iPhone's return from the background, 30 seconds).
 - **Sample data**: `SampleData` decodes the bundled copy of `core/fixtures/sample.json` (31 threads since 2026-11-29;
-  16 in the fifth revision, over the seven categories, AI working with 5 waiting, a 30-day first-sync window and AI usage); `LocalStore.sample()` and
-  `MailStore.sample()` fill a store from it, counts, AI status and settings, the first-sync window and usage included, for the sample mode and tests. `SampleData.detail(threadId:)` leaves out sent
+  16 in the fifth revision, over the seven categories, AI working with 5 waiting, a 30-day first-sync window and AI
+  usage); `LocalStore.sample()` and `MailStore.sample()` fill a store from it, counts, AI status and settings, the
+  first-sync window and usage included, for the sample mode and tests. `SampleData.detail(threadId:)` leaves out sent
   drafts without a note, as the server does.
 
 ## Decisions

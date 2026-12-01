@@ -42,9 +42,9 @@ struct FeedMarker: View {
 }
 
 /// The capsule at the top of the Feed when posts have come since it was shown ("1 new post", "3 new posts"), in the look
-/// of the pull's words on the iPhone: pressing it shows the feed afresh, from its top, the new posts above the marker.
-/// On the Mac a trackpad gesture over it never swipes the post beneath (`trackpadSwipeShield`, the re-check of
-/// 2026-12-01).
+/// of what the top of a list says (`topCapsule`): pressing it shows the feed afresh, from its top, the new posts above
+/// the marker. It gives way to a pull's capsule in the same place (`shows`). On the Mac a trackpad gesture over it
+/// never swipes the post beneath (`trackpadSwipeShield`, the re-check of 2026-12-01).
 struct NewPostsCapsule: View {
     let count: Int
     let show: () -> Void
@@ -52,18 +52,20 @@ struct NewPostsCapsule: View {
     var body: some View {
         Button(action: show) {
             Text(verbatim: FeedWords.newPosts(count))
-                .font(Theme.sans(12))
-                .foregroundStyle(Theme.ink)
-                .padding(.horizontal, 16)
-                .padding(.vertical, 9)
-                .glassEffect(.regular.tint(.white.opacity(0.6)).interactive(), in: Capsule())
+                .topCapsule(interactive: true)
                 .contentShape(Capsule())
         }
         .buttonStyle(PlainControlStyle())
         .accessibilityLabel(FeedWords.newPosts(count))
         .accessibilityHint("Shows them at the top of the feed.")
         .trackpadSwipeShield()
-        .padding(.top, 12)
+        .padding(.top, TopWord.inset)
         .transition(.blurReveal)
+    }
+
+    /// Whether it shows: posts waiting, and nothing else at the top of the list (`TopWord`: a pull's words, its check,
+    /// the server out of reach), the review of `842aac1`.
+    static func shows(waiting: Int, under top: TopWord?) -> Bool {
+        waiting > 0 && top == nil
     }
 }

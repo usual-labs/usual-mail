@@ -164,36 +164,38 @@ extension View {
     }
 }
 
-/// The pull, and after one that couldn't reach the server, why, in a capsule at the top of the list for a few seconds
-/// (and spoken to VoiceOver), so a pull never ends without a word: the store's problems aren't shown in the window
-/// (apps.md, "Not done").
+/// The pull, and after one that couldn't reach the server, why, at the top of the list for a few seconds (and spoken to
+/// VoiceOver), so a pull never ends without a word: the store's problems aren't shown in the window (apps.md, "Not
+/// done"). One capsule says one thing at a time (`TopWord`): on the Mac a check under way, then a pull's words, then
+/// why the server couldn't be reached; the Feed's new posts give way to it (`topWord` in the environment).
 private struct ChecksForMail: ViewModifier {
     let inboxId: String?
     let pulled: (@MainActor () -> Void)?
     @Environment(MailStore.self) private var store
     @State private var unreached: String?
-    #if os(macOS)
-        /// A pull's check still waiting on the server: a pull meanwhile asks nothing more.
-        @State private var checking = false
-    #endif
+    /// A pull's check still waiting on the server (the Mac's: the iPhone's control shows its own): a pull meanwhile
+    /// asks nothing more.
+    @State private var checking = false
+    /// What a pull says at the top before it checks (the Mac's).
+    @State private var pulling: String?
 
     func body(content: Content) -> some View {
+        let top = TopWord.shown(checking: checking, pulling: pulling, unreached: unreached)
         pulls(content)
+            .environment(\.topWord, top)
             .overlay(alignment: .top) {
-                if let unreached {
-                    Text(verbatim: unreached)
-                        .font(Theme.sans(12))
-                        .foregroundStyle(Theme.ink)
-                        .multilineTextAlignment(.center)
+                if let top {
+                    TopWordView(word: top)
                         .padding(.horizontal, 16)
-                        .padding(.vertical, 9)
-                        .glassEffect(.regular.tint(.white.opacity(0.6)), in: Capsule())
-                        .padding(.horizontal, 16)
-                        .padding(.top, 12)
-                        .onTapGesture { withAnimation(Motion.move) { self.unreached = nil } }
+                        .padding(.top, TopWord.inset)
+                        .onTapGesture {
+                            guard case .unreached = top else { return }
+                            withAnimation(Motion.move) { unreached = nil }
+                        }
                         .transition(.blurReveal)
                 }
             }
+            .animation(Motion.reveal, value: top)
             .task(id: unreached) {
                 guard unreached != nil else { return }
                 // A newer pull's words cancel this wait; they aren't taken away by it.
@@ -207,22 +209,16 @@ private struct ChecksForMail: ViewModifier {
             content.refreshable { await check() }
         #else
             content
-                .pullsToCheck {
+                .pullsToCheck(checking: checking, words: $pulling) {
                     guard !checking else { return }
                     checking = true
-                    withAnimation(Motion.move) { unreached = nil }
+                    unreached = nil
+                    AccessibilityNotification.Announcement(TopWord.checkingAnnouncement).post()
                     Task {
                         await check()
                         checking = false
                     }
                 }
-                .overlay(alignment: .top) {
-                    if checking {
-                        PullWord(words: "Checking for mail…", busy: true)
-                            .transition(.opacity)
-                    }
-                }
-                .animation(Motion.reveal, value: checking)
         #endif
     }
 

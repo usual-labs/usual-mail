@@ -27,6 +27,8 @@ struct FeedView: View {
     @Environment(MailStore.self) private var store
     /// Where the feed was, kept by the window (`ScrollPlaces`).
     @Environment(\.keptScroll) private var kept
+    /// What the top of the list says (a pull, its check, the server out of reach): the new posts give way to it.
+    @Environment(\.topWord) private var topWord
     @Environment(\.scenePhase) private var scenePhase
     #if os(macOS)
         /// The window is the key window of the app in front.
@@ -100,7 +102,7 @@ struct FeedView: View {
                 if seen.toTop != seen.appliedTop { goToTop(proxy, animated: false) }
             }
             .overlay(alignment: .top) {
-                if split.waiting > 0 {
+                if NewPostsCapsule.shows(waiting: split.waiting, under: topWord) {
                     NewPostsCapsule(count: split.waiting) { seen.newShowing() }
                 }
             }

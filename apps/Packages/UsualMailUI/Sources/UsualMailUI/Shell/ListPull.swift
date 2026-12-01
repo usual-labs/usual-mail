@@ -3,9 +3,9 @@ import SwiftUI
 /// A list pulled down past its top with two fingers on the Mac's trackpad, to check for new mail as the iPhone's pull
 /// does (the owner's words of 2026-12-01: "also pull to refresh?", after the trackpad's row swipes). As the iPhone's
 /// refresh control, it checks once, the moment a pull with the fingers on the list passes `threshold` points past its
-/// top; once the fingers leave or the list is back at its top, the next pull can check again. A flick that bounces at
-/// the top has no fingers on the list, so it never counts. The system reports the fingers on the list until the
-/// rubber band has sprung back (seen in the tests), so the list's coming back to its top also ends a pull.
+/// top, not when they let go: the check starts as soon as the pull asks for it. Once the fingers leave (the scroll
+/// turns `decelerating` as the band springs back) or the list is back at its top, the next pull can check again. A
+/// flick that bounces at the top is `decelerating`, no fingers on the list, so it never counts.
 /// The Mac's rubber band gives about a point for every 15 points the fingers scroll (seen in the tests), so the
 /// threshold is lower than the iPhone's. Kept apart from the view so it is tested.
 struct ListPull: Equatable {
@@ -20,11 +20,14 @@ struct ListPull: Equatable {
     /// This pull has checked.
     private(set) var checked = false
 
-    /// What the top of the list says while it is pulled, before it checks.
-    var words: String? {
-        guard fingersOn, !checked, overscroll > Self.quiet else { return nil }
-        return "Pull to check for mail"
+    /// What the top of the list says while it is pulled, before it checks; nothing while a check is under way
+    /// (`checking`), whose own words have the top (`TopWord`).
+    func words(checking: Bool) -> String? {
+        guard fingersOn, !checked, !checking, overscroll > Self.quiet else { return nil }
+        return Self.pullWords
     }
+
+    static let pullWords = "Pull to check for mail"
 
     /// The list is scrolled `overscroll` past its top (below 0: scrolled down into it): true when this pull, fingers
     /// on, has just passed the threshold, to check.
@@ -36,6 +39,12 @@ struct ListPull: Equatable {
         return true
     }
 
+    /// Whether a scroll phase is the fingers on the list: `tracking` or `interacting`. Once they leave, the scroll is
+    /// `decelerating` while the band springs back or the glide goes on; a flick that bounces at the top is too.
+    static func fingersOn(_ phase: ScrollPhase) -> Bool {
+        phase == .tracking || phase == .interacting
+    }
+
     /// The fingers came onto the list or left it; leaving ends the pull.
     mutating func interacting(_ on: Bool) {
         fingersOn = on
@@ -44,12 +53,14 @@ struct ListPull: Equatable {
 }
 
 extension View {
-    /// On the Mac, a list that calls `check` when pulled down past its top with two fingers (`ListPull`), with a word at
-    /// its top while it is pulled; the iPhone pulls with `refreshable` instead. The scroll view it reads
-    /// is the list's own, inside this view.
-    @ViewBuilder func pullsToCheck(_ check: @escaping @MainActor () -> Void) -> some View {
+    /// On the Mac, a list that calls `check` when pulled down past its top with two fingers (`ListPull`), and puts what
+    /// its top says while it is pulled in `words` (none while `checking`), for the one capsule there (`TopWord`); the
+    /// iPhone pulls with `refreshable` instead. The scroll view it reads is the list's own, inside this view.
+    @ViewBuilder func pullsToCheck(
+        checking: Bool = false, words: Binding<String?>? = nil, _ check: @escaping @MainActor () -> Void
+    ) -> some View {
         #if os(macOS)
-            modifier(PullsToCheck(check: check))
+            modifier(PullsToCheck(checking: checking, words: words, check: check))
         #else
             self
         #endif
@@ -58,6 +69,8 @@ extension View {
 
 #if os(macOS)
     private struct PullsToCheck: ViewModifier {
+        let checking: Bool
+        let words: Binding<String?>?
         let check: @MainActor () -> Void
         @State private var pull = ListPull()
 
@@ -69,40 +82,11 @@ extension View {
                     if pull.scrolled(overscroll: overscroll) { check() }
                 }
                 .onScrollPhaseChange { _, phase in
-                    pull.interacting(phase == .tracking || phase == .interacting)
+                    pull.interacting(ListPull.fingersOn(phase))
                 }
-                .overlay(alignment: .top) {
-                    if let words = pull.words {
-                        PullWord(words: words)
-                            .transition(.opacity)
-                    }
+                .onChange(of: pull.words(checking: checking), initial: true) { _, now in
+                    if let words, words.wrappedValue != now { words.wrappedValue = now }
                 }
-                .animation(Motion.reveal, value: pull.words)
-        }
-    }
-
-    /// The word at the top of a pulled list, in a small glass capsule; with a spinner while it checks.
-    struct PullWord: View {
-        let words: String
-        var busy = false
-
-        var body: some View {
-            HStack(spacing: 6) {
-                if busy {
-                    ProgressView().controlSize(.small)
-                } else {
-                    Image(systemName: "arrow.down")
-                        .font(.system(size: 11, weight: .semibold))
-                }
-                Text(verbatim: words)
-                    .font(Theme.sans(12))
-            }
-            .foregroundStyle(Theme.ink)
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
-            .glassEffect(.regular.tint(.white.opacity(0.6)), in: Capsule())
-            .padding(.top, 12)
-            .accessibilityElement(children: .combine)
         }
     }
 #endif

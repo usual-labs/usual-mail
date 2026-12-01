@@ -12,10 +12,10 @@ app's screens are in [apps.md](apps.md); the data layer both use is in [apps-kit
 on top on left you would have the search. In middle, we would have a drop down selector, which would include all the
 inboxes and also all the other pages like reply, pin, snooze, and the main inbox. And on the right would have the
 setting page. Everything else would be kinda the same." The picture shows Home: search, the switcher (a person icon,
-an inbox's address, a chevron) and settings as 32-point glass over the wallpaper (44 since 2026-11-25); the card as wide as the screen,
-rounded at the top, running to the foot; at its foot Home (named), Feed, Receipts, Notifications and the screening
-capsule with its count. Text and controls are the Mac's sizes (12-point text, 32-point controls; the controls 44
-points since 2026-11-25, below).
+an inbox's address, a chevron) and settings as 32-point glass over the wallpaper (44 since 2026-11-25); the card as wide
+as the screen, rounded at the top, running to the foot; at its foot Home (named), Feed, Receipts, Notifications and the
+screening capsule with its count. Text and controls are the Mac's sizes (12-point text, 32-point controls; the controls
+44 points since 2026-11-25, below).
 
 ## How it is built
 
@@ -42,12 +42,12 @@ points since 2026-11-25, below).
   (`MailStore.markBehind()`), since iOS stops the connection there and events aren't replayed: the Feed holds its marks
   until it is level. Coming back connects the event stream again at once (`MailStore.reconnect()`: a connection that
   died meanwhile may not have said so; since the review of 0.1.9) and starts a refresh (`MailStore.refresh(within:)`,
-  waited for at most 30 seconds); becoming inactive only (Control Center, the notification shade, Face ID) keeps the connection and asks
-  nothing. After five minutes or more in the background, the Feed is shown afresh once that refresh has loaded its
-  lists, from its top, unless it didn't end within the 30 seconds or the person has scrolled it since coming back;
-  after less, what came waits behind the Feed's "new posts" capsule (apps-lists.md). All of it is `Shell/Comeback.swift`,
-  shared with the Mac so its test run checks it (until 2026-11-29 it sat in `PhoneWindow`, which the Mac's tests
-  never compile).
+  waited for at most 30 seconds); becoming inactive only (Control Center, the notification shade, Face ID) keeps the
+  connection and asks nothing. After five minutes or more in the background, the Feed is shown afresh once that refresh
+  has loaded its lists, from its top, unless it didn't end within the 30 seconds or the person has scrolled it since
+  coming back; after less, what came waits behind the Feed's "new posts" capsule (apps-lists.md). All of it is
+  `Shell/Comeback.swift`, shared with the Mac so its test run checks it (until 2026-11-29 it sat in `PhoneWindow`, which
+  the Mac's tests never compile).
 - **`PhoneTopBar`**: the switcher at the left, search at the right (opens over the stack, its field given the focus,
   lit while its page shows), nothing between (the owner's words of 2026-11-25: "remove the setting button and then
   move it into the center drop down menu ... move the search control to the right side and then the drop down menu
@@ -56,27 +56,25 @@ points since 2026-11-25, below).
   address, "All inboxes", or the page, Settings too) and opens the system's menu: every inbox and All inboxes (the one
   showing in the mail stack chosen), then To reply, Pinned and Snoozed with the server's counts as badges and Inbox
   (the one showing chosen), then Settings (chosen while it shows). "Add Gmail" left the menu the same day: adding a
-  Gmail account is Settings' Accounts tab's "Add a Gmail account…", under the inboxes. The rows are plain buttons, so the
-  menu keeps no column for ticks; the chosen row's icon is a check mark instead (owner's words of 2026-11-24), and
+  Gmail account is Settings' Accounts tab's "Add a Gmail account…", under the inboxes. The rows are plain buttons, so
+  the menu keeps no column for ticks; the chosen row's icon is a check mark instead (owner's words of 2026-11-24), and
   every icon is drawn into the same 18-point box (`Icon.menuImage`; the design package's inbox icons, as the rocket,
-  showed larger than the app's own). The menu's words are cut to one line in the middle
-  before they reach it, 16 characters at most (`PhoneSwitch.menuTitle`, "someon…y.example"; owner's words of
-  2026-11-24, "dont let the items wrap, do ellipsis"; the full name stays the row's accessibility label). Tried and
-  dropped the same day: the app's own popover in Geist 12 with the chosen row in bold (the owner: "its not native
-  anymore"), and in the system's menu a bold title and a line limit, which it ignores, as it does any font: the
-  system's menu stays, in its own type. A row shows the inbox's name only, not its address (the owner's word of
-  2026-11-25, "Hide them", once the address had begun to show under it); a row's texts and picture are the button's
-  own label, since from a `Label` the menu took the first text only and the line under a name never showed. An inbox
-  that stopped syncing (`Shell/SyncWarning.swift`, in
-  [apps.md](apps.md)) has the red triangle for its icon, drawn as it is (`Icon.warningMenuImage`), and "Stopped
-  syncing" under its name. On the chosen inbox the check mark takes the triangle's place, as it takes any icon's;
-  its "Stopped syncing" line stays, and so does the capsule's triangle: while any inbox has stopped, the capsule
-  shows it before its chevron and says so to VoiceOver (`PhoneSwitch.warning`), so the menu tells without being
-  opened. The notice over the
-  lists is the Mac's. Seen on the sample in the simulator, 2026-11-25. Its ink follows the wallpaper under it (`RailTone`). The
-  top row sits 16 above the card (the concept's 24, "a bit less" at the owner's word of 2026-11-24;
-  `PhoneLayout.gap`). Its glass is 44 points high with 20-point icons and the switcher's 14-point words, larger than
-  the Mac's 32 for a finger (`ControlSize`; owner's words of 2026-11-25, "make the header liquid glass controls size
+  showed larger than the app's own). The menu's words are cut to one line in the middle before they reach it, 16
+  characters at most (`PhoneSwitch.menuTitle`, "someon…y.example"; owner's words of 2026-11-24, "dont let the items
+  wrap, do ellipsis"; the full name stays the row's accessibility label). Tried and dropped the same day: the app's own
+  popover in Geist 12 with the chosen row in bold (the owner: "its not native anymore"), and in the system's menu a bold
+  title and a line limit, which it ignores, as it does any font: the system's menu stays, in its own type. A row shows
+  the inbox's name only, not its address (the owner's word of 2026-11-25, "Hide them", once the address had begun to
+  show under it); a row's texts and picture are the button's own label, since from a `Label` the menu took the first
+  text only and the line under a name never showed. An inbox that stopped syncing (`Shell/SyncWarning.swift`, in
+  [apps.md](apps.md)) has the red triangle for its icon, drawn as it is (`Icon.warningMenuImage`), and "Stopped syncing"
+  under its name. On the chosen inbox the check mark takes the triangle's place, as it takes any icon's; its "Stopped
+  syncing" line stays, and so does the capsule's triangle: while any inbox has stopped, the capsule shows it before its
+  chevron and says so to VoiceOver (`PhoneSwitch.warning`), so the menu tells without being opened. The notice over the
+  lists is the Mac's. Seen on the sample in the simulator, 2026-11-25. Its ink follows the wallpaper under it
+  (`RailTone`). The top row sits 16 above the card (the concept's 24, "a bit less" at the owner's word of 2026-11-24;
+  `PhoneLayout.gap`). Its glass is 44 points high with 20-point icons and the switcher's 14-point words, larger than the
+  Mac's 32 for a finger (`ControlSize`; owner's words of 2026-11-25, "make the header liquid glass controls size
   bigger"), so nothing takes touches beyond it.
 - **The row at the card's foot** is the Mac's `TopBar` with `compact`: the tabs and the screening capsule; with a mail
   open the back button as an arrow alone and the mail's buttons; Settings' tabs as icons, the chosen one named;
@@ -93,31 +91,31 @@ points since 2026-11-25, below).
   remove the back button"); Settings is left from the switcher's menu. Its chosen tab is lit and named when it fits
   (on a 402-point screen even "Appearance" does). Snooze and more are the system's menus (`PhoneBarMenu`; the
   owner's words of 2026-11-25, "this menu does not look native", of the popovers they had been): snooze's times; why
-  the mail is here as the menu's title (for a mail that skipped Screening, its line under the category's, `WhyWords.title`,
-  over a section of its own with Let in and Block sender in red when it has a sender), Move to feed, "Move to paper trail" a submenu (as an invoice, as a receipt),
-  Forward and Label greyed, and Remove in red, apart. The Mac keeps its popovers. Seen in the simulator; a long
-  reason as the title wraps whole (four lines for an agent's). Its times are worked out every minute and on coming
-  back to the front (`TimelineView`), as are the swipe's when its dialog opens, so a phone locked over 18:00 offers no
-  "Later today, 18:00" (the review of 2026-11-25).
+  the mail is here as the menu's title (for a mail that skipped Screening, its line under the category's,
+  `WhyWords.title`, over a section of its own with Let in and Block sender in red when it has a sender), Move to feed,
+  "Move to paper trail" a submenu (as an invoice, as a receipt), Forward and Label greyed, and Remove in red, apart. The
+  Mac keeps its popovers. Seen in the simulator; a long reason as the title wraps whole (four lines for an agent's). Its
+  times are worked out every minute and on coming back to the front (`TimelineView`), as are the swipe's when its dialog
+  opens, so a phone locked over 18:00 offers no "Later today, 18:00" (the review of 2026-11-25).
 - **Settings on the iPhone:** an inbox's state sits under its address, not at the row's right, so a first sync's
   words never squeeze its name. "Sign in with Google again" keeps waiting when its row scrolls off and back: a
   `Form` puts away rows out of sight, cancelling the wait, and the step asks about the same sign-in again when its
   row comes back (`GoogleSignInFlow.resume`; the review of 2026-11-25).
 - **Home's swipes** (owner's words of 2026-11-25; on the Mac too since 2026-12-01, with two fingers on the trackpad,
-  apps.md): a row swiped left marks it seen (read: it moves from New to Seen),
+  apps-mac-trackpad.md): a row swiped left marks it seen (read: it moves from New to Seen),
   or a seen one unseen; swiped right, it snoozes, asking when with the menu's times. Each way is a setting in
   Settings' Appearance tab, "Swiping on Home" (`SwipeList`, `SwipeAction`, `SwipeSettings`: seen or unseen, snooze,
-  reply later, pin, archive, unsubscribe, block sender or nothing), kept on the iPhone (`UserDefaults`, Home's keys as they were
-  before the other lists came). The row follows the finger (`SwipeRow`; a UIKit pan
-  that starts only for a sideways move, so the list scrolls as before and a tap opens), then resists past 132
-  points, never going past 200 (`SwipeDrag`); behind it, a rounded box at the row's edge as wide as the room the row
-  leaves, with the action's icon and words at that edge, the icons' navy on a faint grey until 88 points, then white on
-  the ink with a tap of the haptics. Let go past 88, or flicked fast enough to get there (the drag carried on 0.15
-  seconds at the finger's speed, as iOS judges a flick by where it would end), it acts as the row's menu does
-  (`SnoozeChoice.input` gives snooze's times as the menu and the mail page give them). VoiceOver has the same two as
-  actions, named as the menu names them ("Mark as read"), one when both ways do the same. Seen in the simulator on the sample: both ways
-  moved the row and showed their words, and letting go of snooze opened its times; the sample takes no action (its
-  menu's "Mark as read" doesn't either), so what they do there is the menu's, not seen.
+  reply later, pin, archive, unsubscribe, block sender or nothing), kept on the iPhone (`UserDefaults`, Home's keys as
+  they were before the other lists came). The row follows the finger (`SwipeRow`; a UIKit pan that starts only for a
+  sideways move, so the list scrolls as before and a tap opens), then resists past 132 points, never going past 200
+  (`SwipeDrag`); behind it, a rounded box at the row's edge as wide as the room the row leaves, with the action's icon
+  and words at that edge, the icons' navy on a faint grey until 88 points, then white on the ink with a tap of the
+  haptics. Let go past 88, or flicked fast enough to get there (the drag carried on 0.15 seconds at the finger's speed,
+  as iOS judges a flick by where it would end), it acts as the row's menu does (`SnoozeChoice.input` gives snooze's
+  times as the menu and the mail page give them). VoiceOver has the same two as actions, named as the menu names them
+  ("Mark as read"), one when both ways do the same. Seen in the simulator on the sample: both ways moved the row and
+  showed their words, and letting go of snooze opened its times; the sample takes no action (its menu's "Mark as read"
+  doesn't either), so what they do there is the menu's, not seen.
 - **Notifications' and the Feed's swipes** (owner's words of 2026-11-27: on Notifications "on one of them do the
   archive. So remove that notification from that list and then archive the email. And the other I don't know, choose
   something yourself, but they need to be changeable into the settings"; on the Feed, archive and unsubscribe): the
@@ -147,18 +145,19 @@ points since 2026-11-25, below).
   from its header and from its HTML, and the block question; the sample takes no action, so what they do there is the
   menu's, not seen. The unsubscribe swipe and its question are tested (`SwipeActionTests`) and built for the iPhone,
   not run: no simulator was opened for it, and no server has answered its request with the apps yet.
-- **The code pill in the top row** (2026-11-28, the owner's request; the pill itself in [apps.md](apps.md)): while
-  there is a code, `PhoneTopBar` shows it in the room between the switcher and search, centred, 12 points from each
-  (more than the glass container's 8, so its glass never runs into theirs), over whichever page shows. On the iPhone
-  who it is from sits small (11 points) over the code (17 points), inside the same 44-point capsule: one line of both
-  didn't fit beside "All inboxes" and its warning on a 402-point screen (the first build dropped the name; seen in the
-  simulator). Where room is short the name gives way to the domain, which shrinks, then loses its middle, never its start. The app's refresh on coming
-  back to the front asks for it first thing, so opening the app after a code came shows it. The link pill (2026-12-01, [apps.md](apps.md)) takes the same place
-  and the same two lines: the host alone small, "Open mail" with an envelope large, and a tap opens the mail, for every
-  sender (the owner's "Always open the mail", 2026-12-01; no tap opens the link). The Mac's longer words ("Sign-in link
-  from … · …", "Open the mail") ran out of the iPhone's pill on the simulator, and even "Sign in" before the host cut it
-  to "quillp…ample", so its words are the shorter ones (`compact`): no kind and no name (VoiceOver says both), and the
-  large line shrinks a little rather than leave the glass.
+- **The code pill in the top row** (2026-11-28, the owner's request; the pill itself in [apps-pills.md](apps-pills.md)):
+  while there is a code, `PhoneTopBar` shows it in the room between the switcher and search, centred, 12 points from
+  each (more than the glass container's 8, so its glass never runs into theirs), over whichever page shows. On the
+  iPhone who it is from sits small (11 points) over the code (17 points), inside the same 44-point capsule: one line of
+  both didn't fit beside "All inboxes" and its warning on a 402-point screen (the first build dropped the name; seen in
+  the simulator). Where room is short the name gives way to the domain, which shrinks, then loses its middle, never its
+  start. The app's refresh on coming back to the front asks for it first thing, so opening the app after a code came
+  shows it. The link pill (2026-12-01, [apps-pills.md](apps-pills.md)) takes the same place and the same two lines: the
+  host alone small, "Open mail" with an envelope large, and a tap opens the mail, for every sender (the owner's "Always
+  open the mail", 2026-12-01; no tap opens the link). The Mac's longer words ("Sign-in link from … · …", "Open the
+  mail") ran out of the iPhone's pill on the simulator, and even "Sign in" before the host cut it to "quillp…ample", so
+  its words are the shorter ones (`compact`): no kind and no name (VoiceOver says both), and the large line shrinks a
+  little rather than leave the glass.
 - **Receipts' swipes** (owner's words of 2026-11-28, "I also want the swipe right to swipe left gesture in receipts
   step", naming no actions): the same swipe as Home's on each receipt or invoice, with its own two settings
   ("Swiping on Receipts"; the same choices; `SwipeList(tab)`, so a new tab needs a choice of its own): left seen or
@@ -241,14 +240,15 @@ points since 2026-11-25, below).
   `Pages`, a `refreshable`; not a mail, search or Settings). It asks the server to sync the profile's inbox, or every
   inbox where no profile is active, and fetches everything again meanwhile (`MailStore.checkForMail`); a paused inbox
   isn't asked. The spinner shows until that refresh has loaded its lists, also when a refresh was already
-  running (which then runs again for the pull; until 2026-11-29 the spinner ended at once then); what the syncs find comes afterwards as events, as new mail always does. The
-  refresh is a task of its own, so leaving the list mid-pull doesn't cancel it. A pull that couldn't reach the server
-  says why in a capsule at the top of the list for five seconds (spoken to VoiceOver too), since the store's problems
-  aren't shown in the window; a sync refused (paused meanwhile, an error) says nothing, as the refresh brings the
-  inbox's state. The Mac pulls with two fingers on the trackpad, from 2026-12-01 (apps.md). Tested in the Kit (the inboxes asked, a refusal, offline, leaving mid-pull);
-  not tried on a phone yet. On the Feed, once the refresh is done, the feed is shown afresh (`checksForMail`'s
-  `pulled`), so the posts read go under the marker and those that came show at the top (apps-lists.md).
-  Shown afresh, the feed marks nothing until the person scrolls it again.
+  running (which then runs again for the pull; until 2026-11-29 the spinner ended at once then); what the syncs find
+  comes afterwards as events, as new mail always does. The refresh is a task of its own, so leaving the list mid-pull
+  doesn't cancel it. A pull that couldn't reach the server says why in a capsule at the top of the list for five seconds
+  (spoken to VoiceOver too), since the store's problems aren't shown in the window; a sync refused (paused meanwhile, an
+  error) says nothing, as the refresh brings the inbox's state. The Mac pulls with two fingers on the trackpad, from
+  2026-12-01 (apps-mac-trackpad.md). Tested in the Kit (the inboxes asked, a refusal, offline, leaving mid-pull); not
+  tried on a phone yet. On the Feed, once the refresh is done, the feed is shown afresh (`checksForMail`'s `pulled`), so
+  the posts read go under the marker and those that came show at the top (apps-lists.md). Shown afresh, the feed marks
+  nothing until the person scrolls it again.
 - **Screening's let in and block** (and more from a sender) are a 20-point icon on a 40-point circle, always shown,
   where the Mac has a 16-point icon whose circle shows under the pointer (owner's words of 2026-11-25, "the reject and
   accept buttons should be bigger").
@@ -305,9 +305,10 @@ points since 2026-11-25, below).
 - **Seen and left:** in the switcher's menu the Personal inbox's person icon drew solid (its grey fill, as a
   template; since 2026-11-29 a pixel much lighter than the drawing's darkest colour loses its alpha first,
   `MenuTemplate`, so it is an outline like the others: an absolute rule of darkness, `d3e1da5`, all but erased the
-  grey let in and block in a screened mail's More, fixed after the review of 0.1.9); an inbox's address didn't show under its name there (left so: the owner hid it on 2026-11-25); no
-  badges showed (the sample's counts weren't checked). The pairing card was centred and didn't move for the keyboard
-  (since 2026-11-24 it sits at the foot and rises above it).
+  grey let in and block in a screened mail's More, fixed after the review of 0.1.9); an inbox's address didn't show
+  under its name there (left so: the owner hid it on 2026-11-25); no badges showed (the sample's counts weren't
+  checked). The pairing card was centred and didn't move for the keyboard (since 2026-11-24 it sits at the foot and
+  rises above it).
 - **Not seen on the sample:** the undo strip (the sample takes actions back and shows none; seen later on the
   owner's server, below), snooze's menu, actions against a
   server, Sign in with Google, the first run after pairing, a custom or dark wallpaper, other screen sizes.

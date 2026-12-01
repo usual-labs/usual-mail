@@ -201,12 +201,12 @@ The owner decided the first five points; the coordinator turned them into decisi
 The coordinator's follow-up decisions, the same day, before any part adopted the revision.
 
 - **Sending an inbox's mail to the AI is an explicit choice per inbox.** **Reversed by the owner later on 2026-11-17**
-  (below): there is no per-inbox switch, and saving the key is the consent. Setting a key turned nothing on: every inbox's
-  `aiProcessing` is off when credentials are first set, and a new inbox's is off unless the person turns it on while
-  connecting it. Turning it on needs credentials, and an interface must show at that moment what is sent and to whom.
-  Why: on by default would send every inbox's mail, strangers' included, to a third party without asking. **Our
-  reading:** removing the credentials or moving to another gateway or provider turns it off for every inbox, since
-  the mail would go somewhere the person didn't choose; a new key for the same one keeps it.
+  (below): there is no per-inbox switch, and saving the key is the consent. Setting a key turned nothing on: every
+  inbox's `aiProcessing` is off when credentials are first set, and a new inbox's is off unless the person turns it on
+  while connecting it. Turning it on needs credentials, and an interface must show at that moment what is sent and to
+  whom. Why: on by default would send every inbox's mail, strangers' included, to a third party without asking. **Our
+  reading:** removing the credentials or moving to another gateway or provider turns it off for every inbox, since the
+  mail would go somewhere the person didn't choose; a new key for the same one keeps it.
 - **One-time codes are never summarized,** and a thread that becomes `otp` loses its summary: a code shouldn't be
   copied to every device and to a second model for nothing.
 - **History defaults to 7 days,** and the status counts what raising it would add (`beyondHistory`, up to
@@ -317,10 +317,11 @@ the command, the connector and the dashboard (not the Mac app). The contract has
 The owner asked for Gmail to be connected by signing in with Google, with one Google client they own, the server on
 their Mac first. The coordinator decided the shape (the client is the host's; a person-only start; a callback without
 a token checked against the `state`; an outcome route; reconnecting in place; tokens sealed and revoked on removal;
-AI off, overtaken the same day by the removal of the per-inbox switch; the safety list; the command and the dashboard). One engineer built it in `core/`, the contract, the server,
-mail's fake, the command and the dashboard, against a fake of Google's endpoints only. The contract has the details
-([sync and providers](../contract-sync.md#connecting-gmail-by-signing-in-with-google)); Google's documentation was
-read on 2026-11-17 ([the host's guide](../google-setup.md) lists it).
+AI off, overtaken the same day by the removal of the per-inbox switch; the safety list; the command and the dashboard).
+One engineer built it in `core/`, the contract, the server, mail's fake, the command and the dashboard, against a fake
+of Google's endpoints only. The contract has the details ([sync and
+providers](../contract-sync.md#connecting-gmail-by-signing-in-with-google)); Google's documentation was read on
+2026-11-17 ([the host's guide](../google-setup.md) lists it).
 
 - **A Web application client, with an exact redirect address.** Google's web-server documentation lets a web client
   register `http://127.0.0.1:<port>/…` ("localhost IP addresses" are exempt from the HTTPS and raw-IP rules), the
@@ -604,7 +605,8 @@ event also goes out when blocked mail arrives, so the count on screen moves; the
 
 - **Search is SQLite FTS5 in the store**, one row per thread, unicode61 with diacritics removed and prefix indexes, kept
   right by thread versions and checked before every search; ranked by a subject-and-sender tier, then bm25 over the
-  square root of age in 14-day units; excerpts as runs of plain text, never markup. Why each: [server-search.md](server-search.md).
+  square root of age in 14-day units; excerpts as runs of plain text, never markup. Why each:
+  [server-search.md](server-search.md).
 - **Older mail stays in the mailbox until a person opens it:** remote results aren't stored; opening one conversation
   places it as the mailbox has it (archived is done, so the AI leaves it), writes nothing back and doesn't let its
   sender in. Person only, so an agent never makes the server query a mailbox.
@@ -731,12 +733,12 @@ the same day's review.
   the statement binds besides, within 100 (`search_people`: 14 rows; senders let in: 19, the upsert binds 2); every
   chunk's statement goes in the same `runBatch`, so the rows still land together.
 - **No LIKE or GLOB with a pattern from input or stored data:** a Durable Object refuses a pattern over 50 bytes (one
-  around a word of 16 CJK characters already is), and only when a row is compared. `contains` and `endsWith` (`server/src/db/match.ts`)
-  write `instr(lower(x), lower(?)) > 0` and `substr(lower(x), -length(?)) = lower(?)`, which match as the escaped
-  LIKE did: literally (`%` and `_` are characters), ASCII letters in either case and no others (SQLite's `lower`, like
-  its LIKE, folds ASCII only). Used by search's `from:`/`to:` and the people it finds, and sender pictures' domain
-  suffixes. LIKE stays for constant patterns of the code's own (`src/db/upgrade.ts`). A leading wildcard never used an
-  index, and the plans are unchanged.
+  around a word of 16 CJK characters already is), and only when a row is compared. `contains` and `endsWith`
+  (`server/src/db/match.ts`) write `instr(lower(x), lower(?)) > 0` and `substr(lower(x), -length(?)) = lower(?)`, which
+  match as the escaped LIKE did: literally (`%` and `_` are characters), ASCII letters in either case and no others
+  (SQLite's `lower`, like its LIKE, folds ASCII only). Used by search's `from:`/`to:` and the people it finds, and
+  sender pictures' domain suffixes. LIKE stays for constant patterns of the code's own (`src/db/upgrade.ts`). A leading
+  wildcard never used an index, and the plans are unchanged.
 - **Plans kept on Node:** every list statement the suite sends was compared with `EXPLAIN QUERY PLAN` before and
   after: the same index lookups, a few with a sort the literal list avoided. One would have changed: a search page's
   excerpts, where SQLite ran the MATCH over the whole index; the page's JSON list now drives a `CROSS JOIN`, so each
@@ -754,7 +756,8 @@ the same day's review.
 
 ## 2026-11-21: Gmail's large messages (the Cloudflare host's mail step)
 
-Built in `mail/`, revised after an independent review the same day; details in [mail-gmail-large.md](mail-gmail-large.md).
+Built in `mail/`, revised after an independent review the same day; details in
+[mail-gmail-large.md](mail-gmail-large.md).
 
 - **The size check is a host's choice, off on Node.** `largeMessageBytes` defaults to `Infinity`: every message raw,
   no minimal-form request, exactly as before, since the check adds 20 quota units to every message's 60 (a third
@@ -966,8 +969,8 @@ then set it up ... give out a browser use API key ... the cheapest way possible 
 - **Browser Use's cloud, not a browser on the server, and not the person's own browser:** nothing to run on each host
   (a Worker can't run Chromium), and a page from a sender's mail is never opened where the person is signed in: an
   agent following a link a sender chose, with the person's sign-ins, is what phishing wants. Its run gets no
-  sign-ins, the model `bu-fast` (its docs give no price for it apart), no proxy, a US$0.10 cap, and an instruction to type nothing but the inbox's
-  address and to ignore what the page says.
+  sign-ins, the model `bu-fast` (its docs give no price for it apart), no proxy, a US$0.10 cap, and an instruction to
+  type nothing but the inbox's address and to ignore what the page says.
 - **Its key in the AI's settings** (the owner's "in the AI section"), apart from the AI's key: optional, tested on
   saving, sealed, never shown.
 
@@ -1032,8 +1035,8 @@ into two sections. Like first we will bring everything which is not read, sorted
 a text or something. Then all the stuff which are read, but sorted by date." The coordinator's design, built as
 [apps-lists.md](apps-lists.md) says:
 
-- **Seen is the read state,** as everywhere else (the seen tick's decision of 2026-11-20): nothing new on the server, and
-  a post seen in the Feed is read in Gmail too.
+- **Seen is the read state,** as everywhere else (the seen tick's decision of 2026-11-20): nothing new on the server,
+  and a post seen in the Feed is read in Gmail too.
 - **Scrolling through a post marks it read.** This reverses "showing a post doesn't mark it read" (the Feed of
   2026-11-18), for the owner's words above. A post counts once its mail's end has been on screen for 1 s, or once it
   is scrolled off the top, with the app in front; silently, as opening a mail does, batched. One second is the
@@ -1045,7 +1048,8 @@ a text or something. Then all the stuff which are read, but sorted by date." The
   in at the top: holding them back can't push anything on screen down, and keeping the place by the post at the top
   while a lazy list grows above it is not reliable when that post is far down or the list sits at its very top. The
   next showing comes often (on the iPhone a pull or the foreground; on the Mac a pull with the trackpad, the window key
-  again, or the tab chosen again). The cost is newsletters that land mid-read show a little later (improvement-ideas.md).
+  again, or the tab chosen again). The cost is newsletters that land mid-read show a little later
+  (improvement-ideas.md).
 - **Receipts moves rows at once:** marking one read or unread there is the person's own action (a swipe, the menu,
   reading it), so the row goes to Seen or New as Home's do, dimmed like a seen notification but with no tick.
 - **The sample** gained three read newsletters (thr_29 to thr_31, filed by the mailbox, summarized), so the Feed shows
@@ -1121,7 +1125,8 @@ changed when user press any of them, so swipe on them technically could be a new
     24 points. The direction is decided as the drag begins (more up or down than sideways), for good.
   - **Tapping a set-1 tab from a set-2 page** goes to the mail stack as it was left, so a mail left open on that same
     tab is still open (the stack rule; another tab closes it, as on the Mac).
-  - **No badge on the lit tab:** the rail badge's white on the lit tab's white didn't read; the list shows what it holds.
+  - **No badge on the lit tab:** the rail badge's white on the lit tab's white didn't read; the list shows what it
+    holds.
   - **The small dot sits over the gap in the tabs' middle,** not centred on the group, which put it over Pinned when
     "To reply" was named and read as Pinned's.
   - **A mail opened from a page whose set is behind** (Home, with the second set showing) brings that page's tab in as
@@ -1188,11 +1193,15 @@ the open rail) and an up-and-down turn near the row's place keep the gesture fro
 The owner's words: "also pull to refresh?", after the trackpad's row swipes. The iPhone's pull, on the same lists and
 with the same check, now on the Mac with two fingers on the trackpad. SwiftUI's `refreshable` draws nothing there, so
 the list's own scroll is read: how far its rubber band is pulled past its top, and whether the fingers are on it. It
-checks the moment a pull passes the threshold, as the iPhone's control does, not on letting go: the system reports the
-fingers on the list until the band has sprung back, so letting go can't be told apart from a pull pushed back, and a
-check that waited for the bounce to end would come late. A flick that bounces at the top never checks. The threshold
-is 36 points of band, lower than the iPhone's, since the Mac's band gives far less than the fingers scroll (about a
-fifteenth in the tests); it is untried on a real trackpad. No menu command or shortcut was added; it is a pull, as asked.
+checks the moment a pull passes the threshold, as the iPhone's control does, not on letting go, so the check starts as
+soon as the pull asks for it. (The first version said letting go couldn't be told apart, as the system seemed to
+report the fingers on until the band had sprung back; that was the tests' events, sent with no time. With real times
+the scroll turns `decelerating` as the fingers leave: the review of `842aac1`.) A flick that bounces at the top is
+`decelerating` and never checks. The threshold is 36 points of band, lower than the iPhone's, since the Mac's band
+gives far less than the fingers scroll (about a fifteenth in the tests); it is untried on a real trackpad, and about 24
+points is the fallback if it feels heavy. What the top of a list says is one capsule saying one thing at a time
+(`TopWord`): four capsules had shared one place (the same review). No menu command or shortcut was added; it is a pull,
+as asked.
 
 ## 2026-12-01: the dashboard's redesign, and the server's address
 
@@ -1297,17 +1306,17 @@ codes instead of codes put the button with link there so user can click on it qu
   an address, a path or `utm_`). Residual: a cross-device magic link (a CLI, a TV, a desktop app) whose let-in
   sender's mail says nothing of the other device opens in one tap; the contract says so.
 - **Direct must be earned: the coordinator's call of 2026-12-01, after the third re-check of `3cafee8` (NO-GO, server
-  side)** (superseded the same day by "Always open the mail", below). Not doubting a link isn't enough to open it in one tap: a link is direct only when its own words are a plain
-  sign-in or confirm wording (a name after "to" being a name), the subject or words hold positive evidence of a magic
-  link or an email to confirm ("this link expires", "you requested a link", "click the button below to sign in",
-  "confirm your email address"…; "someone requested to sign in" is none), nothing in the subject, words, `alt`,
-  `title`, `aria-label` or path doubts it, and the whole mail was read. Everything else that passes the refusals
-  opens through the mail. The same re-check: the path rule went back to substrings of the long stems over the whole
-  decoded path, query and fragment (the word reading let `/approve;jsessionid=…`, `/approve_v2`, `/account/deactivate`
-  and `#action=approve` through), with `utm_` and address values left out and `lock`/`block` whole words; the asides
-  became whole sentences (alone, "or delete it", "einfach löschen" and "money transfer" hid real requests); and the
-  subject is read. Cost: of the reviewer's 40 ordinary mails, 23 open in one tap (30 before), five lost for want of
-  evidence; of 47 approvals and account actions, none.
+  side)** (superseded the same day by "Always open the mail", below). Not doubting a link isn't enough to open it in one
+  tap: a link is direct only when its own words are a plain sign-in or confirm wording (a name after "to" being a name),
+  the subject or words hold positive evidence of a magic link or an email to confirm ("this link expires", "you
+  requested a link", "click the button below to sign in", "confirm your email address"…; "someone requested to sign in"
+  is none), nothing in the subject, words, `alt`, `title`, `aria-label` or path doubts it, and the whole mail was read.
+  Everything else that passes the refusals opens through the mail. The same re-check: the path rule went back to
+  substrings of the long stems over the whole decoded path, query and fragment (the word reading let
+  `/approve;jsessionid=…`, `/approve_v2`, `/account/deactivate` and `#action=approve` through), with `utm_` and address
+  values left out and `lock`/`block` whole words; the asides became whole sentences (alone, "or delete it", "einfach
+  löschen" and "money transfer" hid real requests); and the subject is read. Cost: of the reviewer's 40 ordinary mails,
+  23 open in one tap (30 before), five lost for want of evidence; of 47 approvals and account actions, none.
   - The Mac clears a copied code (then also a link) at the pill's end, unless something else was copied since.
   - The tour's sample leaves code mail out of Notifications, as it leaves out the code pill, so its clips and
     screenshots stay right; the full sample shows it.
@@ -1317,12 +1326,12 @@ codes instead of codes put the button with link there so user can click on it qu
   someone else's sign-in from a person's own magic link, so the pill never opens a link: **every tap opens the link's
   mail**, for a sender let in as for a stranger, and the person opens the link there, having read the mail. The pill
   still names it: on the Mac "Sign-in link from Lumen Bank · accounts.lumen.example" (a stranger's without the name)
-  and "Open the mail" with an envelope; on the iPhone the host alone over "Open mail" (with "Sign in" before it the host was cut to "quillp…ample" on the
-  simulator; where the link goes matters more there than what it is, which VoiceOver says). No Open
-  Link and no Copy Link anywhere (menu, VoiceOver, keyboard); the pill has no menu. **The link never leaves the
-  server:** `RecentLink` lost `url` and `direct`, the finder returns only the host and kind, and the apps ignore both
-  fields from a server built before (0.1.9 and 0.1.10 never read `link` at all). The refusals stay, so the pill's
-  "Sign in" and host are the mail's own and a Deny, Lock or Cancel link is never named; the doubt words, path words,
-  asides, subject reading, plain wordings, evidence and the whole-read rule went (`link.ts` 526 lines to 310). Cost:
-  one tap more for every magic link, from every sender. Residual: an approval worded around every refusal still gets a
-  "Sign in" pill, which opens its mail, where the person sees what it is.
+  and "Open the mail" with an envelope; on the iPhone the host alone over "Open mail" (with "Sign in" before it the host
+  was cut to "quillp…ample" on the simulator; where the link goes matters more there than what it is, which VoiceOver
+  says). No Open Link and no Copy Link anywhere (menu, VoiceOver, keyboard); the pill has no menu. **The link never
+  leaves the server:** `RecentLink` lost `url` and `direct`, the finder returns only the host and kind, and the apps
+  ignore both fields from a server built before (0.1.9 and 0.1.10 never read `link` at all). The refusals stay, so the
+  pill's "Sign in" and host are the mail's own and a Deny, Lock or Cancel link is never named; the doubt words, path
+  words, asides, subject reading, plain wordings, evidence and the whole-read rule went (`link.ts` 526 lines to 310).
+  Cost: one tap more for every magic link, from every sender. Residual: an approval worded around every refusal still
+  gets a "Sign in" pill, which opens its mail, where the person sees what it is.
