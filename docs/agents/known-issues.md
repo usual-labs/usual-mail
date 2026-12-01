@@ -823,6 +823,13 @@ against the test server with memory mailboxes) and the proposed fix; none is bui
   tried by hand either: a tap's copy and "Copied", the menu, a code arriving while the app is open, and whether
   clipboard managers on the Mac honour the concealed and transient types.
 
+- **On the Mac, a confirmation dialog reads its cancel "OK", and an alert of four buttons draws three** (Mac app,
+  macOS 26, seen 2026-12-01 while bringing the row swipes to the trackpad): `confirmationDialog` with snooze's times
+  showed them and "OK" (which snoozes nothing), even with a `Button("Cancel", role: .cancel)`; an `alert` with three
+  times and a Cancel drew the first three only; an alert of two with no cancel adds its own "Cancel". The swipe's
+  snooze is a popover on the Mac, and its questions alerts with one cancel. Also: in a SwiftUI list on the Mac a
+  hosted view's `visibleRect` can reach past its bounds; cut it to them.
+
 ## Fixed
 
 - **"Verify login" and "Confirm sign-in" buttons were taken for sign-in links** (server, the second re-check of

@@ -103,7 +103,8 @@ points since 2026-11-25, below).
   words never squeeze its name. "Sign in with Google again" keeps waiting when its row scrolls off and back: a
   `Form` puts away rows out of sight, cancelling the wait, and the step asks about the same sign-in again when its
   row comes back (`GoogleSignInFlow.resume`; the review of 2026-11-25).
-- **Home's swipes** (owner's words of 2026-11-25): a row swiped left marks it seen (read: it moves from New to Seen),
+- **Home's swipes** (owner's words of 2026-11-25; on the Mac too since 2026-12-01, with two fingers on the trackpad,
+  apps.md): a row swiped left marks it seen (read: it moves from New to Seen),
   or a seen one unseen; swiped right, it snoozes, asking when with the menu's times. Each way is a setting in
   Settings' Appearance tab, "Swiping on Home" (`SwipeList`, `SwipeAction`, `SwipeSettings`: seen or unseen, snooze,
   reply later, pin, archive, unsubscribe, block sender or nothing), kept on the iPhone (`UserDefaults`, Home's keys as they were

@@ -1,7 +1,9 @@
 import Foundation
 import UsualMailKit
 
-/// What swiping a row does, each way, on the iPhone (the owner's words of 2026-11-25: "swiping on right and left on
+/// What swiping a row does, each way, on the iPhone and with two fingers on the Mac's trackpad (the owner's words of
+/// 2026-12-01: "also the swipe controls on iphone should also be on mac. user can swipe with trackpad"; and of
+/// 2026-11-25: "swiping on right and left on
 /// each mail should do an action. bu default swipe to left should mark it as seen, on swipe right should snooze it.
 /// these settings should be changable in settings"; and of 2026-11-27, for Notifications and the Feed, where a swipe
 /// unsubscribes). Left is the finger moving left, the row sliding off to the left; right the other way. Each list has

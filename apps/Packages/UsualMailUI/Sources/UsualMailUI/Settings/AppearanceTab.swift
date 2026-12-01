@@ -5,8 +5,8 @@ import UsualMailKit
 /// Settings' Appearance tab, settings of this device (`Background`), in sections: Background, a small square preview of
 /// the background as the window shows it (the owner's words of 2026-11-25: "the background image is so big and
 /// consuming all page, make it square") beside "Choose a picture…" (the system's picker, pictures only; the app copies
-/// it at once, so the sandbox's access to the file isn't needed again) and "Use the default"; Soften, its switch; and on
-/// the iPhone, what swiping a mail does (`SwipeSettings`).
+/// it at once, so the sandbox's access to the file isn't needed again) and "Use the default"; Soften, its switch; and
+/// what swiping a mail does (`SwipeSettings`: a finger on the iPhone, two fingers on the Mac's trackpad).
 struct AppearanceTab: View {
     var background = Background.shared
     @Environment(\.windowSize) private var window
@@ -63,9 +63,7 @@ struct AppearanceTab: View {
                 .foregroundStyle(Theme.ink)
                 .pointer()
             }
-            #if os(iOS)
-                SwipeSettings()
-            #endif
+            SwipeSettings()
         }
         .animation(Motion.reveal, value: background.isCustom)
         .animation(Motion.reveal, value: background.problem)

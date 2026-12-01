@@ -1170,6 +1170,16 @@ Built as asked, with these choices where room was left:
   - **VoiceOver:** the focus moves first; the set's names follow at a low priority.
   - **A refresh whose lists didn't load** is tried again too; the test hook is in debug builds only.
 
+## 2026-12-01: the iPhone's row swipes on the Mac's trackpad
+
+The owner's words: "also the swipr controls on iphone should asi be on mac. user can swipe with trackpad". The same
+`SwipeRow` on both, with one input each: the iPhone's pan, and on the Mac two-finger trackpad scrolls, read by one
+local monitor of the app's scroll events (SwiftUI's `.swipeActions` needs a `List`, and the lists are `ScrollView`s
+of their own rows; an overlay view would take the clicks). The same settings, thresholds, box and actions; the
+settings come to the Mac's Settings, kept on that Mac. A gesture is the row's only when it goes clearly sideways; what
+the row takes, the list still gets with nothing in it. On the Mac snooze's times are a popover at the row and the block
+and unsubscribe questions an alert, the Mac's own shapes (its confirmation dialog reads Cancel "OK").
+
 ## 2026-12-01: the dashboard's redesign, and the server's address
 
 The owner's words: "the dashboards look shit … make it full screen and full width so menu wont wrap, also a bit better
