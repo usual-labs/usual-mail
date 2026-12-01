@@ -1254,6 +1254,21 @@ codes instead of codes put the button with link there so user can click on it qu
   - **The apps:** no Open Link in a stranger's menu or VoiceOver actions; a code from a sender not let in shows its
     domain alone, as a link does (`letIn` on the code, false from an older server); a link the app can't read loses
     only the link, never the code; the empty-domain check is pinned (`https:///login`).
+- **Refuse or doubt: the coordinator's call of 2026-12-01, extending the owner's "Open the mail first"** (after the
+  second re-check of `f6014ea`, NO-GO only just): a deny list can't be complete (21 of 22 fresh approval wordings and
+  all 14 account actions the reviewer wrote still got a one-tap link), so the finder's rules split in two. **What makes
+  a link the one** still refuses (its own words, now also a button that verifies or confirms a sign-in, "Verify login",
+  "Confirm sign-in"; the word cap; a link also under other words; only one), so a Deny, Lock or Cancel link is never
+  taken. **What doubts it** (the mail's words, the path's words) no longer removes the pill: the link comes with
+  `direct: false`, and the apps open it in one tap only when it is direct **and** its sender is let in; otherwise as a
+  stranger's (a tap opens the mail, the menu Open the Mail, Copy Link only for a direct link). Since a false match now
+  costs one tap rather than the pill, the doubt words grew freely (sign-in requests, a browser or IP line, "is it
+  you", "did you just", "someone wants to", "needs your OK", a TV, a CLI, a terminal, a desktop app, pairing, recovery
+  codes, merging and linking accounts, and their German, French and Spanish forms), while common asides ("ignore this
+  email or delete it", "spot phishing attempts", "if you didn't attempt to sign in", "Block 71", a money-transfer
+  warning) were taken out, and the path's words are read as words (segments, query keys, short values; never a token,
+  an address, a path or `utm_`). Residual: a cross-device magic link (a CLI, a TV, a desktop app) whose let-in
+  sender's mail says nothing of the other device opens in one tap; the contract says so.
   - The Mac clears a copied code or link at the pill's end, unless something else was copied since.
   - The tour's sample leaves code mail out of Notifications, as it leaves out the code pill, so its clips and
     screenshots stay right; the full sample shows it.

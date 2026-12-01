@@ -93,7 +93,10 @@ export async function recentFinds(ctx: Ctx): Promise<RecentFinds> {
     const name = letIn ? given : "";
     const where = { threadId: row.threadId, inboxId: row.inboxId, receivedAt: iso(row.arrived) };
     if (!code && entry.code) code = { code: entry.code, letIn, name, domain, ...where };
-    if (!link && entry.link) link = { url: entry.link.url, host: entry.link.host, kind: entry.link.kind, letIn, name, domain, ...where };
+    if (!link && entry.link) {
+      const { url, host, kind, direct } = entry.link;
+      link = { url, host, kind, direct, letIn, name, domain, ...where };
+    }
   }
   return { code, link };
 }

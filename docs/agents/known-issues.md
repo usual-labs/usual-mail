@@ -825,6 +825,15 @@ against the test server with memory mailboxes) and the proposed fix; none is bui
 
 ## Fixed
 
+- **"Verify login" and "Confirm sign-in" buttons were taken for sign-in links** (server, the second re-check of
+  `f6014ea`, 2026-12-01; fixed before release). A login-approval mail ("We received a login request from Chrome on
+  Windows (Berlin, Germany)" over [Verify login] to `/session/verify`) gave a one-tap pill: "login" counted as sign-in
+  words and nothing in the mail was on the list. Now a button that verifies or confirms a sign-in is refused by its own
+  words, and the rules that can't be complete (the mail's words, the path's) doubt a link rather than refuse it: such a
+  link opens only through its mail (`direct: false`; decisions.md, "Refuse or doubt"). The same re-check: the path rule
+  matched inside values and words (`email=grant.lee@…`, `utm_campaign=user_activation`, `/blocks`, `/clock`,
+  `/unlock-magic`); now it reads words, skipping tokens, addresses, paths and `utm_`. `De<wbr>ny` and `De&shy;ny` read
+  "Deny".
 - **A style sheet's `display: block` refused the sign-in link of nearly every ordinary HTML mail** (server, the
   re-check of `e089bd0`, 2026-12-01; fixed before release). The mail-wide check for "approve, deny, lock, block, delete"
   read the HTML's words with its `<style>` text in them, so `img { display: block }` or `display: inline-block`, in

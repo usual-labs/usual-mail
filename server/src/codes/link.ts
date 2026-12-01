@@ -2,30 +2,32 @@
 // "give them a pill like codes instead of codes put the button with link there so user can click on it quick"). Found
 // by fixed rules, never a model, in mail already sorted as a one-time code, and only where it can't easily be a trap.
 // Narrowed after the review of 2026-12-01, which found links that do the opposite of signing in ("Deny this sign-in",
-// "Approve sign-in", "Confirm account deletion") taken for one, and again after its re-check (approvals worded around the
-// words then refused, a typed title as a link's words, a style sheet's `display: block` refusing ordinary mail):
+// "Approve sign-in", "Confirm account deletion") taken for one, and again after its re-checks (approvals worded around
+// the words then refused, a typed title as a link's words, a style sheet's `display: block` refusing ordinary mail,
+// "Verify login" buttons). Two kinds of rule. **What makes a link the one, or none** (refuse):
 //
 // - `https`, with no user name, password, port or final dot, at most 2,048 characters as a URL parser writes it;
 // - its host is the sender's registrable domain or under it, where the provider's checker proved that domain (the
 //   caller's `proved`, as the screening gate and sender pictures take it); without one, no link;
-// - its path, query and fragment name nothing that leads elsewhere (approve, deny, lock, delete, revoke, cancel,
-//   unsubscribe, authorize, grant, transfer, device, unlink, activate and the like), whatever its words;
 // - in HTML, the link's own words (its text and its pictures' alt words, at most ten) sign in ("Sign in to Lumen", "Log
 //   in", "magic link") or confirm an email, an address, an account or a sign-up, as the gate's evidence has it ("Confirm
 //   my email address", "Activate your account"), and say nothing that leads elsewhere (deny, approve, lock, delete,
-//   cancel, change, unsubscribe, join, open, accept, sign out, connect and the like). Words before a link never make it
-//   one: they may be another person's, quoted in a platform's notice;
+//   cancel, change, unsubscribe, join, open, accept, sign out, connect, "verify login", "confirm sign-in" and the
+//   like). Words before a link never make it one: they may be another person's, quoted in a platform's notice;
 // - in a mail of plain text only, its line and the line before say so, with nothing that leads elsewhere in the 60
 //   characters nearest it, and it is the mail's only link under the domain;
-// - one such link, the same written twice being one, and never one that also stands under words leading elsewhere;
-// - and the mail, as a person sees it (no style sheet, script, head or comment; the common "ignore or delete this
-//   email" aside), asks to approve, deny, lock or delete nothing, names no attempt, new device or location, no "was
-//   this you", no transfer, and shares nothing with or invites the person.
+// - one such link, the same written twice being one, and never one that also stands under words leading elsewhere.
 //
-// When unsure, there is none. Those lists are lists: a mail worded around all of them can still get through, so the
-// apps open a stranger's link only from its mail, and the residue is the contract's. The link is a secret, like a code:
-// nothing here logs it, and nothing fetches it (many work once). Everything is read in one pass, in bounded slices, as
-// this runs under the server's lock.
+// **What doubts it** (`direct: false`; the coordinator's call of 2026-12-01, extending the owner's "Open the mail first":
+// the apps then open it only through its mail, as a stranger's): the mail, as a person sees it (no style sheet,
+// script, head or comment, and not its common asides such as "ignore or delete this email"), names an approval, an
+// attempt, a sign-in request, a new device or location, a browser, an IP address, a TV, a terminal or a pairing, "was
+// this you", a transfer, a recovery code, merging accounts, something shared or an invitation; or the link's path,
+// query keys or short words in its query name approve, deny, lock, delete, revoke, cancel, authorize, grant, device,
+// activate and the like. Since a doubt costs one tap rather than the pill, those lists are wide; they can't be
+// complete, and what they miss is the contract's residual risk. The link is a secret, like a code: nothing here logs
+// it, and nothing fetches it (many work once). Everything is read in one pass, in bounded slices, as this runs under
+// the server's lock.
 
 import { RECENT_LINK_HOST_MAX, type RecentLink } from "@usualmail/core";
 import { withoutBlocks, withoutComments } from "../ai/text.ts";
@@ -36,6 +38,8 @@ export interface FoundLink {
   /** Its host as the pill shows it, at most `RECENT_LINK_HOST_MAX` characters, cut in the middle. */
   host: string;
   kind: RecentLink["kind"];
+  /** Nothing in the mail or the link's path doubts it: a sender let in may have it open in one tap. */
+  direct: boolean;
 }
 
 /** The most of the HTML and of the text read. */
@@ -90,15 +94,19 @@ const ELSEWHERE = phrases([
   "signout", "end(?:[\\s-]{1,3}(?:this|the|all|your))?[\\s-]{1,3}sessions?", "switch accounts?", "connect",
   "link (?:an|a|your|this) (?:app|account|device)", "two step", "two factor", "2fa", "mfa", "turn off", "turn on",
   "purchase", "checkout",
+  // A button that verifies or confirms a sign-in is an approval of someone's sign-in (the second re-check of 2026-12-01).
+  "(?:verify|confirm)(?:[\\s-]{1,3}(?:your|this|the|my|new))?[\\s-]{1,3}(?:sign[\\s-]{0,3}(?:in|on)|log[\\s-]{0,3}(?:in|on))",
 ]);
 
 /**
- * Words anywhere in the mail that make any link in it unsure: a request to approve or deny a sign-in from elsewhere (one
- * tap would approve an attacker's), to lock, block or delete, a new device, a transfer.
+ * Words anywhere in the mail that doubt its link (`direct: false`): an approval of a sign-in from elsewhere (one tap
+ * would approve an attacker's), what such mails say about where it came from (a browser, an IP address, a place), a
+ * sign-in on another device (a TV, a terminal, a pairing), an account action (lock, block, delete, recovery, merging),
+ * a transfer, something shared or an invitation. Wide on purpose: a doubt costs one tap, not the pill.
  */
-const UNSURE = phrases([
-  "approve", "deny", "lock", "block", "delete", "deletion", "transfer", "authorize", "authorise", "grant access",
-  "new device", "another device", "another computer", "was this you", "is this you", "was it you",
+const DOUBT = phrases([
+  "approve", "deny", "lock", "block(?![\\s-]*\\d)", "delete", "deletion", "transfer", "authorize", "authorise",
+  "grant access", "new device", "another device", "another computer", "was this you", "is this you", "was it you",
   // Approvals worded around those (the re-check of 2026-12-01): an attempt, a new place or device, "if this was you".
   "approval", "approving", "authorization", "authorisation", "attempt", "attempts", "attempted",
   "(?:trying|tried|attempting) to (?:sign|log) in(?:to)?", "new location", "unrecogni[sz]ed device", "unknown device",
@@ -106,26 +114,46 @@ const UNSURE = phrases([
   "on your tv",
   // A platform's notice of something shared or an invitation, whose title someone typed.
   "invited you", "has shared", "shared(?![\\p{L}\\p{N}])[^.!?\\n]{0,120}?(?<![\\p{L}\\p{N}])with you",
+  // The second re-check's: sign-in requests, where they came from, "is it you", other devices, account actions.
+  "(?:sign|log) (?:in|on) requests?", "login requests?", "new (?:sign|log) (?:in|on)", "new login", "ip", "ip address",
+  "(?:browser|device|location|operating system) ?:", "(?:chrome|safari|firefox|edge|opera|brave) (?:on|for) (?:windows|mac ?os|os ?x|linux|android|ios|ipados|iphone|ipad|chrome ?os)",
+  "is it you", "if it was you", "did you just", "someone wants to", "someone (?:just )?tried", "needs your (?:ok|okay|confirmation|permission)",
+  "tv", "smart tv", "television", "console", "cli", "command line", "terminal", "desktop app", "desktop application",
+  "pair", "pairing", "paired", "streaming device", "recovery codes?", "account recovery", "recover your account",
+  "backup codes?", "merge", "merging", "merged", "link(?:ing)? (?:your |the )?accounts", "connect(?:ing)? (?:your |the )?accounts",
   // The same in German, French and Spanish, as far as their sign-in words go.
-  "neues ger[äa]t", "nouvel appareil", "nuevo dispositivo", "l[öo]schen", "supprimer", "sperren", "bloquer", "bloquear",
-  "genehmigen", "approuver", "aprobar",
+  "neues ger[äa]t", "anderen ger[äa]t", "nouvel appareil", "autre appareil", "nuevo dispositivo", "otro dispositivo",
+  "l[öo]schen", "supprimer", "sperren", "bloquer", "bloquear", "genehmigen", "approuver", "aprobar", "bist du das",
+  "warst du das", "sind sie das", "waren sie das", "est ce (?:bien )?vous", "[ée]tait ce vous", "c['’]est (?:bien )?vous",
+  "eres t[úu]", "fuiste t[úu]", "es usted", "fue usted", "anmeldeversuch", "anmeldeanfrage", "neue anmeldung",
+  "tentative de connexion", "demande de connexion", "nouvelle connexion", "intento de inicio de sesi[óo]n",
+  "solicitud de inicio de sesi[óo]n", "nuevo inicio de sesi[óo]n", "fernseher", "t[ée]l[ée]viseur", "televisor",
 ]);
 
-/** The aside nearly every sign-in mail ends with ("ignore or delete this email"), which asks to delete nothing. */
-const DELETE_THIS_MAIL = phrases([
-  "delete this (?:e mail|email|mail|message)", "diese (?:e mail|email|nachricht) l[öo]schen",
-  "supprimer (?:cet|ce) (?:e mail|email|courriel|message)",
+/**
+ * Asides nearly every sign-in mail has, which ask for nothing: "ignore or delete this email", a tip to spot phishing
+ * attempts, "if you didn't attempt to sign in", a code for another device, a money-transfer warning. Taken out before
+ * the doubt words are read (the second re-check: they doubted ordinary mail).
+ */
+const ASIDES = phrases([
+  "delete this (?:e mail|email|mail|message)", "(?:or|and) delete it", "diese (?:e mail|email|nachricht) l[öo]schen",
+  "einfach l[öo]schen", "supprimer (?:cet|ce) (?:e mail|email|courriel|message)", "phishing attempts?",
+  "(?:didn['’]t|did not) attempt to (?:sign|log) in(?:to)?",
+  "(?:enter|type|use) (?:this|the) code if you(?:['’]re| are) on (?:a different|another) device", "money transfers?",
 ], "giu");
 
 /**
- * Words in a link's path, query or fragment that lead elsewhere than signing in, as parts of words (`approveLogin`,
- * `/devices`, `deactivate`; "lock" covers block, unblock and unlock): such a link is never the pill's, whatever its own
- * words say. It only ever refuses a link: an account activated at `/activate` gets none (the re-check of 2026-12-01).
+ * The link's path segments, query keys and short words in its query that lead elsewhere than signing in, each at a
+ * word's start (`approveLogin`, `/devices`, `user_activation`), or a word itself (`block`, `unblock`, `lock`, so
+ * `/blocks`, `/clock` and `/unlock-magic` don't count): they doubt the link, whatever its own words say. A value that
+ * is a token, an address or a path, and `utm_` parameters, are never read (the second re-check: `email=grant.lee@…`,
+ * `next=/settings/devices` and `utm_campaign=user_activation` doubted ordinary links).
  */
-const PATH_ELSEWHERE = [
-  "approv", "deny", "denie", "reject", "lock", "delet", "remov", "revok", "cancel", "unsubscrib", "authoriz", "authoris",
-  "grant", "transfer", "device", "unlink", "activat",
+const PATH_STARTS = [
+  "approv", "deny", "denie", "reject", "delet", "remov", "revok", "cancel", "unsubscrib", "authoriz", "authoris", "grant",
+  "transfer", "device", "unlink", "activat",
 ];
+const PATH_WORDS = new Set(["block", "unblock", "lock"]);
 
 /** The longest opening tag read. */
 const TAG_MAX = 4_096;
@@ -155,18 +183,18 @@ export function findLink(text: string | null, html: string | null, proved: strin
   // The HTML as a person sees it: a style sheet, a script, the head and comments are no words of the mail's.
   const shown = html ? withoutComments(withoutBlocks(html.slice(0, HTML_READ))) : "";
   const textRead = text ? text.slice(0, TEXT_READ) : "";
-  if (unsure(shown ? visible(shown) : "") || unsure(words(textRead))) return null;
   // With HTML, the text is its other form: the person sees the HTML, so only its links count.
   const { candidates, refused } = shown ? fromHtml(shown) : fromText(textRead, proved);
   const chosen = distinct(candidates, proved, new Set(refused.map(written)));
   if (chosen.size !== 1) return null;
   const [url, kind] = [...chosen.values()][0]!;
-  return { url: url.href, host: shortHost(url.hostname), kind };
+  const direct = !doubts(shown ? visible(shown) : "") && !doubts(words(textRead)) && !pathDoubts(url);
+  return { url: url.href, host: shortHost(url.hostname), kind, direct };
 }
 
-/** Whether a mail's words ask for something a sign-in link mustn't stand beside, its "delete this email" aside apart. */
-function unsure(mail: string): boolean {
-  return UNSURE.test(mail.replace(DELETE_THIS_MAIL, " "));
+/** Whether a mail's words doubt its link (`DOUBT`), its asides apart. */
+function doubts(mail: string): boolean {
+  return DOUBT.test(mail.replace(ASIDES, " "));
 }
 
 /** A link as a URL parser writes it, to compare two; as it is when it can't be read. */
@@ -183,27 +211,9 @@ function distinct(candidates: Candidate[], proved: string, refused: ReadonlySet<
   const found = new Map<string, [URL, RecentLink["kind"]]>();
   for (const candidate of candidates) {
     const url = acceptable(candidate.raw, proved);
-    if (url && !refused.has(url.href) && !leadsElsewhere(url) && !found.has(url.href)) found.set(url.href, [url, candidate.kind]);
+    if (url && !refused.has(url.href) && !found.has(url.href)) found.set(url.href, [url, candidate.kind]);
   }
   return found;
-}
-
-/** Whether a link's path, query or fragment names something other than signing in (`PATH_ELSEWHERE`), once decoded. */
-function leadsElsewhere(url: URL): boolean {
-  let rest = `${url.pathname}${url.search}${url.hash}`;
-  // Decoded until it stays the same, at most three times, so `%2564elete` reads as "delete" too.
-  for (let i = 0; i < 3; i++) {
-    let decoded: string;
-    try {
-      decoded = decodeURIComponent(rest);
-    } catch {
-      break;
-    }
-    if (decoded === rest) break;
-    rest = decoded;
-  }
-  const lower = rest.toLowerCase();
-  return PATH_ELSEWHERE.some((part) => lower.includes(part));
 }
 
 /** The link as a URL, when it may be opened from the pill: https, no user name, password, port or final dot, under `proved`. */
@@ -218,6 +228,60 @@ function acceptable(raw: string, proved: string): URL | null {
   // A final dot ("lumen.example.") is neither the domain nor under it, so it is refused here as the apps refuse it.
   const host = url.hostname;
   return host === proved || host.endsWith(`.${proved}`) ? url : null;
+}
+
+/** Whether a link's path, query keys or short query words name something other than signing in (`PATH_STARTS`). */
+function pathDoubts(url: URL): boolean {
+  return pathWords(url).some((word) => PATH_WORDS.has(word) || PATH_STARTS.some((start) => word.startsWith(start)));
+}
+
+/**
+ * The words of a link's path segments, its query keys (but `utm_` ones) and its query's short values, decoded; a
+ * fragment is read as a path and a query too (`#/approve?x=1`). A segment or value is read only when it is wordy:
+ * letters (and `_`, `-`, `.`), no digits, at most three capitals; a token (`Zk3qLockA9`, `qZxLockTkWpRbYd`), an address
+ * or a path isn't. Words split at anything but a letter and between a lower-case letter and a capital.
+ */
+function pathWords(url: URL): string[] {
+  const [fragmentPath = "", fragmentQuery = ""] = url.hash.slice(1).split("?");
+  const parts: string[] = [];
+  for (const segment of `${url.pathname}/${fragmentPath}`.split("/")) {
+    const word = decodedPart(segment);
+    if (wordy(word, 40)) parts.push(word);
+  }
+  for (const query of [url.searchParams, new URLSearchParams(fragmentQuery)]) {
+    for (const [key, value] of query) {
+      if (/^utm_/iu.test(key)) continue;
+      parts.push(key);
+      const word = decodedPart(value);
+      if (wordy(word, 32) && !word.includes(".")) parts.push(word);
+    }
+  }
+  return parts.flatMap((part) => part.replace(/(\p{Ll})(\p{Lu})/gu, "$1 $2").toLowerCase().split(/[^\p{L}]+/u)).filter(Boolean);
+}
+
+/**
+ * Whether a part of a URL reads as words rather than a token: letters, `_`, `-` and `.`, and at most three capitals
+ * unless it is all capitals (`APPROVE`).
+ */
+function wordy(part: string, max: number): boolean {
+  if (part.length > max || !/^[\p{L}._~-]+$/u.test(part)) return false;
+  return (part.match(/\p{Lu}/gu)?.length ?? 0) <= 3 || !/\p{Ll}/u.test(part);
+}
+
+/** A part of a URL decoded until it stays the same, at most three times, so `%2564elete` reads as "delete" too. */
+function decodedPart(part: string): string {
+  let out = part;
+  for (let i = 0; i < 3; i++) {
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(out);
+    } catch {
+      break;
+    }
+    if (decoded === out) break;
+    out = decoded;
+  }
+  return out;
 }
 
 /**
@@ -324,7 +388,7 @@ function fromText(read: string, proved: string): Read {
   return opened.size === 1 ? found : { candidates: [], refused: [] };
 }
 
-const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " " };
+const ENTITIES: Record<string, string> = { amp: "&", lt: "<", gt: ">", quot: '"', apos: "'", nbsp: " ", shy: "" };
 
 /** Character references made characters: `&amp;` in an `href` is `&`. */
 function decode(value: string): string {
@@ -343,10 +407,10 @@ function words(text: string): string {
 }
 
 /**
- * Tags that run on inside a word, as a browser shows them: `De<span>ny</span>` reads "Deny" (the re-check of
- * 2026-12-01). Each runs to its nearest ">" or the end, so a text full of unclosed ones is still one pass.
+ * Tags that run on inside a word, as a browser shows them: `De<span>ny</span>` and `De<wbr>ny` read "Deny" (the
+ * re-checks of 2026-12-01). Each runs to its nearest ">" or the end, so a text full of unclosed ones is still one pass.
  */
-const INLINE_TAG = /<\/?(?:span|b|i|em|strong|a|font|u|small|sup|sub)(?![\p{L}\p{N}-])[^>]*>?/giu;
+const INLINE_TAG = /<\/?(?:span|b|i|em|strong|a|font|u|small|sup|sub|wbr)(?![\p{L}\p{N}-])[^>]*>?/giu;
 
 /**
  * HTML as the words a person sees, on one line: inline tags out, other tags read as a space, references made

@@ -747,15 +747,16 @@ and a style sheet's `display: block` that refused nearly every ordinary HTML mai
   sender's own to write, and only the proved domain says who it is from. The apps open a stranger's link only from
   its mail: a tap on the pill opens the mail, where the person opens the link themselves, and once they let the
   sender in its links open at once (the owner's choice of 2026-12-01, "Open the mail first").
+- **Direct or doubted** (`direct`, since the second re-check of 2026-12-01, the coordinator's call extending the owner's
+  choice): a link is direct when nothing in its mail or its path doubts it (below). The apps open a link in one tap
+  only when it is direct **and** its sender is let in. Otherwise the pill behaves as a stranger's: it shows the host,
+  a tap opens the mail, its menu offers Open the Mail and no Open Link, and only a direct link can be copied. No app
+  released before had the link pill; an app takes a missing `direct` as false.
 - **The link is found by fixed rules, never by a model** (`server/src/codes/link.ts`). It must be:
   - `https`, with no user name, password, port or final dot, at most 2,048 characters as a URL parser writes it (that
     form is the one sent; a name in another script as `xn--`);
   - to the proved domain or under it (`lumen.example`, `accounts.lumen.example`; never `lumen.example.evil.example`,
     a tracker's address or another site);
-  - with nothing in its path, query or fragment, decoded, that leads elsewhere, as part of a word: approve, deny,
-    reject, lock (and block), delete, remove, revoke, cancel, unsubscribe, authorize, grant, transfer, device, unlink,
-    activate (`/session/approve`, `?next=%2Faccount%2Fdelete`, `/tv/activate`, `/devices`). This only refuses: an
-    account activated at `/activate` gets no link;
   - **in HTML** (its first 200,000 characters, as a person sees it: no style sheet, script, head, title or comment), a
     link whose **own words** (its text and its pictures' `alt`, inline tags such as `<span>` joining a word as a
     browser shows it, at most ten words) sign in (`sign in`, `log in`, `sign on`, `log on`, `magic link`, written with
@@ -771,17 +772,29 @@ and a style sheet's `display: block` that refused nearly every ordinary HTML mai
     preferences, privacy, terms, help, support, report, reset, change, learn more, view in, open, deny, block, lock,
     stop, revoke, decline, reject, disable, remove, delete, close, cancel, approve, allow, authorize, grant, transfer,
     payment, join, invite, accept, share, unlink, log out, sign out, end a session, switch account, connect, link an app,
-    two-step, 2FA, turn off, purchase, checkout, secure, "not me", "it was me", "it's me", "wasn't me", "didn't
-    request", "new device", "another device" and the like; and never a link that also stands under such words elsewhere
-    in the mail ("Sign in" and "Cancel my subscription" to one address);
-  - in a mail that nowhere (its "ignore or delete this email" aside apart) asks to approve, deny, lock, block or delete,
-    nor names an approval, an authorization, a sign-in attempt, someone who tried or is trying to sign in, a new
-    location, a new, another, different, other, unknown or unrecognized device or computer, "was this you", "if this
-    (or that) was you", "this is you", "on your TV", a transfer, something shared with the person or an invitation (and
-    the same in German, French and Spanish, as far as their sign-in words go): in such a mail there is no link (one tap
-    could approve an attacker's sign-in from elsewhere);
+    two-step, 2FA, turn off, purchase, checkout, secure, a button that verifies or confirms a sign-in ("Verify login",
+    "Confirm sign-in", "Confirm your login": an approval of someone's sign-in), "not me", "it was me", "it's me",
+    "wasn't me", "didn't request", "new device", "another device" and the like; and never a link that also stands
+    under such words elsewhere in the mail ("Sign in" and "Cancel my subscription" to one address);
   - the only one: of different such links, none; the same link twice (a button and its words written out) is one.
     **When unsure, there is none.**
+- **What doubts it** (`direct` false; it never removes the link, so the lists are wide):
+  - the mail's words, as a person sees them, with the HTML's text part read too, and its asides taken out ("ignore or
+    delete this email", "or delete it", "einfach löschen", a tip to spot phishing attempts, "if you didn't attempt to
+    sign in", "enter this code if you're on a different device", a money-transfer warning): approve, deny, lock, block
+    (not before a number: "Block 71"), delete, transfer, authorize, an approval or authorization, an attempt, someone
+    who tried, is trying or wants to sign in, "did you just", "is it you", "was this (that, it) you", "this is you",
+    "needs your OK", a sign-in or login request, a new sign-in, an IP address, a browser on a system ("Chrome on
+    Windows"), `Browser:`, `Device:` or `Location:` lines, a new location, a new, another, different, other, unknown or
+    unrecognized device or computer, a TV, a console, a CLI, a terminal, a desktop app, pairing, recovery or backup
+    codes, account recovery, merging or linking accounts, something shared with the person or an invitation, and the
+    same in German, French and Spanish ("Bist du das?", "Est-ce vous ?", "¿Eres tú?", "Anmeldeversuch", "tentative de
+    connexion", "Fernseher"…);
+  - the link's path segments, query keys and short query words, decoded, at a word's start (`approveLogin`,
+    `user_activation`, `/devices`): approve, deny, reject, delete, remove, revoke, cancel, unsubscribe, authorize,
+    grant, transfer, device, unlink, activate, and the words block, unblock and lock (so not `/blocks`, `/clock` or
+    `/unlock-magic`). A part that looks like a token (digits, or more than three capitals unless all capitals), an
+    address or a path (`email=grant.lee@…`, `next=/settings/devices`) and `utm_` parameters are never read.
 - **Its kind** (`kind`): `sign_in`, or `confirm` for a link that confirms an address or an account; the pill says "Sign
   in" or "Confirm". **Its host** (`host`) is the link's, in ASCII, at most `RECENT_LINK_HOST_MAX` (40) characters, cut
   in the middle; the apps show the host of the link they open, so the person sees where it goes. `domain` is the proved
@@ -795,12 +808,16 @@ and a style sheet's `display: block` that refused nearly every ordinary HTML mai
 - **Known residual risk:** an open redirect on the proved domain itself (`https://lumen.example/out?to=…`) isn't
   guarded: the domain's owner is trusted with its own links. **The word lists are lists:** an approval, a device
   pairing or another action worded around every one of them, to a path that names none, can still be taken for a
-  sign-in link. That is why the apps open a stranger's link only from its mail; a sender the person let in is trusted
-  with its own wording. **What ordinary mail gets** (a corpus of 23 made-up mails written as sending services write
-  them, 2026-12-01): magic links ("Sign in to Lumen", "Log in", "Click here to log in with this magic link", German,
-  French and Spanish), confirm-your-email and verify-your-account mails get one; a bare "Verify" button, a mail that
-  says "if this was you", "a different device" or "attempt", an account activated at `/activate` and a subscription's
-  "Yes, subscribe me" get none.
+  direct sign-in link. That is why the apps open a stranger's link only from its mail; a sender the person let in is
+  trusted with its own wording. In particular **a cross-device magic link** (one that signs in a CLI, a TV or a desktop
+  app rather than this browser) reads like an ordinary one: the doubt words catch what its mail says about the other
+  device, and a let-in sender's mail that says nothing of it opens in one tap. **What mail gets** (made-up mails written as sending services write them,
+  2026-12-01): of 23 ordinary sign-in and confirm mails, 16 open in one tap from a sender let in (magic links, "Sign
+  in to Lumen", "Log in", the nine-word "Click here to log in with this magic link", confirm-your-email and
+  verify-your-account, German, French, Spanish, plain text), 5 open the mail (a mail naming the browser it came from,
+  "if this was you", "a different device", "attempt", an account activated at `/activate`), and 2 get none (a bare
+  "Verify" button, a subscription's "Yes, subscribe me"); of 20 approvals and account actions, none opens in one tap,
+  17 open the mail and 3 get none ("Verify login", "Confirm login", "Confirm sign-in").
 - **Not built:** links in IMAP inboxes (no proof); telling whether a link was already used.
 
 ## Records and correcting

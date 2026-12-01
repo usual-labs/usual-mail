@@ -292,7 +292,11 @@ rules that let another inbox's address and a colleague at the inbox's own domain
   `src/ai/text.ts`, linear) and without the "delete this email" aside, inline tags joining a word, approvals worded
   around the old list (attempt, new location, other device, "if this was you", "on your TV", shared or invited), a
   link's path and query naming nothing that leads elsewhere, at most ten own words, more labels leading elsewhere,
-  and never a link that also stands under such a label), chosen in `recentFinds` (`src/codes/recent.ts`) from the same rows as the code, apart from it, with the
+  and never a link that also stands under such a label; since the second re-check two kinds of rule: what refuses a
+  link (its own words, now also "Verify login" and "Confirm sign-in", the word cap, a link also under other words,
+  only one) and what doubts it (`direct: false`: the mail's doubt words, grown wide, after taking out its asides, and
+  the path's words, read per segment, query key and short value at a word's start, tokens, addresses, paths and
+  `utm_` skipped); `wbr` joins a word and `&shy;` is nothing), chosen in `recentFinds` (`src/codes/recent.ts`) from the same rows as the code, apart from it, with the
   sender's domain proved as the gate proves it (`avatarDomain` over `messages.fromVerified`, a Gmail inbox, the suffix
   list); what was found is kept per message with the proof it was found under, so a later proof reads the mail again;
   `letIn` from the sender's standing (`known`), and no name without it, for the code too since the re-check.

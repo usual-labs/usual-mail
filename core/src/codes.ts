@@ -74,6 +74,14 @@ export interface RecentLink {
    */
   kind: "sign_in" | "confirm";
   /**
+   * Whether nothing doubts it (since the second re-check of 2026-12-01): no words in the mail of an approval, an
+   * attempt, a sign-in request, a browser or place, another device (a TV, a terminal, a pairing), an account action,
+   * a transfer, something shared or an invitation, and no such word in the link's path or query. The apps open a link
+   * in one tap only when it is direct **and** its sender is let in; otherwise a tap opens the mail, as for a stranger.
+   * An app takes a missing one as false.
+   */
+  direct: boolean;
+  /**
    * Whether the person let the sender in. A stranger's sign-in mail reaches the pill when the screening gate let it
    * skip Screening (`sign_in`, or `code` beside a code); then `name` is "" and only the proved `domain` says who it is
    * from. The apps may open such a link only after showing the mail (the owner's choice).
