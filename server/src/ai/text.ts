@@ -79,9 +79,10 @@ const BLOCK_OPEN = /<(style|script|head|title)/gi;
 
 /**
  * The HTML with each style, script, head and title block taken out, up to its nearest closing tag; one never closed
- * stays. In linear time: once no closing tag of a name follows, none follows a later opening either.
+ * stays. In linear time: once no closing tag of a name follows, none follows a later opening either. Also the sign-in
+ * link's finder's (codes/link.ts): a style sheet's `display: block` is no request to block anything.
  */
-function withoutBlocks(html: string): string {
+export function withoutBlocks(html: string): string {
   const unclosed = new Set<string>();
   const open = new RegExp(BLOCK_OPEN.source, "gi");
   let out = "";
@@ -128,7 +129,7 @@ function withoutTags(text: string, opens: (text: string, at: number) => boolean 
  * whole comments, and any other runs to its nearest "-->" or "--!>"; one never closed stays. In linear time: each
  * close is looked for again only once the last one found is behind, from there on, and once one isn't found, never.
  */
-function withoutComments(html: string): string {
+export function withoutComments(html: string): string {
   let out = "";
   let kept = 0;
   // The nearest "-->" and "--!>" at or after where the last look began; -1 once there is none.

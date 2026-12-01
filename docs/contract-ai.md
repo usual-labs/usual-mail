@@ -709,9 +709,11 @@ through its indexes.
   name on one line with control and direction characters taken out, at most `RECENT_CODE_NAME_MAX` (32) characters, cut
   by whole characters with an ellipsis, or `""` when there is none or it only repeats the domain, ignoring case and
   spaces ("Quillpad" from `quillpad.example`). Plain text. **The display name isn't verified:** the sender writes it,
-  so an app always shows the domain beside it ("WhatsApp · attacker.example"). **The domain is proved only where the
-  gate proved it** (a Gmail inbox's code from a sender who isn't let in); otherwise it is what the From address says,
-  and on IMAP always so.
+  so an app always shows the domain beside it, and **a sender not let in has none** (`letIn` false, `name` `""`,
+  since the re-check of 2026-12-01; until then "WhatsApp · attacker.example" showed): as for a link, only the domain
+  says who a stranger's code is from. An older server leaves `letIn` out, and the apps then take the sender as not let
+  in and show the domain alone. **The domain is proved only where the gate proved it** (a Gmail inbox's code from a
+  sender who isn't let in); otherwise it is what the From address says, and on IMAP always so.
 - **Kept to the person.** The code goes only to the person's own devices: never into a log, an error's words, a
   record, the AI's usage or a notification, and no model is asked about it. The apps hold it in memory only and put it
   on the pasteboard only when the person taps it, for that device only ([apps.md](agents/apps.md)).
@@ -725,7 +727,9 @@ through its indexes.
 The owner's words: "show the notification tab, and also give them a pill like codes instead of codes put the button
 with link there so user can click on it quick". Shapes in `core/src/codes.ts` (`RecentLink`). Narrowed the same day
 after an independent review found links that do the opposite of signing in ("Deny this sign-in", "Approve sign-in",
-"Confirm account deletion") taken for one.
+"Confirm account deletion") taken for one, and again after its re-check: approvals worded around those words ("someone
+tried to log into your account from a new location; if this is you, [Verify login]"), a typed title as a link's words,
+and a style sheet's `display: block` that refused nearly every ordinary HTML mail.
 
 - **Delivered as the code is**, compatibly: `RecentCodeAnswer.link` and `code.changed`'s `link`, the newest sign-in link
   whose mail arrived in the last five minutes, or `null`; the event is sent when the code or the link changes. An older
@@ -748,24 +752,34 @@ after an independent review found links that do the opposite of signing in ("Den
     form is the one sent; a name in another script as `xn--`);
   - to the proved domain or under it (`lumen.example`, `accounts.lumen.example`; never `lumen.example.evil.example`,
     a tracker's address or another site);
-  - **in HTML** (its first 200,000 characters), a link whose **own words** (its text and its pictures' `alt`) sign in
-    (`sign in`, `log in`, `sign on`, `log on`, `magic link`, written with or without a space or hyphen, and
-    `anmelden`, `einloggen`, `iniciar sesión`, `se connecter`) or confirm an email, an address, an account, a sign-up,
-    a registration or a subscription, the two together as the gate's evidence has it (`confirm`, `verify`,
-    `activate`, `validate` and their German, Spanish and French words, beside `email`, `address`, `account`…). Words
-    before a link never make it one: they may be another person's, quoted in a platform's notice ("Mallory invited
-    you to the workspace 'Sign in to verify your account'" over "Join workspace"). An HTML mail's text part, its other
-    form, isn't read for links;
+  - with nothing in its path, query or fragment, decoded, that leads elsewhere, as part of a word: approve, deny,
+    reject, lock (and block), delete, remove, revoke, cancel, unsubscribe, authorize, grant, transfer, device, unlink,
+    activate (`/session/approve`, `?next=%2Faccount%2Fdelete`, `/tv/activate`, `/devices`). This only refuses: an
+    account activated at `/activate` gets no link;
+  - **in HTML** (its first 200,000 characters, as a person sees it: no style sheet, script, head, title or comment), a
+    link whose **own words** (its text and its pictures' `alt`, inline tags such as `<span>` joining a word as a
+    browser shows it, at most ten words) sign in (`sign in`, `log in`, `sign on`, `log on`, `magic link`, written with
+    or without a space or hyphen, and `anmelden`, `einloggen`, `iniciar`/`inicia`/`inicie sesión`, `se connecter`,
+    `connectez-vous`, `connexion`) or confirm an email, an address, an account, a sign-up, a registration or a
+    subscription, the two together as the gate's evidence has it (`confirm`, `verify`, `activate`, `validate` and their
+    German, Spanish and French words, beside `email`, `address`, `account`…). Words before a link never make it one:
+    they may be another person's, quoted in a platform's notice ("Mallory invited you to the workspace 'Sign in to
+    verify your account'" over "Join workspace"). An HTML mail's text part, its other form, isn't read for links;
   - **in a mail of plain text only** (its first 20,000 characters), a link whose line and the line before say so
     within the 160 characters before it, and the mail's only link under the domain;
   - with nothing in its own words (or, in plain text, the 60 characters nearest it) that leads elsewhere: unsubscribe,
-    preferences, privacy, terms, help, support, report, reset, change, learn more, view in, deny, block, lock, stop,
-    revoke, decline, reject, disable, remove, delete, close, cancel, approve, allow, authorize, grant, transfer, payment,
-    "not me", "it was me", "it's me", "wasn't me", "didn't request", "secure your", "new device", "another device" and
-    the like;
-  - in a mail that nowhere asks to approve, deny, lock, block or delete, nor names a transfer, a new or another device
-    or computer, "was this you" or someone "trying to sign in": in such a mail there is no link (one tap could approve
-    an attacker's sign-in from elsewhere);
+    preferences, privacy, terms, help, support, report, reset, change, learn more, view in, open, deny, block, lock,
+    stop, revoke, decline, reject, disable, remove, delete, close, cancel, approve, allow, authorize, grant, transfer,
+    payment, join, invite, accept, share, unlink, log out, sign out, end a session, switch account, connect, link an app,
+    two-step, 2FA, turn off, purchase, checkout, secure, "not me", "it was me", "it's me", "wasn't me", "didn't
+    request", "new device", "another device" and the like; and never a link that also stands under such words elsewhere
+    in the mail ("Sign in" and "Cancel my subscription" to one address);
+  - in a mail that nowhere (its "ignore or delete this email" aside apart) asks to approve, deny, lock, block or delete,
+    nor names an approval, an authorization, a sign-in attempt, someone who tried or is trying to sign in, a new
+    location, a new, another, different, other, unknown or unrecognized device or computer, "was this you", "if this
+    (or that) was you", "this is you", "on your TV", a transfer, something shared with the person or an invitation (and
+    the same in German, French and Spanish, as far as their sign-in words go): in such a mail there is no link (one tap
+    could approve an attacker's sign-in from elsewhere);
   - the only one: of different such links, none; the same link twice (a button and its words written out) is one.
     **When unsure, there is none.**
 - **Its kind** (`kind`): `sign_in`, or `confirm` for a link that confirms an address or an account; the pill says "Sign
@@ -779,7 +793,14 @@ after an independent review found links that do the opposite of signing in ("Den
   server said; they put it on the pasteboard only when the person chooses Copy Link, for that device only, until the
   pill's end (on the Mac cleared then, unless something else was copied since).
 - **Known residual risk:** an open redirect on the proved domain itself (`https://lumen.example/out?to=…`) isn't
-  guarded: the domain's owner is trusted with its own links.
+  guarded: the domain's owner is trusted with its own links. **The word lists are lists:** an approval, a device
+  pairing or another action worded around every one of them, to a path that names none, can still be taken for a
+  sign-in link. That is why the apps open a stranger's link only from its mail; a sender the person let in is trusted
+  with its own wording. **What ordinary mail gets** (a corpus of 23 made-up mails written as sending services write
+  them, 2026-12-01): magic links ("Sign in to Lumen", "Log in", "Click here to log in with this magic link", German,
+  French and Spanish), confirm-your-email and verify-your-account mails get one; a bare "Verify" button, a mail that
+  says "if this was you", "a different device" or "attempt", an account activated at `/activate` and a subscription's
+  "Yes, subscribe me" get none.
 - **Not built:** links in IMAP inboxes (no proof); telling whether a link was already used.
 
 ## Records and correcting

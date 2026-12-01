@@ -278,7 +278,8 @@ rules that let another inbox's address and a colleague at the inbox's own domain
   real currencies after amounts, X-masked card and account numbers, an old code against a new one, other languages'
   words and the codes that are no one-time code, ASCII digits, the sample's code and sender, the domain (cut in the
   middle, without direction characters) and the name; 23) and `codes-recent` (the route
-  over the service and REST, the domain beside a stranger's name, a mail dated ahead, many mails in one thread, the
+  over the service and REST, a stranger's code with the domain alone and its name once let in (`letIn`, the re-check of
+  2026-12-01), a mail dated ahead, many mails in one thread, the
   query plan with no scan of messages or threads, a tie in one millisecond, a newer reading changing a mail's words,
   five minutes, across inboxes, the gate, leaving `otp`, trash, blocking, pausing, a first sync's old mail, agents, the
   event once per code and at most once a second, nothing in logs, records or usage; 17); `ai-linear`'s gate sweep reads every 1 MB body
@@ -286,10 +287,15 @@ rules that let another inbox's address and a colleague at the inbox's own domain
 - **The newest sign-in link** (2026-12-01, the owner's request; [the contract](../contract-ai.md#the-newest-sign-in-link-2026-12-01)):
   `src/codes/link.ts` (`findLink`: fixed rules, the HTML's anchors by their own words (read by a one-pass tag scanner
   that keeps quoted attribute values whole) or a plain-text mail's only link by the line before, in bounded slices;
-  none in a mail that asks to approve, deny, lock or delete, since the review of 2026-12-01), chosen in `recentFinds` (`src/codes/recent.ts`) from the same rows as the code, apart from it, with the
+  none in a mail that asks to approve, deny, lock or delete, since the review of 2026-12-01; since its re-check, the
+  mail's words read without its style sheet, script, head and comments (`withoutBlocks` and `withoutComments` from
+  `src/ai/text.ts`, linear) and without the "delete this email" aside, inline tags joining a word, approvals worded
+  around the old list (attempt, new location, other device, "if this was you", "on your TV", shared or invited), a
+  link's path and query naming nothing that leads elsewhere, at most ten own words, more labels leading elsewhere,
+  and never a link that also stands under such a label), chosen in `recentFinds` (`src/codes/recent.ts`) from the same rows as the code, apart from it, with the
   sender's domain proved as the gate proves it (`avatarDomain` over `messages.fromVerified`, a Gmail inbox, the suffix
   list); what was found is kept per message with the proof it was found under, so a later proof reads the mail again;
-  `letIn` from the sender's standing (`known`), and no name without it.
+  `letIn` from the sender's standing (`known`), and no name without it, for the code too since the re-check.
   The route answers `{ code, link, now }` and `code.changed` carries both. No store change. Tests: `codes-link` (the
   rules: https only, no user name, password or port, the proved domain or under it, look-alikes and trackers, words
   on the link or just before, words that lead elsewhere, two links, plain text, a long host cut, IDN, a long link,
@@ -297,7 +303,11 @@ rules that let another inbox's address and a colleague at the inbox's own domain
   five minutes and leaving `otp`, the event to a person only, nothing logged, recorded or fetched; since the review of
   2026-12-01 also the review's mails that approve, deny, lock or delete, confirm words alone, words leading elsewhere,
   the tag scanner, plain text's windows and only link, a stranger's sign-in mail skipping Screening as `sign_in` with no
-  name, public mail and platform domains, and a later proof; 28).
+  name, public mail and platform domains, and a later proof; since the re-check, four whole templates with a style
+  sheet, script and comments (magic link, confirm email, German, French), the "delete this email" aside, Spanish and
+  French words, the re-check's approvals, path words, typed titles and the ten-word cap, "Sign in to" other actions,
+  inline tags, a link under two labels, plain text's window edges (60/61 and 160/161), and speed on unclosed inline
+  tags and blocks; 41).
 - **Unsubscribing from a sender** (2026-11-27): the `unsubscribe` route, its queue and the browser agent's key are in
   [server-unsubscribe.md](server-unsubscribe.md); the store gained `unsubscribes`, `messages.list_unsubscribe_post` and
   the browser agent's fields on `server_state` (migration 0023).

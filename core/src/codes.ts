@@ -19,9 +19,16 @@ export interface RecentCode {
   /** The code as the mail has it, word for word: `482913`, `482 913`, `X7K-P2M`, `G-482913`. */
   code: string;
   /**
+   * Whether the person let the sender in (since 2026-12-01; an older server leaves it out, and an app then takes it as
+   * false). A stranger's code mail reaches the pill when the screening gate let it skip Screening (`code`); then `name`
+   * is "" and only `domain` says who it is from, as for a link.
+   */
+  letIn: boolean;
+  /**
    * What it is for: its sender's display name as the mail gives it, on one line, at most `RECENT_CODE_NAME_MAX`
-   * characters; "" when the mail gives none or it only repeats the domain ("Quillpad" from quillpad.example). Plain
-   * text. **Not verified:** the sender writes it as they like, so an app always shows it with `domain`.
+   * characters; "" when the mail gives none, it only repeats the domain ("Quillpad" from quillpad.example), or the
+   * sender isn't let in (the re-check of 2026-12-01: a stranger signing as "WhatsApp" showed so). Plain text. **Not
+   * verified:** the sender writes it as they like, so an app always shows it with `domain`.
    */
   name: string;
   /**

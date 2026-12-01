@@ -825,6 +825,15 @@ against the test server with memory mailboxes) and the proposed fix; none is bui
 
 ## Fixed
 
+- **A style sheet's `display: block` refused the sign-in link of nearly every ordinary HTML mail** (server, the
+  re-check of `e089bd0`, 2026-12-01; fixed before release). The mail-wide check for "approve, deny, lock, block, delete"
+  read the HTML's words with its `<style>` text in them, so `img { display: block }` or `display: inline-block`, in
+  almost every sending service's template, meant no link: of 23 made-up ordinary sign-in and confirm mails, only the
+  plain-text one got a pill. Now the words are read without style sheets, scripts, the head, the title and comments
+  (`withoutBlocks` and `withoutComments` from `server/src/ai/text.ts`), and without the "ignore or delete this email"
+  aside: 17 of 23 get one, the other six by design. The same re-check: approvals worded around the old list ("someone
+  tried to log into your account from a new location; if this is you, [Verify login]" to `/session/approve`) were
+  taken for a sign-in link; now more words refuse the mail, and a link's path and query refuse the link.
 - **The dashboard's phone menu opened off the screen on a page scrolled down** (dashboard, the re-check of `b942f09`,
   2026-12-01; fixed before release). To keep a short screen scrolling through the menu, `b942f09` put the open panel
   in the page's flow and made the bar stop sticking while it was open; so on Home at 390 × 844 scrolled to 900, a tap

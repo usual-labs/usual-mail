@@ -8,12 +8,13 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import { RECENT_CODE_MS, RECENT_LINK_HOST_MAX, type Inbox, type MailEvent, type RecentLink } from "@usualmail/core";
 import { eq } from "drizzle-orm";
-import { findLink } from "../src/codes/link.ts";
+import { findLink, type FoundLink } from "../src/codes/link.ts";
 import { messages } from "../src/db/index.ts";
 import type { DeliverInput } from "../src/testing/index.ts";
 import { historyFromKnown, listen, makeServer, type TestServer } from "./helpers.ts";
 
 const PROVED = "lumen.example";
+type FoundKind = FoundLink["kind"];
 const button = (href: string, words = "Sign in to Lumen") =>
   `<p>Hi, someone asked to sign in to your Lumen account.</p><p><a href="${href}" style="padding:12px">${words}</a></p><p>The link works for 15 minutes.</p>`;
 const LOGIN = "https://lumen.example/login/verify?token=Zk3q-9vXa&next=%2Fhome";
@@ -144,6 +145,8 @@ describe("which link is found", () => {
   test("a text-only mail's link must be its only one under the domain", () => {
     assert.equal(findLink(`Sign in to Lumen:\n${LOGIN}\nSign in on the web:\nhttps://lumen.example/web?t=2`, null, PROVED), null);
     assert.equal(findLink(`Sign in to Lumen:\n${LOGIN}\nHelp: https://lumen.example/help`, null, PROVED), null);
+    // Any link under the domain counts, even one the pill would never offer.
+    assert.equal(findLink(`Sign in to Lumen:\n${LOGIN}\n\nNo more mail: https://lumen.example/unsubscribe?u=1`, null, PROVED), null);
     assert.equal(findLink(`Sign in to Lumen:\n${LOGIN}\nAgain: ${LOGIN}`, null, PROVED)?.url, LOGIN);
     // With HTML, the text part is the HTML's other form: only the HTML's links count.
     assert.equal(findLink(`Sign in to Lumen:\n${LOGIN}`, `<p>Hi.</p><a href="${LOGIN}">Continue</a>`, PROVED), null);
@@ -167,12 +170,176 @@ describe("which link is found", () => {
     assert.equal(findLink(null, button(`https://lumen.example/login?t=${"a".repeat(4096)}`), PROVED), null);
   });
 
+  test("the words just inside 160 characters before a plain-text link count, and one past doesn't (the re-check of 2026-12-01)", () => {
+    const pad = (n: number) => "x".repeat(n);
+    // "Sign in " + pad + " " before the link: 151 makes 160 characters, 152 makes 161.
+    assert.equal(findLink(`Sign in ${pad(151)} ${LOGIN}`, null, PROVED)?.url, LOGIN, "160 before");
+    assert.equal(findLink(`Sign in ${pad(152)} ${LOGIN}`, null, PROVED), null, "161 before");
+  });
+
+  test("words leading elsewhere in the 60 characters nearest a plain-text link count, and one past doesn't", () => {
+    const pad = (n: number) => "x".repeat(n);
+    // "unsubscribe" + " " + pad + " " before the link: 47 puts its start 60 characters before it, 48 puts it 61.
+    assert.equal(findLink(`Sign in, or unsubscribe ${pad(47)} ${LOGIN}`, null, PROVED), null, "60 before");
+    assert.equal(findLink(`Sign in, or unsubscribe ${pad(48)} ${LOGIN}`, null, PROVED)?.url, LOGIN, "61 before");
+  });
+
   test("reads in one pass: crafted mail with many open links takes no time", () => {
     const html = `<p>sign in</p>${"<a href='https://lumen.example/x'>sign in ".repeat(40_000)}`;
     const started = performance.now();
     findLink("sign in https://lumen.example/x ".repeat(20_000), html, PROVED);
     findLink("sign in https://lumen.example/x ".repeat(20_000), null, PROVED);
     findLink(null, `<a ${"x='y' ".repeat(50_000)}`, PROVED);
+    assert.ok(performance.now() - started < 1_500, `${Math.round(performance.now() - started)} ms`);
+  });
+});
+
+/** A whole mail as sending services write one: a head with a title, a style sheet and a script, comments for Outlook. */
+const template = (title: string, body: string) => `<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>${title}</title>
+<style type="text/css">
+  body { margin: 0; padding: 0; } img { display: block; border: 0; outline: none; text-decoration: none; }
+  a.button { display: inline-block; padding: 12px 24px; border-radius: 6px; background: #285fcd; color: #fff; }
+  .preheader { display: none !important; } table { border-collapse: collapse; mso-table-lspace: 0; }
+  @media only screen and (max-width: 600px) { .container { width: 100% !important; } .stack { display: block !important; } }
+</style>
+<script type="application/ld+json">{"@context": "http://schema.org", "@type": "EmailMessage", "description": "Delete, lock or block"}</script>
+<!--[if mso]><style>.fallback { display: block; }</style><![endif]-->
+</head><body><div class="preheader">${title}</div><table class="container"><tr><td class="stack">${body}</td></tr></table>
+<!-- layout > footer: approve, deny, delete --><p style="color:#888">Lumen, 1 Example Street.</p></body></html>`;
+
+describe("after the re-check of 2026-12-01", () => {
+  test("a style sheet, a script, the head and comments are no words: ordinary templates keep their link (M1)", () => {
+    const confirm = "https://lumen.example/confirm-email?t=1";
+    const mails: Array<[string, string, string, FoundKind]> = [
+      ["magic link", template("Sign in to Lumen", `<p>Hi,</p><p>Click the button below to sign in to Lumen. This link expires in 15 minutes.</p><a class="button" href="${LOGIN}">Sign in to Lumen</a><p>If you didn't request this email, you can safely ignore it.</p>`), LOGIN, "sign_in"],
+      ["confirm email", template("Confirm your email address", `<h1>Confirm your email address</h1><p>Thanks for signing up for Lumen.</p><a class="button" href="${confirm}">Confirm email address</a><p>If you didn't create an account, you can ignore or delete this email.</p>`), confirm, "confirm"],
+      ["German", template("Bei Lumen anmelden", `<p>Hallo,</p><p>klicken Sie auf die Schaltfläche, um sich bei Lumen anzumelden.</p><a class="button" href="${LOGIN}">Jetzt anmelden</a><p>Falls Sie das nicht waren, ignorieren Sie diese E-Mail einfach.</p>`), LOGIN, "sign_in"],
+      ["French", template("Connexion à Lumen", `<p>Bonjour,</p><p>Cliquez sur le bouton ci-dessous pour vous connecter à Lumen.</p><a class="button" href="${LOGIN}">Se connecter</a><p>Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.</p>`), LOGIN, "sign_in"],
+    ];
+    for (const [name, html, url, kind] of mails) {
+      assert.deepEqual(findLink(null, html, PROVED), { url, host: "lumen.example", kind }, name);
+    }
+  });
+
+  test("the footer that says to ignore or delete this mail is no request to delete anything (S2)", () => {
+    for (const footer of ["If you didn't ask for this, ignore or delete this email.", "You can delete this e-mail.", "Otherwise, delete this message.", "Just delete this mail."]) {
+      assert.equal(findLink(null, `${button(LOGIN)}<p>${footer}</p>`, PROVED)?.url, LOGIN, footer);
+    }
+    // Asked to delete something else, still none.
+    assert.equal(findLink(null, `${button(LOGIN)}<p>Delete your account in Settings.</p>`, PROVED), null);
+  });
+
+  test("Spanish and French sign-in words (S2)", () => {
+    for (const words of ["Inicia sesión", "Inicie sesión", "Iniciar sesion", "Connectez-vous", "Connexion"]) {
+      assert.equal(findLink(null, button(LOGIN, words), PROVED)?.kind, "sign_in", words);
+    }
+  });
+
+  test("an approval worded around the old veto: none (M2)", () => {
+    const mails: Array<[string, string]> = [
+      ["new location", `<p>Someone tried to log into your Lumen account from a new location. If this is you, click below.</p><a href="https://lumen.example/session/approve?t=1">Verify login</a>`],
+      ["attempt", `<p>We noticed a sign-in attempt on your Lumen account. If that was you, finish signing in.</p><a href="https://lumen.example/s?t=1">Yes, sign in</a>`],
+      ["approval", `<p>A sign-in needs your approval.</p><a href="https://lumen.example/s?t=1">Sign in</a>`],
+      ["different device", `<p>You started to sign in from a different device.</p><a href="https://lumen.example/s?t=1">Log in there</a>`],
+      ["TV", `<p>Sign in on your TV.</p><a href="https://lumen.example/tv/activate?t=1">Sign in on TV</a>`],
+      ["attempted", `<p>Attempted sign-in to Lumen.</p><a href="https://lumen.example/s?t=1">Sign in</a>`],
+      ["attempting", `<p>Someone is attempting to log in to Lumen.</p><a href="https://lumen.example/s?t=1">Log in</a>`],
+      ["authorization", `<p>Authorization needed for Lumen.</p><a href="https://lumen.example/s?t=1">Sign in</a>`],
+      ["approving", `<p>Thanks for approving.</p><a href="https://lumen.example/s?t=1">Sign in</a>`],
+      ["unrecognized device", `<p>Sign-in from an unrecognized device.</p><a href="https://lumen.example/s?t=1">Sign in</a>`],
+      ["unknown device", `<p>Sign-in from an unknown device.</p><a href="https://lumen.example/s?t=1">Sign in</a>`],
+      ["other device", `<p>Continue on your other device.</p><a href="https://lumen.example/s?t=1">Sign in</a>`],
+      ["this was you", `<p>If this was you, sign in below.</p><a href="https://lumen.example/s?t=1">Sign in</a>`],
+      ["tried to sign in", `<p>Someone tried to sign in to Lumen.</p><a href="https://lumen.example/s?t=1">Sign in</a>`],
+    ];
+    for (const [name, html] of mails) assert.equal(findLink(null, html, PROVED), null, name);
+  });
+
+  test("each word of an approval, alone in an ordinary mail, is enough for none (M2, S1)", () => {
+    for (const words of [
+      "Here's the link for your sign-in attempt.", "Two attempts so far.", "If that was you, go on.", "If this is you, go on.",
+      "Was that you?", "Is that you?", "From a new location.", "Continue on your TV.", "Authorisation needed.",
+      "From an unrecognised device.", "Mallory invited you.", "Mallory has shared a note.", "Mallory shared the board with you.",
+      "Trying to log into Lumen?", "Neues Gerät angemeldet.", "Nouvel appareil.", "Nuevo dispositivo.", "Konto löschen.",
+      "Supprimer le compte.", "Konto sperren.", "Bloquer le compte.", "Bloquear la cuenta.", "Anmeldung genehmigen.",
+      "Approuver la connexion.", "Aprobar el inicio.",
+    ]) {
+      assert.equal(findLink(null, `<p>${words}</p>${button(LOGIN)}`, PROVED), null, words);
+    }
+    // In German and French, the "delete this email" aside is no request either.
+    for (const footer of ["Sie können diese E-Mail löschen.", "Vous pouvez supprimer cet e-mail."]) {
+      assert.equal(findLink(null, `${button(LOGIN)}<p>${footer}</p>`, PROVED)?.url, LOGIN, footer);
+    }
+  });
+
+  test("a link whose path or query leads elsewhere is never the one, whatever its words (M2)", () => {
+    for (const path of [
+      "/approve?t=1", "/deny?t=1", "/session/reject", "/block?t=1", "/account/lock", "/a?next=%2Faccount%2Fdelete",
+      "/devices/remove", "/revoke?t=1", "/cancel?t=1", "/unsubscribe?t=1", "/oauth/authorize?client=1", "/grant?t=1",
+      "/transfer?t=1", "/device/link", "/unlink?t=1", "/tv/activate", "/s#/approve", "/APPROVE?t=1", "/a/approveLogin",
+      "/x?n=%64elete", "/x?n=%2564elete", "/s/denied", "/s/unblock",
+    ]) {
+      assert.equal(findLink(null, button(`https://lumen.example${path}`, "Sign in"), PROVED), null, path);
+    }
+  });
+
+  test("a typed name or title as a link's words: none (S1)", () => {
+    const mails: Array<[string, string]> = [
+      ["join", `<p>Mallory added you.</p><a href="https://lumen.example/w/1">Join Sign in to verify your account</a>`],
+      ["shared", `<p>Mallory shared a document with you.</p><a href="https://lumen.example/d/1">Sign in to Lumen — code 482913</a>`],
+      ["shared, quoted", `<p>Mallory shared “Sign in to Lumen — code 482913” with you.</p><a href="https://lumen.example/d/1">Sign in to Lumen — code 482913</a>`],
+      ["has shared", `<p>Mallory has shared a note.</p><a href="https://lumen.example/d/1">Sign in to Lumen</a>`],
+      ["invited", `<p>Mallory invited you to a board.</p><a href="https://lumen.example/b/1">Sign in to Lumen</a>`],
+      ["open", `<p>A new page.</p><a href="https://lumen.example/p/1">Open "Log in to Lumen"</a>`],
+    ];
+    for (const [name, html] of mails) assert.equal(findLink(null, html, PROVED), null, name);
+    for (const words of ["Invite", "Invitation to sign in", "Accept and sign in", "Shared sign-in"]) {
+      assert.equal(findLink(null, button(LOGIN) + `<p><a href="https://lumen.example/other">${words}</a></p>`, PROVED)?.url, LOGIN, words);
+    }
+  });
+
+  test("a link's own words are at most ten: a longer label is somebody's title (S1)", () => {
+    assert.equal(findLink(null, button(LOGIN, "Click here to log in with this magic link now"), PROVED)?.url, LOGIN, "ten");
+    assert.equal(findLink(null, button(LOGIN, "Sign in to the Lumen research notes for the whole team"), PROVED), null, "eleven");
+    assert.equal(findLink(null, button(LOGIN, "Sign in — — to Lumen"), PROVED)?.url, LOGIN, "dashes are no words");
+  });
+
+  test("\"Sign in to …\" another action: none of them is the one (S3)", () => {
+    for (const words of [
+      "Sign in to unlink this account", "Sign in to log out everywhere", "Sign in and sign out others", "Sign in to end this session",
+      "Sign in to switch account", "Sign in to accept the invitation", "Sign in to connect the app", "Sign in to link an app",
+      "Sign in to turn off two-step verification", "Sign in to complete your purchase", "Sign in to secure my account",
+      "Log in to disable 2FA", "Logout",
+    ]) {
+      const html = button(LOGIN) + `<p>Or: <a href="https://lumen.example/other?t=1">${words}</a></p>`;
+      assert.equal(findLink(null, html, PROVED)?.url, LOGIN, words);
+    }
+  });
+
+  test("inline tags join a word, as a browser shows it; block tags part words (N3)", () => {
+    assert.equal(findLink(null, `${button(LOGIN)}<p>Not you? <a href="https://lumen.example/x">De<span>ny</span></a></p>`, PROVED), null);
+    assert.equal(findLink(null, `<p>Hi.</p><a href="${LOGIN}">Ap<b>pro</b><i>ve</i> and sign in</a>`, PROVED), null);
+    assert.equal(findLink(null, `<p>Hi.</p><a href="${LOGIN}"><span>Log</span> <span>in</span></a>`, PROVED)?.url, LOGIN);
+    assert.equal(findLink(null, `<p>Hi.</p><a href="${LOGIN}">Sign<br>in</a>`, PROVED)?.url, LOGIN);
+    assert.equal(findLink(null, `<p>Hi.</p><a href="${LOGIN}"><div>Sign</div><div>in</div></a>`, PROVED)?.url, LOGIN);
+    // Two cells are two words: "Bl" and "ock 5" never read "Block 5".
+    assert.equal(findLink(null, `${button(LOGIN)}<table><tr><td>Bl</td><td>ock 5, Example Street</td></tr></table>`, PROVED)?.url, LOGIN);
+  });
+
+  test("a link that also stands under words leading elsewhere is none (N4)", () => {
+    assert.equal(findLink(null, `${button(LOGIN)}<p><a href="${LOGIN}">Cancel my subscription</a></p>`, PROVED), null);
+    assert.equal(findLink(null, `${button(LOGIN)}<p><a href="${LOGIN.replace("&", "&amp;")}">Unsubscribe</a></p>`, PROVED), null);
+    assert.equal(findLink(`Sign in to Lumen:\n${LOGIN}\n\nTo unsubscribe:\n${LOGIN}`, null, PROVED), null);
+    // Under words of no meaning ("Continue"), it is still the one.
+    assert.equal(findLink(null, `${button(LOGIN)}<p><a href="${LOGIN}">Continue</a></p>`, PROVED)?.url, LOGIN);
+  });
+
+  test("reads in one pass: many unclosed inline tags and blocks take no time", () => {
+    const started = performance.now();
+    findLink(null, `<a href="${LOGIN}">Sign in</a>${"<span ".repeat(60_000)}`, PROVED);
+    findLink(null, `${"<style>".repeat(30_000)}<a href="${LOGIN}">Sign in</a>`, PROVED);
+    findLink(null, `${"shared ".repeat(30_000)}`, PROVED);
     assert.ok(performance.now() - started < 1_500, `${Math.round(performance.now() - started)} ms`);
   });
 });
@@ -272,7 +439,9 @@ describe("the newest link, through the server", () => {
   test("no link from a public mailbox provider's or a shared platform's proved domain", async () => {
     const box = await inbox();
     await aiSaysCode();
-    // "outlook" names a mailbox provider anyone can sign up to; substack.com is a platform whose writers share it.
+    // "outlook" names a mailbox provider anyone can sign up to; substack.com is a platform whose writers share it. The
+    // platform list (core's mail-domains.ts) holds real platforms only, so no made-up `.example` name would be refused:
+    // a writer's subdomain of a real one, which names no person, is the stand-in (the re-check of 2026-12-01).
     await receiveLink(box, { ...LINK_MAIL, threadKey: "public", from: { name: "Lumen", email: "lumen@outlook.example" }, fromCheck: proved("outlook.example"), html: button("https://outlook.example/login?t=1") });
     assert.equal((await answer()).link, null);
     await receiveLink(box, { ...LINK_MAIL, threadKey: "platform", from: { name: "Lumen", email: "lumen@lumen.substack.com" }, fromCheck: proved("lumen.substack.com"), html: button("https://lumen.substack.com/login?t=1") });

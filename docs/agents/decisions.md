@@ -1235,7 +1235,25 @@ codes instead of codes put the button with link there so user can click on it qu
   link · accounts.lumen.example", then "Open the mail" with an envelope rather than "Sign in" with an arrow out); a tap
   opens the mail, and the person opens the link there; once they let the sender in, its links open at once
   (`LinkPillWords.strangersOpenTheLink` false, pinned by a test). The pill's menu leads with Open the Mail for a
-  stranger; Open Link and Copy Link stay, each a deliberate second step.
+  stranger, and Copy Link stays; Open Link went after the re-check (below).
+- **After the re-check of `e089bd0` and `19ad92c` (NO-GO, close; 2026-12-01):**
+  - **The mail's words are read as a person sees them:** no style sheet, script, head, title or comment (a style
+    sheet's `display: block` had refused nearly every ordinary HTML mail: 1 of 23 made-up ordinary mails got a pill,
+    now 17), and without the "ignore or delete this email" aside; inline tags join a word (`De<span>ny</span>`).
+  - **More approvals refuse the whole mail:** an approval or authorization, a sign-in attempt, someone who tried or is
+    attempting to sign in, a new location, a different, other, unknown or unrecognized device, "if this (or that) was
+    you", "this is you", "on your TV", something shared with the person or an invitation; and the same in German,
+    French and Spanish as far as their sign-in words go. **A link's path, query and fragment** naming approve, deny,
+    reject, lock, delete, remove, revoke, cancel, unsubscribe, authorize, grant, transfer, device, unlink or activate
+    refuse that link: it only ever refuses, so an account activated at `/activate` gets no pill.
+  - **A link's own words:** at most ten (the review asked about eight; ten keeps "Click here to log in with this magic
+    link", nine), and none that join, invite, accept, open, share, unlink, sign out, end a session, switch account,
+    connect or link an app, turn off two-step, purchase or secure; never a link that also stands under such words.
+  - **The lists can't be complete:** an approval worded around all of them, to a path that names none, can still be
+    taken; that residue is the contract's, and the reason a stranger's link opens only from its mail.
+  - **The apps:** no Open Link in a stranger's menu or VoiceOver actions; a code from a sender not let in shows its
+    domain alone, as a link does (`letIn` on the code, false from an older server); a link the app can't read loses
+    only the link, never the code; the empty-domain check is pinned (`https:///login`).
   - The Mac clears a copied code or link at the pill's end, unless something else was copied since.
   - The tour's sample leaves code mail out of Notifications, as it leaves out the code pill, so its clips and
     screenshots stay right; the full sample shows it.

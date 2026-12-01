@@ -55,7 +55,7 @@ describe("the newest code", () => {
     // "Quillpad" only repeats quillpad.example, so the domain alone says who it is from.
     assert.deepEqual(await t.server.recentCode(t.person), {
       code: {
-        code: "482 913", name: "", domain: "quillpad.example", threadId: thread.id, inboxId: box.id,
+        code: "482 913", letIn: false, name: "", domain: "quillpad.example", threadId: thread.id, inboxId: box.id,
         receivedAt: "2026-11-16T09:30:00Z",
       } satisfies RecentCode,
       // No link: a code with no link to sign in (codes-link.test.ts).
@@ -64,11 +64,16 @@ describe("the newest code", () => {
     });
   });
 
-  test("a stranger's chosen name comes with the domain the mail came from (the review of 2026-11-28)", async () => {
+  test("a stranger's chosen name never shows, only the domain the mail came from; let in, it does (the re-check of 2026-12-01)", async () => {
+    // As the link's (codes-link.test.ts): a stranger signing as "WhatsApp" is only attacker.example.
     const box = await inbox();
     await aiSaysCode();
-    await t.receive(box, { ...CODE, from: { name: "WhatsApp", email: "link@attacker.example" }, fromCheck: proved("attacker.example"), text: "Your WhatsApp code: 482-913" });
-    assert.deepEqual([(await recent())?.code, (await recent())?.name, (await recent())?.domain], ["482-913", "WhatsApp", "attacker.example"]);
+    const thread = await t.receive(box, { ...CODE, from: { name: "WhatsApp", email: "link@attacker.example" }, fromCheck: proved("attacker.example"), text: "Your WhatsApp code: 482-913" });
+    const stranger = await recent();
+    assert.deepEqual([stranger?.code, stranger?.letIn, stranger?.name, stranger?.domain], ["482-913", false, "", "attacker.example"]);
+    await t.server.act(t.person, { threadIds: [thread.id], action: { kind: "allow_sender" } });
+    const letIn = await recent();
+    assert.deepEqual([letIn?.code, letIn?.letIn, letIn?.name], ["482-913", true, "WhatsApp"]);
   });
 
   test("a mail dated ahead counts from when it was stored, and ends five minutes after that", async () => {
@@ -149,7 +154,7 @@ describe("the newest code", () => {
     await t.receive(work, CODE);
     await t.tick(30_000);
     const newer = await t.receive(home, { ...CODE, from: { name: "Lumen Bank", email: "verify@lumen-bank.example" }, fromCheck: proved("lumen-bank.example"), subject: "Your Lumen code", text: "Your verification code is 731 204." });
-    assert.deepEqual([(await recent())?.code, (await recent())?.name, (await recent())?.inboxId, (await recent())?.threadId], ["731 204", "Lumen Bank", home.id, newer.id]);
+    assert.deepEqual([(await recent())?.code, (await recent())?.name, (await recent())?.inboxId, (await recent())?.threadId], ["731 204", "", home.id, newer.id]);
     // The person calls a mail without a code a code: it shows nothing, and the newest code stays.
     await t.tick(30_000);
     const words = await t.receive(work, { ...CODE, subject: "Welcome to Quillpad", text: "Thanks for joining." });
