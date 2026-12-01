@@ -2,15 +2,17 @@ import SwiftUI
 import UsualMailKit
 
 /// The newest sign-in link, in the code pill's place and glass (the owner's words of 2026-12-01: "give them a pill like
-/// codes instead of codes put the button with link there so user can click on it quick"): who it is from and where it
-/// goes ("Lumen Bank · accounts.lumen.example"), small, then "Sign in" (or "Confirm", for a link that confirms an address
-/// or an account) with an arrow, as large as a code. The host is the one of the link it opens, never the server's word
-/// for it, and never cut from its start; a sender not let in has no name, only the host (the review of 2026-12-01). The
-/// server offers only an `https` link to the sender's proved domain or under it, and this app opens nothing else
-/// (`RecentLink.opens`). A tap opens it in the browser (Safari, or the Mac's default browser), as the owner chose; for a
-/// sender not let in, as the owner will choose (`LinkPillWords.strangersOpenTheLink`), or the mail. Nothing marks the
-/// mail read, as the code pill doesn't. Its menu opens it, copies it as a secret that ends (`Pasteboard.copySecret`, as a
-/// code), or opens the mail.
+/// codes instead of codes put the button with link there so user can click on it quick"). For a sender the person has
+/// let in: who it is from and where it goes ("Lumen Bank · accounts.lumen.example"), small, then "Sign in" (or "Confirm",
+/// for a link that confirms an address or an account) with an arrow out, as large as a code; a tap opens it in the
+/// browser (Safari, or the Mac's default browser). For a sender not let in, as the owner chose ("Open the mail first",
+/// `LinkPillWords.strangersOpenTheLink`): what it is and where it goes ("Sign-in link · accounts.lumen.example"), never
+/// the name the sender chose, then "Open the mail" with an envelope; a tap opens the mail, where the person opens the
+/// link themselves, and once they let the sender in, its links open at once. The host is the one of the link it opens,
+/// never the server's word for it, and never cut from its start (the review of 2026-12-01). The server offers only an
+/// `https` link to the sender's proved domain or under it, and this app opens nothing else (`RecentLink.opens`). Nothing
+/// marks the mail read, as the code pill doesn't. Its menu, led by what a tap does, opens the mail, opens the link, or
+/// copies it as a secret that ends (`Pasteboard.copySecret`, as a code).
 struct LinkPill: View {
     let link: RecentLink
     /// When the store stops showing it, by this device's clock (`MailStore.recentCodeEnd`).
@@ -35,16 +37,18 @@ struct LinkPill: View {
         }
         .buttonStyle(PlainControlStyle())
         .contextMenu {
-            Button("Open Link", action: go)
-            Button("Copy Link", action: copy)
-            Button("Open the Mail") { open(link.threadId) }
+            ForEach(LinkPillWords.menu(opensLink: opensLink), id: \.self) { item in
+                Button(LinkPillWords.menuTitle(item)) { perform(item) }
+            }
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(LinkPillWords.spoken(link))
-        .accessibilityHint(opensLink ? "Opens the link in your browser." : "Opens the mail.")
-        .accessibilityAddTraits(.isLink)
+        .accessibilityHint(LinkPillWords.hint(opensLink: opensLink))
+        .accessibilityAddTraits(opensLink ? .isLink : .isButton)
+        .accessibilityAction(named: opensLink ? "Open the mail" : "Open the link") {
+            perform(opensLink ? .openMail : .openLink)
+        }
         .accessibilityAction(named: "Copy the link", copy)
-        .accessibilityAction(named: "Open the mail") { open(link.threadId) }
         .animation(Motion.reveal, value: feedback.copied)
         .animation(Motion.reveal, value: tint == nil)
     }
@@ -66,7 +70,8 @@ struct LinkPill: View {
         #endif
     }
 
-    /// Who it is from and where it goes, the name giving way before the host does, or "Copied" for a moment.
+    /// Who it is from (or, for a tap that opens the mail, what it is) and where it goes, the first giving way before the
+    /// host does, or "Copied" for a moment.
     @ViewBuilder private func whereTo(tint: Color?) -> some View {
         let ink = (tint ?? Theme.ink).opacity(0.6)
         if feedback.copied {
@@ -77,8 +82,8 @@ struct LinkPill: View {
                 .transition(.opacity)
         } else {
             HStack(spacing: 0) {
-                if let name = LinkPillWords.name(link) {
-                    Text(verbatim: name)
+                if let lead = LinkPillWords.lead(link, opensLink: opensLink) {
+                    Text(verbatim: lead)
                         .lineLimit(1)
                         .truncationMode(.tail)
                     Text(verbatim: " · ")
@@ -99,8 +104,8 @@ struct LinkPill: View {
 
     private func action(tint: Color?) -> some View {
         HStack(spacing: 4) {
-            Text(verbatim: LinkPillWords.title(link))
-            Image(systemName: "arrow.up.right")
+            Text(verbatim: LinkPillWords.title(link, opensLink: opensLink))
+            Image(systemName: LinkPillWords.symbol(opensLink: opensLink))
                 .font(.system(size: CodePillWords.codeSize - 4, weight: .semibold))
         }
         .font(.system(size: CodePillWords.codeSize, weight: .semibold))
@@ -109,13 +114,19 @@ struct LinkPill: View {
         .fixedSize()
     }
 
-    /// Whether a tap opens the link, or (for a sender not let in, as the owner chooses) the mail.
-    private var opensLink: Bool {
-        LinkPillWords.tapOpensLink(link, strangersOpenTheLink: LinkPillWords.strangersOpenTheLink)
-    }
+    /// Whether a tap opens the link, or (for a sender not let in, as the owner chose) the mail.
+    private var opensLink: Bool { LinkPillWords.tapOpensLink(link) }
 
     private func tap() {
-        if opensLink { go() } else { open(link.threadId) }
+        perform(opensLink ? .openLink : .openMail)
+    }
+
+    private func perform(_ item: LinkPillWords.MenuItem) {
+        switch item {
+        case .openLink: go()
+        case .copyLink: copy()
+        case .openMail: open(link.threadId)
+        }
     }
 
     /// Opens the link in the browser, only as `RecentLink.opens` allows it.
@@ -134,13 +145,30 @@ struct LinkPill: View {
 
 /// The link pill's words, and what its tap does.
 enum LinkPillWords {
-    /// Whether a tap on a sender's link opens it when the person hasn't let the sender in, or opens the mail first:
-    /// the owner's to choose (asked 2026-12-01); until then it opens the link, as for any sender.
-    static let strangersOpenTheLink = true
+    /// Whether a tap on a sender's link opens it when the person hasn't let the sender in, or opens the mail first. The
+    /// owner chose the mail (2026-12-01, "Open the mail first"): they open the link there, and once they let the sender
+    /// in, its links open at once. A test pins it.
+    static let strangersOpenTheLink = false
 
-    /// What it does, in the large words: "Sign in", or "Confirm".
-    static func title(_ link: RecentLink) -> String {
-        link.kind == .confirm ? "Confirm" : "Sign in"
+    /// What the pill's menu offers, in its order.
+    enum MenuItem: Hashable {
+        case openLink, copyLink, openMail
+    }
+
+    /// What a tap does, in the large words: "Sign in" or "Confirm", or "Open the mail" when it opens the mail.
+    static func title(_ link: RecentLink, opensLink: Bool) -> String {
+        guard opensLink else { return "Open the mail" }
+        return link.kind == .confirm ? "Confirm" : "Sign in"
+    }
+
+    /// The large words' symbol: an arrow out of the app to the site, or the mail.
+    static func symbol(opensLink: Bool) -> String {
+        opensLink ? "arrow.up.right" : "envelope"
+    }
+
+    /// What it is: "Sign-in link", or "Confirmation link".
+    static func what(_ link: RecentLink) -> String {
+        link.kind == .confirm ? "Confirmation link" : "Sign-in link"
     }
 
     /// The sender's name, only for a sender let in and when it gives one.
@@ -148,24 +176,50 @@ enum LinkPillWords {
         link.letIn && !link.name.isEmpty ? link.name : nil
     }
 
+    /// The small words before the host: the sender's name (`name`), or, when a tap opens the mail and there is none,
+    /// what it is, since the large words then say only where a tap goes.
+    static func lead(_ link: RecentLink, opensLink: Bool) -> String? {
+        name(link) ?? (opensLink ? nil : what(link))
+    }
+
     /// The host of the link a tap opens (`RecentLink.opens`), never the server's word for it.
     static func host(_ link: RecentLink) -> String {
         link.opens.flatMap { URLComponents(url: $0, resolvingAgainstBaseURL: false)?.percentEncodedHost } ?? link.host
     }
 
-    /// Who it is from and where it goes: "Lumen Bank · accounts.lumen.example", or the host alone.
-    static func from(_ link: RecentLink) -> String {
-        name(link).map { "\($0) · \(host(link))" } ?? host(link)
+    /// The small line: "Lumen Bank · accounts.lumen.example", "Sign-in link · accounts.lumen.example", or the host.
+    static func from(_ link: RecentLink, opensLink: Bool) -> String {
+        lead(link, opensLink: opensLink).map { "\($0) · \(host(link))" } ?? host(link)
     }
 
     /// What VoiceOver says: "Sign-in link from Lumen Bank, to accounts.lumen.example".
     static func spoken(_ link: RecentLink) -> String {
-        let what = link.kind == .confirm ? "Confirmation link" : "Sign-in link"
-        return name(link).map { "\(what) from \($0), to \(host(link))" } ?? "\(what) to \(host(link))"
+        name(link).map { "\(what(link)) from \($0), to \(host(link))" } ?? "\(what(link)) to \(host(link))"
+    }
+
+    /// What VoiceOver says a tap does.
+    static func hint(opensLink: Bool) -> String {
+        opensLink ? "Opens the link in your browser." : "Opens the mail, with the link in it."
     }
 
     /// Whether a tap opens the link (always for a sender let in), or the mail.
-    static func tapOpensLink(_ link: RecentLink, strangersOpenTheLink: Bool) -> Bool {
+    static func tapOpensLink(
+        _ link: RecentLink, strangersOpenTheLink: Bool = LinkPillWords.strangersOpenTheLink
+    ) -> Bool {
         link.letIn || strangersOpenTheLink
+    }
+
+    /// The menu, led by what a tap does: for a link that opens, Open Link; for one that opens the mail, Open the Mail.
+    /// Copy Link and the other stay.
+    static func menu(opensLink: Bool) -> [MenuItem] {
+        opensLink ? [.openLink, .copyLink, .openMail] : [.openMail, .openLink, .copyLink]
+    }
+
+    static func menuTitle(_ item: MenuItem) -> String {
+        switch item {
+        case .openLink: "Open Link"
+        case .copyLink: "Copy Link"
+        case .openMail: "Open the Mail"
+        }
     }
 }

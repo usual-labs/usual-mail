@@ -58,8 +58,8 @@ public struct RecentLink: Codable, Hashable, Sendable {
     /// What its own words say it does: sign in, or confirm an address or an account. A kind this app doesn't know is
     /// no link (`opens`).
     public var kind: RecentLinkKind
-    /// Whether the person let the sender in. A stranger's link has no name, and the owner chooses whether its tap opens
-    /// it or the mail (`LinkPillWords.tapOpensLink`). Missing, it counts as a stranger.
+    /// Whether the person let the sender in. A stranger's link has no name, and a tap on its pill opens the mail, as the
+    /// owner chose, rather than the link (`LinkPillWords.tapOpensLink`). Missing, it counts as a stranger.
     public var letIn: Bool
     /// The sender's display name, as `RecentCode.name`: not verified, so always shown with the host; "" for a sender
     /// not let in.

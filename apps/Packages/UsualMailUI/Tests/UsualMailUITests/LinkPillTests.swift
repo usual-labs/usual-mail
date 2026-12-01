@@ -20,10 +20,12 @@ struct LinkPillTests {
     }
 
     @Test func itSaysWhoItIsFromAndWhereItGoes() {
-        #expect(LinkPillWords.title(link()) == "Sign in")
-        #expect(LinkPillWords.title(link(kind: .confirm)) == "Confirm")
-        #expect(LinkPillWords.from(link()) == "Lumen Bank · accounts.lumen.example")
-        #expect(LinkPillWords.from(link(name: "")) == "accounts.lumen.example")
+        #expect(LinkPillWords.title(link(), opensLink: true) == "Sign in")
+        #expect(LinkPillWords.title(link(kind: .confirm), opensLink: true) == "Confirm")
+        #expect(LinkPillWords.symbol(opensLink: true) == "arrow.up.right")
+        #expect(LinkPillWords.from(link(), opensLink: true) == "Lumen Bank · accounts.lumen.example")
+        #expect(LinkPillWords.from(link(name: ""), opensLink: true) == "accounts.lumen.example")
+        #expect(LinkPillWords.hint(opensLink: true) == "Opens the link in your browser.")
         #expect(LinkPillWords.spoken(link()) == "Sign-in link from Lumen Bank, to accounts.lumen.example")
         #expect(LinkPillWords.spoken(link(name: "")) == "Sign-in link to accounts.lumen.example")
         #expect(
@@ -33,8 +35,40 @@ struct LinkPillTests {
 
     @Test func aStrangersNameIsNeverShownOnlyTheHost() {
         // The server sends none for a sender not let in; whatever it sent, the pill shows the host alone.
-        #expect(LinkPillWords.from(link(letIn: false)) == "accounts.lumen.example")
+        #expect(LinkPillWords.from(link(letIn: false), opensLink: true) == "accounts.lumen.example")
+        #expect(LinkPillWords.from(link(letIn: false), opensLink: false) == "Sign-in link · accounts.lumen.example")
         #expect(LinkPillWords.spoken(link(letIn: false)) == "Sign-in link to accounts.lumen.example")
+    }
+
+    @Test func aStrangersLinkOpensTheMailFirstAsTheOwnerChose() {
+        // The owner's choice of 2026-12-01, "Open the mail first": shipped, not just possible.
+        #expect(LinkPillWords.strangersOpenTheLink == false)
+        #expect(!LinkPillWords.tapOpensLink(link(letIn: false)))
+        #expect(LinkPillWords.tapOpensLink(link()), "a sender let in: one tap opens the link")
+    }
+
+    @Test func aPillThatOpensTheMailSaysSo() {
+        // What it is, small, then what the tap does: the mail, not the site, and no arrow out of the app.
+        let stranger = link(letIn: false)
+        #expect(LinkPillWords.title(stranger, opensLink: false) == "Open the mail")
+        #expect(LinkPillWords.title(link(kind: .confirm, letIn: false), opensLink: false) == "Open the mail")
+        #expect(LinkPillWords.symbol(opensLink: false) == "envelope")
+        #expect(LinkPillWords.from(stranger, opensLink: false) == "Sign-in link · accounts.lumen.example")
+        #expect(
+            LinkPillWords.from(link(kind: .confirm, letIn: false), opensLink: false)
+                == "Confirmation link · accounts.lumen.example")
+        #expect(LinkPillWords.hint(opensLink: false) == "Opens the mail, with the link in it.")
+        // A sender let in whose tap opens the mail all the same (never today) keeps its name.
+        #expect(LinkPillWords.from(link(), opensLink: false) == "Lumen Bank · accounts.lumen.example")
+    }
+
+    @Test func theMenuLeadsWithWhatATapDoes() {
+        #expect(LinkPillWords.menu(opensLink: true) == [.openLink, .copyLink, .openMail])
+        #expect(LinkPillWords.menu(opensLink: false) == [.openMail, .openLink, .copyLink])
+        #expect(
+            LinkPillWords.menu(opensLink: true).map(LinkPillWords.menuTitle) == [
+                "Open Link", "Copy Link", "Open the Mail",
+            ])
     }
 
     @Test func theHostShownIsTheOneOpenedNotTheServersWord() {

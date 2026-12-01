@@ -740,8 +740,9 @@ after an independent review found links that do the opposite of signing in ("Den
   mail reaches it once [the gate](#mail-is-untrusted-input-to-a-model) let it skip Screening (`sign_in`: the proved
   domain, machine-sent, the sole sender, a signed To or Cc, a link beside sign-in words, and the AI's two answers,
   `otp` then `sign_in`; or `code`, beside a code); then `letIn` is false and `name` is `""`: the display name is the
-  sender's own to write, and only the proved domain says who it is from. Whether the apps open a stranger's link at
-  once or show the mail first is the owner's to choose (asked 2026-12-01; the apps open it until then).
+  sender's own to write, and only the proved domain says who it is from. The apps open a stranger's link only from
+  its mail: a tap on the pill opens the mail, where the person opens the link themselves, and once they let the
+  sender in its links open at once (the owner's choice of 2026-12-01, "Open the mail first").
 - **The link is found by fixed rules, never by a model** (`server/src/codes/link.ts`). It must be:
   - `https`, with no user name, password, port or final dot, at most 2,048 characters as a URL parser writes it (that
     form is the one sent; a name in another script as `xn--`);

@@ -1228,8 +1228,14 @@ codes instead of codes put the button with link there so user can click on it qu
     **no link at all** in a mail that asks to approve, deny, lock or delete anything or names a new device or a
     transfer. Plain-text mail keeps the words on the line before, when the link is its only one under the domain.
   - The link says what it does (`kind`: sign in or confirm), and whether its sender is let in (`letIn`); a stranger's
-    has no name, only the proved domain. Whether a stranger's link opens at once or the mail first is the owner's to
-    choose (`LinkPillWords.strangersOpenTheLink`; open until they answer).
+    has no name, only the proved domain. Whether a stranger's link opens at once or the mail first was the owner's to
+    choose: below.
+- **The owner's choice for a stranger's link (2026-12-01): "Open the mail first".** A sender the person let in: one
+  tap opens the link. A sender not let in: the pill still shows, with the domain and never a name, and says so ("Sign-in
+  link · accounts.lumen.example", then "Open the mail" with an envelope rather than "Sign in" with an arrow out); a tap
+  opens the mail, and the person opens the link there; once they let the sender in, its links open at once
+  (`LinkPillWords.strangersOpenTheLink` false, pinned by a test). The pill's menu leads with Open the Mail for a
+  stranger; Open Link and Copy Link stay, each a deliberate second step.
   - The Mac clears a copied code or link at the pill's end, unless something else was copied since.
   - The tour's sample leaves code mail out of Notifications, as it leaves out the code pill, so its clips and
     screenshots stay right; the full sample shows it.

@@ -80,18 +80,22 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
 - **The link pill** (`Pieces/LinkPill.swift`, 2026-12-01; the owner's words: "give them a pill like codes instead of
   codes put the button with link there so user can click on it quick"): in the code pill's place, glass and size, when
   the newest sign-in link (`MailStore.recentLink`, [the contract](../contract-ai.md#the-newest-sign-in-link-2026-12-01))
-  is newer than the newest code (`RecentPill`: the code when both came at once). Who it is from and where it goes, small
-  ("Lumen Bank · accounts.lumen.example": the host of the link it opens, never the server's word for it, never cut
-  from its start; a sender not let in has no name, only the host), then "Sign in" (or "Confirm", for a link that
-  confirms an address or an account: `RecentLink.kind`) with an arrow (`arrow.up.right`) as large as a code. **A tap
-  opens the link in the browser** (`openURL`: Safari on the iPhone, the Mac's default browser), and only a link this
-  app would open whatever the server said (`RecentLink.opens`: a kind it knows, `https`, no user name, password, port,
-  `%` in its host or final dot, the host the proved domain or under it; otherwise no pill at all). For a sender not let
-  in, the owner chooses whether a tap opens the link or the mail (`LinkPillWords.strangersOpenTheLink`, true until they
-  answer). Nothing marks the mail read, as the code pill doesn't. Its menu: Open Link, Copy Link (as a code is copied: this device only, until the
-  pill's end or two minutes on) and Open the Mail. VoiceOver: "Sign-in link from Lumen Bank, to
-  accounts.lumen.example", the hint "Opens the link in your browser.", the link trait, and actions to copy it and open
-  the mail. It goes five minutes after its mail arrived, as a code does; held in memory only.
+  is newer than the newest code (`RecentPill`: the code when both came at once). **For a sender the person let in**:
+  who it is from and where it goes, small ("Lumen Bank · accounts.lumen.example": the host of the link it opens, never
+  the server's word for it, never cut from its start), then "Sign in" (or "Confirm", for a link that confirms an
+  address or an account: `RecentLink.kind`) with an arrow out (`arrow.up.right`) as large as a code; **a tap opens the
+  link in the browser** (`openURL`: Safari on the iPhone, the Mac's default browser). **For a sender not let in**, as
+  the owner chose on 2026-12-01 ("Open the mail first", `LinkPillWords.strangersOpenTheLink` false, pinned by a test):
+  what it is and where it goes ("Sign-in link · accounts.lumen.example", or "Confirmation link"), never the name the
+  sender chose, then "Open the mail" with an envelope; **a tap opens the mail**, where the person opens the link
+  themselves, and once they let the sender in its links open at once. Only a link this app would open whatever the
+  server said (`RecentLink.opens`: a kind it knows, `https`, no user name, password, port, `%` in its host or final
+  dot, the host the proved domain or under it; otherwise no pill at all). Nothing marks the mail read, as the code pill
+  doesn't. Its menu leads with what a tap does: Open Link, Copy Link (as a code is copied: this device only, until the
+  pill's end or two minutes on) and Open the Mail; for a stranger Open the Mail, Open Link and Copy Link. VoiceOver:
+  "Sign-in link from Lumen Bank, to accounts.lumen.example" (a stranger's: "Sign-in link to …"), the hint "Opens the
+  link in your browser." with the link trait, or "Opens the mail, with the link in it." with the button trait, and
+  actions for the other two. It goes five minutes after its mail arrived, as a code does; held in memory only.
 - **The code pill** (`Pieces/CodePill.swift`; the owner's request of 2026-11-28, "if there has been any OTP code in
   the last, let's say, five minutes, the last one should be shown on top in the header, in a liquid glass pill… It
   just needs to say what the code is for, and then the code"): the newest one-time code (`MailStore.recentCode`,
