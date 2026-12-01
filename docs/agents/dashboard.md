@@ -403,8 +403,10 @@ test/                fake-service.ts (an in-memory MailService) and fake-data.ts
   without a final dot and IPv6 in brackets, the line for this computer, and a link-local address alone
   (`test/address.test.ts`). 21 changes to the new code each made a test fail. Measured in headless Chrome against the
   demo server on a scratch port, scrolling to 900 first and then tapping Menu: at 390 × 844 (2×), 640 × 360 (2×) and
-  844 × 390 on Home, Handled and Devices, the button stays at 8 pixels and the panel at 68 to 419, Sign out is on
-  screen and nothing covers it, Tab after it leaves the page (or wraps to the wordmark), nothing scrolls sideways, and
+  844 × 390 on Home, Handled and Devices, the button stays at 8 pixels and the panel at 68 to 419; Sign out is on
+  screen at 390 × 844, and at 640 × 360 and 844 × 390 opens just below the bottom edge, one scroll of the menu or one
+  Tab away, with nothing covering it once there (the re-check's correction: the script scrolled it into view before
+  measuring); Tab after it leaves the page (or wraps to the wordmark), nothing scrolls sideways, and
   closing returns to 900 (until the fix: the button at −1,251 and the panel at −1,191 to −840). At the very bottom of
   a page closing lands one bar higher (61 pixels): with the bar out of the page's flow the page is that much shorter.
   Opened at 820 × 1180 and turned to 1180 × 820: the bar sticks at 0 with no extra padding, the sections show and the
