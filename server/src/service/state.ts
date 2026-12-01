@@ -187,6 +187,17 @@ export function sameIn(groups: readonly Group[], a: ThreadState, b: ThreadState)
   });
 }
 
+/**
+ * Whether a state a record kept from before `keptOut` existed was out of the provider's inbox while not done, as the
+ * placement then had it: unless in Home (a conversation or undecided thread, not screened, on no stack, not waiting).
+ * So undoing an old done on a filed newsletter puts it back under its label, out of the inbox, as before (the review
+ * of 63d93b7).
+ */
+function keptOutBefore(state: ThreadState): boolean {
+  if (state.done) return false;
+  return !(inInboxCategory(state.category) && !state.screened && !state.stack && state.comeBackAt === null);
+}
+
 /** `base` with the given parts taken from `from`. */
 export function withGroups(groups: readonly Group[], base: ThreadState, from: ThreadState): ThreadState {
   const next = { ...base };
@@ -206,7 +217,7 @@ export function withGroups(groups: readonly Group[], base: ThreadState, from: Th
         break;
       case "done":
         next.done = from.done;
-        next.keptOut = from.keptOut ?? false;
+        next.keptOut = from.keptOut ?? keptOutBefore(from);
         break;
       case "stack":
         next.stack = from.stack;

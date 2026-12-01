@@ -7,7 +7,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { ProviderPlacement } from "@usualmail/core";
-import type { ThreadState } from "../src/service/state.ts";
+import { withGroups, type ThreadState } from "../src/service/state.ts";
 import { followProvider, placementMoved } from "../src/sync/placement.ts";
 import { belongsAt } from "../src/sync/writeback.ts";
 
@@ -95,6 +95,19 @@ describe("a move in Gmail", () => {
     assert.deepEqual([archived.done, archived.keptOut], [true, false], "the label it had: archived");
   });
 
+  test("a Usual Mail label added there to a done thread out of the inbox files it there, kept out", () => {
+    // Gmail's "Move to" seen in two syncs, the archive first, or the person filing it later (the review of 63d93b7).
+    const done = state({ done: true });
+    const toStack = follow(done, at({ inInbox: false }), at({ inInbox: false, stack: "reply_later" }));
+    assert.deepEqual([toStack.done, toStack.stack, toStack.keptOut], [false, "reply_later", true]);
+    const toCategory = follow(done, at({ inInbox: false }), at({ inInbox: false, category: "invoice" }));
+    assert.deepEqual([toCategory.done, toCategory.category, toCategory.keptOut], [false, "invoice", true]);
+    const toScreening = follow(done, at({ inInbox: false }), at({ inInbox: false, screened: true }));
+    assert.deepEqual([toScreening.done, toScreening.screened, toScreening.keptOut], [false, true, true]);
+    const untouched = follow(done, at({ inInbox: false, category: "invoice" }), at({ inInbox: false, category: null }));
+    assert.deepEqual([untouched.done, untouched.keptOut], [true, false], "a label taken away leaves it done");
+  });
+
   test("a thread kept out of the inbox put back there is in the inbox from then on", () => {
     const kept = state({ category: "receipt", keptOut: true });
     const back = follow(kept, at({ inInbox: false, category: "receipt" }), at({ category: "receipt" }));
@@ -133,5 +146,31 @@ describe("a move in an IMAP mailbox, as before", () => {
     const home = state();
     const archived = followProvider({ ...home }, home, at(), at({ inInbox: false }), NOW, "imap");
     assert.equal(archived.done, true);
+  });
+});
+
+describe("undoing done", () => {
+  const groups = ["done", "stack", "comeBack"] as const;
+  const now = state({ done: true });
+
+  test("puts back whether the thread was kept out of the inbox", () => {
+    assert.equal(withGroups(groups, now, state({ category: "receipt", keptOut: true })).keptOut, true);
+    assert.equal(withGroups(groups, now, state({ category: "receipt", keptOut: false })).keptOut, false);
+  });
+
+  test("a record from before the mark reads it as the old placement had it: out of the inbox unless in Home", () => {
+    // The review of 63d93b7: undoing an old done on a filed newsletter put it in Gmail's inbox; before, it went back
+    // under its label.
+    const old = (extra: Partial<ThreadState>) => {
+      const before = state(extra);
+      delete before.keptOut;
+      return before;
+    };
+    assert.equal(withGroups(groups, now, old({ category: "newsletter" })).keptOut, true, "filed: was out");
+    assert.equal(withGroups(groups, now, old({ screened: true })).keptOut, true, "screened: was out");
+    assert.equal(withGroups(groups, now, old({ stack: "set_aside" })).keptOut, true, "stacked: was out");
+    assert.equal(withGroups(groups, now, old({ comeBackAt: LATER })).keptOut, true, "snoozed: was out");
+    assert.equal(withGroups(groups, now, old({})).keptOut, false, "in Home: was in the inbox");
+    assert.equal(withGroups(groups, now, old({ category: "newsletter", done: true })).keptOut, false, "done: never kept out");
   });
 });

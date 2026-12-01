@@ -19,6 +19,8 @@ export class LabelBook {
   readonly client: GmailClient;
   readonly names: Names;
   #byName: Map<string, GmailLabel> | undefined;
+  /** Labels Gmail refused to make (an invalid or reserved name), with its words: not asked for again. */
+  readonly #refused = new Map<LabelKey, string>();
 
   constructor(client: GmailClient, names: Names) {
     this.client = client;
@@ -46,6 +48,21 @@ export class LabelBook {
       if (label) out[key] = label.id;
     }
     return out;
+  }
+
+  /**
+   * The label id for `key`, or null when Gmail refuses to make it (400: an invalid or reserved name), remembered so it
+   * isn't asked for again. For a label the rest of a write can go on without (the snooze). Other failures throw.
+   */
+  async ensureOrRefused(key: LabelKey): Promise<string | null> {
+    if (this.#refused.has(key)) return null;
+    try {
+      return await this.ensure(key);
+    } catch (error) {
+      if (!(error instanceof GmailApiError) || error.status !== 400) throw error;
+      this.#refused.set(key, error.message);
+      return null;
+    }
   }
 
   /** The label id for a category, Screening, a stack or the snooze, creating the label when it doesn't exist yet. */

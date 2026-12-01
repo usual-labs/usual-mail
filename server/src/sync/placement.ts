@@ -190,6 +190,12 @@ function followLabels(
   } else if (was.inInbox && !after.inInbox) {
     // Moved to a label there: filed, kept out. Archived there: done here.
     result = filedThere ? { ...result, done: false, keptOut: true } : { ...result, done: true, stack: null, ...NO_COME_BACK, keptOut: false };
+  } else if (!after.inInbox && current.done && filedThere) {
+    // A Usual Mail label put on a done thread out of the inbox: filed there (Gmail's "Move to" seen in two syncs, the
+    // archive first, or the person filing it later; the review of 63d93b7).
+    result = { ...result, done: false };
   }
+  // Whatever made a done thread out of the inbox not done (a stack's label too) leaves it where it is.
+  if (current.done && !result.done && !after.inInbox) result.keptOut = true;
   return result;
 }

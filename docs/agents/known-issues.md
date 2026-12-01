@@ -13,6 +13,14 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   moved into the inbox in Gmail; and a "Move to" a `Usual Mail/` label in Gmail now files the mail there, kept out,
   where a plain archive is done. IMAP is unchanged: sorting still moves mail into folders. Tested against the fake
   Gmail and in workerd, not on a real mailbox.
+- **Three of Gmail's ways are unverified on a real mailbox, each made safe** (server and mail, the review of
+  `63d93b7`, 2026-12-01). (1) Whether Gmail's "Move to" a label comes as one change: if the archive comes in one sync
+  and the `Usual Mail/` label in a later one, the thread is done, then filed there and kept out, as if in one; the
+  label first and the archive later reads as filed, then archived: done, and nothing a test can tell from a person
+  doing just that. (2) What Gmail's untrash puts back: the thread follows wherever Gmail puts it (in the inbox, not
+  done; out of it, done), its labels its category, and the server writes no INBOX for it. (3) Whether Gmail takes the
+  name `Usual Mail/Snoozed`: if it refuses it, the write goes on without the label, the record notes it, the snooze
+  holds in Usual Mail, the label isn't asked for again until the server restarts, and syncs go on.
 - **The privacy policy's wording on writes predates label only** (site, 2026-12-01). It says the server moves mail
   "into or out of your inbox", still true (done archives), but no longer says that sorting only labels or names the
   Snoozed label. Changing it needs a new effective date and a note of what changed, which the owner decides.

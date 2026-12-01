@@ -300,7 +300,8 @@ export class MemoryMailbox {
       case "place":
       case "untrash":
         entry.message.placement = {
-          inInbox: op.inInbox,
+          // Gmail leaves the inbox alone on a write that only labels.
+          inInbox: this.kind === "gmail" && op.op === "place" && op.keepInbox ? placement.inInbox : op.inInbox,
           category: op.category,
           screened: op.screened,
           trashed: op.op === "place" && placement.trashed,

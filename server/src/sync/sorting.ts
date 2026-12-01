@@ -181,9 +181,11 @@ export async function newMailInThread(ctx: Ctx, thread: ThreadRow, message: Prov
     && row.comeBackSetAt !== null && date > row.comeBackSetAt) {
     next = { ...next, ...NO_COME_BACK };
   }
-  if (row.done && date > lastBefore) next = { ...next, done: false };
+  // Back from done, it stays where the new mail arrived: a person's filter that keeps mail out of the inbox keeps the
+  // thread out of it too (the review of 63d93b7).
+  if (row.done && date > lastBefore) next = { ...next, done: false, keptOut: !message.placement.inInbox };
   // Mail that joins a thread kept out of the inbox and arrives in it brings the thread there: Gmail shows it there.
-  if (state.keptOut && message.placement.inInbox) next = { ...next, keptOut: false };
+  else if (state.keptOut && message.placement.inInbox) next = { ...next, keptOut: false };
   if (rejudge) next = { ...next, screened: true, screenedByMailbox: false, skippedScreening: null };
   const changed = (["done", "comeBack", "screened"] as Group[]).filter((group) => !sameIn([group], state, next));
   if (changed.length || next.keptOut !== state.keptOut) {

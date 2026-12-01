@@ -112,7 +112,8 @@ new mail are on the contract's main page.
   still shows their messages; it is done, so only search finds it.)
 - **New mail joining a thread isn't a move.** Wherever the provider delivers mail that joins a thread, the server
   writes it to where its thread belongs (see [Providers](#providers)). In Gmail, new mail arriving in the inbox to a
-  thread kept out of it brings the thread there: Gmail shows a thread in its inbox when any of its messages is.
+  thread kept out of it brings the thread there: Gmail shows a thread in its inbox when any of its messages is. New
+  mail that brings a done thread back where a person's filter kept it out of the inbox keeps the thread out.
 - **A host may keep a message only up to a size** (2026-11-21). On Node every message is kept as it came. On
   Cloudflare a stored message's text, HTML and headers together stay within 1,900,000 bytes (a Durable Object's row
   holds at most 8 MB): over that, headers no message needs that long are cut when they alone take more than a quarter
@@ -132,8 +133,10 @@ new mail are on the contract's main page.
     still say its category, Screening and stack: it isn't made a conversation.
   - Moving it out of the inbox to a label (Gmail's "Move to": a filed category's, Screening's or a stack's label added
     at the same moment) files it there: that category, screened or that stack, not done, and kept out of the inbox.
-  - A filed category's, Screening's or a stack's label added or taken away maps as for IMAP below, but changes no
-    done: a thread out of the inbox with no label left is not read as done.
+  - A filed category's, Screening's or a stack's label added or taken away maps as for IMAP below. Taking one away
+    changes no done: a thread out of the inbox with no label left is not read as done. Adding one to a done thread out
+    of the inbox files it there, not done and kept out (Gmail's "Move to" seen in two syncs, the archive first, or the
+    person filing it later); a person's own label does nothing.
   - Taking `Snoozed` away ends the snooze now; adding it does nothing, and the server takes it away again.
   - Trashing, untrashing and the seen flag as for IMAP.
 
@@ -250,7 +253,11 @@ same as before.
 - **`Snoozed`** is written only: added while a thread waits to come back, taken away when the time passes, when the
   person cancels it, or when the thread is done or trashed. Taken away in Gmail, the snooze ends now (the thread comes
   back); added in Gmail it says no time, so it does nothing, and the server takes it away again. The come-back time is
-  the server's alone. IMAP keeps no snooze.
+  the server's alone. IMAP keeps no snooze. Should Gmail refuse to make the label, the snooze holds in Usual Mail
+  alone, with a note on its record, and nothing else stops.
+- **A write that doesn't move a message leaves Gmail's INBOX as it is** (`keepInbox`; the review of `63d93b7`): the
+  person may have archived it in Gmail since the server's last sync, and a label written meanwhile (the AI
+  categorizing, say) mustn't undo that. Only done, its undo, `not_done` and untrash write INBOX.
 
 **IMAP: folders, as before.** A message is in one folder, so sorting moves it. **A conversation or undecided thread is in
 the inbox exactly when it shows in Home.** A notification (in its own list, not Home, since 2026-11-19) stays as every
@@ -307,6 +314,12 @@ filed category does, out of the inbox in its folder, so making it done changes n
     reads as a change made elsewhere. While a message is trashed or in spam, only that counts in its placement.
   - Gmail takes a message in the inbox together with a category's, Screening's, a stack's or the Snoozed label. An IMAP
     mailbox refuses `inInbox` with a category or Screening (a message is in one folder) and is never sent `snoozed`.
+  - Leave the inbox as it is on a place op with `keepInbox` (Gmail; the server sends it whenever it isn't moving the
+    message, so a label written just after the person archived in Gmail doesn't undo the archive). A mailbox of
+    folders ignores it.
+  - Go on without a Snoozed label the mailbox won't make (Gmail refusing the name), and say so in the result
+    (`withoutSnoozed`, with a note): the server keeps the snooze itself and doesn't read the label's absence as a
+    change.
   - Leave `category` out where it can't keep one: IMAP while a message sits in the Screening folder. The server then
     keeps the category itself.
   - Report mail delivered outside the inbox where it landed: a filed category's label or folder as that category,

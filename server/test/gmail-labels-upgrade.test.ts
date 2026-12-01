@@ -55,14 +55,21 @@ test("threads the old sorting left out of the inbox, not done, are kept out; no 
       thread("thr_gone", "inb_g", { removed: true }), message("thr_gone", "inb_g", out()),
       // Only the person's own sent mail: nothing incoming to place.
       thread("thr_sent", "inb_g", {}), message("thr_sent", "inb_g", { inInbox: false }, true),
+      // The person's reply says nothing of where the thread is: only incoming mail is placed.
+      thread("thr_replied", "inb_g", { category: "receipt" }), message("thr_replied", "inb_g", out({ category: "receipt" })),
+      message("thr_replied", "inb_g", inInbox, true),
+      // Write-back skips trashed and spam messages, so they say nothing either (the review of 63d93b7).
+      thread("thr_junk", "inb_g", { category: "invoice" }), message("thr_junk", "inb_g", out({ category: "invoice" })),
+      message("thr_junk", "inb_g", { ...inInbox, trashed: true }), message("thr_junk", "inb_g", { ...inInbox, spam: true }),
+      thread("thr_only_trashed", "inb_g", {}), message("thr_only_trashed", "inb_g", { ...out(), trashed: true }),
     ], "write");
     client.close();
 
     const store = await openDatabase(`file:${file}`);
     const rows = await store.db.select({ id: threads.id, keptOut: threads.keptOut }).from(threads).orderBy(asc(threads.id));
     assert.deepEqual(Object.fromEntries(rows.map((row) => [row.id, row.keptOut])), {
-      thr_done: false, thr_filed: true, thr_gone: false, thr_home: false, thr_mixed: false, thr_screened: true, thr_sent: false,
-      thr_stacked: true, thr_trashed: false,
+      thr_done: false, thr_filed: true, thr_gone: false, thr_home: false, thr_junk: true, thr_mixed: false, thr_only_trashed: false,
+      thr_replied: true, thr_screened: true, thr_sent: false, thr_stacked: true, thr_trashed: false,
     });
     store.close();
   } finally {

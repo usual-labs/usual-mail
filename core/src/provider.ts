@@ -226,6 +226,11 @@ export type ProviderOp =
     screened: boolean;
     stack?: Stack;
     snoozed?: boolean;
+    /**
+     * Leave the inbox as it is and change only the labels: the server isn't moving the message, and the person may
+     * have moved it in Gmail since the last sync (the next sync reads that). Gmail only; a mailbox of folders ignores it.
+     */
+    keepInbox?: true;
   }
   | { op: "trash"; ref: ProviderRef }
   /** Take a message out of the trash and put it where Usual Mail has it, as `place` would, with the same limits. */
@@ -250,6 +255,11 @@ export interface ProviderOpResult {
    * puts it on the action record that caused the write-back (`ActionRecord.note`).
    */
   note?: string;
+  /**
+   * The rest worked, but the mailbox couldn't keep the Snoozed label it was asked for (Gmail refused to make it): the
+   * server keeps the snooze itself, and doesn't read the label's absence as a person taking it away.
+   */
+  withoutSnoozed?: true;
 }
 
 export interface OutgoingMessage {

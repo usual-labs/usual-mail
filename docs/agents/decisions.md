@@ -1235,6 +1235,13 @@ or shows it by the label." Asked about mail already moved out: "Leave them where
   new mail arriving in the inbox, and a move into the inbox in Gmail end it. The app shows it as before. A stored
   column rather than a reading of where it is: a thread undone by the person must go back to the inbox, and one the
   old sorting moved must not, and only a mark tells them apart.
+- **After its review** (NO-GO with two must-fixes, the same day): a write that only labels sends `keepInbox`, so it
+  leaves INBOX as Gmail has it (a label written just after the person archived there undid the archive); new mail a
+  person's filter keeps out of the inbox, bringing a done thread back, keeps it out (it pulled the whole thread in);
+  a Usual Mail label added in Gmail to a done thread out of the inbox files it there and leaves it out (a stack's label
+  put it back in the inbox); an undo record from before the mark reads it from the old placement (a filed thread was
+  out); 0024 ignores trashed and spam messages. A Snoozed label Gmail won't make is noted and skipped, never a failed
+  write: a refused write takes back the person's action, and a snooze must not fail for a label.
 
 ## 2026-12-01: the dashboard's redesign, and the server's address
 

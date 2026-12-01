@@ -516,8 +516,12 @@ rules that let another inbox's address and a colleague at the inbox's own domain
   trashed or gone), so mail the old sorting moved out stays out; the first sync's history and a person's filter mark
   what they file out of the inbox (`asFiled`). `stateColumns` clears it whenever the thread is done, and undoing that
   done puts it back (it goes with the `done` group); new mail arriving in the inbox (`newMailInThread`) and a move into
-  the inbox in Gmail clear it. Tested: `gmail-labels.test.ts` (the rules), `e2e-gmail-labels.test.ts` (against the fake
-  Gmail), `gmail-labels-upgrade.test.ts` (0024 on a store as 0023 left it), `test/cloudflare/gmail-labels.test.ts`
+  the inbox in Gmail clear it; new mail a person's filter keeps out of the inbox, bringing a done thread back, sets it,
+  and so does a Usual Mail label added in Gmail to a done thread out of the inbox. A place op that doesn't move the
+  message carries `keepInbox` (Gmail leaves INBOX alone), and a Snoozed label Gmail won't make comes back as
+  `withoutSnoozed`, never stored as there. Tested: `gmail-labels.test.ts` (the rules), `e2e-gmail-labels.test.ts` and
+  `e2e-gmail-labels-edges.test.ts` (against the fake Gmail; the second has the review's F1 to F7, untrash, "Move to" in
+  two syncs and a refused Snoozed label), `gmail-labels-upgrade.test.ts` (0024 on a store as 0023 left it), `test/cloudflare/gmail-labels.test.ts`
   (in workerd).
 - **Inbox icons** are core's `INBOX_ICONS` (fourteen since 2026-11-20): `PATCH /v1/inboxes/:id` (`schemas.ts`) and
   Google sign-in (`google/sign-in.ts`, which had its own list of six until then) check against it; a new inbox takes

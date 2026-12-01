@@ -48,6 +48,8 @@ export class FakeGmail {
   refreshToken: string;
   readonly requests: LoggedRequest[] = [];
   readonly tokenRequests: number[] = [];
+  /** Label names this account refuses to create, any case (400 "Invalid label name"), as Gmail refuses reserved ones. */
+  readonly refusedLabelNames = new Set<string>();
   /** Whether history's label records carry the message's labels, as Gmail's normally do. */
   historyLabelIds = true;
   /** In the full form, parts without a filename over this many bytes come as an `attachmentId` too. */
@@ -206,7 +208,7 @@ export class FakeGmail {
     if (method === "GET" && path === "/labels") return json(200, { labels: [...box.labels.values()] });
     if (method === "POST" && path === "/labels") {
       const name = typeof body?.name === "string" ? body.name.trim() : "";
-      if (!name) return error(400, "invalidArgument", "Invalid label name");
+      if (!name || this.refusedLabelNames.has(name.toLowerCase())) return error(400, "invalidArgument", "Invalid label name");
       const visibility: { messageListVisibility?: string; labelListVisibility?: string } = {};
       if (typeof body?.messageListVisibility === "string") visibility.messageListVisibility = body.messageListVisibility;
       if (typeof body?.labelListVisibility === "string") visibility.labelListVisibility = body.labelListVisibility;

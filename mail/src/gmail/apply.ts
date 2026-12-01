@@ -11,13 +11,16 @@ import type { LabelBook } from "./labels.ts";
 import { COST } from "./limits.ts";
 import { composeMessage } from "../message/compose.ts";
 
+/** Said on a write whose Snoozed label Gmail refused to make; the snooze holds in Usual Mail alone. */
+export const SNOOZED_REFUSED_NOTE = "Gmail didn't take the Usual Mail/Snoozed label, so the snooze is kept in Usual Mail only.";
+
 export async function applyGmail(client: GmailClient, labels: LabelBook, ops: ProviderOp[]): Promise<ProviderOpResult[]> {
   labels.reset();
   const results: ProviderOpResult[] = [];
   for (const op of ops) {
     try {
-      await applyOne(client, labels, op);
-      results.push({ ok: true, ref: op.ref });
+      const without = await applyOne(client, labels, op);
+      results.push(without ? { ok: true, ref: op.ref, note: SNOOZED_REFUSED_NOTE, withoutSnoozed: true } : { ok: true, ref: op.ref });
     } catch (error) {
       results.push({ ok: false, error: describe(error) });
     }
@@ -25,11 +28,13 @@ export async function applyGmail(client: GmailClient, labels: LabelBook, ops: Pr
   return results;
 }
 
-async function applyOne(client: GmailClient, labels: LabelBook, op: ProviderOp): Promise<void> {
+/** Applies one op; true when it went through without the Snoozed label it asked for (Gmail refused to make it). */
+async function applyOne(client: GmailClient, labels: LabelBook, op: ProviderOp): Promise<boolean> {
   const path = `/messages/${encodeURIComponent(op.ref)}`;
+  let withoutSnoozed = false;
   if (op.op === "trash") {
     await client.request("POST", `${path}/trash`, { cost: COST.messagesTrash });
-    return;
+    return false;
   }
   if (op.op === "untrash") {
     // Google doesn't say which labels untrashing restores, so the destination is set right after it.
@@ -42,7 +47,8 @@ async function applyOne(client: GmailClient, labels: LabelBook, op: ProviderOp):
   } else {
     // A placed message is where Usual Mail sorted it, so not spam; as with IMAP, where it leaves Junk.
     remove.push("SPAM");
-    (op.inInbox ? add : remove).push("INBOX");
+    // A write that only labels leaves INBOX alone, so it can't undo an archive the person just made in Gmail.
+    if (!(op.op === "place" && op.keepInbox)) (op.inInbox ? add : remove).push("INBOX");
     const existing = await labels.ids();
     for (const category of FILED_CATEGORIES) {
       if (category === op.category) add.push(await labels.ensure(category));
@@ -54,10 +60,15 @@ async function applyOne(client: GmailClient, labels: LabelBook, op: ProviderOp):
       if (stack === op.stack) add.push(await labels.ensure(stack));
       else if (existing[stack]) remove.push(existing[stack]!);
     }
-    if (op.snoozed) add.push(await labels.ensure("snoozed"));
-    else if (existing.snoozed) remove.push(existing.snoozed);
+    if (op.snoozed) {
+      // A name Gmail won't take mustn't stop the write: the rest goes through, and the server keeps the snooze.
+      const snoozed = await labels.ensureOrRefused("snoozed");
+      if (snoozed) add.push(snoozed);
+      else withoutSnoozed = true;
+    } else if (existing.snoozed) remove.push(existing.snoozed);
   }
   await client.request("POST", `${path}/modify`, { cost: COST.messagesModify, body: { addLabelIds: add, removeLabelIds: remove } });
+  return withoutSnoozed;
 }
 
 /**

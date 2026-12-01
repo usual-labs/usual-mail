@@ -307,7 +307,10 @@ Folders, keywords and placement, the cursor, sync, sending, watching and connect
 
 - `place` adds or removes `INBOX` as asked, adds the category's label, the Screening label, the stack's and `Snoozed`
   as asked, removes the other Usual Mail labels and `SPAM`. It leaves `TRASH` alone. Since 2026-12-01 the server asks
-  for `INBOX` with any of them (Gmail's sorting is label only), and takes it away only for a done thread.
+  for `INBOX` with any of them (Gmail's sorting is label only), and takes it away only for a done thread; with
+  `keepInbox` it leaves `INBOX` as it is. A `Snoozed` label Gmail refuses to make (400, an invalid or reserved name)
+  is left out, the result says `withoutSnoozed` with a note, and the label book doesn't ask for it again
+  (`ensureOrRefused`); the fake refuses names in `refusedLabelNames`. Tested in `labels-only.test.ts`.
 - A message's labels read as: `category` the filed category whose label it carries (the first in core's
   `FILED_CATEGORIES` order if someone added two) or `null`, also while screened; `screened` the Screening label;
   `stack` the stack or `null`; `snoozed: true` only while the Snoozed label is there. The reset's label bits now hold

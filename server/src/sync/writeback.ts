@@ -107,7 +107,11 @@ export async function planOps(ctx: Ctx, scope: Scope, phase: Phase): Promise<Pla
     if (thread.trashed || current.trashed) continue;
     if (message.seen === message.unread) seenOps.push({ op: { op: "seen", ref, seen: !message.unread }, ...ids });
     const want = belongsAt(thread, now, provider);
-    if (!placedRight(current, want, provider)) otherOps.push({ op: { op: "place", ref, ...want }, ...ids });
+    if (placedRight(current, want, provider)) continue;
+    // In Gmail a write that doesn't move the message leaves its inbox alone: the person may have moved it since the
+    // last sync, and the next sync reads that (the review of 63d93b7).
+    const keepInbox = labelsOnly(provider) && current.inInbox === want.inInbox;
+    otherOps.push({ op: { op: "place", ref, ...want, ...(keepInbox && { keepInbox: true as const }) }, ...ids });
   }
   return [...seenOps, ...otherOps];
 }
@@ -150,7 +154,8 @@ export async function recordResults(ctx: Ctx, planned: PlannedOp[], results: Pro
         // that keeps no category while screened (IMAP) reports none then; comparing skips it. The Snoozed label only
         // while it is there.
         if (row.placement.stack !== undefined) placement.stack = op.stack ?? null;
-        if (op.snoozed) placement.snoozed = true;
+        // A Snoozed label the mailbox couldn't keep isn't there: its absence is no change.
+        if (op.snoozed && !result.withoutSnoozed) placement.snoozed = true;
         patch.placement = placement;
         break;
       }
