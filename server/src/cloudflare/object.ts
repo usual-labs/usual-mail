@@ -88,7 +88,7 @@ export class UsualMailServer extends DurableObject<Env> {
     const web = webSources(storage, (host) => ownHosts.has(host));
     // Before the server sets any timer, so a timer never overwrites the alarm being delivered now.
     await this.#timers.load();
-    const parts = cloudflareParts(options.gmail);
+    const parts = cloudflareParts(options.gmail, publicUrl.origin);
     checkInterfaces(parts.interfaces);
     // The settings the Worker's variables give or the object's storage keeps (settings.ts, address.ts).
     const zone = new ServerTimeZone(storage.kv, this.env, consoleLog);

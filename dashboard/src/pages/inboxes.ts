@@ -59,7 +59,7 @@ export function statusDetail(inbox: Inbox): Html | "" {
 
 export function inboxListPage(view: View, inboxes: Inbox[], o: { done?: string; error?: string } = {}): Html {
   const items = inboxes.map(
-    (inbox) => html`<li class="card inbox">
+    (inbox) => html`<li class="card inbox" data-hat="${hatFor(inbox.color).name}">
 <div class="inbox-head"><h2><a href="${href(view, inboxPath(inbox))}">${hatLabel(inbox, "large")}</a></h2><span class="meta">${inbox.address} · ${PROVIDER_NAMES[inbox.provider] ?? inbox.provider}</span></div>
 ${statusDetail(inbox)}
 ${inboxFacts(view, inbox)}
@@ -73,13 +73,13 @@ ${inboxFacts(view, inbox)}
     body: html`${pageHead(view, {
       title: "Inboxes",
       lede: "Each inbox wears its company's hat. Choose how much rules and agents may do in each.",
+      actions: html`<a class="button primary large" href="${href(view, "/inboxes/new")}">${icon(view, "compose")}Connect an inbox</a>`,
     })}
 ${notice(view, o.done)}
 ${o.error ? alert(view, "error", o.error) : ""}
-<div class="actions"><a class="button primary large" href="${href(view, "/inboxes/new")}">${icon(view, "compose")}Connect an inbox</a></div>
 ${inboxes.length
-  ? html`<ul class="list">${items}</ul>`
-  : html`<p class="empty">No inboxes yet. Connect one to start.</p>`}`,
+  ? html`<ul class="grid-cards">${items}</ul>`
+  : html`<div class="empty-card">${icon(view, "inboxes", "md")}<div><p class="empty">No inboxes yet.</p><p class="meta">Connect one to start: IMAP with SMTP, or Gmail.</p></div></div>`}`,
   });
 }
 
@@ -176,11 +176,26 @@ export interface InboxPageData {
   google?: boolean;
 }
 
+/** The parts of one inbox's page, for the list beside them: the heading's id and its words. */
+const INBOX_PARTS: Array<[string, string]> = [
+  ["state-title", "State"],
+  ["connection-title", "Connection"],
+  ["name-title", "Name and colour"],
+  ["place-title", "Icon and place"],
+  ["trust-title", "Trust"],
+  ["agents-title", "Agents"],
+  ["guide-title", "Guide"],
+  ["remove-title", "Remove"],
+];
+
 export function inboxPage(view: View, inbox: Inbox, data: InboxPageData, o: InboxPageOptions = {}): Html {
   const { agents } = data;
   const paused = inbox.status === "paused";
   const values = o.values ?? {};
   const agentNames = agents.map((agent) => agent.name).join(", ");
+  const toc = html`<nav class="toc" aria-label="On this page"><p class="toc-title">On this page</p><ul class="toc-list">${INBOX_PARTS.map(
+    ([id, words]) => html`<li><a href="#${id}">${words}</a></li>`,
+  )}<li><a href="${href(view, inboxPath(inbox, "/rules"))}">Rules</a></li></ul></nav>`;
   return page(view, {
     title: inbox.name,
     section: "inboxes",
@@ -200,6 +215,9 @@ ${inbox.status === "needs_attention"
       html`<p>${inbox.statusDetail || "Something is wrong with this inbox."}</p><p class="meta">${attentionHint(inbox)}</p>`,
     )
   : ""}
+<div class="settings">
+${toc}
+<div class="main-col">
 <section class="card" aria-labelledby="state-title">
 <h2 id="state-title">State</h2>
 ${inboxFacts(view, inbox)}
@@ -219,7 +237,7 @@ ${connectionSection(view, inbox, o.reconnect, data.google === true)}
 ${postForm(
   view,
   inboxPath(inbox, "/name"),
-  html`<h2>Name and colour</h2>
+  html`<h2 id="name-title">Name and colour</h2>
 ${textField({ id: "inbox-name", name: "name", label: "Name", value: values.name ?? inbox.name, required: true, maxlength: 80 })}
 ${colourPicker("inbox-color", values.color ?? inbox.color)}
 <div class="actions"><button class="button primary" type="submit">Save name and colour</button></div>`,
@@ -229,7 +247,7 @@ ${placeSection(view, inbox, data.total)}
 ${postForm(
   view,
   inboxPath(inbox, "/trust"),
-  html`<h2>What rules and agents may do</h2>
+  html`<h2 id="trust-title">What rules and agents may do</h2>
 ${trustChoices(view, "inbox-trust", inbox.trust)}
 <p class="hint">A change applies from now on. What was done before stays as it was recorded.</p>
 <div class="actions"><button class="button primary" type="submit">Save trust</button></div>`,
@@ -238,7 +256,7 @@ ${trustChoices(view, "inbox-trust", inbox.trust)}
 ${postForm(
   view,
   inboxPath(inbox, "/agents"),
-  html`<h2>Agents</h2>
+  html`<h2 id="agents-title">Agents</h2>
 <input type="hidden" name="agentAccess" value="off">
 ${checkbox({ id: "agent-access", name: "agentAccess", label: "Agents may read this inbox", checked: inbox.agentAccess })}
 <p class="hint">An agent also needs this inbox in its pairing. ${agents.length
@@ -250,7 +268,7 @@ ${checkbox({ id: "agent-access", name: "agentAccess", label: "Agents may read th
 ${postForm(
   view,
   inboxPath(inbox, "/guide"),
-  html`<h2>Guide</h2>
+  html`<h2 id="guide-title">Guide</h2>
 ${textArea({
   id: "inbox-guide",
   name: "guide",
@@ -267,7 +285,9 @@ ${textArea({
 <h2 id="remove-title">Remove</h2>
 <p class="note">Removing an inbox makes this server forget it. Nothing changes at the provider. You'll be asked to confirm.</p>
 <div class="actions"><a class="button danger" href="${href(view, inboxPath(inbox, "/remove"))}">${icon(view, "trash")}Remove this inbox</a></div>
-</section>`,
+</section>
+</div>
+</div>`,
   });
 }
 

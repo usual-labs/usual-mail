@@ -1,6 +1,8 @@
 // Devices and agents: what holds a token for this server, pairing codes for a new app or agent, and removing one.
 import type { Device, Inbox, PairingCode } from "@usualmail/core";
+import type { ServerAddress } from "../http/address.ts";
 import { html, type Html } from "../html.ts";
+import { addressBody, addressCard, copyable } from "../view/address.ts";
 import { alert, href, icon, notice, ownerCodeWhere, page, pageHead, postForm, type View } from "../view/layout.ts";
 import { checkbox, confirmStep, hatLabel } from "../view/parts.ts";
 import { clockTime, fullTime } from "../view/words.ts";
@@ -38,6 +40,7 @@ export function devicesPage(
   devices: Device[],
   inboxes: Inbox[],
   ownId: string,
+  address: ServerAddress,
   o: { done?: string; error?: string; chosen?: string[] } = {},
 ): Html {
   const byId = new Map(inboxes.map((inbox) => [inbox.id, inbox]));
@@ -54,21 +57,22 @@ export function devicesPage(
     })}
 ${notice(view, o.done)}
 ${o.error ? alert(view, "error", o.error) : ""}
+${addressCard(view, address)}
+<div class="two">
 <section class="block" aria-labelledby="apps-title"><h2 id="apps-title">Apps and browsers</h2>
-${apps.length ? html`<ul class="list">${apps.map((device) => deviceCard(view, device, byId, ownId, apps.length === 1))}</ul>` : html`<p class="empty">None.</p>`}
 ${postForm(
   view,
   "/devices/pair-app",
-  html`<h2>Pair an app</h2><p class="note">Make a code, then type it into the Usual Mail app on your Mac or iPhone, or on this dashboard's sign-in page in another browser.</p><div class="actions"><button class="button primary" type="submit">Make a code for an app</button></div>`,
+  html`<div class="card-head"><h2>Pair an app</h2></div><p class="note">Make a code, then type it into the Usual Mail app on your Mac or iPhone with the address above, or on this dashboard's sign-in page in another browser.</p><div class="actions"><button class="button primary" type="submit">Make a code for an app</button></div>`,
   "card form",
 )}
+${apps.length ? html`<ul class="list">${apps.map((device) => deviceCard(view, device, byId, ownId, apps.length === 1))}</ul>` : html`<p class="meta">None.</p>`}
 </section>
 <section class="block" aria-labelledby="agents-title"><h2 id="agents-title">Agents</h2>
-${agents.length ? html`<ul class="list">${agents.map((device) => deviceCard(view, device, byId, ownId, false))}</ul>` : html`<p class="empty">No agents yet.</p>`}
 ${postForm(
   view,
   "/devices/pair-agent",
-  html`<h2>Connect an agent</h2>
+  html`<div class="card-head"><h2>Connect an agent</h2></div>
 <p class="note">An agent sees only the inboxes you give it here, and only while their agent access is on. It can propose and act under each inbox's trust; it can't connect or remove inboxes, change settings other than the guide, approve its own proposals or send mail.</p>
 ${inboxes.length
   ? html`<fieldset><legend>Inboxes it may see</legend>${inboxes.map((inbox, index) =>
@@ -84,30 +88,58 @@ ${inboxes.length
   : html`<p class="empty">Connect an inbox first.</p>`}`,
   "card form",
 )}
-</section>`,
+${agents.length ? html`<ul class="list">${agents.map((device) => deviceCard(view, device, byId, ownId, false))}</ul>` : html`<p class="meta">No agents yet.</p>`}
+</section>
+</div>`,
   });
 }
 
-export function pairingCodePage(view: View, code: PairingCode, kind: "person" | "agent", inboxes: Inbox[]): Html {
+/**
+ * A new code, shown once, beside the server's address: the two things the app's "Connect to your server" asks for, in
+ * its order and with its words. An agent gets the address of the server and of its connector.
+ */
+export function pairingCodePage(view: View, code: PairingCode, kind: "person" | "agent", inboxes: Inbox[], address: ServerAddress): Html {
   const forAgent = kind === "agent";
   const blocked = inboxes.filter((inbox) => !inbox.agentAccess);
+  // An agent most often runs on the server's own computer, so its address does when there is no other.
+  const agentServer = address.shared ?? address.here;
+  const addressStep = forAgent
+    ? html`<section class="card" aria-labelledby="address-step-title">
+<h2 class="step-label" id="address-step-title"><span class="step-n" aria-hidden="true">1</span>Server address</h2>
+${agentServer
+  ? html`<p class="address-lone">${copyable(agentServer, "agent-server", "the server's address", "large")}</p>
+<p class="meta">The agent exchanges the code there, at <code>/v1/pair</code>. Its connector is at:</p>
+<p>${copyable(`${agentServer}/mcp`, "agent-mcp", "the connector's address")}</p>`
+  : html`<p class="meta">Open this page at the address the agent uses, and it shows here.</p>`}
+</section>`
+    : html`<section class="card" aria-labelledby="address-step-title">
+<h2 class="step-label" id="address-step-title"><span class="step-n" aria-hidden="true">1</span>Server address</h2>
+${addressBody(view, address, "pair-address", { large: true })}
+</section>`;
   return page(view, {
     title: "Pairing code",
     section: "devices",
     signedIn: true,
-    narrow: true,
+    width: "list",
     body: html`${pageHead(view, {
       title: forAgent ? "A code for your agent" : "A code for your app",
       back: { path: "/devices", label: "Devices and agents" },
+      lede: forAgent
+        ? html`Give your agent the server's address and this code. <a href="https://github.com/usual-labs/usual-mail/blob/main/mcp/AGENT-GUIDE.md">The guide for agents</a> says how each one is set up.`
+        : html`In the Usual Mail app, under “Connect to your server”, type these two. If it asks for a password, choose “Use a pairing code instead”.`,
     })}
-<div class="card">
+<div class="two pair">
+${addressStep}
+<section class="card" aria-labelledby="code-step-title">
+<h2 class="step-label" id="code-step-title"><span class="step-n" aria-hidden="true">2</span>Pairing code</h2>
 <p class="code">${code.code}</p>
-<p>${forAgent ? "Give it to the agent you are connecting." : "Type it into the app, or on the sign-in page of another browser."} It works once and expires at ${clockTime(code.expiresAt)}.</p>
+<p>It works once and expires at ${clockTime(code.expiresAt)}.${forAgent ? "" : " You can also type it on the sign-in page of another browser."}</p>
 ${forAgent
   ? html`<p>It will see ${inboxes.map((inbox, i) => html`${i ? (i === inboxes.length - 1 ? " and " : ", ") : ""}${hatLabel(inbox)}`)}.</p>
 ${blocked.length ? alert(view, "attention", html`Agent access is off for ${blocked.map((inbox) => inbox.name).join(", ")}. Turn it on in the inbox's settings, or the agent can't read it.`) : ""}`
   : ""}
 <p class="meta">This page shows the code once. Leave it and it isn't shown again; make a new one if you need it.</p>
+</section>
 </div>
 <div class="actions"><a class="button large" href="${href(view, "/devices")}">Done</a></div>`,
   });

@@ -17,7 +17,7 @@ export const CLOUDFLARE_GMAIL: GmailProviderOptions = GMAIL_SMALL_MEMORY;
  * one gate of `messageConcurrency` turns: the bound on messages held in memory is the object's, not each inbox's. Made
  * here rather than at module scope, so a reset object never inherits turns its predecessor's work still held.
  */
-export function cloudflareParts(gmail: GmailProviderOptions = CLOUDFLARE_GMAIL): Parts {
+export function cloudflareParts(gmail: GmailProviderOptions = CLOUDFLARE_GMAIL, publicUrl: string | null = null): Parts {
   const { messageConcurrency = GMAIL_SMALL_MEMORY.messageConcurrency, ...limits } = gmail;
   const gate = createGate(messageConcurrency);
   return {
@@ -26,8 +26,9 @@ export function cloudflareParts(gmail: GmailProviderOptions = CLOUDFLARE_GMAIL):
     },
     interfaces: [
       { basePath: "/mcp", create: createMcp },
-      // Its sign-in page says the owner's code waits in Data Studio, not in a log or a data folder.
-      { basePath: "", create: (deps) => createDashboard(deps, { ownerCodeWhere: OWNER_CODE_WHERE_DASHBOARD }) },
+      // Its sign-in page says the owner's code waits in Data Studio, not in a log or a data folder. The address it offers
+      // for the apps is USUAL_MAIL_PUBLIC_URL's, else the one a page was opened at: a Worker has no machine to ask.
+      { basePath: "", create: (deps) => createDashboard(deps, { ownerCodeWhere: OWNER_CODE_WHERE_DASHBOARD, where: { publicUrl } }) },
     ],
   };
 }

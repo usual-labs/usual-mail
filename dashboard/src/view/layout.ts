@@ -1,6 +1,9 @@
-// The page shell every dashboard page shares: head, top bar with the wordmark and sections, and the footer.
-import { ASSET_PATHS } from "../generated/assets.ts";
-import { html, type Child, type Html } from "../html.ts";
+// The page shell every dashboard page shares: head, the top bar with the wordmark and sections, and the footer. The bar
+// spans the window with the sections on one row; below 60em they fold into a menu (a details element, so no script).
+// Content takes the window's width, inside a frame that stops at about 1600 pixels; a page says how wide its own
+// content reads best (`PageOptions.width`).
+import { ASSET_PATHS, COPY_SCRIPT } from "../generated/assets.ts";
+import { html, trusted, type Child, type Html } from "../html.ts";
 
 /** What every view needs to build links and forms. */
 export interface View {
@@ -48,12 +51,43 @@ export interface PageOptions {
   signedIn: boolean;
   /** A hat name: the whole page takes the hat's tint, as inside one inbox. */
   hat?: string;
+  /**
+   * How wide the content reads best: the whole frame (default; pages that lay cards side by side), `list` for lists of
+   * lines (about 1120 pixels), `narrow` for one question or form (about 720). Pages before signing in are narrower and
+   * centred.
+   */
+  width?: "full" | "list" | "narrow";
+  /** Old name for `width: "narrow"`. */
   narrow?: boolean;
   body: Child;
 }
 
+function sectionLinks(view: View, section: Section | null | undefined): Html {
+  return html`${SECTIONS.map(
+    ([key, path, label, iconName]) =>
+      html`<a href="${href(view, path)}"${key === section ? html` aria-current="page"` : ""}>${icon(view, iconName)}${label}</a>`,
+  )}`;
+}
+
+/** The sections, twice: on one row from 60em, and folded into a menu below (only one shows at a time). */
+function sections(view: View, section: Section | null | undefined): Html {
+  const current = SECTIONS.find(([key]) => key === section);
+  const signOut = (className: string) => postForm(view, "/sign-out", html`<button class="button quiet" type="submit">Sign out</button>`, className);
+  return html`<nav class="nav" aria-label="Sections">${sectionLinks(view, section)}</nav>
+${signOut("inline-form sign-out")}
+<details class="menu">
+<summary class="menu-button">${current ? icon(view, current[3]) : ""}<span><span class="visually-hidden">Menu: </span>${current ? current[2] : "Menu"}</span>${icon(view, "down")}</summary>
+<div class="menu-panel"><nav aria-label="Sections">${sectionLinks(view, section)}</nav>${signOut("menu-sign-out")}</div>
+</details>`;
+}
+
 export function page(view: View, options: PageOptions): Html {
   const { title, section, signedIn } = options;
+  const body = html`${options.body}`;
+  // The copy buttons' script, only on a page that has one; the policy allows exactly this text (http/headers.ts).
+  const script = body.value.includes(" data-copy=") ? html`<script>${trusted(COPY_SCRIPT)}</script>` : "";
+  const width = options.width ?? (options.narrow ? "narrow" : "full");
+  const classes = [signedIn ? "" : "signed-out", options.hat ? "tinted" : ""].filter(Boolean).join(" ");
   return html`<!doctype html>
 <html lang="en">
 <head>
@@ -65,22 +99,16 @@ export function page(view: View, options: PageOptions): Html {
 <link rel="preload" href="${asset(view, "fonts/Geist-Variable.woff2")}" as="font" type="font/woff2" crossorigin="anonymous">
 <link rel="stylesheet" href="${asset(view, "app.css")}">
 </head>
-<body${options.hat ? html` class="tinted" data-hat="${options.hat}"` : ""}>
+<body${classes ? html` class="${classes}"` : ""}${options.hat ? html` data-hat="${options.hat}"` : ""}>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top">
 <div class="top-inner">
 <a class="brand" href="${href(view, "/")}" aria-label="Usual Mail, home"><span class="wordmark" aria-hidden="true">Usual<span>mail</span></span></a>
-${signedIn
-  ? html`<nav class="nav" aria-label="Sections">${SECTIONS.map(
-      ([key, path, label, iconName]) =>
-        html`<a href="${href(view, path)}"${key === section ? html` aria-current="page"` : ""}>${icon(view, iconName)}${label}</a>`,
-    )}</nav>
-${postForm(view, "/sign-out", html`<button class="button quiet" type="submit">Sign out</button>`, "inline-form")}`
-  : ""}
+${signedIn ? sections(view, section) : ""}
 </div>
 </header>
-<main id="main" class="page${options.narrow ? " narrow" : ""}" tabindex="-1">
-${options.body}
+<main id="main" class="page${width === "full" ? "" : ` ${width}`}" tabindex="-1">
+${body}
 </main>
 <footer class="foot">
 <div class="foot-inner">
@@ -89,6 +117,7 @@ ${options.body}
 <span>Fonts: <a href="${asset(view, "licences/Geist-OFL.txt")}">Geist</a> and <a href="${asset(view, "licences/Prociono-OFL.txt")}">Prociono</a> (SIL Open Font License). Icons: <a href="${asset(view, "licences/icons-LICENSE.md")}">Hugeicons</a> (MIT).</span>
 </div>
 </footer>
+${script}
 </body>
 </html>
 `;
@@ -99,12 +128,15 @@ export function postForm(view: View, action: string, body: Child, className?: st
   return html`<form method="post" action="${href(view, action)}"${className ? html` class="${className}"` : ""}><input type="hidden" name="_csrf" value="${view.csrf}">${body}</form>`;
 }
 
-/** A page's heading, with an optional way back and a lede under it. */
-export function pageHead(view: View, options: { title: Child; back?: { path: string; label: string }; lede?: Child }): Html {
+/** A page's heading, with an optional way back and a lede under it, and the page's main actions at its right. */
+export function pageHead(view: View, options: { title: Child; back?: { path: string; label: string }; lede?: Child; actions?: Child }): Html {
   return html`<div class="head">
+<div class="head-text">
 ${options.back ? html`<a class="crumb" href="${href(view, options.back.path)}">${icon(view, "back")}${options.back.label}</a>` : ""}
 <h1>${options.title}</h1>
 ${options.lede ? html`<p class="lede">${options.lede}</p>` : ""}
+</div>
+${options.actions ? html`<div class="head-actions">${options.actions}</div>` : ""}
 </div>`;
 }
 

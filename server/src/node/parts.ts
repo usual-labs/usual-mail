@@ -8,20 +8,26 @@
 // The server hands each interface its own `MailService` and `authenticate`, and passes it every request under
 // its base path unchanged. Each package is added to package.json as "file:../<folder>".
 //
-// Joined: the IMAP and Gmail providers from `mail/`, the connector at /mcp and the dashboard at the root.
+// Joined: the IMAP and Gmail providers from `mail/`, the connector at /mcp and the dashboard at the root. The dashboard
+// is told where the server is (`where.ts`), for the address it offers to type into the apps.
 
-import { createDashboard } from "@usualmail/dashboard";
+import { createDashboard, type ServerWhere } from "@usualmail/dashboard";
 import { providers } from "@usualmail/mail";
 import { createMcp } from "@usualmail/mcp";
 import type { Parts } from "../parts.ts";
 
-export const parts: Parts = {
-  providers: {
-    imap: (credentials, options) => providers.imap(credentials, options),
-    gmail: (credentials, options) => providers.gmail(credentials, options),
-  },
-  interfaces: [
-    { basePath: "/mcp", create: createMcp },
-    { basePath: "", create: (deps) => createDashboard(deps) },
-  ],
-};
+export function nodeParts(where: ServerWhere = {}): Parts {
+  return {
+    providers: {
+      imap: (credentials, options) => providers.imap(credentials, options),
+      gmail: (credentials, options) => providers.gmail(credentials, options),
+    },
+    interfaces: [
+      { basePath: "/mcp", create: createMcp },
+      { basePath: "", create: (deps) => createDashboard(deps, { where }) },
+    ],
+  };
+}
+
+/** The parts with nothing known of where the server is: for tests that join them without a configuration. */
+export const parts: Parts = nodeParts();

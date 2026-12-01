@@ -286,7 +286,7 @@ describe("silent records, notes and failures (contract revision 3)", () => {
     });
     const { body } = await app.page("/");
     const text = textOf(body);
-    assert.match(text, /2 changes need a look 1 change didn't go through at the provider\. Each says what the provider said\./);
+    assert.match(text, /2 changes need a look Open Handled 1 change didn't go through at the provider\. Each says what the provider said\./);
     assert.match(text, /It didn't go through: The folder is gone/);
     assert.match(text, /Note from the provider: This server can't keep stacks/);
     assert.match(text, /1 draft didn't send/);
@@ -302,7 +302,7 @@ describe("silent records, notes and failures (contract revision 3)", () => {
     const app = setup();
     Object.assign(app.fake.actions.find((record) => record.id === "act_6")!, { state: "failed", undoable: false, error: "The mail server refused to move it", version: 2 });
     const home = textOf((await app.page("/")).body);
-    assert.match(home, /1 change needs a look 1 change didn't go through at the provider\./);
+    assert.match(home, /1 change needs a look Open Handled 1 change didn't go through at the provider\./);
     assert.match(home, /Thanks for the workshop You marked it done · Sat It didn't go through: The mail server refused to move it Failed/);
     assert.doesNotMatch(textOf((await app.page("/handled")).body), /Thanks for the workshop/, "Handled lists what rules and agents did");
   });

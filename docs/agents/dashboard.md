@@ -2,16 +2,19 @@
 
 `dashboard/` is the package `@usualmail/dashboard`: the web pages a person opens on their own server to set it
 up. It exports one function, `createDashboard(deps: InterfaceDeps): FetchHandler`. Every page is rendered on the
-server and works with scripts turned off. It has no data or behaviour of its own: everything goes through
+server and works with scripts turned off; the one script, the copy buttons' (2026-12-01), is allowed by its hash, and
+without it those buttons stay hidden. It has no data or behaviour of its own: everything goes through
 `deps.service`. It follows the contract's fifth revision (2026-11-17, as amended): categories in rules and Handled,
 the server's AI as an actor, the AI on Home when it needs a person, an AI page whose key form shows what is sent and
 to whom (the consent, for every inbox, since the owner removed the per-inbox AI switch on 2026-11-17), each inbox's
 icon and place, and Sign in with Google for Gmail (2026-11-17). The owner put the dashboard after the Mac app, so it grew only where setting the product up from a
 browser needs it.
 
-**The look has not been checked by eye.** No page was opened in a browser. Keyboard use, 200% zoom, phone width,
-screen readers, and light and dark were not tried. The checks are type checks and tests that call the handler
-directly against a fake service, and request-only runs against the server's demo mode (see Checks).
+**The look was checked by eye on 2026-12-01** (the redesign, below): every page in headless Chrome at 1440 and 390
+pixels wide, signed in to the server's demo mode, with the copy button working there. Keyboard use, 200% zoom, screen
+readers and a real phone were not tried; dark mode only on a few pages. The other checks are type checks and tests
+that call the handler directly against a fake service, and request-only runs against the server's demo mode (see
+Checks).
 
 ## Run and check
 
@@ -21,9 +24,9 @@ All commands run in `dashboard/` after `npm install`.
 |---|---|
 | `npm run check` | Fails if the embedded assets are stale, type-checks `src/` without Node types, type-checks `src/` and `test/` with them, and runs every test |
 | `npm test` | The tests only (`node --test "test/*.test.ts"`) |
-| `npm run embed` | Rewrites `src/generated/assets.ts` from `design/dist/web/` and `assets/dashboard.css` |
+| `npm run embed` | Rewrites `src/generated/assets.ts` from `design/dist/web/`, `assets/dashboard.css` and `assets/copy.js` |
 
-Run `npm run embed` after changing `assets/dashboard.css` or after `design/` regenerates `dist/web/`. The generated
+Run `npm run embed` after changing `assets/dashboard.css` or `assets/copy.js`, or after `design/` regenerates `dist/web/`. The generated
 file is checked in, because the server imports the package from source.
 
 Dependencies: `hono` 4.13.18 (the server's version) and `@usualmail/core` from `file:../core`. Dev: `typescript`
@@ -54,7 +57,13 @@ app.all("*", (c) => dashboard(c.req.raw));        // last
 - It needs no `node:` module and reads no files at run time. The type check of `src/` runs without Node types,
   so a `node:` import there fails it. It has not been run on Cloudflare.
 - Behind a reverse proxy, keep the `Host` header. The cookie's `Secure` flag and the old-browser `Origin` check
-  read the request's host. `X-Forwarded-Proto: https` only hides the "not on HTTPS" note on the sign-in page.
+  read the request's host. `X-Forwarded-Proto: https` only hides the "not on HTTPS" note on the sign-in page, and
+  makes the address offered for the apps https.
+- `createDashboard(deps, { where })` says where the server is, for that address (`ServerWhere`, exported): `publicUrl`
+  (the host's public address) and, for a page opened at localhost, `local`: `network` with a function giving the
+  machine's addresses, `this-machine`, or `container`. The Node server passes `serverWhere(config, env)`
+  (`server/src/node/where.ts`); Cloudflare passes `USUAL_MAIL_PUBLIC_URL`'s origin alone. Without it, the address the
+  page was opened at.
 - The dashboard sends no `Strict-Transport-Security`. Set it at the proxy that terminates TLS.
 
 ## What is implemented
@@ -96,16 +105,41 @@ app.all("*", (c) => dashboard(c.req.raw));        // last
 
 | Path | What it shows and does |
 |---|---|
-| `/` | What needs you: inboxes that need attention, the server's AI when its state is key refused, model not found or out of credit (with the service's words and a link to `/ai`), up to five proposals with Approve and Reject, changes that need a look (`handled` with `attentionOnly`), drafts that didn't send, and rules agents suggested with Accept and Dismiss. Says when nothing needs the person, and offers to connect a first inbox |
+| `/` | What needs you: inboxes that need attention, the server's AI when its state is key refused, model not found or out of credit (with the service's words and a link to `/ai`), up to five proposals with Approve and Reject, changes that need a look (`handled` with `attentionOnly`), drafts that didn't send, and rules agents suggested with Accept and Dismiss. Says when nothing needs the person, and offers to connect a first inbox. Beside it (below on a phone, since 2026-12-01): "Get set up" until its three steps are done (an inbox; an AI key, from `aiStatus` not `not_set_up`; an app paired, from `listDevices`: a person's device other than this browser), each with its button; "Your server's address"; every inbox with its state |
 | `/inboxes` | Every inbox, in its place: hat, address, provider, status and its reason (while a first sync runs and the inbox is connecting or ok, how far it has got in core's words, "Fetching your mail · 120 of 340", since 2026-11-23; also on an inbox's own page), trust, whether agents may read it, last sync |
 | `/inboxes/new?provider=imap\|gmail` | Connect an inbox. IMAP: server, port, TLS, user and password for IMAP and SMTP (SMTP user and password fall back to IMAP's), the address when it differs, and whether to save sent mail. Gmail: first "Sign in with Google" (name and colour; shown only when the server has Google sign-in), otherwise links to the browser-agent and manual Google client guides. The form for a client ID, client secret and refresh token follows. Both: name, colour, trust. Any other `provider` shows IMAP |
 | `/inboxes/:id` | One inbox, in its hat's tint: state, Sync now, Pause or Resume, Connection (the stored details, "Sign in with Google again" for a Gmail inbox when the server has it, and a form to give new secrets), and one form each for name and colour, icon and place, trust, agent access and the guide. This path is the contract's (`DASHBOARD_PATHS.inbox`): other interfaces may link to it |
 | `/inboxes/:id/remove` | Says exactly what removing deletes and what it leaves alone, then removes |
 | `/inboxes/:id/rules` | What the inbox learned, in the order the server checks rules: each rule's text, who made it (from `createdBy`: "You made it", "You taught it by correcting", or the agent by name, "Claude Code suggested it"; a rule from an older server that says `system` falls back to its source's words), how often it fired, its conditions and actions ("Put in Receipts, Mark done"), Turn on or off, Delete. Agents' suggestions first, with Accept and Dismiss. A form to add a rule, whose "Put it in" offers the six categories a person can choose (never "not sorted yet") |
 | `/account` | The owner: email, when the password was set, and setting a first or new one (2026-11-24) |
-| `/devices` | Apps and browsers, and agents with the inboxes each may see. Marks this browser. Remove each. A code for a new app, and a code for a new agent with the inboxes it may see |
+| `/devices` | "Your server's address" first (2026-12-01); then apps and browsers, and agents with the inboxes each may see, side by side. Marks this browser. Remove each. A code for a new app, and a code for a new agent with the inboxes it may see: the answer shows the code beside the server's address, as steps 1 and 2 in the app's own words ("Server address", "Pairing code"); for an agent, the server's address and its connector's (`/mcp`) |
 | `/handled` | Proposals waiting (all of them, up to 200) with Approve, Reject, and Approve all or Reject all; then history (applied, undone, rejected, failed) of rules, agents and the server's AI, 50 at a time, with Undo where the record is undoable. Filter by inbox with hat chips. `?silent=1` also lists silent records, which include every category the server's AI set ("Usual Mail's AI put it in Invoices, using example/decision-1") |
 | `/ai` | The server's AI: its state and why there are no summaries when it isn't working, the service's own words, the last run, what waits (`pending`) and what it works through (all synced mail; the first sync's days), Test now and Pause or Resume; the connection with a key form (service and key; the key field is never filled); each job's model with the server's default (empty means the default)|
+
+#### The server's address (2026-12-01)
+
+The owner's words: "show the mail server ip in the web dashboard. when user is setting up the app and tries to connect
+to the server, it might forget the ip or address there." Signed-in pages only: Home, Devices and agents, and the code
+made for an app or an agent. `serverAddress(request, where)` (`src/http/address.ts`) chooses, and `view/address.ts`
+shows each address in a monospace box (its scheme quieter) with a Copy button:
+
+- **The host's public address** (`USUAL_MAIL_PUBLIC_URL`), when it isn't loopback, wherever the page was opened.
+- **Else the address the page was opened at**, when that isn't this machine's own (`localhost`, `*.localhost`,
+  `127.0.0.1`, `[::1]`): https when the proxy says `X-Forwarded-Proto: https`.
+- **Opened at localhost:** that address, "In the Usual Mail app on this computer", and for a phone:
+  - on a server that listens on its networks (`--host 0.0.0.0` or one address): each of the machine's addresses with
+    the port the page was opened at, up to six, the local network's first ("On the same Wi-Fi or network as this
+    computer"), then Tailscale's ("Over Tailscale, from your devices on your tailnet"), and that over plain http the
+    app pairs with a code rather than the password; not when the page was opened over https (a proxy of its own);
+  - on one that listens on this machine only (the default): that a phone can't reach it, and the self-hosting guide's
+    "Who can reach it" (Tailscale or HTTPS);
+  - in the image (`USUAL_MAIL_CONTAINER`): that a phone needs this computer's own address on a shared network with
+    the published port, or an HTTPS address, and the same guide;
+  - on no network: that a phone can't reach it.
+- **The copy button** is the one script (`assets/copy.js`), put inline into a page that has one and allowed by its
+  SHA-256 in the policy. It copies with the clipboard API, or over plain http to another computer (no clipboard there)
+  through a selection; "Copied" is said in a status region. Without scripts the button stays `hidden`, and a click on an
+  address selects all of it (`user-select: all`).
 
 #### What needs you (Home)
 
@@ -226,18 +260,31 @@ app.all("*", (c) => dashboard(c.req.raw));        // last
   sent, must name this host. A refused form changes nothing and gets a 403 page. Bodies over 256 KB get 413. A test
   finds every form on every page (Connection included) and fails on any form route not in its list; each listed
   route is posted without a token, with another session's token, and cross-site, and must change nothing.
-- **Headers** on every response: `Content-Security-Policy: default-src 'self'; script-src 'none'; style-src
+- **Headers** on every response: `Content-Security-Policy: default-src 'self'; script-src 'sha256-…'; style-src
   'self'; img-src 'self'; font-src 'self'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action
-  'self'; frame-ancestors 'none'`, `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
+  'self'; frame-ancestors 'none'` (until 2026-12-01 `script-src 'none'`; the hash is the copy script's, `COPY_SCRIPT_HASH`,
+  so no other script runs, from this site or inline; tests check the hash against `assets/copy.js` and that a page
+  carries no script but that one, and only with a copy button), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`,
   `Referrer-Policy: same-origin`, `Cross-Origin-Opener-Policy` and `Cross-Origin-Resource-Policy: same-origin`, a
   `Permissions-Policy`, and `Cache-Control: no-store` on everything but assets.
 
 ### Look
 
+- **The layout (the owner's request of 2026-12-01: "make it full screen and full width so menu wont wrap, also a bit
+  better UI and UX"):** the top bar spans the window and stays at the top: the wordmark, the six sections on one row
+  (they never wrap: from 60em they fit with room, and the row scrolls rather than wraps if text is larger), Sign out at
+  the right. Below 60em the sections fold into a menu (a `details` element, no script) whose button names the current
+  section. Content takes the window's width inside a frame of 2.5 measures (1600 pixels), and each page uses it:
+  Home and an inbox's rules a main column and a side one; Devices and agents, Account, the AI page and a code's page
+  two columns; Inboxes a grid of cards with their hat's colour on top; an inbox's settings the cards beside an "On this
+  page" list; Handled and Connect a list width (1.75 measures); questions and confirmations a narrow one. Pages before
+  signing in are one card, centred. Page titles take the display role from 60em. Empty states are a dashed card with an
+  icon; buttons, chips, fields and choices have hover states.
 - `assets/dashboard.css` uses only the design system's variables. A test fails on any variable it doesn't define,
-  any variable of its own, any colour literal, any length other than 0 and percentages, and any font not set
-  through a type role or family token. Sizes that aren't tokens are written as multiples of one, for example the
-  2px focus ring is `calc(var(--size-line) * 2)`.
+  any variable of its own, any colour literal, any length other than 0 and percentages, any font not set
+  through a type role or family token, and any media query at a width other than 40, 60, 64 or 90em (variables can't go
+  there). Sizes that aren't tokens are written as multiples of one, for example the 2px focus ring is
+  `calc(var(--size-line) * 2)`.
 - Headings are Geist Serif (title and heading roles); text and controls are Geist Sans. The wordmark is
   `Usual<span>mail</span>` in Prociono with the suffix colour, as in the design gallery. Light and dark follow the
   reader's setting through `tokens.css`. Surfaces are solid cards with the `raised` elevation.
@@ -253,7 +300,7 @@ app.all("*", (c) => dashboard(c.req.raw));        // last
 ### Assets
 
 `scripts/embed.mjs` writes `src/generated/assets.ts`: `fonts.css`, `tokens.css` and `dashboard.css` joined into
-one `app.css`; the three fonts; the icon sprite; and the font and icon licences, each at a content-hashed path
+one `app.css`; `assets/copy.js` as text (`COPY_SCRIPT`) with its hash (`COPY_SCRIPT_HASH`); the three fonts; the icon sprite; and the font and icon licences, each at a content-hashed path
 under `/assets/` served with `Cache-Control: public, max-age=31536000, immutable`. Font links inside the stylesheet
 are rewritten to the hashed names. It also exports the twelve hats (name and light fill, read from the light block
 of `tokens.css`) and the icon names. `--check` fails when the file on disk differs from what it would write.
@@ -265,19 +312,30 @@ src/index.ts         the export
 src/app.ts           the Hono app: headers, assets, sign-in, the session guard, errors
 src/html.ts          the escaping template tag
 src/hats.ts          the twelve hats and nearest-hat matching (OKLab), as design/scripts/lib does it
-src/http/            session cookie and form tokens, security headers and assets, form and error helpers
+src/http/            session cookie and form tokens, security headers and assets, form and error helpers; address.ts
+                     the address to type into the apps
 src/routes/          one file per section: home (and Handled), inboxes, rules, ai, devices; credentials.ts reads
                      connection details for connecting and reconnecting
 src/pages/           one file per page family; returns HTML. connect.ts also holds the shared IMAP and Gmail fields;
                      inbox-ai.ts the inbox's icon and place; google.ts the Sign in with Google pieces
-src/view/            the page shell, shared pieces, the reason line, words; ai.ts the AI's words and what is sent
+src/view/            the page shell, shared pieces, the reason line, words; ai.ts the AI's words and what is sent;
+                     address.ts the server's address with its copy buttons
 src/generated/       assets.ts, written by scripts/embed.mjs
 assets/dashboard.css the dashboard's own styles
+assets/copy.js       the copy buttons' script, the only one
 test/                fake-service.ts (an in-memory MailService) and fake-data.ts, helpers.ts, and the tests
 ```
 
 ## Decisions
 
+- **One script, by its hash (2026-12-01).** The owner asked for a copy button beside the server's address; a button
+  that copies needs a script. It is put inline, and the policy names its SHA-256 rather than `'self'`, so nothing else
+  this site serves (an attachment, a picture) could ever run as a script. Every page still works without it.
+- **The address is worked out per request, not stored** (2026-12-01): the host's public address when it has one, else
+  the one the page was opened at, and for localhost what the host knows of the machine (`ServerWhere`). The dashboard
+  reads nothing of the machine itself: it runs on Cloudflare too.
+- **A full-width bar, not a sidebar** (2026-12-01): the owner asked for the menu on one row, and the apps use a row of
+  tabs at the top.
 - **No JSX.** The server runs from TypeScript source with Node's type stripping, which doesn't handle `.tsx`.
   Pages use a tagged template that escapes every string instead. Hono is used for routing, cookies and the body
   limit.
@@ -315,6 +373,18 @@ test/                fake-service.ts (an in-memory MailService) and fake-data.ts
   there; it asks `handled` with `attentionOnly`, so an older note or one on an undone record is found too.
 
 ## Checks (2026-11-17, this Mac, Node 22.23.2)
+
+- **The redesign and the server's address (2026-12-01):** `npm run check`: assets current, both type checks clean, 186
+  tests in 38 suites pass; 14 changes to the new code (the address's choice and places, the policy, the script, the
+  media queries) each made a test fail. New `test/address.test.ts`: which address is offered (the public
+  one wins; else the one opened at, https behind a proxy; a loopback public address isn't offered; at localhost the
+  network's addresses with the port, Tailscale's last and marked; none over https; on no network; listening on this
+  machine only; in a container; nothing known), and where (beside a code for an app, before it; an agent's with the
+  connector's; Devices and Home; never before signing in; the words for a phone in each case). `test/security.test.ts`:
+  the policy's script hash is the copy script's, as embedded and on disk, and no page has another script or one without
+  a copy button. `test/css.test.ts`: the media queries' widths. Seen in headless Chrome against the demo server on a
+  scratch port with `--public-url https://mail.example.org` and without: every page at 1440 and 390 pixels, no page
+  scrolling sideways at 390, the menu open at 390.
 
 - **First-sync progress (2026-11-23):** `npm run check`: assets current, both type checks clean, 161 tests in 31
   suites pass. New in `test/pages.test.ts`: an inbox whose first sync runs shows "Fetching your mail · 1,200 of 3,400"
@@ -390,7 +460,8 @@ test/                fake-service.ts (an in-memory MailService) and fake-data.ts
 
 ## Not done or not verified
 
-- The look, keyboard use, zoom, phone width and screen readers: nothing was viewed in a browser.
+- Keyboard use, 200% zoom, screen readers and a real phone: the look was seen only in headless Chrome (2026-12-01).
+- The copy button on plain http from another computer (the selection's way) and in Safari and Firefox: not tried.
 - Never run on Cloudflare.
 - Times aren't in the reader's time zone.
 - No live updates: pages show the state when loaded.

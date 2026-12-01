@@ -38,6 +38,9 @@ and the two header names), `address.ts`, `google.ts`, `pairing.ts`, `settings.ts
   `POST /v1/pair`, `GET /v1/google/callback`, and HEAD for the two GETs. Both decide by the path Hono routes
   (`routedPath`: `/v1/%70air` is the pairing route). The object still checks every token; `/mcp` keeps its own checks.
   **Not built:** `/healthz` answered by the Worker (it would say healthy while the object can't start).
+- **The address the dashboard offers for the apps** (2026-12-01): `cloudflareParts(gmail, publicUrl)` gives the
+  dashboard `USUAL_MAIL_PUBLIC_URL`'s origin (as `readPublicUrl` reads it), else the address a page was opened at (the
+  front Worker refuses http, so always https). A Worker has no machine, so no network addresses. Not deployed.
 - **The address** (`address.ts`): for each request, `https://<host>` when the URL is `https:` and its origin is
   `USUAL_MAIL_PUBLIC_URL`'s, or its host is `<label>.<label>.workers.dev` on the default port; kept in an
   `AsyncLocalStorage` (`nodejs_compat`) for that request and what it starts, never stored. `GoogleOptions.redirectUri`

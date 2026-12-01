@@ -138,6 +138,13 @@ know on the Devices and agents page, set your own password on the Account page, 
 the AI settings (set your own key or none) and the Google client (`usual-mail google`; give your own, replacing
 theirs).
 
+**The address for the apps.** Once you're signed in, the dashboard shows the address to type into the apps' **Server
+address**, with a Copy button: on Home, on **Devices and agents**, and next to a code made for an app. It is
+`USUAL_MAIL_PUBLIC_URL` when that is set, else the address you opened the dashboard at (https when the proxy says so in
+`X-Forwarded-Proto`). Opened at `localhost` or `127.0.0.1`, which on a phone is the phone itself, it adds what a phone
+needs: the computer's own network addresses when the server listens on them, or why a phone can't reach it as it is.
+The image sets `USUAL_MAIL_CONTAINER=1`, so it never offers the container's own addresses, which no phone reaches.
+
 ### Behind a proxy
 
 Wrong passwords and pairing codes are counted per client address: ten from one address in ten minutes, and that

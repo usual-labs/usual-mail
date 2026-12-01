@@ -3,12 +3,14 @@
 // didn't send, and rules agents suggested. Each part links to where it is handled in full. Silent records are never
 // part of it (docs/contract.md, "Trust" and "Lists").
 import type { AiSettings, AiStatus, Draft, HandledItem, Inbox, Rule } from "@usualmail/core";
-import { html, type Html } from "../html.ts";
+import type { ServerAddress } from "../http/address.ts";
+import { html, type Child, type Html } from "../html.ts";
+import { addressCard } from "../view/address.ts";
 import { alert, href, icon, notice, page, pageHead, postForm, type View } from "../view/layout.ts";
 import { hatLabel } from "../view/parts.ts";
 import { handledItem } from "../view/reason.ts";
 import { STATE_NAMES, stateWords } from "../view/ai.ts";
-import { count, fullTime } from "../view/words.ts";
+import { count, fullTime, statusName } from "../view/words.ts";
 import { attentionHint, needsNewDetails } from "./inboxes.ts";
 import { suggestionCard } from "./rules.ts";
 
@@ -31,6 +33,10 @@ export interface HomeData {
   suggestions: Rule[];
   /** The server's AI, only when it stopped for something a person must fix. */
   ai?: { status: AiStatus; settings: AiSettings };
+  /** Getting set up, beside the inboxes: whether an AI key is set, and an app (not this browser) is paired. */
+  setup: { aiKey: boolean; appPaired: boolean };
+  /** The address to type into the apps. */
+  address: ServerAddress;
 }
 
 function failedDraft(draft: Draft, inbox: Inbox | undefined): Html {
@@ -59,6 +65,42 @@ function attentionAction(view: View, inbox: Inbox): Html | "" {
   return "";
 }
 
+/** One step of getting set up: done, or what to do next. */
+function setupStep(view: View, n: number, done: boolean, title: string, words: Child, action: Child): Html {
+  return html`<li class="setup-step${done ? " done" : ""}"><span class="step-n" aria-hidden="true">${done ? icon(view, "done") : n}</span><div><b>${title}${done ? html`<span class="visually-hidden"> (done)</span>` : ""}</b>${done ? "" : html`<span class="meta">${words}</span>${action}`}</div></li>`;
+}
+
+/** The three steps from a new server to the mail on a phone, until all are done. */
+function setupCard(view: View, data: HomeData): Html | "" {
+  const steps: Array<[boolean, string, Child, Child]> = [
+    [data.inboxes.length > 0, "Connect an inbox", "IMAP with SMTP, or Gmail.", html`<a class="button" href="${href(view, "/inboxes/new")}">${icon(view, "compose")}Connect an inbox</a>`],
+    [data.setup.aiKey, "Add your AI key", "The server sorts and summarizes every inbox's mail with it.", html`<a class="button" href="${href(view, "/ai")}">${icon(view, "settings")}Open AI</a>`],
+    [
+      data.setup.appPaired,
+      "Pair the app on your phone or Mac",
+      "Type the server's address and a code into the app.",
+      postForm(view, "/devices/pair-app", html`<button class="button" type="submit">Make a code for an app</button>`, "inline-form"),
+    ],
+  ];
+  const done = steps.filter(([isDone]) => isDone).length;
+  if (done === steps.length) return "";
+  return html`<section class="card setup" aria-labelledby="setup-title">
+<div class="card-head"><h2 id="setup-title">Get set up</h2><span class="meta">${done} of ${steps.length} done</span></div>
+<ol class="steps">${steps.map(([isDone, title, words, action], index) => setupStep(view, index + 1, isDone, title, words, action))}</ol>
+</section>`;
+}
+
+/** Every inbox at a glance, each linking to its page. */
+function inboxesCard(view: View, inboxes: Inbox[]): Html | "" {
+  if (!inboxes.length) return "";
+  return html`<section class="card" aria-labelledby="home-inboxes-title">
+<div class="card-head"><h2 id="home-inboxes-title">Inboxes</h2><a class="meta" href="${href(view, "/inboxes")}">All inboxes</a></div>
+<div class="inbox-rows">${inboxes.map(
+    (inbox) => html`<a class="inbox-row" href="${href(view, `/inboxes/${encodeURIComponent(inbox.id)}`)}">${hatLabel(inbox)}<span class="meta${inbox.status === "needs_attention" ? " status-attention" : ""}">${statusName(inbox)}</span></a>`,
+  )}</div>
+</section>`;
+}
+
 export function homePage(view: View, data: HomeData, o: { done?: string; error?: string } = {}): Html {
   const inboxes = new Map(data.inboxes.map((inbox) => [inbox.id, inbox]));
   const troubled = data.inboxes.filter((inbox) => inbox.status === "needs_attention");
@@ -68,7 +110,7 @@ export function homePage(view: View, data: HomeData, o: { done?: string; error?:
   const welcome = html`<div class="card">
 <h2>Connect your first inbox</h2>
 <p>Usual Mail works with the mailbox you already have: IMAP with SMTP, or Gmail.</p>
-<div class="actions"><a class="button primary large" href="${href(view, "/inboxes/new")}">Connect an inbox</a></div>
+<div class="actions"><a class="button primary large" href="${href(view, "/inboxes/new")}">${icon(view, "compose")}Connect an inbox</a></div>
 </div>`;
 
   const problems = html`<section class="block" aria-labelledby="problems-title">
@@ -84,20 +126,18 @@ ${hatLabel(inbox)}
 </section>`;
 
   const waiting = html`<section class="block" aria-labelledby="waiting-title">
-<h2 id="waiting-title">Waiting for your yes</h2>
+<div class="section-head"><h2 id="waiting-title">Waiting for your yes</h2><a class="meta" href="${href(view, "/handled")}">${data.moreWaiting ? "See all in Handled" : "Open Handled"}</a></div>
 <ul class="handled">${data.waiting.map((item, index) => handledItem(view, item, inboxes.get(item.record.inboxId), index, "/"))}</ul>
-<p><a href="${href(view, "/handled")}">${data.moreWaiting ? "See all in Handled" : "Open Handled"}</a></p>
 </section>`;
 
   const failedCount = data.trouble.filter((item) => item.record.state === "failed").length;
   const shown = data.trouble.slice(0, TROUBLE_SHOWN);
   const trouble = html`<section class="block" aria-labelledby="trouble-title">
-<h2 id="trouble-title">${count(data.trouble.length, "change needs", "changes need")} a look</h2>
+<div class="section-head"><h2 id="trouble-title">${count(data.trouble.length, "change needs", "changes need")} a look</h2><a class="meta" href="${href(view, "/handled")}">${data.trouble.length > shown.length || data.moreTrouble ? "See all in Handled" : "Open Handled"}</a></div>
 <p class="note">${failedCount
     ? `${count(failedCount, "change", "changes")}${data.moreTrouble ? " or more" : ""} didn't go through at the provider. `
     : ""}Each says what the provider said.</p>
 <ul class="handled">${shown.map((item, index) => handledItem(view, item, inboxes.get(item.record.inboxId), data.waiting.length + index, "/"))}</ul>
-<p><a href="${href(view, "/handled")}">${data.trouble.length > shown.length || data.moreTrouble ? "See all in Handled" : "Open Handled"}</a></p>
 </section>`;
 
   const drafts = html`<section class="block" aria-labelledby="drafts-title">
@@ -123,6 +163,8 @@ ${data.ai.status.detail ? html`<p class="meta">It said: ${data.ai.status.detail}
 <ul class="list">${data.suggestions.map((rule) => suggestionCard(view, rule, inboxes.get(rule.inboxId), "/"))}</ul>
 </section>`;
 
+  const calm = html`<div class="empty-card">${icon(view, "done", "md")}<div><p class="empty">Nothing needs you right now.</p><p class="meta">What rules, agents and Usual Mail's AI did is in <a href="${href(view, "/handled")}">Handled</a>.</p></div></div>`;
+
   return page(view, {
     title: "Usual Mail",
     section: "home",
@@ -135,6 +177,8 @@ ${data.ai.status.detail ? html`<p class="meta">It said: ${data.ai.status.detail}
     })}
 ${notice(view, o.done)}
 ${o.error ? alert(view, "error", o.error) : ""}
+<div class="columns">
+<div class="main-col">
 ${data.inboxes.length ? "" : welcome}
 ${troubled.length ? problems : ""}
 ${ai}
@@ -142,6 +186,15 @@ ${data.waiting.length ? waiting : ""}
 ${data.trouble.length ? trouble : ""}
 ${data.failedDrafts.length ? drafts : ""}
 ${data.suggestions.length ? suggested : ""}
-${data.inboxes.length && nothing ? html`<p class="empty">Nothing needs you right now.</p>` : ""}`,
+${data.inboxes.length && nothing ? calm : ""}
+</div>
+<aside class="side-col" aria-label="This server">
+${setupCard(view, data)}
+${addressCard(view, data.address, {
+  extra: data.setup.appPaired ? postForm(view, "/devices/pair-app", html`<div class="actions"><button class="button" type="submit">Make a code for an app</button></div>`) : "",
+})}
+${inboxesCard(view, data.inboxes)}
+</aside>
+</div>`,
   });
 }

@@ -1170,3 +1170,23 @@ Built as asked, with these choices where room was left:
   - **VoiceOver:** the focus moves first; the set's names follow at a low priority.
   - **A refresh whose lists didn't load** is tried again too; the test hook is in debug builds only.
 
+## 2026-12-01: the dashboard's redesign, and the server's address
+
+The owner's words: "the dashboards look shit … make it full screen and full width so menu wont wrap, also a bit better
+UI and UX. so it feels better. also show the mail server ip in the web dashboard. when user is setting up the app and
+tries to connect to the server, it might forget the ip or address there." Built on `swipe-back` after `ca6e6b7`, with
+these choices:
+
+- **A full-width top bar**, the sections on one row from 60em and a menu below it, rather than a sidebar: the owner
+  asked for the menu on one row, and the apps have their tabs in a row at the top. Pages lay their cards out to use the
+  width, up to 1600 pixels; lists and forms keep a reading width.
+- **The address is worked out per request** (`dashboard/src/http/address.ts`): the host's public address
+  (`USUAL_MAIL_PUBLIC_URL`) first, else the one the page was opened at. At localhost, what a phone needs instead: the
+  machine's addresses when the server listens on them, or why it can't reach it, pointing to the guide's "Who can
+  reach it" (Tailscale or HTTPS) rather than suggesting opening the port to every network. In the image the container's
+  own addresses are never offered (`USUAL_MAIL_CONTAINER`).
+- **One script, allowed by its hash** (the Copy button; until now `script-src 'none'`): put inline, named by SHA-256 in
+  the policy, never `'self'`. Without it the button stays hidden and a click selects the address.
+- **Next to a code for an app**, the address and the code are steps 1 and 2 in the app's own words, in its order.
+- **The iPhone's "Connect to your server"** suggests "mail.example.com" rather than a guess at a home network, and says
+  under the field that the dashboard shows the address, on Devices and agents.

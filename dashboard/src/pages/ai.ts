@@ -35,7 +35,7 @@ function statusSection(view: View, data: AiPageData): Html {
   const { settings, status } = data;
   const why = stateWords(status, settings);
   const stateClass = status.state === "working" ? "status-ok" : status.state === "not_set_up" || status.state === "paused" ? "" : "status-attention";
-  return html`<section class="card" aria-labelledby="ai-status-title">
+  return html`<section class="card" id="ai-status-card" aria-labelledby="ai-status-title">
 <h2 id="ai-status-title">Status</h2>
 <dl class="facts">
 <div><dt>State</dt><dd class="${stateClass}">${STATE_NAMES[status.state] ?? status.state}</dd></div>
@@ -73,7 +73,7 @@ export function chosenService(settings: AiSettings, asked: string | undefined): 
 function keySection(view: View, settings: AiSettings, words: AiDisclosure, o: { service?: string; error?: string }): Html {
   const [value, , connection] = chosenService(settings, o.service);
   const name = serviceName(connection);
-  return html`<section class="card" aria-labelledby="ai-key-title">
+  return html`<section class="card" id="ai-key-card" aria-labelledby="ai-key-title">
 <h2 id="ai-key-title">Connection</h2>
 <dl class="facts"><div><dt>Service</dt><dd>${settings.credentialsSet ? `${serviceName(settings.connection)}, key set` : "No key is set"}</dd></div></dl>
 <nav class="chips" aria-label="Which service the key is for">${SERVICE_CHOICES.map(
@@ -107,7 +107,7 @@ ${settings.credentialsSet
 }
 
 function modelsSection(view: View, settings: AiSettings, o?: AiPageOptions["models"]): Html {
-  return html`<section class="card" aria-labelledby="ai-models-title">
+  return html`<section class="card" id="ai-models-card" aria-labelledby="ai-models-title">
 <h2 id="ai-models-title">Models</h2>
 <p class="note">Each job uses the model you choose, or the server's default for ${serviceName(settings.connection)}. Use the service's own model id${settings.connection?.kind === "gateway" ? " (provider/model through the gateway)" : ""}. A new model is tested at once.</p>
 ${o?.error ? alert(view, "error", o.error) : ""}
@@ -143,10 +143,11 @@ export function aiPage(view: View, data: AiPageData, o: AiPageOptions = {}): Htm
     })}
 ${notice(view, o.done)}
 ${o.error ? alert(view, "error", o.error) : ""}
+<div class="ai-layout">
 ${statusSection(view, data)}
 ${keySection(view, data.settings, data.words, { ...(o.service !== undefined && { service: o.service }), ...(o.keyError !== undefined && { error: o.keyError }) })}
 ${data.settings.credentialsSet ? modelsSection(view, data.settings, o.models) : ""}
-`,
+</div>`,
   });
 }
 

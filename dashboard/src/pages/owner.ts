@@ -193,7 +193,6 @@ export function accountPage(view: View, owner: Owner, o: { error?: string; done?
     title: "Account",
     section: "account",
     signedIn: true,
-    narrow: true,
     body: html`${pageHead(view, {
       title: "Account",
       lede: owner.password
@@ -202,15 +201,19 @@ export function accountPage(view: View, owner: Owner, o: { error?: string; done?
     })}
 ${notice(view, o.done)}
 ${o.error ? alert(view, "error", o.error) : ""}
-<section class="card" aria-label="The owner">
+<div class="two">
+<section class="card" aria-labelledby="owner-title">
+<h2 id="owner-title">The owner</h2>
 <dl class="facts">
 <div><dt>Email</dt><dd>${owner.email ?? "None given"}</dd></div>
 <div><dt>Password</dt><dd>${owner.password ? (owner.passwordSetAt ? `Set ${fullTime(owner.passwordSetAt)}` : "Set") : "Not set"}</dd></div>
 </dl>
+<p class="note">The same password signs in here, in the Mac app and in the iPhone app. Setting a new one here doesn't need the old one.</p>
 </section>
 ${postForm(view, "/account/password", html`<h2>${owner.password ? "Change the password" : "Set a password"}</h2>
 <p class="hint">Devices already signed in stay signed in. Remove one on the Devices page.</p>
 ${newPasswordFields(o.error)}
-<div class="actions"><button class="button primary" type="submit">${owner.password ? "Change the password" : "Set the password"}</button></div>`, "form card")}`,
+<div class="actions"><button class="button primary" type="submit">${owner.password ? "Change the password" : "Set the password"}</button></div>`, "form card")}
+</div>`,
   });
 }

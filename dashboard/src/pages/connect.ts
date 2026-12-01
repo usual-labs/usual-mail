@@ -65,7 +65,8 @@ function providerTabs(view: View, provider: ConnectProvider): Html {
 
 export function imapFields(v: CredentialValues, errors: FieldErrors, o: CredentialFieldOptions = {}): Html {
   const id = (name: string) => `${o.idPrefix ?? ""}${name}`;
-  return html`<fieldset><legend>Incoming mail (IMAP)</legend>
+  // Incoming and outgoing side by side on a wide screen.
+  return html`<div class="fieldsets"><fieldset><legend>Incoming mail (IMAP)</legend>
 <div class="row-fields">${textField({ id: id("imap-host"), name: "imapHost", label: "Server", value: v.imapHost, required: true, autocomplete: "off", placeholder: "imap.example.com", error: errors.imapHost })}${textField({ id: id("imap-port"), name: "imapPort", label: "Port", value: v.imapPort, required: true, inputmode: "numeric", className: "short", error: errors.imapPort })}</div>
 ${checkbox({ id: id("imap-secure"), name: "imapSecure", label: "Use TLS from the start (usually port 993)", checked: v.imapSecure })}
 ${textField({ id: id("imap-user"), name: "imapUser", label: "User name", value: v.imapUser, required: true, autocomplete: "username", error: errors.imapUser })}
@@ -76,7 +77,7 @@ ${textField({ id: id("imap-password"), name: "imapPassword", label: "Password", 
 ${checkbox({ id: id("smtp-secure"), name: "smtpSecure", label: "Use TLS from the start (usually port 465; leave off for 587)", checked: v.smtpSecure })}
 ${textField({ id: id("smtp-user"), name: "smtpUser", label: "User name", value: v.smtpUser, autocomplete: "off", hint: "Leave empty to use the IMAP user name." })}
 ${textField({ id: id("smtp-password"), name: "smtpPassword", label: "Password", type: "password", autocomplete: "off", hint: "Leave empty to use the IMAP password." })}
-</fieldset>
+</fieldset></div>
 <fieldset><legend>Address</legend>
 ${textField({ id: id("address"), name: "address", label: "Mailbox address", type: "email", value: v.address, autocomplete: "off", hint: o.addressHint ?? "Only when it differs from the IMAP user name.", error: errors.address })}
 ${checkbox({ id: id("save-sent"), name: "saveSent", label: "Save a copy of sent mail in the Sent folder", checked: v.saveSent })}
@@ -114,23 +115,12 @@ export function connectPage(
   const google = o.google ? googleConnectCard(view, o.google) : googleSetupHelp;
   const v = o.values ?? DEFAULT_CONNECT_VALUES;
   const errors = o.errors ?? {};
-  return page(view, {
-    title: "Connect an inbox",
-    section: "inboxes",
-    signedIn: true,
-    body: html`${pageHead(view, {
-      title: "Connect an inbox",
-      back: { path: "/inboxes", label: "Inboxes" },
-      lede: "Usual Mail works with the mailbox you already have. The server checks the connection before it keeps anything.",
-    })}
-${providerTabs(view, provider)}
-${provider === "gmail" ? google : ""}
-${o.error ? alert(view, "error", o.error) : ""}
-${postForm(
-  view,
-  "/inboxes",
-  html`${hidden("provider", provider)}
-<h2>${provider === "imap" ? "IMAP and SMTP" : "Gmail"}</h2>
+  const heading = provider === "imap" ? "IMAP and SMTP" : o.google ? "Or give your own client id, secret and refresh token" : "Gmail";
+  const form = postForm(
+    view,
+    "/inboxes",
+    html`${hidden("provider", provider)}
+<h2>${heading}</h2>
 ${textField({ id: "name", name: "name", label: "Name", value: v.name, required: true, maxlength: 80, hint: "The company or person this inbox is for.", error: errors.name })}
 ${colourPicker("color", v.color || undefined)}
 ${errors.color ? html`<p class="field-error">${errors.color}</p>` : ""}
@@ -138,7 +128,20 @@ ${provider === "imap" ? imapFields(v, errors) : gmailFields(v, errors)}
 ${trustChoices(view, "trust", v.trust)}
 <p class="hint">Agents can't read a new inbox until you turn on agent access in its settings.</p>
 <div class="actions"><button class="button primary large" type="submit">Connect</button><a class="button large" href="${href(view, "/inboxes")}">Cancel</a></div>`,
-  "card form",
-)}`,
+    "card form",
+  );
+  return page(view, {
+    title: "Connect an inbox",
+    section: "inboxes",
+    signedIn: true,
+    width: "list",
+    body: html`${pageHead(view, {
+      title: "Connect an inbox",
+      back: { path: "/inboxes", label: "Inboxes" },
+      lede: "Usual Mail works with the mailbox you already have. The server checks the connection before it keeps anything.",
+    })}
+${providerTabs(view, provider)}
+${o.error ? alert(view, "error", o.error) : ""}
+${provider === "gmail" ? html`<div class="two">${google}${form}</div>` : form}`,
   });
 }

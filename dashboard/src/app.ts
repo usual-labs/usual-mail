@@ -4,6 +4,7 @@ import type { FetchHandler, InterfaceDeps, ServiceError } from "@usualmail/core"
 import { Hono } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import { HTTPException } from "hono/http-exception";
+import type { ServerWhere } from "./http/address.ts";
 import { asServiceError, messageOf, safePath, statusOf, text, type Deps, type Env } from "./http/context.ts";
 import { securityHeaders, serveAsset } from "./http/headers.ts";
 import {
@@ -40,6 +41,12 @@ export interface DashboardOptions {
    * owner's code: it …". Default: a server its host starts itself, which prints it and writes owner-pairing-code.
    */
   ownerCodeWhere?: string;
+  /**
+   * Where the server is, for the address signed-in pages offer to type into the apps (http/address.ts): the host's
+   * public address, and for a page opened at localhost, who else reaches it. Default: nothing known, so the address the
+   * page was opened at.
+   */
+  where?: ServerWhere;
 }
 
 /** Forms are small; the largest is an inbox's guide. */
@@ -69,6 +76,7 @@ export function createDashboard(interfaceDeps: InterfaceDeps, options: Dashboard
     authenticate: interfaceDeps.authenticate,
     base: normalBase(interfaceDeps.basePath),
     now: options.now ?? (() => new Date()),
+    where: options.where ?? {},
   };
   const { base } = deps;
 

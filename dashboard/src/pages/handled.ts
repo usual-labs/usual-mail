@@ -4,7 +4,7 @@
 // inbox a rule.
 import type { HandledItem, Inbox, TeachPrompt } from "@usualmail/core";
 import { html, type Html } from "../html.ts";
-import { alert, href, notice, page, pageHead, postForm, type View } from "../view/layout.ts";
+import { alert, href, icon, notice, page, pageHead, postForm, type View } from "../view/layout.ts";
 import { hatChip, hidden } from "../view/parts.ts";
 import { handledItem } from "../view/reason.ts";
 import { matchWords, ruleAction } from "../view/words.ts";
@@ -73,6 +73,7 @@ ${data.inboxes.map((inbox) => hatChip(view, inbox, `/handled${query({ inbox: inb
     title: "Handled",
     section: "handled",
     signedIn: true,
+    width: "list",
     body: html`${pageHead(view, {
       title: "Handled",
       lede: "What rules, agents and Usual Mail's AI did or want to do, each with its reason. A change to a thread now in the trash stays here, so the trash can be undone.",
@@ -82,9 +83,7 @@ ${o.error ? alert(view, "error", o.error) : ""}
 ${o.teach ? teachPanel(view, o.teach, returnTo) : ""}
 ${data.inboxes.length > 1 ? filter : ""}
 <section class="block" aria-labelledby="waiting-title">
-<h2 id="waiting-title">Waiting for you</h2>
-${data.waiting.length
-  ? html`<p class="note">Approving applies the change. Rejecting leaves the mail where it is.</p>
+<div class="section-head"><h2 id="waiting-title">Waiting for you</h2>
 ${data.waiting.length > 1
   ? html`<div class="actions">${postForm(
       view,
@@ -97,10 +96,12 @@ ${data.waiting.length > 1
       html`${ids.map((id) => hidden("ids", id))}${hidden("return", returnTo)}<button class="button" type="submit">Reject all ${data.waiting.length}</button>`,
       "inline-form",
     )}</div>`
-  : ""}
+  : ""}</div>
+${data.waiting.length
+  ? html`<p class="note">Approving applies the change. Rejecting leaves the mail where it is.</p>
 <ul class="handled">${data.waiting.map((item) => handledItem(view, item, inboxes.get(item.record.inboxId), index++, returnTo))}</ul>
 ${data.moreWaiting ? html`<p class="meta">More are waiting. Approve or reject these to see them.</p>` : ""}`
-  : html`<p class="empty">Nothing is waiting for you.</p>`}
+  : html`<div class="empty-card">${icon(view, "done", "md")}<div><p class="empty">Nothing is waiting for you.</p></div></div>`}
 </section>
 <section class="block" aria-labelledby="history-title">
 <h2 id="history-title">Done for you</h2>

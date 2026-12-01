@@ -28,7 +28,8 @@ import { openDatabase } from "./db.ts";
 import { requestClient, withRequestClient } from "./client.ts";
 import { loadSecretKey, nodeScheduler } from "./host.ts";
 import { ownerCodeLines, ownerCodePath, readOwnerCode, removeOwnerCode, writeOwnerCode } from "./owner-code.ts";
-import { parts } from "./parts.ts";
+import { nodeParts } from "./parts.ts";
+import { serverWhere } from "./where.ts";
 import { DiskPictureSource } from "./pictures/cache.ts";
 import { NodeSiteIcons } from "./avatars/site.ts";
 import { postOneClick } from "./pictures/fetch.ts";
@@ -36,8 +37,10 @@ import { SENDER_PICTURES_OFF, senderPicturesOn } from "../avatars/service.ts";
 import { SHIPPED_SUFFIXES, SHIPPED_SUFFIXES_SOURCE } from "../avatars/shipped.ts";
 
 let config;
+let parts;
 try {
   config = readConfig(process.argv.slice(2), process.env);
+  parts = nodeParts(serverWhere(config, process.env));
   checkInterfaces(parts.interfaces);
 } catch (error) {
   console.error(`${(error as Error).message}\n\n${USAGE}`);

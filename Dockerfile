@@ -48,10 +48,12 @@ RUN set -eu; \
     { cat /src/server/dist/THIRD_PARTY_LICENSES.txt; echo; cat /tmp/node_modules-licences.txt; } > THIRD_PARTY_LICENSES.txt
 
 FROM ${NODE_IMAGE}
+# USUAL_MAIL_CONTAINER: the dashboard doesn't offer the container's own addresses for the apps, which no phone reaches.
 ENV NODE_ENV=production \
     USUAL_MAIL_DATA_DIR=/data \
     USUAL_MAIL_HOST=0.0.0.0 \
-    USUAL_MAIL_PORT=8484
+    USUAL_MAIL_PORT=8484 \
+    USUAL_MAIL_CONTAINER=1
 WORKDIR /app
 COPY --from=build /runtime/package.json ./
 COPY --from=build /runtime/node_modules ./node_modules

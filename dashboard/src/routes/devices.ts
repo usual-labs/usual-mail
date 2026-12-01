@@ -1,6 +1,7 @@
 // Routes for devices and agents: the list, pairing codes for an app or an agent, and removing one.
 import type { Hono } from "hono";
 import { clearSession, cookieScope } from "../http/session.ts";
+import { serverAddress } from "../http/address.ts";
 import { messageOf, statusOf, texts, type Deps, type Env } from "../http/context.ts";
 import { devicesPage, pairingCodePage } from "../pages/devices.ts";
 import { attempt, callerOf, doneOf, formOf, go, render, viewOf, type Ctx } from "./shared.ts";
@@ -8,10 +9,12 @@ import { attempt, callerOf, doneOf, formOf, go, render, viewOf, type Ctx } from 
 export function deviceRoutes(app: Hono<Env>, deps: Deps): void {
   const { service } = deps;
 
-  async function showDevices(c: Ctx, o: Parameters<typeof devicesPage>[4] = {}, status: Parameters<typeof render>[2] = 200) {
+  const addressOf = (c: Ctx) => serverAddress(c.req.raw, deps.where);
+
+  async function showDevices(c: Ctx, o: Parameters<typeof devicesPage>[5] = {}, status: Parameters<typeof render>[2] = 200) {
     const caller = callerOf(c);
     const [devices, inboxes] = await Promise.all([service.listDevices(caller), service.listInboxes(caller)]);
-    return render(c, devicesPage(viewOf(c), devices, inboxes, c.get("deviceId"), o), status);
+    return render(c, devicesPage(viewOf(c), devices, inboxes, c.get("deviceId"), addressOf(c), o), status);
   }
 
   app.get("/devices", (c) => showDevices(c, { done: doneOf(c) }));
@@ -20,7 +23,7 @@ export function deviceRoutes(app: Hono<Env>, deps: Deps): void {
   app.post("/devices/pair-app", async (c) => {
     const outcome = await attempt(() => service.createPairingCode(callerOf(c), { kind: "person" }));
     if (!outcome.ok) return showDevices(c, { error: messageOf(outcome.error) }, statusOf(outcome.error));
-    return render(c, pairingCodePage(viewOf(c), outcome.value, "person", []));
+    return render(c, pairingCodePage(viewOf(c), outcome.value, "person", [], addressOf(c)));
   });
 
   app.post("/devices/pair-agent", async (c) => {
@@ -32,7 +35,7 @@ export function deviceRoutes(app: Hono<Env>, deps: Deps): void {
     const inboxIds = given.map((inbox) => inbox.id);
     const outcome = await attempt(() => service.createPairingCode(caller, { kind: "agent", inboxIds }));
     if (!outcome.ok) return showDevices(c, { error: messageOf(outcome.error), chosen }, statusOf(outcome.error));
-    return render(c, pairingCodePage(viewOf(c), outcome.value, "agent", given));
+    return render(c, pairingCodePage(viewOf(c), outcome.value, "agent", given, addressOf(c)));
   });
 
   app.post("/devices/:id/revoke", async (c) => {

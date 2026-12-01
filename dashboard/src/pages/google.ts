@@ -25,8 +25,7 @@ ${colourPicker("google-color", o.color || undefined)}
 <p class="hint">A new inbox starts with Suggest trust and AI off; change them on its page.</p>
 <div class="actions"><button class="button primary large" type="submit">Sign in with Google</button></div>`,
     "card form",
-  )}
-<h2>Or give your own client id, secret and refresh token</h2>`;
+  )}`;
 }
 
 /** On a Gmail inbox's page, in Connection: sign in again, in place. */

@@ -161,14 +161,20 @@ export function rulesPage(view: View, inbox: Inbox, rules: Rule[], o: RulesPageO
     })}
 ${notice(view, o.done)}
 ${o.error ? alert(view, "error", o.error) : ""}
+<div class="columns">
+<div class="main-col">
 ${suggestions.length
   ? html`<section class="block" aria-labelledby="suggested-title"><h2 id="suggested-title">Suggested by agents</h2><p class="note">An agent's rule stays off until you accept it.</p><ul class="list">${suggestions.map((rule) => suggestionCard(view, rule, undefined, returnTo))}</ul></section>`
   : ""}
-<section class="block" aria-labelledby="rules-title"><h2 id="rules-title">Rules</h2>
+<section class="block" aria-labelledby="rules-title"><div class="section-head"><h2 id="rules-title">Rules</h2><span class="meta">${others.length ? `${others.length} in the order they are checked` : ""}</span></div>
 ${others.length
   ? html`<ol class="list">${others.map((rule) => ruleCard(view, rule, returnTo))}</ol>`
-  : html`<p class="empty">No rules yet. When you correct where mail went, Usual Mail asks whether to make a rule of it.</p>`}
+  : html`<div class="empty-card">${icon(view, "rule", "md")}<div><p class="empty">No rules yet.</p><p class="meta">When you correct where mail went, Usual Mail asks whether to make a rule of it.</p></div></div>`}
 </section>
-${addRuleForm(view, inbox, o.values ?? EMPTY_RULE, o.errors ?? {})}`,
+</div>
+<div class="side-col">
+${addRuleForm(view, inbox, o.values ?? EMPTY_RULE, o.errors ?? {})}
+</div>
+</div>`,
   });
 }

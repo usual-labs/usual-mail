@@ -2,6 +2,7 @@
 import { ERROR_STATUS, ServiceError, type Caller, type ErrorCode, type MailService, type Authenticate } from "@usualmail/core";
 import type { View } from "../view/layout.ts";
 import { waitWords } from "../view/words.ts";
+import type { ServerWhere } from "./address.ts";
 
 export type Form = Record<string, string | File | (string | File)[]>;
 
@@ -20,6 +21,8 @@ export interface Deps {
   authenticate: Authenticate;
   base: string;
   now: () => Date;
+  /** Where the server is, for the address to type into the apps (`DashboardOptions.where`). */
+  where: ServerWhere;
 }
 
 /** A form field's text, or "" when it is missing or a file. */

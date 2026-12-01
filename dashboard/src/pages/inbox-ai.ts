@@ -14,7 +14,7 @@ export function placeSection(view: View, inbox: Inbox, total: number): Html {
   return postForm(
     view,
     inboxPath(inbox, "/place"),
-    html`<h2>Icon and place</h2>
+    html`<h2 id="place-title">Icon and place</h2>
 <fieldset class="swatches"><legend>Icon in the apps' profile switch</legend>${INBOX_ICONS.map(
       (name) =>
         html`<label class="swatch" for="inbox-icon-${name}"><input type="radio" id="inbox-icon-${name}" name="icon" value="${name}"${flag("checked", name === inbox.icon)} required>${icon(view, name)}${ICON_NAMES[name]}</label>`,

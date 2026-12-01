@@ -2,6 +2,7 @@
 // question all come back here.
 import type { ActionState, Rule } from "@usualmail/core";
 import type { Hono } from "hono";
+import { serverAddress } from "../http/address.ts";
 import { messageOf, safePath, statusOf, text, texts, type Deps, type Env } from "../http/context.ts";
 import { handledPage } from "../pages/handled.ts";
 import { homePage } from "../pages/home.ts";
@@ -29,13 +30,15 @@ type Status = Parameters<typeof render>[2];
  */
 export async function showHome(c: Ctx, deps: Deps, o: { done?: string; error?: string } = {}, status: Status = 200) {
   const caller = callerOf(c);
-  const [inboxes, waiting, attention, drafts, aiStatus] = await Promise.all([
+  const [inboxes, waiting, attention, drafts, aiStatus, devices] = await Promise.all([
     deps.service.listInboxes(caller),
     deps.service.handled(caller, { states: ["proposed"], limit: HOME_WAITING }),
     deps.service.handled(caller, { attentionOnly: true, limit: TROUBLE_PAGE }),
     deps.service.listDrafts(caller, { limit: DRAFTS_PAGE }),
     deps.service.aiStatus(caller),
+    deps.service.listDevices(caller),
   ]);
+  const ownId = c.get("deviceId");
   const ai = NEEDS_PERSON_STATES.includes(aiStatus.state) ? { status: aiStatus, settings: await deps.service.aiSettings(caller) } : undefined;
   const rules = await Promise.all(inboxes.map((inbox) => deps.service.listRules(caller, inbox.id)));
   const suggestions: Rule[] = rules.flat().filter(isSuggestion);
@@ -53,6 +56,11 @@ export async function showHome(c: Ctx, deps: Deps, o: { done?: string; error?: s
         failedDrafts: drafts.items.filter((draft) => draft.state === "failed"),
         suggestions,
         ...(ai ? { ai } : {}),
+        setup: {
+          aiKey: aiStatus.state !== "not_set_up",
+          appPaired: devices.some((device) => device.kind === "person" && device.id !== ownId),
+        },
+        address: serverAddress(c.req.raw, deps.where),
       },
       o,
     ),

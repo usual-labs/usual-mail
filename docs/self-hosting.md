@@ -192,6 +192,13 @@ set its password as above, or pair the app with the owner's code from the file (
 You can also open the server's address in a browser on the same computer for its dashboard, and sign in there with the
 password or a pairing code.
 
+**Forgot the address?** The dashboard shows it, with a Copy button, on Home and on **Devices and agents**, and next to
+the code **Make a code for an app** makes, as the app asks for them: **Server address**, then **Pairing code**. Opened
+at `localhost` or `127.0.0.1`, which on a phone is the phone itself, it says what a phone uses instead: this computer's
+addresses on its networks when the server listens on them (`--host 0.0.0.0`; on a network you trust, or over Tailscale),
+or that it listens on this computer only (the default; see [Who can reach it](#3-who-can-reach-it)). With
+`USUAL_MAIL_PUBLIC_URL` set, it shows that address.
+
 ## 6. Connect Gmail
 
 Right after pairing, the Mac app asks **How much old mail?**: the last 7 days (recommended) or the last 30 days of the

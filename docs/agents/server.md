@@ -61,7 +61,8 @@ which is why `npm run check` starts the bundle.
 |---|---|---|---|
 | `--data-dir <path>` | `USUAL_MAIL_DATA_DIR` | `./data` | Holds `usual-mail.db`, `secret.key` and, while no person's device is paired, `owner-pairing-code` |
 | `--port <n>` | `USUAL_MAIL_PORT` | `8484` | Port. `0` picks a free one; the start line names it |
-| `--host <addr>` | `USUAL_MAIL_HOST` | `127.0.0.1` | Bind address |
+| `--host <addr>` | `USUAL_MAIL_HOST` | `127.0.0.1` | Bind address. Also tells the dashboard who else reaches the server (`src/node/where.ts`): on `0.0.0.0` or `::`, this machine's IPv4 addresses on its networks (not loopback, link-local, or a container's or virtual machine's bridge); on one address, that one; on loopback, nobody else |
+| | `USUAL_MAIL_CONTAINER` | unset | `1` in the image (the Dockerfile sets it): the dashboard doesn't offer the container's own addresses for the apps, since no phone reaches them. Nothing else reads it |
 | `--demo` | | off | Fresh in-memory store filled from `core/fixtures/sample.json`, with the AI on fake models. Writes nothing to disk |
 | `--dev-fake-ai` | | off | **Development only.** The AI answers from fake models (`dev-fake/categorize`, `dev-fake/summarize`) and nothing reaches any AI service; any made-up key works. Refused unless `--host` is `127.0.0.1`, `::1` or `localhost` and `NODE_ENV` isn't `production`, so a release (the Docker image binds 0.0.0.0) can't start with it by accident. The start line says "DEVELOPMENT ONLY" and names the fake models. On the gateway it knows `dev-fake/categorize` as a decision model and `dev-fake/summarize` as a language model, so choosing one for the other job fails the test in words |
 | `--public-url <url>` | `USUAL_MAIL_PUBLIC_URL` | loopback | The address people reach the server at, an origin (HTTPS unless `127.0.0.1`, `localhost` or `[::1]`), for Google sign-in's redirect address `<url>/v1/google/callback`. Without it, a server on `127.0.0.1`, `localhost` or `::1` uses `http://<host>:<port>`; one on every address has none, and Google sign-in is off |
@@ -214,7 +215,8 @@ src/cloudflare/      Cloudflare only (server-cloudflare.md): worker.ts the front
                      google.ts, owner-code.ts, pairing.ts, requests.ts, settings.ts, secret-key.ts, parts.ts (Gmail
                      only), env.ts; web/ (pictures and site icons); migrations.generated.ts (written, gitignored)
 src/node/            Node only: entry point, config, libSQL and migrations, key file, timers, the owner's code file and its
-                     log lines, client.ts (each request's client address, trusted proxies), parts.ts, google.ts (the client from the environment or the file, saving the file a
+                     log lines, client.ts (each request's client address, trusted proxies), parts.ts, where.ts (where the
+                     server is, for the dashboard's address for the apps), google.ts (the client from the environment or the file, saving the file a
                      device gives, the redirect address, the redirect hint, the fake's rewriting), settings.ts (settings.json: the first sync's days),
                      pictures/ (address.ts: the public-address rule; fetch.ts: fetching one picture, pinned and
                      limited, also pages for sender pictures (`fetchWebBytes`, `cutAt`, `accept`); cache.ts:
@@ -252,7 +254,9 @@ Workers' and Node's types (from the root's `npm run check:cloudflare`).
 
 `src/node/parts.ts` registers mail's IMAP and Gmail providers (`@usualmail/mail`), mounts the connector
 (`@usualmail/mcp`) at `/mcp` and the dashboard (`@usualmail/dashboard`) at the root. All three are `file:`
-dependencies. `src/node/main.ts` picks the AI access: `sdkModelAccess()` normally, `demoModels(sample)` in demo mode,
+dependencies. `nodeParts(where)` gives the dashboard `serverWhere(config, env)` (`src/node/where.ts`, 2026-12-01): the
+public URL and who else reaches the server, for the address it offers to type into the apps; `parts` is the same with
+nothing known, for tests. `src/node/main.ts` picks the AI access: `sdkModelAccess()` normally, `demoModels(sample)` in demo mode,
 `FakeModels` with `--dev-fake-ai`. Base paths are `""` or like `"/mcp"`, never `/v1` or `/healthz`; the server checks
 this at start. REST routes come first; an interface at the root gets every other path.
 

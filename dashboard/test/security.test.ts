@@ -1,11 +1,14 @@
 // Cross-site request protection on every form, strict headers, escaping of hostile text, secrets kept out of
 // pages, and the structural accessibility checks a test can make without a browser.
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
+import { COPY_SCRIPT, COPY_SCRIPT_HASH } from "../src/generated/assets.ts";
 import { formToken } from "../src/http/session.ts";
 import { CONTENT_SECURITY_POLICY } from "../src/http/headers.ts";
 import { FakeService } from "./fake-service.ts";
-import { PAGES, PERSON_TOKEN, setup } from "./helpers.ts";
+import { PAGES, PERSON_TOKEN, setup, withoutCopyScript } from "./helpers.ts";
 
 /** Every form a signed-in page can post to, with fields that would make it act. */
 const POST_ROUTES: Array<[string, Record<string, string | string[]>]> = [
@@ -154,20 +157,39 @@ describe("headers", () => {
       assert.equal(h.get("cross-origin-opener-policy"), "same-origin", kind);
       assert.equal(h.get("cache-control"), kind === "asset" ? "public, max-age=31536000, immutable" : "no-store", kind);
     }
-    assert.match(CONTENT_SECURITY_POLICY, /script-src 'none'/);
+    // One script only: the copy buttons', by its hash. Not 'self', so nothing else this site serves can run as one.
+    assert.ok(CONTENT_SECURITY_POLICY.split("; ").includes(`script-src '${COPY_SCRIPT_HASH}'`), CONTENT_SECURITY_POLICY);
+    assert.doesNotMatch(CONTENT_SECURITY_POLICY, /script-src[^;]*'self'/);
     assert.match(CONTENT_SECURITY_POLICY, /frame-ancestors 'none'/);
     assert.match(CONTENT_SECURITY_POLICY, /form-action 'self'/);
     assert.match(CONTENT_SECURITY_POLICY, /base-uri 'none'/);
     assert.doesNotMatch(CONTENT_SECURITY_POLICY, /unsafe/);
   });
 
-  test("pages have no scripts, no inline styles and no event handlers, so the policy holds", async () => {
+  test("the policy's hash is the copy script's, as the pages carry it and as assets/copy.js has it", () => {
+    const onDisk = readFileSync(new URL("../assets/copy.js", import.meta.url), "utf8");
+    assert.equal(COPY_SCRIPT, onDisk);
+    assert.equal(COPY_SCRIPT_HASH, `sha256-${createHash("sha256").update(COPY_SCRIPT, "utf8").digest("base64")}`);
+  });
+
+  test("pages have no script but the copy buttons', only where there is one, no inline styles and no event handlers", async () => {
+    let withScript = 0;
     for (const [path, body] of await allPages(setup())) {
-      assert.doesNotMatch(body, /<script/i, path);
+      const scripts = [...body.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)];
+      if (body.includes(" data-copy=")) {
+        withScript += 1;
+        assert.equal(scripts.length, 1, `${path}: one script`);
+        assert.equal(scripts[0]![1], "", `${path}: no attributes, so no src`);
+        assert.equal(scripts[0]![2], COPY_SCRIPT, `${path}: the script whose hash the policy allows`);
+      } else {
+        assert.equal(scripts.length, 0, `${path}: no copy button, no script`);
+      }
+      assert.doesNotMatch(withoutCopyScript(body), /<script/i, path);
       assert.doesNotMatch(body, /<style/i, path);
       assert.doesNotMatch(body, /\sstyle="/i, path);
       assert.doesNotMatch(body, /\son[a-z]+="/i, path);
     }
+    assert.ok(withScript >= 2, "Home and Devices and agents have copy buttons");
   });
 });
 
@@ -211,7 +233,8 @@ describe("escaping", () => {
     const app = setup();
     makeHostile(app.fake);
     for (const path of PAGES) {
-      const { body, status } = await app.page(path);
+      const { body: raw, status } = await app.page(path);
+      const body = withoutCopyScript(raw);
       assert.equal(status, 200, path);
       assert.doesNotMatch(body, /<script|<img|<b>x/i, path);
       assert.ok(!body.includes(HOSTILE), path);
@@ -254,7 +277,7 @@ describe("escaping", () => {
     const app = setup();
     makeHostile(app.fake);
     for (const path of ["/", "/handled", "/handled?silent=1"]) {
-      const { body } = await app.page(path);
+      const body = withoutCopyScript((await app.page(path)).body);
       assert.doesNotMatch(body, /<script|<img/i, path);
       assert.ok(!body.includes(HOSTILE), path);
       assert.ok(body.includes(`Note from the provider: ${ESCAPED}`), `${path}: the note is shown, escaped`);

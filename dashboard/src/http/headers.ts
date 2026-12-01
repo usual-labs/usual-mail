@@ -1,14 +1,15 @@
 // Strict headers on every response, and the embedded assets served with long caching.
 import type { Context, MiddlewareHandler } from "hono";
-import { ASSETS } from "../generated/assets.ts";
+import { ASSETS, COPY_SCRIPT_HASH } from "../generated/assets.ts";
 
 /**
- * No scripts at all, nothing inline, nothing from elsewhere, no framing. `default-src 'self'` covers the icon
- * sprite, which `<use>` loads from this site.
+ * One script only, the copy buttons' (assets/copy.js), allowed by its hash: no other script runs, inline or from
+ * anywhere, this site included. Nothing else inline, nothing from elsewhere, no framing. `default-src 'self'` covers the
+ * icon sprite, which `<use>` loads from this site.
  */
 export const CONTENT_SECURITY_POLICY = [
   "default-src 'self'",
-  "script-src 'none'",
+  `script-src '${COPY_SCRIPT_HASH}'`,
   "style-src 'self'",
   "img-src 'self'",
   "font-src 'self'",

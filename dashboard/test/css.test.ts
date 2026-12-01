@@ -40,6 +40,12 @@ describe("dashboard.css", () => {
     }
   });
 
+  test("media queries break only at the four widths the file names, in em so they follow the reader's text size", () => {
+    const widths = [...own.matchAll(/@media\s*([^{]+)\{/g)].map((m) => m[1]!.trim());
+    assert.ok(widths.length >= 4);
+    for (const query of widths) assert.match(query, /^\(min-width: (40|60|64|90)em\)$/, query);
+  });
+
   test("type comes only from the type roles and font families", () => {
     for (const [property, value] of declarations) {
       if (property === "font") assert.match(value, /^(var\(--type-[a-z]+\)|inherit)$/, value);

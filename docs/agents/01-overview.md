@@ -178,7 +178,9 @@ the guided Google set-up of 2026-11-21):**
   "what needs you" (the AI among it when it needs a person), inboxes with icon and place, "Sign in with Google" to
   connect or reconnect Gmail, the AI page (core's words of what is sent and to whom above the key field, the consent
   carrying the service shown; models, history, test, pause, removing the key after asking; the key never shown), rules, devices and agents, Handled with the AI's silent records on
-  asking. No page has been opened in a browser.
+  asking. Since 2026-12-01 full width, with the sections on one row (a menu on a phone), and the server's address to
+  type into the apps, with a Copy button (its one script, allowed by its hash); seen in headless Chrome at desktop and
+  phone widths.
 - **The server on Cloudflare** (2026-11-21, [server-cloudflare.md](server-cloudflare.md)): `server/src/cloudflare/`, a
   front Worker and one SQLite-backed Durable Object holding the whole `MailServer`, deployed from the repository's
   root (`package.json`, `wrangler.jsonc`; `npm ci`, `npx wrangler deploy`). Gmail only; the same migrations; timers in
