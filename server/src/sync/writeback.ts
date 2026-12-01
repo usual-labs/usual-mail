@@ -100,7 +100,8 @@ export async function planOps(ctx: Ctx, scope: Scope, phase: Phase): Promise<Pla
     const current = message.placement;
     const ids = { messageId: message.id, threadId: thread.id };
     if (phase === "trash") {
-      if (thread.trashed && !current.trashed) otherOps.push({ op: { op: "trash", ref }, ...ids });
+      // A message left in the trash that isn't there yet (a trash held while the inbox was paused) goes there too.
+      if ((thread.trashed || message.leftInTrash) && !current.trashed) otherOps.push({ op: { op: "trash", ref }, ...ids });
       // A message new mail left in the trash when it brought its thread back stays there (`leftInTrash`).
       if (!thread.trashed && current.trashed && !message.leftInTrash) otherOps.push({ op: { op: "untrash", ref, ...belongsAt(thread, now, provider) }, ...ids });
       continue;

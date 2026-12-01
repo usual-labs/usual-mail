@@ -4,7 +4,7 @@
 
 import type { FiledCategory, ProviderMessage, ProviderPlacement } from "@usualmail/core";
 import { FILED_CATEGORIES } from "@usualmail/core";
-import { and, eq, sql } from "drizzle-orm";
+import { and, eq, ne } from "drizzle-orm";
 import { inboxes, messages, threads, type InboxRow, type ThreadRow } from "../db/index.ts";
 import type { Ctx } from "../service/context.ts";
 import { labelsOnly } from "./writeback.ts";
@@ -175,22 +175,26 @@ export async function newMailInThread(ctx: Ctx, thread: ThreadRow, message: Prov
   // A blocked sender writing in changes nothing a person sees: no wait ends, nothing comes back, nothing is due.
   const standing = await senderStatus(ctx, row.inboxId, message.from.email.toLowerCase());
   if (standing === "blocked") return false;
-  // In Gmail, label only, mail that lands in the inbox stays there (the coordinator's decisions of 2026-12-01, after
-  // the re-check of 8b56f62): it brings its thread back from done whatever its date, and from the trash, where the
-  // thread's older mail stays.
+  // In Gmail, label only, new mail stays where it lands (the coordinator's decisions of 2026-12-01, after the re-check
+  // of 8b56f62 and the review of d6ba865): in the inbox it brings its thread back from done whatever its date; and it
+  // brings a trashed thread out of the trash, into the inbox or kept out where a filter filed it, the thread's older
+  // mail left in Gmail's trash.
   const inbox = await ctx.db.select({ provider: inboxes.provider }).from(inboxes).where(eq(inboxes.id, row.inboxId)).get();
-  const staysInInbox = inbox !== undefined && labelsOnly(inbox.provider) && message.placement.inInbox;
-  if (row.trashed && !staysInInbox) return false;
+  const labels = inbox !== undefined && labelsOnly(inbox.provider);
+  const staysInInbox = labels && message.placement.inInbox;
+  if (row.trashed && !labels) return false;
   const skipped = await skippedWhileUnknown(ctx, row);
   const rejudge = skipped && standing !== "known";
   const date = dateOf(message, ctx.now());
   const state = await threadState(ctx, row);
   let next = state;
   if (row.trashed) {
-    // Out of the trash; the lines below bring it back from done and into the inbox, as for any mail landing there.
-    next = { ...next, trashed: false };
+    // Out of the trash, where the new mail landed: in the inbox, or kept out of it. Every older message is left in the
+    // trash (`leftInTrash`), so write-back leaves it there, and puts it there should the trash not have reached Gmail
+    // yet (held while the inbox was paused: the review of d6ba865).
+    next = { ...next, trashed: false, keptOut: !message.placement.inInbox };
     await ctx.db.update(messages).set({ leftInTrash: true })
-      .where(and(eq(messages.threadId, row.id), sql`json_extract(${messages.placement}, '$.trashed') = 1`));
+      .where(and(eq(messages.threadId, row.id), eq(messages.outgoing, false), ne(messages.ref, message.ref)));
   }
   if (row.comeBackAt !== null && row.comeBackAt > ctx.now() && row.comeBackIfNoReply
     && row.comeBackSetAt !== null && date > row.comeBackSetAt) {

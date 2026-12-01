@@ -275,6 +275,25 @@ describe("batches in any order", () => {
     });
   }
 
+  for (const kind of ["imap", "gmail"] as const) {
+    test(`a reply into a thread the person trashed: trashed with it in IMAP, back in Gmail (${kind})`, async () => {
+      const inbox = await connect(kind);
+      provider.batches.push({ upserted: [message("t1", "Offer", at(-2 * HOUR))], removed: [], cursor: "2", more: false });
+      await t.sync(inbox);
+      const thread = await t.threadBySubject("Offer");
+      await t.server.act(t.person, { threadIds: [thread.id], action: { kind: "trash" } });
+      await t.server.whenIdle();
+      provider.applied.length = 0;
+      provider.batches.push({ upserted: [message("t2", "Re: Offer", at(-HOUR))], removed: [], cursor: "3", more: false });
+      await t.sync(inbox);
+      await t.server.whenIdle();
+      const detail = await t.server.thread(t.person, thread.id);
+      // IMAP keeps the old rule; Gmail keeps mail that lands in the inbox there (the coordinator's decision, 2026-12-01).
+      assert.equal(detail.thread.trashed, kind === "imap");
+      assert.deepEqual(provider.applied.filter((op) => op.op === "trash").map((op) => op.ref), kind === "imap" ? ["t2"] : []);
+    });
+  }
+
   test("within one batch the oldest message starts the thread", async () => {
     const inbox = await connect();
     provider.batches.push({ upserted: [message("b2", "Re: Order", at(-HOUR)), message("b1", "Order", at(-2 * HOUR))], removed: [], cursor: "2", more: false });

@@ -303,7 +303,7 @@ describe("Gmail, label only: new mail that lands in the inbox stays there (the c
     assert.deepEqual(names("Old offer").map((labels) => labels.includes("TRASH")), [false, false]);
   });
 
-  test("C: a done thread trashed comes back not done; filtered mail into a trashed thread leaves it trashed", async () => {
+  test("C: a done thread trashed comes back not done; filtered mail into a trashed thread brings it back kept out", async () => {
     const inbox = await connect();
     await fake.deliver(rawMail({ from: DANA, to: ADDRESS, subject: "Finished", messageId: mid("fin") }), ["INBOX", "UNREAD"]);
     await fake.deliver(rawMail({ from: DANA, to: ADDRESS, subject: "Binned", messageId: mid("bin") }), ["INBOX", "UNREAD"]);
@@ -316,14 +316,16 @@ describe("Gmail, label only: new mail that lands in the inbox stays there (the c
     writes.length = 0;
     w.clock.advance(60_000);
     await fake.deliver(rawMail({ from: DANA, to: ADDRESS, subject: "Finished", messageId: mid("fin-2"), inReplyTo: msgs("Finished")[0]!.messageId!, date: new Date(w.clock.now()) }), ["INBOX", "UNREAD"], w.clock.now());
-    // A person's filter keeps this reply out of the inbox: it doesn't land there, so it brings nothing back.
+    // A person's filter keeps this reply out of the inbox: the thread comes back where it was filed (the review of
+    // d6ba865: the server had trashed it, and Gmail deletes the trash for good after 30 days).
     await fake.deliver(rawMail({ from: DANA, to: ADDRESS, subject: "Binned", messageId: mid("bin-2"), inReplyTo: msgs("Binned")[0]!.messageId!, date: new Date(w.clock.now()) }), [label("Bank").id, "UNREAD"], w.clock.now());
     await w.sync(inbox.id);
     await w.idle();
     const back = (await w.ok("GET", `/v1/threads/${finished.id}`)).thread;
     assert.deepEqual([back.trashed, back.done], [false, false], "back, and no longer done");
     assert.deepEqual(writes.filter((x) => x.body?.removeLabelIds?.includes("INBOX")), [], "the reply stays in the inbox");
-    assert.equal((await w.ok("GET", `/v1/threads/${binned.id}`)).thread.trashed, true, "still trashed: its new mail didn't land in the inbox");
+    assert.equal((await w.ok("GET", `/v1/threads/${binned.id}`)).thread.trashed, false, "back, out of the inbox");
+    assert.deepEqual(names("Binned").map((labels) => [labels.includes("TRASH"), labels.includes("INBOX")]), [[true, false], [false, false]]);
   });
 
   test("B: undoing a done recorded before the kept-out mark reads a snooze at the record's time", async () => {

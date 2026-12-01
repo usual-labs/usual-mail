@@ -63,8 +63,9 @@ export async function takeProviderState(
     patch.unread = !reported.seen;
   }
   const moved = placementMoved(existing.placement, reported.placement);
-  // Out of the trash at the provider: nothing is left in it any more.
-  if (existing.leftInTrash && !reported.placement.trashed) patch.leftInTrash = false;
+  // Moved out of the trash at the provider: nothing is left in it any more. Only a move: one the server is still to
+  // trash (a trash held while the inbox was paused) keeps its mark.
+  if (existing.leftInTrash && existing.placement.trashed && !reported.placement.trashed) patch.leftInTrash = false;
   // Kept as the provider last reported it, so the next report compares with that.
   if (JSON.stringify(existing.placement) !== JSON.stringify(reported.placement)) patch.placement = reported.placement;
   if (Object.keys(patch).length === 0) return false;
@@ -72,12 +73,14 @@ export async function takeProviderState(
   // New words: the code pill finds its code in them again (codes/recent.ts).
   if ("subject" in content || "text" in content || "html" in content) forgetFoundCode(ctx, existing.id);
   if (seenChanged && !existing.outgoing) await retireUndo(ctx, [existing.threadId], ["unread"]);
-  if (moved && !existing.outgoing) await movedAtProvider(ctx, existing.threadId, existing.placement, reported.placement);
+  if (moved && !existing.outgoing) await movedAtProvider(ctx, existing.threadId, existing.placement, reported.placement, existing.id);
   return Object.keys(patch).some((key) => key !== "listed" && key !== "placement") || moved;
 }
 
 /** Applies a move made in the provider's own app to the thread. */
-async function movedAtProvider(ctx: Ctx, threadId: string, before: ProviderPlacement, after: ProviderPlacement): Promise<void> {
+async function movedAtProvider(
+  ctx: Ctx, threadId: string, before: ProviderPlacement, after: ProviderPlacement, messageId: string,
+): Promise<void> {
   const row = await getThread(ctx, threadId);
   if (!row) return;
   const state = await threadState(ctx, row);
@@ -89,7 +92,20 @@ async function movedAtProvider(ctx: Ctx, threadId: string, before: ProviderPlace
     // Trashed there: trashed here once every incoming message is.
     const rest = await ctx.db.select({ placement: messages.placement }).from(messages)
       .where(and(eq(messages.threadId, threadId), eq(messages.outgoing, false)));
-    if (rest.every((m) => out(m.placement))) next.trashed = true;
+    if (rest.every((m) => out(m.placement))) {
+      next.trashed = true;
+      // All of it is in the trash: taking the thread out brings all of it back.
+      await ctx.db.update(messages).set({ leftInTrash: false }).where(eq(messages.threadId, threadId));
+    } else if (after.trashed && labelsOnly(provider)) {
+      // One message the person trashed in Gmail while its thread stays out of the trash: left there (the review of
+      // d6ba865: write-back untrashed it).
+      await ctx.db.update(messages).set({ leftInTrash: true }).where(eq(messages.id, messageId));
+    }
+  } else if (out(before) && !state.trashed && labelsOnly(provider)) {
+    // Out of the trash (or spam) in Gmail while its thread isn't trashed: the thread is already where it shows, so
+    // only landing in the inbox moves it, back from done and into the inbox (the review of d6ba865: restoring an old
+    // message elsewhere archived the reply).
+    if (after.inInbox) next = { ...next, done: false, keptOut: false };
   } else {
     // Taken out of the trash there: out here too. While it was trashed only that counted, so the rest is compared
     // with where its thread belongs.

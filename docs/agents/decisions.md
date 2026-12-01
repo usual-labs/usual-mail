@@ -1251,6 +1251,13 @@ or shows it by the label." Asked about mail already moved out: "Leave them where
   person chose; rules run on a thread's first mail only, so a done rule is untouched. IMAP is unchanged: there the
   old rules stand (older mail brings nothing back, a trashed thread's new mail is trashed). And undoing an old record
   reads a snooze at the record's time (`withGroups(…, record.at)`): one that had come back by then was in the inbox.
+- **After the review of `d6ba865`** (NO-GO for the trash; the coordinator's fixes, 2026-12-02): a message the person
+  trashes in Gmail while its thread stays out of the trash is left there (write-back untrashed it); a message leaving
+  the trash in Gmail moves its thread only when it lands in the inbox (restoring an old message elsewhere archived
+  the reply); filtered mail into a trashed thread brings it back kept out rather than being trashed (Gmail deletes the
+  trash after 30 days); reviving a thread marks every older incoming message, so a trash held while the inbox was
+  paused still reaches Gmail, and only a move out of the trash clears the mark. A blocked sender's reply into a
+  trashed thread is trashed with it: accepted, both the person's choices.
 
 ## 2026-12-01: the dashboard's redesign, and the server's address
 

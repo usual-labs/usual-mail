@@ -104,11 +104,12 @@ new mail are on the contract's main page.
 - **After that,** new mail starts a thread or joins one by its `threadKey`. A new thread is sorted or keeps its filing
   as [Rules and learning](contract.md#rules-and-learning) says. New mail in a done thread brings it back, unless the
   new message's sender is blocked or the thread is trashed; mail older than the thread's newest message (a provider
-  catching up out of order) brings nothing back. In Gmail, label only, mail that lands in the inbox stays there (the
-  coordinator's decisions of 2026-12-01): it brings a done thread back whatever its date, and a trashed thread out of
-  the trash, the new message alone in the inbox and the older ones left in Gmail's trash (`left_in_trash`; the app
-  shows the whole conversation, from the server's copies, until Gmail deletes them from its trash). A blocked sender's
-  mail is still done on arrival. A reply from someone else ends a `comeBackIfNoReply` wait.
+  catching up out of order) brings nothing back. In Gmail, label only, new mail stays where it lands (the
+  coordinator's decisions of 2026-12-01): in the inbox it brings a done thread back whatever its date; and it brings a
+  trashed thread out of the trash, into the inbox, or kept out of it where a person's filter filed it, the older
+  messages left in Gmail's trash (`left_in_trash`; the app shows the whole conversation, from the server's copies,
+  until Gmail deletes them from its trash). A blocked sender's mail is still done on arrival, and into a trashed thread
+  it is trashed with it: both the person's choices. A reply from someone else ends a `comeBackIfNoReply` wait.
 - **A blocked sender writing into an existing thread changes nothing a person sees.** The thread keeps its place in
   every list (its `lastMessageAt`), its snippet, its unread state, its participants, message count and attachments,
   and its version; no `thread.changed` is sent for it. A `comeBackIfNoReply` wait doesn't end, a done thread doesn't
@@ -262,14 +263,22 @@ same as before.
   alone, with a note on its record, and nothing else stops.
 - **A write that doesn't move a message leaves Gmail's INBOX as it is** (`keepInbox`; the review of `63d93b7`): the
   person may have archived it in Gmail since the server's last sync, and a label written meanwhile (the AI
-  categorizing, say) mustn't undo that. The server writes INBOX only:
-  - for the person's own placement in Usual Mail: done, its undo, `not_done`, trash and its undo;
-  - for the person's earlier choices: a block makes the sender's threads done, and their later mail done on arrival,
-    and a rule's `done` archives what it matches;
-  - adding it to the older messages of a thread whose new mail arrived in the inbox (Gmail already shows the thread
-    there), and to a message a person's filter kept out of the inbox when it joins a thread that is in the inbox;
-  - in a new inbox's first sync, to the older messages of a thread Gmail shows in its inbox;
-  - never taking new mail that lands in the inbox out of it, done or trashed thread or not (above, "After that").
+  categorizing, say) mustn't undo that. What the server still writes to Gmail's inbox and trash, and why:
+  - INBOX, for the person's own placement in Usual Mail: done takes it away, its undo and `not_done` put it back.
+  - INBOX taken away for the person's earlier choices: a block makes the sender's threads done and their later mail
+    done on arrival, and a rule's `done` archives what it matches.
+  - INBOX added to the older messages of a thread whose new mail arrived in the inbox (Gmail already shows the thread
+    there), to a message a person's filter kept out of the inbox when it joins a thread that is in the inbox, to an old
+    message the person restores from the trash elsewhere while its thread is in the inbox, and, in a new inbox's first
+    sync, to the older messages of a thread Gmail shows in its inbox: in Gmail's conversation view nothing moves.
+  - Trash: the person's trash in Usual Mail (every incoming message of the thread), and a blocked sender's reply into
+    a thread the person trashed (trashed with it). A message left in the trash that Gmail doesn't have there yet (a
+    trash held while the inbox was paused, or cut short) goes there.
+  - Untrash: the undo of the person's trash, for every message of the thread but those left in the trash.
+  - Never: taking new mail that lands in the inbox out of it, or trashing new mail a filter filed, done or trashed
+    thread or not (above, "After that"); untrashing a message the person trashed in Gmail (it is left in the trash).
+  - A message that leaves Gmail's trash or spam while its thread isn't trashed moves the thread only when it lands in
+    the inbox (back from done and into the inbox); elsewhere it changes nothing.
 
 **IMAP: folders, as before.** A message is in one folder, so sorting moves it. **A conversation or undecided thread is in
 the inbox exactly when it shows in Home.** A notification (in its own list, not Home, since 2026-11-19) stays as every

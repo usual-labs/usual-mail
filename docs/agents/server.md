@@ -522,8 +522,11 @@ rules that let another inbox's address and a colleague at the inbox's own domain
   `withoutSnoozed`, never stored as there. In Gmail new mail that lands in the inbox stays there (the coordinator's
   decisions after the re-check of `8b56f62`): it brings a done thread back whatever its date, and a trashed thread out
   of the trash, its older messages marked `messages.left_in_trash` (0024) so write-back leaves them in Gmail's trash;
-  the mark clears when Gmail reports the message out of the trash. Undo reads a pre-mark record's snooze at
-  `record.at`. Tested: `gmail-labels.test.ts` (the rules), `e2e-gmail-labels.test.ts` and
+  the mark clears when Gmail reports a move out of the trash. A message the person trashes in Gmail while its
+  thread stays out is marked too, and write-back trashes a marked message Gmail doesn't have there yet (a held trash);
+  a message leaving the trash moves its thread only when it lands in the inbox; filtered mail into a trashed thread
+  brings it back kept out (`e2e-gmail-labels-trash.test.ts`, the review of `d6ba865`). Undo reads a pre-mark record's
+  snooze at `record.at`. Tested: `gmail-labels.test.ts` (the rules), `e2e-gmail-labels.test.ts` and
   `e2e-gmail-labels-edges.test.ts` (against the fake Gmail; the second has the reviews' F1 to F7, untrash, "Move to"
   in two syncs, a refused Snoozed label, late mail, a reply into a trashed thread, an old undo record),
   `gmail-labels-upgrade.test.ts` (0024 on a store as 0023 left it), `sync-provider.test.ts` (late mail in each kind),

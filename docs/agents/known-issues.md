@@ -23,6 +23,11 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   holds in Usual Mail, and syncs go on. The label is asked for again once each time the inbox's provider is opened
   afresh (a restart, a pause and resume, a reconnect, new credentials), not on every write. Only a 400 counts as a
   refusal; a 5xx or a 429 fails the write, which is tried again.
+- **Two of Gmail's trash and sent cases left as they are** (server, the review of `d6ba865`, 2026-12-02). A blocked
+  sender's reply landing in the inbox of a thread the person trashed is trashed with it, not done: both are the
+  person's own choices. And mail the person sends themselves (INBOX and SENT together) into a done thread leaves it
+  done in the app while Gmail shows it in the inbox; nothing is written. When every message of a thread is in Gmail's
+  trash, the marks of messages left there are cleared, so taking the thread out brings all of it back.
 - **The privacy policy's wording on writes predates label only** (site, 2026-12-01). It says the server moves mail
   "into or out of your inbox", still true (done archives), but no longer says that sorting only labels or names the
   Snoozed label. Changing it needs a new effective date and a note of what changed, which the owner decides.
