@@ -78,7 +78,7 @@ import { AiRunner } from "../ai/runner.ts";
 import * as ai from "../ai/settings.ts";
 import { readUsage, startUsage } from "../ai/usage.ts";
 import { Avatars, suffixListOf, type AvatarOptions } from "../avatars/service.ts";
-import { recentCode } from "../codes/recent.ts";
+import { recentFinds } from "../codes/recent.ts";
 import { attachments, messages } from "../db/index.ts";
 import type { GoogleOptions } from "../google/config.ts";
 import * as googleClient from "../google/setup.ts";
@@ -603,7 +603,7 @@ export class MailServer implements MailService {
 
   async recentCode(caller: Caller): Promise<RecentCodeAnswer> {
     requirePerson(caller, "see one-time codes");
-    return this.#ctx.lock.run(async () => ({ code: await recentCode(this.#ctx), now: iso(this.#ctx.now()) }));
+    return this.#ctx.lock.run(async () => ({ ...(await recentFinds(this.#ctx)), now: iso(this.#ctx.now()) }));
   }
 
   // --- Events --------------------------------------------------------------------------------------------

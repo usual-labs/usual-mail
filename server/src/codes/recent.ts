@@ -1,4 +1,4 @@
-// The newest one-time code (docs/contract-ai.md, "The newest one-time code"): of the threads in `otp` that aren't
+// The newest one-time code and sign-in link (docs/contract-ai.md, "The newest one-time code"): of the threads in `otp` that aren't
 // screened, trashed or gone, from senders who aren't blocked, in inboxes that aren't paused, the newest mail someone
 // else sent that arrived in the last five minutes, and the code in it (find.ts). Mail a blocked sender wrote into such a
 // thread is hidden there (`shownIn`), so it is skipped here too. Each thread counts by its newest mail shown only: a
@@ -13,51 +13,89 @@
 // words are read once while it is recent: what was found in it is kept by its id, and forgotten when a newer reading of
 // the mail changes its words (`forgetFoundCode`, sync/placement.ts). The review of 2026-11-28 measured the first version
 // scanning every message's body (4.9 s on 20,000 messages with a cold cache); `codes-recent.test.ts` checks the plan.
+//
+// The newest code and the newest link are chosen apart (2026-12-01): the code as before, whatever links came after, so
+// an older app still shows it; the link from the first of those mails that holds one (link.ts), where the provider's
+// checker proved the sender's domain (`avatarDomain`, as the screening gate takes it: a Gmail inbox, the From address's
+// own domain, no shared platform or public mail domain). Neither is ever logged.
 
-import { RECENT_CODE_MS, type RecentCode } from "@usualmail/core";
+import { RECENT_CODE_MS, type ProviderKind, type RecentCode, type RecentLink } from "@usualmail/core";
 import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
+import { trustsChecker } from "../ai/gate.ts";
+import { avatarDomain } from "../avatars/rules.ts";
 import { inboxes, messages, senders, threads } from "../db/index.ts";
 import type { Ctx } from "../service/context.ts";
 import { blockedSenders } from "../service/store.ts";
 import { iso } from "../util.ts";
 import { codeSender, findCode } from "./find.ts";
+import { findLink, type FoundLink } from "./link.ts";
 
 /** The most threads whose newest mail is read for one answer, newest first. */
 const READ_THREADS = 20;
 
+/** What a mail holds: its code, and its link for the domain proved when it was read (a later proof reads it again). */
+interface Found {
+  code: string | null;
+  link: FoundLink | null;
+  proved: string | null;
+}
+
 /** What was found in each recent mail, by its id: kept from one answer to the next, for the mails still in it. */
-const found = new WeakMap<object, Map<string, string | null>>();
+const found = new WeakMap<object, Map<string, Found>>();
 
 /** A newer reading of a stored mail changed its words: what was found in them is found again. */
 export function forgetFoundCode(ctx: object, messageId: string): void {
   found.get(ctx)?.delete(messageId);
 }
 
-export async function recentCode(ctx: Ctx): Promise<RecentCode | null> {
+/** The newest code and the newest sign-in link, each null when there is none. */
+export interface RecentFinds {
+  code: RecentCode | null;
+  link: RecentLink | null;
+}
+
+export async function recentFinds(ctx: Ctx): Promise<RecentFinds> {
   const since = ctx.now() - RECENT_CODE_MS;
   const rows = await recentMail(ctx, since).all();
-  const before = found.get(ctx) ?? new Map<string, string | null>();
-  const kept = new Map<string, string | null>();
+  const before = found.get(ctx) ?? new Map<string, Found>();
+  const kept = new Map<string, Found>();
   found.set(ctx, kept);
   const blockedIn = new Map<string, Set<string>>();
+  const suffixes = ctx.avatars?.suffixes ?? null;
+  const providers = rows.length
+    ? new Map((await ctx.db.select({ id: inboxes.id, provider: inboxes.provider }).from(inboxes).all()).map((row) => [row.id, row.provider as ProviderKind]))
+    : new Map<string, ProviderKind>();
+  let code: RecentCode | null = null;
+  let link: RecentLink | null = null;
   for (const row of rows) {
+    if (code && link) break;
     let blocked = blockedIn.get(row.inboxId);
     if (!blocked) blockedIn.set(row.inboxId, blocked = await blockedSenders(ctx, row.inboxId));
     // The query leaves these out already; SQL's lower() knows ASCII only, so this says it in JavaScript's terms too.
     if (blocked.has(row.from.email.toLowerCase())) continue;
-    let code = before.get(row.id);
-    if (code === undefined) {
+    const provider = providers.get(row.inboxId);
+    const proved = provider && trustsChecker(provider) && suffixes ? avatarDomain(row.fromVerified, row.from.email, suffixes) : null;
+    let entry = before.get(row.id);
+    if (entry === undefined || entry.proved !== proved) {
       const words = await ctx.db.select({ subject: messages.subject, text: messages.text, html: messages.html })
         .from(messages).where(eq(messages.id, row.id)).get();
-      code = words ? findCode(words.subject, words.text, words.html) : null;
+      entry = words
+        ? { code: findCode(words.subject, words.text, words.html), link: findLink(words.text, words.html, proved), proved }
+        : { code: null, link: null, proved };
     }
-    kept.set(row.id, code);
-    if (code) {
-      const { name, domain } = codeSender(row.from, ctx.avatars?.suffixes ?? null);
-      return { code, name, domain, threadId: row.threadId, inboxId: row.inboxId, receivedAt: iso(row.arrived) };
-    }
+    kept.set(row.id, entry);
+    if (!entry.code && !entry.link) continue;
+    const { name, domain } = codeSender(row.from, suffixes);
+    const where = { threadId: row.threadId, inboxId: row.inboxId, receivedAt: iso(row.arrived) };
+    if (!code && entry.code) code = { code: entry.code, name, domain, ...where };
+    if (!link && entry.link) link = { url: entry.link.url, host: entry.link.host, name, domain, ...where };
   }
-  return null;
+  return { code, link };
+}
+
+/** The newest code alone. */
+export async function recentCode(ctx: Ctx): Promise<RecentCode | null> {
+  return (await recentFinds(ctx)).code;
 }
 
 /**
@@ -86,6 +124,7 @@ export function recentMail(ctx: Pick<Ctx, "db">, since: number) {
     threadId: messages.threadId,
     inboxId: messages.inboxId,
     from: messages.from,
+    fromVerified: messages.fromVerified,
     date: messages.date,
     arrived: arrived.as("arrived"),
     rank: sql<number>`row_number() over (partition by ${messages.threadId} order by ${arrived} desc, ${messages.date} desc, ${messages.id} desc)`.as("rank"),
@@ -100,7 +139,7 @@ export function recentMail(ctx: Pick<Ctx, "db">, since: number) {
       sql`not ${mailSenderBlocked}`,
     ))
     .as("ranked");
-  return ctx.db.select({ id: ranked.id, threadId: ranked.threadId, inboxId: ranked.inboxId, from: ranked.from, arrived: ranked.arrived })
+  return ctx.db.select({ id: ranked.id, threadId: ranked.threadId, inboxId: ranked.inboxId, from: ranked.from, fromVerified: ranked.fromVerified, arrived: ranked.arrived })
     .from(ranked)
     .where(eq(ranked.rank, 1))
     .orderBy(desc(ranked.arrived), desc(ranked.date), desc(ranked.id))

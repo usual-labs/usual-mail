@@ -58,6 +58,8 @@ describe("the newest code", () => {
         code: "482 913", name: "", domain: "quillpad.example", threadId: thread.id, inboxId: box.id,
         receivedAt: "2026-11-16T09:30:00Z",
       } satisfies RecentCode,
+      // No link: a code with no link to sign in (codes-link.test.ts).
+      link: null,
       now: "2026-11-16T09:30:00Z",
     });
   });

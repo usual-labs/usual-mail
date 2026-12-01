@@ -4,7 +4,7 @@
  * version may rise by more than one. An inbox whose `lastSyncedAt` alone moved sends no event.
  */
 import type { AiSettings, AiStatus } from "./ai.ts";
-import type { RecentCode } from "./codes.ts";
+import type { RecentCode, RecentLink } from "./codes.ts";
 import type { ActionRecord, BlockedSender, Counts, Draft, Id, Inbox, IsoTime, Rule, Thread } from "./domain.ts";
 import type { Unsubscribe } from "./unsubscribe.ts";
 
@@ -44,8 +44,9 @@ export type MailEvent =
    * counting (its thread screened, trashed or out of `otp`, its sender blocked, its inbox paused). Carries the code as
    * the route would answer it now, or null, with the server's time as it was sent (`RecentCodeAnswer.now`). Nothing is
    * sent when a code simply ages out: an app hides it itself, `RECENT_CODE_MS` after `receivedAt`. Sent at most once a
-   * second, to people's devices only.
+   * second, to people's devices only. Since 2026-12-01 it carries the newest sign-in link too (`RecentCodeAnswer.link`), and
+   * is sent when either changes.
    */
-  | { type: "code.changed"; code: RecentCode | null; now: IsoTime };
+  | { type: "code.changed"; code: RecentCode | null; link?: RecentLink | null; now: IsoTime };
 
 export type MailEventType = MailEvent["type"];

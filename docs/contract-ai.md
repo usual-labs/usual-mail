@@ -6,7 +6,8 @@ synced mail, that a summary aims for one line, and that a person's Settings show
 after an audit of the AI's labels: the kinds' words, what a model reads of a message, and asking the AI again once;
 and the same day by the owner's request for payment details on receipts and invoices; amended 2026-11-25 by the
 owner's decision that more kinds of mail than one-time codes skip Screening, through one more question at the gate;
-amended 2026-11-28 by the owner's request for the newest one-time code in the apps' header, found without a model).
+amended 2026-11-28 by the owner's request for the newest one-time code in the apps' header, found without a model;
+amended 2026-12-01 by the owner's request for a pill that opens a sign-in link).
 Shapes are in
 `core/src/ai.ts` and `core/src/ai-usage.ts`, and what leaves the server, in numbers and in the words a person is shown,
 in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail are on the contract's main page.
@@ -19,7 +20,8 @@ in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail
   `summarize` writes its summary, or for a `receipt` or an `invoice` asks for its payment details instead, and for a
   `notification` for its summary and its event together (below; the same job for its model, settings, status,
   pausing and usage). **Built since 0.1.6, without a job:** the newest one-time code, found in the mail by fixed
-  rules ([below](#the-newest-one-time-code)). **Planned, not built:** when a code expires, and drafting replies.
+  rules ([below](#the-newest-one-time-code)), and since 2026-12-01 the newest sign-in link, found the same way
+  ([below](#the-newest-sign-in-link-2026-12-01)). **Planned, not built:** when a code expires, and drafting replies.
   Each job has its own model.
 - **Settings are for a person only** (`aiSettings`, `updateAiSettings`): how models are reached, the key, which model
   each job uses, and whether the AI is `paused`. **There is no history setting** (removed 2026-11-18): the AI works
@@ -717,6 +719,48 @@ through its indexes.
   code and no problem.
 - **Not built:** when a code expires by the mail's own words ("expires in 10 minutes"); the apps always stop showing
   it five minutes after it came.
+
+### The newest sign-in link (2026-12-01)
+
+The owner's words: "show the notification tab, and also give them a pill like codes instead of codes put the button
+with link there so user can click on it quick". Shapes in `core/src/codes.ts` (`RecentLink`).
+
+- **Delivered as the code is**, compatibly: `RecentCodeAnswer.link` and `code.changed`'s `link`, the newest sign-in link
+  whose mail arrived in the last five minutes, or `null`; the event is sent when the code or the link changes. An older
+  server leaves `link` out; an older app ignores it. The two are chosen apart: `code` stays the newest code whatever
+  links came after it, so an older app still shows that. An app shows the newer of the two (the code when both came
+  at once, being in the same mail) and stops `RECENT_CODE_MS` after its `receivedAt`, as for a code.
+- **Which mail counts:** the same mail as for a code (threads in `otp`, not screened, trashed or gone, sender not
+  blocked, inbox not paused, each thread by its newest mail someone else sent), **and** a sender's domain the
+  provider proved: a Gmail inbox, whose checker proved the From address's own domain (`fromVerified`), which has a
+  registrable domain by the Public Suffix List and isn't a shared platform's or a public mailbox provider's (as the
+  screening gate and sender pictures take it, `avatarDomain`). On IMAP there is never a link. A stranger's mail with a
+  link alone doesn't skip Screening (only a code does, [the gate](#mail-is-untrusted-input-to-a-model)): it shows once the
+  person lets the sender in.
+- **The link is found by fixed rules, never by a model** (`server/src/codes/link.ts`), in the mail's HTML (its first
+  200,000 characters: each `<a href>`, its own words, and the 160 visible characters before it) and its text (the
+  first 20,000: each URL, and its line and the line before). It must be:
+  - `https`, with no user name, password or port, at most 2,048 characters as a URL parser writes it (that form is
+    the one sent; a name in another script as `xn--`);
+  - to the proved domain or under it (`lumen.example`, `accounts.lumen.example`; never `lumen.example.evil.example`,
+    a tracker's address or another site);
+  - next to words that sign in or confirm: its own words (`sign in`, `log in`, `login`, `magic link`, `confirm…`,
+    `verify`, `verification`, `authenticat…`, and German, Spanish and French ones such as `anmelden`, `bestätigen`,
+    `iniciar sesión`, `se connecter`), or the 160 characters before it, with nothing in the 60 nearest it, nor in its
+    own words, that leads elsewhere (`unsubscribe`, `preferences`, `privacy`, `terms`, `help`, `support`, `report`,
+    `reset`, `not you`, `wasn't me`, `secure your`, `view in browser`, `abmelden` and the like);
+  - the only one: of different links whose own words sign in, none; with none such, of different links only near
+    such words, none. The same link twice (a button and its words written out) is one. **When unsure, there is none.**
+- **Its host** (`host`) is the link's, in ASCII, at most `RECENT_LINK_HOST_MAX` (40) characters, cut in the middle; the
+  apps show it so the person sees where it goes ("Lumen Bank · accounts.lumen.example"). `name` and `domain` are as a
+  code's; `domain` is the proved one.
+- **A secret, like a code:** only a person's devices get it; never a log, an error's words, a record, the AI's usage
+  or a notification, and no model sees it. **The server never fetches it** (many sign-in links work once): nothing
+  opens, previews or checks it. The apps open it only on a tap, in the browser, and only an `https` link to `domain` or
+  under it, whatever the server said; they put it on the pasteboard only when the person chooses Copy Link, for that
+  device only and until the pill's end, as a code.
+- **Not built:** a link letting mail skip Screening; links in IMAP inboxes (no proof); telling whether a link was
+  already used.
 
 ## Records and correcting
 

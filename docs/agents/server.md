@@ -283,6 +283,16 @@ rules that let another inbox's address and a colleague at the inbox's own domain
   five minutes, across inboxes, the gate, leaving `otp`, trash, blocking, pausing, a first sync's old mail, agents, the
   event once per code and at most once a second, nothing in logs, records or usage; 17); `ai-linear`'s gate sweep reads every 1 MB body
   with the code's reader too, uncut.
+- **The newest sign-in link** (2026-12-01, the owner's request; [the contract](../contract-ai.md#the-newest-sign-in-link-2026-12-01)):
+  `src/codes/link.ts` (`findLink`: fixed rules, the HTML's anchors and the text's URLs read in bounded slices, one
+  pass), chosen in `recentFinds` (`src/codes/recent.ts`) from the same rows as the code, apart from it, with the
+  sender's domain proved as the gate proves it (`avatarDomain` over `messages.fromVerified`, a Gmail inbox, the suffix
+  list); what was found is kept per message with the proof it was found under, so a later proof reads the mail again.
+  The route answers `{ code, link, now }` and `code.changed` carries both. No store change. Tests: `codes-link` (the
+  rules: https only, no user name, password or port, the proved domain or under it, look-alikes and trackers, words
+  on the link or just before, words that lead elsewhere, two links, plain text, a long host cut, IDN, a long link,
+  speed on crafted mail; and through the server: the answer, a code and a link apart, IMAP and unproved senders,
+  five minutes and leaving `otp`, the event to a person only, nothing logged, recorded or fetched; 19).
 - **Unsubscribing from a sender** (2026-11-27): the `unsubscribe` route, its queue and the browser agent's key are in
   [server-unsubscribe.md](server-unsubscribe.md); the store gained `unsubscribes`, `messages.list_unsubscribe_post` and
   the browser agent's fields on `server_state` (migration 0023).
