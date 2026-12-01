@@ -83,7 +83,7 @@ struct LinkPill: View {
                 .transition(.opacity)
         } else {
             HStack(spacing: 0) {
-                if let lead = LinkPillWords.lead(link, opensLink: opensLink) {
+                if let lead = LinkPillWords.lead(link, opensLink: opensLink, compact: Self.compact) {
                     Text(verbatim: lead)
                         .lineLimit(1)
                         .truncationMode(.tail)
@@ -105,15 +105,27 @@ struct LinkPill: View {
 
     private func action(tint: Color?) -> some View {
         HStack(spacing: 4) {
-            Text(verbatim: LinkPillWords.title(link, opensLink: opensLink))
+            Text(verbatim: LinkPillWords.title(link, opensLink: opensLink, compact: Self.compact))
             Image(systemName: LinkPillWords.symbol(opensLink: opensLink))
                 .font(.system(size: CodePillWords.codeSize - 4, weight: .semibold))
         }
         .font(.system(size: CodePillWords.codeSize, weight: .semibold))
         .foregroundStyle(tint ?? Theme.ink)
         .lineLimit(1)
-        .fixedSize()
+        #if os(iOS)
+            // The pill's width is what the top row leaves it: a little smaller rather than out of the glass.
+            .minimumScaleFactor(0.8)
+        #else
+            .fixedSize()
+        #endif
     }
+
+    /// The iPhone's pill is two narrow lines between the switcher and search; the Mac's is one line with room.
+    #if os(iOS)
+        static let compact = true
+    #else
+        static let compact = false
+    #endif
 
     /// Whether a tap opens the link, or (for a sender not let in, as the owner chose) the mail.
     private var opensLink: Bool { LinkPillWords.tapOpensLink(link) }
@@ -156,9 +168,10 @@ enum LinkPillWords {
         case openLink, copyLink, openMail
     }
 
-    /// What a tap does, in the large words: "Sign in" or "Confirm", or "Open the mail" when it opens the mail.
-    static func title(_ link: RecentLink, opensLink: Bool) -> String {
-        guard opensLink else { return "Open the mail" }
+    /// What a tap does, in the large words: "Sign in" or "Confirm", or "Open the mail" when it opens the mail ("Open
+    /// mail" on the iPhone's narrow pill, `compact`).
+    static func title(_ link: RecentLink, opensLink: Bool, compact: Bool = false) -> String {
+        guard opensLink else { return compact ? "Open mail" : "Open the mail" }
         return link.kind == .confirm ? "Confirm" : "Sign in"
     }
 
@@ -178,9 +191,10 @@ enum LinkPillWords {
     }
 
     /// The small words before the host: the sender's name (`name`), or, when a tap opens the mail and there is none,
-    /// what it is, since the large words then say only where a tap goes.
-    static func lead(_ link: RecentLink, opensLink: Bool) -> String? {
-        name(link) ?? (opensLink ? nil : what(link))
+    /// what it is, since the large words then say only where a tap goes. On the iPhone's narrow pill (`compact`) only a
+    /// name: "Sign-in link" left no room for the host there (seen on the simulator, 2026-12-01).
+    static func lead(_ link: RecentLink, opensLink: Bool, compact: Bool = false) -> String? {
+        name(link) ?? (opensLink || compact ? nil : what(link))
     }
 
     /// The host of the link a tap opens (`RecentLink.opens`), never the server's word for it.

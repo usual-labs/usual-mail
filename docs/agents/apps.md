@@ -87,7 +87,8 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   link in the browser** (`openURL`: Safari on the iPhone, the Mac's default browser). **For a sender not let in**, as
   the owner chose on 2026-12-01 ("Open the mail first", `LinkPillWords.strangersOpenTheLink` false, pinned by a test):
   what it is and where it goes ("Sign-in link · accounts.lumen.example", or "Confirmation link"), never the name the
-  sender chose, then "Open the mail" with an envelope; **a tap opens the mail**, where the person opens the link
+  sender chose, then "Open the mail" with an envelope (on the iPhone's narrow pill the host alone over "Open mail");
+  **a tap opens the mail**, where the person opens the link
   themselves, and once they let the sender in its links open at once. Only a link this app would open whatever the
   server said (`RecentLink.opens`: a kind it knows, `https`, no user name, password, port, `%` in its host or final
   dot, the host the proved domain or under it; otherwise no pill at all). Nothing marks the mail read, as the code pill

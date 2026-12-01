@@ -62,6 +62,18 @@ struct LinkPillTests {
         #expect(LinkPillWords.from(link(), opensLink: false) == "Lumen Bank · accounts.lumen.example")
     }
 
+    @Test func onTheIPhoneItsTwoNarrowLinesSayItShorter() {
+        // Seen on the simulator (2026-12-01): "Open the mail" ran out of the pill, and "Sign-in link" was squeezed to
+        // nothing before the host. The iPhone's pill: the host alone over "Open mail"; the Mac's one line has room.
+        let stranger = link(letIn: false)
+        #expect(LinkPillWords.title(stranger, opensLink: false, compact: true) == "Open mail")
+        #expect(LinkPillWords.title(stranger, opensLink: false, compact: false) == "Open the mail")
+        #expect(LinkPillWords.title(stranger, opensLink: true, compact: true) == "Sign in")
+        #expect(LinkPillWords.lead(stranger, opensLink: false, compact: true) == nil)
+        #expect(LinkPillWords.lead(stranger, opensLink: false, compact: false) == "Sign-in link")
+        #expect(LinkPillWords.lead(link(), opensLink: true, compact: true) == "Lumen Bank")
+    }
+
     @Test func theMenuLeadsWithWhatATapDoes() {
         #expect(LinkPillWords.menu(opensLink: true) == [.openLink, .copyLink, .openMail])
         // A stranger's link opens only from its mail, as the owner chose: no Open Link (the re-check of 2026-12-01).
