@@ -51,6 +51,19 @@ test("on one address of its own, that one; on this machine only, none", () => {
   assert.deepEqual(serverWhere(readConfig([], {}), {}, () => MACHINE).local, { reach: "this-machine" });
 });
 
+test("the listen address is read as a URL writes it: any case, a final dot, IPv6's long forms (the review of 2026-12-01)", () => {
+  for (const host of ["LOCALHOST", "localhost.", "Localhost", "0:0:0:0:0:0:0:1", "[::1]", "::ffff:127.0.0.1", "127.1"]) {
+    assert.deepEqual(serverWhere({ host, publicUrl: null }, {}, () => MACHINE).local, { reach: "this-machine" }, host);
+  }
+  for (const host of ["0:0:0:0:0:0:0:0", "[::]", "0.0.0.0"]) {
+    assert.equal(serverWhere({ host, publicUrl: null }, {}, () => MACHINE).local?.reach, "network", host);
+  }
+  const one = serverWhere({ host: "FD00:0:0:0:0:0:0:20", publicUrl: null }, {}, () => MACHINE);
+  assert.deepEqual(one.local?.reach === "network" && one.local.addresses(), ["[fd00::20]"]);
+  const named = serverWhere({ host: "NAS.local.", publicUrl: null }, {}, () => MACHINE);
+  assert.deepEqual(named.local?.reach === "network" && named.local.addresses(), ["nas.local"]);
+});
+
 test("in the image, the container's addresses aren't offered, whatever it listens on", () => {
   const where = serverWhere(readConfig([], { USUAL_MAIL_HOST: "0.0.0.0" }), { USUAL_MAIL_CONTAINER: "1" }, () => MACHINE);
   assert.deepEqual(where.local, { reach: "container" });

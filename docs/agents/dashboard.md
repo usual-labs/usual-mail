@@ -105,7 +105,7 @@ app.all("*", (c) => dashboard(c.req.raw));        // last
 
 | Path | What it shows and does |
 |---|---|
-| `/` | What needs you: inboxes that need attention, the server's AI when its state is key refused, model not found or out of credit (with the service's words and a link to `/ai`), up to five proposals with Approve and Reject, changes that need a look (`handled` with `attentionOnly`), drafts that didn't send, and rules agents suggested with Accept and Dismiss. Says when nothing needs the person, and offers to connect a first inbox. Beside it (below on a phone, since 2026-12-01): "Get set up" until its three steps are done (an inbox; an AI key, from `aiStatus` not `not_set_up`; an app paired, from `listDevices`: a person's device other than this browser), each with its button; "Your server's address"; every inbox with its state |
+| `/` | What needs you: inboxes that need attention, the server's AI when its state is key refused, model not found or out of credit (with the service's words and a link to `/ai`), up to five proposals with Approve and Reject, changes that need a look (`handled` with `attentionOnly`), drafts that didn't send, and rules agents suggested with Accept and Dismiss. Says when nothing needs the person, and offers to connect a first inbox. Beside it (below on a phone, since 2026-12-01): "Get set up" until its three steps are done (an inbox; an AI key, from `aiStatus` not `not_set_up`; "Pair an app or another browser", from `listDevices`: a person's device other than this browser, which devices don't tell apart from a browser), each with its button; "Your server's address"; every inbox with its state |
 | `/inboxes` | Every inbox, in its place: hat, address, provider, status and its reason (while a first sync runs and the inbox is connecting or ok, how far it has got in core's words, "Fetching your mail · 120 of 340", since 2026-11-23; also on an inbox's own page), trust, whether agents may read it, last sync |
 | `/inboxes/new?provider=imap\|gmail` | Connect an inbox. IMAP: server, port, TLS, user and password for IMAP and SMTP (SMTP user and password fall back to IMAP's), the address when it differs, and whether to save sent mail. Gmail: first "Sign in with Google" (name and colour; shown only when the server has Google sign-in), otherwise links to the browser-agent and manual Google client guides. The form for a client ID, client secret and refresh token follows. Both: name, colour, trust. Any other `provider` shows IMAP |
 | `/inboxes/:id` | One inbox, in its hat's tint: state, Sync now, Pause or Resume, Connection (the stored details, "Sign in with Google again" for a Gmail inbox when the server has it, and a form to give new secrets), and one form each for name and colour, icon and place, trust, agent access and the guide. This path is the contract's (`DASHBOARD_PATHS.inbox`): other interfaces may link to it |
@@ -124,20 +124,26 @@ made for an app or an agent. `serverAddress(request, where)` (`src/http/address.
 shows each address in a monospace box (its scheme quieter) with a Copy button:
 
 - **The host's public address** (`USUAL_MAIL_PUBLIC_URL`), when it isn't loopback, wherever the page was opened.
-- **Else the address the page was opened at**, when that isn't this machine's own (`localhost`, `*.localhost`,
-  `127.0.0.1`, `[::1]`): https when the proxy says `X-Forwarded-Proto: https`.
+- **Else the address the page was opened at**, when that isn't this machine's own (`isLoopback`, the dashboard's own
+  check since the review of 2026-12-01: `localhost`, `*.localhost`, a final dot, 127.0.0.0/8, `::1`, IPv4-mapped
+  loopback, `0.0.0.0` and `::`; the cookie keeps its narrower `isLocalHost`): https when the proxy says
+  `X-Forwarded-Proto: https`, never for this machine's own address.
 - **Opened at localhost:** that address, "In the Usual Mail app on this computer", and for a phone:
-  - on a server that listens on its networks (`--host 0.0.0.0` or one address): each of the machine's addresses with
-    the port the page was opened at, up to six, the local network's first ("On the same Wi-Fi or network as this
-    computer"), then Tailscale's ("Over Tailscale, from your devices on your tailnet"), and that over plain http the
-    app pairs with a code rather than the password; not when the page was opened over https (a proxy of its own);
+  - on a server that listens on its networks (`--host 0.0.0.0` or one address): each of the machine's addresses the
+    app takes over plain http (`takesPlainHttp`, as the apps' `ServerAddress.isPrivate`: 10/8, 172.16/12, 192.168/16,
+    Tailscale's 100.64/10, `*.ts.net` and fd7a:115c:a1e0::/48, fc00::/7, `.local` and single-label names; never a
+    public one, which the app refuses, the review of 2026-12-01) with the port the page was opened at, up to six, the
+    local network's first ("On the same Wi-Fi or network as this computer"), then Tailscale's ("Over Tailscale, from
+    your devices on your tailnet"), and, with a local one, that there over plain http the app pairs with a code rather
+    than the password (over Tailscale it takes the password); not when the page was opened over https (a proxy of its
+    own); with only public addresses, that a phone needs HTTPS, and the guide;
   - on one that listens on this machine only (the default): that a phone can't reach it, and the self-hosting guide's
     "Who can reach it" (Tailscale or HTTPS);
   - in the image (`USUAL_MAIL_CONTAINER`): that a phone needs this computer's own address on a shared network with
     the published port, or an HTTPS address, and the same guide;
   - on no network: that a phone can't reach it.
-- **The copy button** is the one script (`assets/copy.js`), put inline into a page that has one and allowed by its
-  SHA-256 in the policy. It copies with the clipboard API, or over plain http to another computer (no clipboard there)
+- **The copy button** is the one script (`assets/copy.js`), put inline into a page that says it has Copy buttons
+  (`PageOptions.copy`: Home, Devices and agents, a code's page) and allowed by its SHA-256 in the policy. It copies with the clipboard API, or over plain http to another computer (no clipboard there)
   through a selection; "Copied" is said in a status region. Without scripts the button stays `hidden`, and a click on an
   address selects all of it (`user-select: all`).
 
@@ -274,7 +280,8 @@ shows each address in a monospace box (its scheme quieter) with a Copy button:
   better UI and UX"):** the top bar spans the window and stays at the top: the wordmark, the six sections on one row
   (they never wrap: from 60em they fit with room, and the row scrolls rather than wraps if text is larger), Sign out at
   the right. Below 60em the sections fold into a menu (a `details` element, no script) whose button names the current
-  section. Content takes the window's width inside a frame of 2.5 measures (1600 pixels), and each page uses it:
+  section; while it is open the bar stops sticking and its panel takes its own row in the page's flow, so a short
+  screen (200% zoom, a phone on its side) scrolls through it (the review of 2026-12-01). Content takes the window's width inside a frame of 2.5 measures (1600 pixels), and each page uses it:
   Home and an inbox's rules a main column and a side one; Devices and agents, Account, the AI page and a code's page
   two columns; Inboxes a grid of cards with their hat's colour on top; an inbox's settings the cards beside an "On this
   page" list; Handled and Connect a list width (1.75 measures); questions and confirmations a narrow one. Pages before
@@ -460,7 +467,8 @@ test/                fake-service.ts (an in-memory MailService) and fake-data.ts
 
 ## Not done or not verified
 
-- Keyboard use, 200% zoom, screen readers and a real phone: the look was seen only in headless Chrome (2026-12-01).
+- Keyboard use, screen readers and a real phone: the look was seen only in headless Chrome (2026-12-01); 200% zoom
+  only for the open menu (640×360 at 2×, after the review).
 - The copy button on plain http from another computer (the selection's way) and in Safari and Firefox: not tried.
 - Never run on Cloudflare.
 - Times aren't in the reader's time zone.

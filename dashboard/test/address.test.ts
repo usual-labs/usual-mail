@@ -70,6 +70,52 @@ describe("which address the dashboard offers", () => {
     assert.deepEqual(serverAddress(at("http://localhost:8484/"), {}), { shared: null, here: "http://localhost:8484", network: [], limit: null });
   });
 
+  test("only addresses the app takes over plain http: never a public one, so a phone is told it needs HTTPS (the review of 2026-12-01)", () => {
+    // The app refuses plain http to a public host (ServerAddress.insecureHTTP): a VPS opened over an SSH tunnel.
+    const vps = serverAddress(at("http://127.0.0.1:8484/"), { local: network("203.0.113.7") });
+    assert.deepEqual(vps.network, []);
+    assert.equal(vps.limit, "public");
+    // Of a mix, the private ones; IPv6 and names as the app's own rule takes them.
+    const mixed = serverAddress(at("http://127.0.0.1:8484/"), {
+      local: network("203.0.113.7", "192.168.1.20", "172.20.0.4", "10.1.2.3", "172.32.0.1", "[fd00::20]", "[2001:db8::5]", "nas.local", "nas", "mail.example.org"),
+    });
+    assert.deepEqual(mixed.network.map((line) => line.url), [
+      "http://192.168.1.20:8484", "http://172.20.0.4:8484", "http://10.1.2.3:8484", "http://[fd00::20]:8484", "http://nas.local:8484", "http://nas:8484",
+    ]);
+    assert.equal(mixed.limit, null);
+    // A name with dots that isn't a local one is public too.
+    const named = serverAddress(at("http://127.0.0.1:8484/"), { local: network("mail.example.org") });
+    assert.deepEqual([named.network, named.limit], [[], "public"]);
+  });
+
+  test("Tailscale's range is 100.64.0.0/10 exactly: 100.63 and 100.128 are public, so neither is offered", () => {
+    const address = serverAddress(at("http://127.0.0.1:8484/"), {
+      local: network("100.63.1.1", "100.128.0.1", "100.64.0.1", "100.127.255.1", "laptop.tail1234.ts.net", "[fd7a:115c:a1e0::5]"),
+    });
+    assert.deepEqual(address.network, [
+      { url: "http://100.64.0.1:8484", tailscale: true },
+      { url: "http://100.127.255.1:8484", tailscale: true },
+      { url: "http://laptop.tail1234.ts.net:8484", tailscale: true },
+      { url: "http://[fd7a:115c:a1e0::5]:8484", tailscale: true },
+    ]);
+  });
+
+  test("this machine by any of its names: 127.0.0.0/8, IPv4-mapped, a trailing dot, the any-address", () => {
+    for (const url of ["http://127.0.0.2:8484/", "http://[::ffff:127.0.0.1]:8484/", "http://localhost.:8484/", "http://LOCALHOST:8484/", "http://0.0.0.0:8484/", "http://[::]:8484/", "http://app.localhost:8484/"]) {
+      const address = serverAddress(at(url), { local: { reach: "this-machine" } });
+      assert.equal(address.shared, null, url);
+      assert.equal(address.limit, "this-machine", url);
+      assert.ok(address.here, url);
+    }
+    // A public address naming this machine isn't offered either.
+    assert.equal(serverAddress(at("http://192.168.1.20:8484/"), { publicUrl: "http://127.1.2.3:8484" }).shared, "http://192.168.1.20:8484");
+  });
+
+  test("a proxy's https makes no https out of this machine's own address", () => {
+    const address = serverAddress(at("http://127.0.0.1:8484/", { "x-forwarded-proto": "https" }), { local: { reach: "this-machine" } });
+    assert.equal(address.here, "http://127.0.0.1:8484");
+  });
+
   test("a page opened over https on this machine offers no plain-http network addresses", () => {
     const address = serverAddress(at("https://localhost/"), { local: network("192.168.1.20") });
     assert.deepEqual(address.network, []);
@@ -79,6 +125,31 @@ describe("which address the dashboard offers", () => {
 
 describe("where the dashboard shows it", () => {
   const PUBLIC: ServerWhere = { publicUrl: "https://mail.example.org" };
+
+  test("every Copy button starts hidden, for the script to show: without scripts, a click selects the address", async () => {
+    const app = setup({ origin: "http://localhost:8484", where: { local: network("192.168.1.20", "100.101.102.103") } });
+    for (const body of [(await app.page("/devices")).body, (await app.page("/")).body, await (await app.post("/devices/pair-app")).text()]) {
+      const buttons = [...body.matchAll(/<button class="button copy"[^>]*>/g)].map((m) => m[0]);
+      assert.ok(buttons.length > 0);
+      for (const button of buttons) assert.match(button, /\shidden>$/, button);
+      assert.match(body, /class="address[^"]*" id="[^"]+"/);
+    }
+  });
+
+  test("a machine on a public address alone: a phone needs HTTPS, and the guide says how", async () => {
+    const app = setup({ origin: "http://127.0.0.1:8484", where: { local: network("203.0.113.7") } });
+    const { body } = await app.page("/devices");
+    assert.doesNotMatch(body, /203\.0\.113\.7/);
+    assert.match(body, /only over HTTPS/);
+    assert.match(body, /#3-who-can-reach-it/);
+  });
+
+  test("the note on plain http is for the local network: over Tailscale the app takes the password", async () => {
+    const tailnet = setup({ origin: "http://localhost:8484", where: { local: network("100.101.102.103") } });
+    assert.doesNotMatch((await tailnet.page("/devices")).body, /pairs with a code/);
+    const both = setup({ origin: "http://localhost:8484", where: { local: network("192.168.1.20", "100.101.102.103") } });
+    assert.match((await both.page("/devices")).body, /On your local network, over plain http, the app pairs with a code rather than your password; over Tailscale it takes the password/);
+  });
 
   test("the code for an app comes with the address to type next to it, and a copy button", async () => {
     const app = setup({ where: PUBLIC });

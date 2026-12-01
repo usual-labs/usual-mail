@@ -59,6 +59,11 @@ export interface PageOptions {
   width?: "full" | "list" | "narrow";
   /** Old name for `width: "narrow"`. */
   narrow?: boolean;
+  /**
+   * The page has Copy buttons (view/address.ts): it carries the one script, which the policy allows by its hash. A page
+   * with buttons and without this keeps them hidden; a test checks every page has the script exactly when it has them.
+   */
+  copy?: boolean;
   body: Child;
 }
 
@@ -84,8 +89,8 @@ ${signOut("inline-form sign-out")}
 export function page(view: View, options: PageOptions): Html {
   const { title, section, signedIn } = options;
   const body = html`${options.body}`;
-  // The copy buttons' script, only on a page that has one; the policy allows exactly this text (http/headers.ts).
-  const script = body.value.includes(" data-copy=") ? html`<script>${trusted(COPY_SCRIPT)}</script>` : "";
+  // The copy buttons' script, only on a page that says it has them; the policy allows exactly this text (http/headers.ts).
+  const script = options.copy ? html`<script>${trusted(COPY_SCRIPT)}</script>` : "";
   const width = options.width ?? (options.narrow ? "narrow" : "full");
   const classes = [signedIn ? "" : "signed-out", options.hat ? "tinted" : ""].filter(Boolean).join(" ");
   return html`<!doctype html>

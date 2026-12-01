@@ -51,6 +51,7 @@ export function devicesPage(
     title: "Devices and agents",
     section: "devices",
     signedIn: true,
+    copy: true,
     body: html`${pageHead(view, {
       title: "Devices and agents",
       lede: "Everything that can reach your mail on this server. Each holds its own token; removing one ends it at once.",
@@ -121,6 +122,7 @@ ${addressBody(view, address, "pair-address", { large: true })}
     section: "devices",
     signedIn: true,
     width: "list",
+    copy: true,
     body: html`${pageHead(view, {
       title: forAgent ? "A code for your agent" : "A code for your app",
       back: { path: "/devices", label: "Devices and agents" },

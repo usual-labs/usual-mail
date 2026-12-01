@@ -77,8 +77,9 @@ function setupCard(view: View, data: HomeData): Html | "" {
     [data.setup.aiKey, "Add your AI key", "The server sorts and summarizes every inbox's mail with it.", html`<a class="button" href="${href(view, "/ai")}">${icon(view, "settings")}Open AI</a>`],
     [
       data.setup.appPaired,
-      "Pair the app on your phone or Mac",
-      "Type the server's address and a code into the app.",
+      // Any other app or browser counts: devices don't say which they are.
+      "Pair an app or another browser",
+      "Type the server's address and a code into the Usual Mail app on your phone or Mac.",
       postForm(view, "/devices/pair-app", html`<button class="button" type="submit">Make a code for an app</button>`, "inline-form"),
     ],
   ];
@@ -169,6 +170,7 @@ ${data.ai.status.detail ? html`<p class="meta">It said: ${data.ai.status.detail}
     title: "Usual Mail",
     section: "home",
     signedIn: true,
+    copy: true,
     body: html`${pageHead(view, {
       title: "What needs you",
       lede: data.inboxes.length

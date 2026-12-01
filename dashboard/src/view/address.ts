@@ -39,15 +39,18 @@ export function addressBody(view: View, address: ServerAddress, idPrefix: string
     "this-machine": html`A phone can't reach this server: it listens on this computer only, and on a phone ${new URL(address.here).hostname} is the phone itself. To use your phone, make the server reachable over Tailscale or behind HTTPS, as in ${guide}.`,
     container: html`On a phone, ${new URL(address.here).hostname} is the phone itself. The server runs in a container, so a phone needs this computer's own address on a network they share, such as its Tailscale address, with port ${portOf(address.here)}, once the port is published there; or an HTTPS address. See ${guide}.`,
     "no-network": html`This computer isn't on a network right now, so a phone can't reach it.`,
+    public: html`This computer's addresses are public ones, and the app connects to a public address only over HTTPS, never plain http. Put the server behind HTTPS, as in ${guide}.`,
   };
+  const local = address.network.some((line) => !line.tailscale);
+  const tailnet = address.network.some((line) => line.tailscale);
   return html`${address.network.length
     ? html`<ul class="address-lines">${address.network.map((line, index) => networkLine(line, `${idPrefix}-net-${index}`))}</ul>`
     : ""}
 <div class="address-line"><span class="address-where">In the Usual Mail app on this computer</span>${copyable(address.here, `${idPrefix}-here`, "this computer's address", address.network.length ? "normal" : size)}</div>
 ${address.limit
   ? html`<p class="address-limit">${icon(view, "screening")}<span>${limit[address.limit]}</span></p>`
-  : address.network.length
-    ? html`<p class="hint">Over plain http on your network, the app pairs with a code rather than your password.</p>`
+  : local
+    ? html`<p class="hint">On your local network, over plain http, the app pairs with a code rather than your password${tailnet ? "; over Tailscale it takes the password" : ""}.</p>`
     : ""}`;
 }
 

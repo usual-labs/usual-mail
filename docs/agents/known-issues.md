@@ -825,6 +825,15 @@ against the test server with memory mailboxes) and the proposed fix; none is bui
 
 ## Fixed
 
+- **The dashboard offered a public IPv4 address as plain http, which the app refuses** (dashboard, the review of
+  `cde2ea4`, 2026-12-01; fixed before release). A server on `0.0.0.0` whose machine has a public address (a VPS opened
+  over an SSH tunnel at `localhost`), or one started with `--host <public address>`, listed `http://203.0.113.7:8484`
+  as "the address to type"; the app's `ServerAddress` throws `insecureHTTP` for plain http to a public host. Now the
+  dashboard keeps only what the app takes over plain http (`takesPlainHttp` in `dashboard/src/http/address.ts`: 10/8,
+  172.16/12, 192.168/16, Tailscale's 100.64/10, `*.ts.net` and fd7a:115c:a1e0::/48, IPv6's fc00::/7, `.local` and
+  single-label names); when only public ones remain it says a phone needs HTTPS and links the guide. The same review:
+  the phone menu's panel was absolute under a sticky bar, so on a short screen Sign out couldn't be scrolled to; now
+  the open menu is in the page's flow (`b942f09`).
 - **The code pill's query read every message under the lock** (server, the review of `12b104a`, 2026-11-28; fixed
   before release). SQLite, never given `ANALYZE`, planned `SCAN m` over `messages`, whose `outgoing` and `created_at`
   sit after `text` and `html`, so each call walked every body: the reviewer measured 4.9 s with a cold cache and 64 ms
