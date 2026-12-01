@@ -64,7 +64,8 @@ struct LinkPillTests {
 
     @Test func theMenuLeadsWithWhatATapDoes() {
         #expect(LinkPillWords.menu(opensLink: true) == [.openLink, .copyLink, .openMail])
-        #expect(LinkPillWords.menu(opensLink: false) == [.openMail, .openLink, .copyLink])
+        // A stranger's link opens only from its mail, as the owner chose: no Open Link (the re-check of 2026-12-01).
+        #expect(LinkPillWords.menu(opensLink: false) == [.openMail, .copyLink])
         #expect(
             LinkPillWords.menu(opensLink: true).map(LinkPillWords.menuTitle) == [
                 "Open Link", "Copy Link", "Open the Mail",

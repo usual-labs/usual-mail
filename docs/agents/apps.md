@@ -92,10 +92,11 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   server said (`RecentLink.opens`: a kind it knows, `https`, no user name, password, port, `%` in its host or final
   dot, the host the proved domain or under it; otherwise no pill at all). Nothing marks the mail read, as the code pill
   doesn't. Its menu leads with what a tap does: Open Link, Copy Link (as a code is copied: this device only, until the
-  pill's end or two minutes on) and Open the Mail; for a stranger Open the Mail, Open Link and Copy Link. VoiceOver:
-  "Sign-in link from Lumen Bank, to accounts.lumen.example" (a stranger's: "Sign-in link to …"), the hint "Opens the
-  link in your browser." with the link trait, or "Opens the mail, with the link in it." with the button trait, and
-  actions for the other two. It goes five minutes after its mail arrived, as a code does; held in memory only.
+  pill's end or two minutes on) and Open the Mail; for a stranger Open the Mail and Copy Link, and no Open Link, since
+  a stranger's link opens only from its mail (the re-check of 2026-12-01). VoiceOver: "Sign-in link from Lumen Bank, to
+  accounts.lumen.example" (a stranger's: "Sign-in link to …"), the hint "Opens the link in your browser." with the link
+  trait and actions to open the mail and copy the link, or "Opens the mail, with the link in it." with the button
+  trait and an action to copy it. It goes five minutes after its mail arrived, as a code does; held in memory only.
 - **The code pill** (`Pieces/CodePill.swift`; the owner's request of 2026-11-28, "if there has been any OTP code in
   the last, let's say, five minutes, the last one should be shown on top in the header, in a liquid glass pill… It
   just needs to say what the code is for, and then the code"): the newest one-time code (`MailStore.recentCode`,
@@ -103,7 +104,9 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   from, then the code in the system's monospace, semibold, larger than the controls' words, toned to the wallpaper
   under it as the rail's icons are (`RailTone`). Who it is from is the sender's name with the domain the mail came
   from ("Lumen Bank · lumen.example"), or the domain alone ("quillpad.example", the sample's): the name is the sender's own to
-  write, so the domain is always there (the review of 2026-11-28), and where room is short the name gives way first
+  write, so the domain is always there (the review of 2026-11-28), a sender not let in has none at all, whatever the
+  server sent, as on the link pill (`RecentCode.letIn`, the re-check of 2026-12-01; an older server sends no `letIn`,
+  so its codes show the domain alone), and where room is short the name gives way first
   and a domain shrinks, then loses its middle, never its start (the re-check of 2026-11-28). On the Mac one line (who at 12 points and 60% ink, the code at 15), centred over the
   card in the room above the row of tabs (`MailWindow`), on every stack; on the iPhone in the top row
   ([apps-phone.md](apps-phone.md)). It pops in and out with the code (scale and fade, `Motion.move`), whatever page

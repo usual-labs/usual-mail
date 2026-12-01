@@ -11,10 +11,10 @@ struct RecentCodeTests {
     let sample = SampleData.bundled
 
     /// A code whose mail arrived `ago` before the sample's moment.
-    func code(_ value: String = "482 913", ago: TimeInterval = 60) -> RecentCode {
+    func code(_ value: String = "482 913", ago: TimeInterval = 60, letIn: Bool = true) -> RecentCode {
         RecentCode(
-            code: value, name: "Lumen Bank", domain: "lumen.example", threadId: "thr_15", inboxId: "inb_northwind",
-            receivedAt: sample.now.addingTimeInterval(-ago))
+            code: value, letIn: letIn, name: "Lumen Bank", domain: "lumen.example", threadId: "thr_15",
+            inboxId: "inb_northwind", receivedAt: sample.now.addingTimeInterval(-ago))
     }
 
     @Test func theEventAndTheRouteDecodeAsCoreHasThem() async throws {
@@ -45,6 +45,30 @@ struct RecentCodeTests {
     @Test func whoItIsFromIsTheNameWithTheDomainOrTheDomainAlone() {
         #expect(code().from == "Lumen Bank · lumen.example")
         #expect(sample.recentCode?.from == "quillpad.example")
+    }
+
+    @Test func aStrangersCodeShowsTheDomainAloneWhateverNameTheServerSent() throws {
+        // As the link pill (the re-check of 2026-12-01): a stranger signing as "WhatsApp" is only its domain.
+        #expect(code(letIn: false).from == "lumen.example")
+        #expect(code(letIn: false).shownName == nil && code().shownName == "Lumen Bank")
+        // An older server sends no `letIn`: the sender counts as not let in.
+        let older = try MailJSON.decoder().decode(
+            RecentCode.self,
+            from: Data(
+                #"""
+                {"code":"482 913","name":"WhatsApp","domain":"attacker.example","threadId":"thr_15",
+                 "inboxId":"inb_northwind","receivedAt":"2026-11-16T09:28:00Z"}
+                """#.utf8))
+        #expect(!older.letIn && older.from == "attacker.example")
+        let newer = try MailJSON.decoder().decode(
+            RecentCode.self,
+            from: Data(
+                #"""
+                {"code":"482 913","letIn":true,"name":"Lumen Bank","domain":"lumen.example","threadId":"thr_15",
+                 "inboxId":"inb_northwind","receivedAt":"2026-11-16T09:28:00Z"}
+                """#.utf8))
+        #expect(newer.letIn && newer.from == "Lumen Bank · lumen.example")
+        #expect(try MailJSON.decoder().decode(RecentCode.self, from: MailJSON.encoder().encode(newer)) == newer)
     }
 
     @Test func theSampleHasOneToShow() async throws {

@@ -102,8 +102,9 @@ public enum MailEvent: Codable, Hashable, Sendable {
         case "code.changed":
             self = .codeChanged(
                 try c.decodeIfPresent(RecentCode.self, forKey: .code),
-                // Since 2026-12-01; an older server leaves it out.
-                link: try c.decodeIfPresent(RecentLink.self, forKey: .link),
+                // Since 2026-12-01; an older server leaves it out. A link this app can't read is no link, and the code
+                // stays (the re-check of 2026-12-01).
+                link: (try? c.decodeIfPresent(RecentLink.self, forKey: .link)) ?? nil,
                 now: try c.decodeIfPresent(Date.self, forKey: .now))
         default: self = .unknown(type: type)
         }

@@ -7,8 +7,11 @@ import Foundation
 public struct RecentCode: Codable, Hashable, Sendable {
     /// The code as the mail has it: "482913", "482 913", "X7K-P2M".
     public var code: String
-    /// The sender's display name, one line, at most 32 characters; empty when there is none or it only repeats the
-    /// domain. Not verified: the sender writes it, so it is always shown with `domain`.
+    /// Whether the person let the sender in. A stranger's code shows its domain alone, whatever name the server sent,
+    /// as a stranger's link does (the re-check of 2026-12-01). Missing (a server before then), it counts as a stranger.
+    public var letIn: Bool
+    /// The sender's display name, one line, at most 32 characters; empty when there is none, it only repeats the
+    /// domain, or the sender isn't let in. Not verified: the sender writes it, so it is always shown with `domain`.
     public var name: String
     /// The registrable domain the mail came from ("lumen.example"), at most 40 characters.
     public var domain: String
@@ -17,13 +20,32 @@ public struct RecentCode: Codable, Hashable, Sendable {
     /// When its mail arrived, by the server's clock.
     public var receivedAt: Date
 
-    public init(code: String, name: String, domain: String, threadId: String, inboxId: String, receivedAt: Date) {
+    public init(
+        code: String, letIn: Bool = false, name: String, domain: String, threadId: String, inboxId: String,
+        receivedAt: Date
+    ) {
         self.code = code
+        self.letIn = letIn
         self.name = name
         self.domain = domain
         self.threadId = threadId
         self.inboxId = inboxId
         self.receivedAt = receivedAt
+    }
+
+    private enum Keys: String, CodingKey {
+        case code, letIn, name, domain, threadId, inboxId, receivedAt
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        code = try c.decode(String.self, forKey: .code)
+        letIn = try c.decodeIfPresent(Bool.self, forKey: .letIn) ?? false
+        name = try c.decode(String.self, forKey: .name)
+        domain = try c.decode(String.self, forKey: .domain)
+        threadId = try c.decode(String.self, forKey: .threadId)
+        inboxId = try c.decode(String.self, forKey: .inboxId)
+        receivedAt = try c.decode(Date.self, forKey: .receivedAt)
     }
 
     /// How long after its mail arrived a code is shown (`RECENT_CODE_MS`).
@@ -32,16 +54,36 @@ public struct RecentCode: Codable, Hashable, Sendable {
     /// When it stops being shown, by the server's clock.
     public var endsAt: Date { receivedAt.addingTimeInterval(Self.shownFor) }
 
+    /// The sender's name as the pill shows it: only for a sender let in, and when there is one.
+    public var shownName: String? { letIn && !name.isEmpty ? name : nil }
+
     /// Who it is from, as the pill says it: "Lumen Bank · lumen.example", or the domain alone.
-    public var from: String { name.isEmpty ? domain : "\(name) · \(domain)" }
+    public var from: String { shownName.map { "\($0) · \(domain)" } ?? domain }
 }
 
 /// `GET /v1/codes/recent`'s answer, with the server's time as it answered; `link` since 2026-12-01 (an older server
-/// leaves it out).
+/// leaves it out). A link this app can't read is no link, and the code stays (the re-check of 2026-12-01).
 struct RecentCodeAnswer: Codable, Sendable {
     var code: RecentCode?
     var link: RecentLink?
     var now: Date?
+
+    init(code: RecentCode?, link: RecentLink? = nil, now: Date?) {
+        self.code = code
+        self.link = link
+        self.now = now
+    }
+
+    private enum Keys: String, CodingKey {
+        case code, link, now
+    }
+
+    init(from decoder: any Decoder) throws {
+        let c = try decoder.container(keyedBy: Keys.self)
+        code = try c.decodeIfPresent(RecentCode.self, forKey: .code)
+        link = (try? c.decodeIfPresent(RecentLink.self, forKey: .link)) ?? nil
+        now = try c.decodeIfPresent(Date.self, forKey: .now)
+    }
 }
 
 /// The newest sign-in link, for the link pill (`core/src/codes.ts`; the owner's words of 2026-12-01: "give them a pill
@@ -110,8 +152,9 @@ public struct RecentLink: Codable, Hashable, Sendable {
     /// name, password or port, no `%` in its host (`URLComponents` decodes `%2F` there, which would hide another
     /// site) and no final dot, its host `domain` or under it. Nil otherwise, and then the pill isn't shown. On Darwin
     /// `URLComponents` re-encodes a few characters of the path and query (`|`, `{`, `^`); the host is never changed.
-    /// Two checks are belt and braces, each covered by another: a password (`:pw@` reads as an empty user, which the
-    /// user check refuses) and an empty domain (which matches only a host ending in a dot, which is refused).
+    /// The password check is belt and braces (`:pw@` reads as an empty user, which the user check refuses). The empty
+    /// domain's isn't: `https:///login` has an empty host, which an empty domain would equal (the re-check of
+    /// 2026-12-01).
     public var opens: URL? {
         guard kind.isKnown, !domain.isEmpty, let parts = URLComponents(string: url),
             parts.scheme?.lowercased() == "https", parts.user == nil, parts.password == nil, parts.port == nil,

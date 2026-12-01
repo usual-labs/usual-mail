@@ -51,6 +51,30 @@ struct RecentLinkTests {
         #expect(answer.code == code() && answer.link == link() && answer.now == sample.now)
     }
 
+    @Test func aLinkThisAppCantReadLosesOnlyTheLinkNeverTheCode() async throws {
+        // A link with no kind, as a server could send by mistake: the event and the answer keep their code (the
+        // re-check of 2026-12-01: the whole event and the whole answer were dropped).
+        let badLink =
+            #"{"url":"https://lumen.example/login","host":"lumen.example","name":"","domain":"lumen.example"}"#
+        let event = try MailJSON.decoder().decode(
+            MailEvent.self,
+            from: Data(
+                #"""
+                {"type":"code.changed","code":{"code":"482 913","name":"","domain":"quillpad.example",
+                 "threadId":"thr_15","inboxId":"inb_northwind","receivedAt":"2026-11-16T09:28:00Z"},
+                 "link":\#(badLink),"now":"2026-11-16T09:30:00Z"}
+                """#.utf8))
+        #expect(event == .codeChanged(sample.recentCode, link: nil, now: sample.now))
+        let answer = #"""
+            {"code":{"code":"482 913","name":"","domain":"quillpad.example","threadId":"thr_15",
+             "inboxId":"inb_northwind","receivedAt":"2026-11-16T09:28:00Z"},"link":\#(badLink),
+             "now":"2026-11-16T09:30:00Z"}
+            """#
+        let transport = StubTransport { _ in .raw(answer) }
+        let got = try await APIClient(server: testServer, token: "tok_1", transport: transport).recentCode()
+        #expect(got.code == sample.recentCode && got.link == nil && got.now == sample.now)
+    }
+
     @Test func onlyALinkThisAppWouldOpenWhateverTheServerSaid() {
         #expect(link().opens?.absoluteString == "https://lumen.example/login?t=Zk3q")
         #expect(link("https://accounts.lumen.example/magic").opens != nil)
@@ -67,6 +91,9 @@ struct RecentLinkTests {
         #expect(link(domain: "").opens == nil)
         // An empty domain never matches a host ending in a dot ("lumen.example.".hasSuffix(".")): the review of 2026-12-01.
         #expect(link("https://lumen.example./login", domain: "").opens == nil)
+        // Nor an empty host, which `URLComponents` gives `https:///login` and which an empty domain would equal (the
+        // re-check of 2026-12-01: the domain's own check isn't belt and braces).
+        #expect(link("https:///login", domain: "").opens == nil)
         // A final dot is refused even when the domain the server sent ends in one too.
         #expect(link("https://a.lumen.example./login", domain: "lumen.example.").opens == nil)
     }

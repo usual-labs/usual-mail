@@ -11,8 +11,8 @@ import UsualMailKit
 /// link themselves, and once they let the sender in, its links open at once. The host is the one of the link it opens,
 /// never the server's word for it, and never cut from its start (the review of 2026-12-01). The server offers only an
 /// `https` link to the sender's proved domain or under it, and this app opens nothing else (`RecentLink.opens`). Nothing
-/// marks the mail read, as the code pill doesn't. Its menu, led by what a tap does, opens the mail, opens the link, or
-/// copies it as a secret that ends (`Pasteboard.copySecret`, as a code).
+/// marks the mail read, as the code pill doesn't. Its menu, led by what a tap does, opens the link (never a stranger's:
+/// the re-check of 2026-12-01), copies it as a secret that ends (`Pasteboard.copySecret`, as a code), or opens the mail.
 struct LinkPill: View {
     let link: RecentLink
     /// When the store stops showing it, by this device's clock (`MailStore.recentCodeEnd`).
@@ -45,10 +45,11 @@ struct LinkPill: View {
         .accessibilityLabel(LinkPillWords.spoken(link))
         .accessibilityHint(LinkPillWords.hint(opensLink: opensLink))
         .accessibilityAddTraits(opensLink ? .isLink : .isButton)
-        .accessibilityAction(named: opensLink ? "Open the mail" : "Open the link") {
-            perform(opensLink ? .openMail : .openLink)
+        .accessibilityActions {
+            // A stranger's link opens only from its mail, the pill's own action (the re-check of 2026-12-01).
+            if opensLink { Button("Open the mail") { open(link.threadId) } }
+            Button("Copy the link", action: copy)
         }
-        .accessibilityAction(named: "Copy the link", copy)
         .animation(Motion.reveal, value: feedback.copied)
         .animation(Motion.reveal, value: tint == nil)
     }
@@ -209,10 +210,11 @@ enum LinkPillWords {
         link.letIn || strangersOpenTheLink
     }
 
-    /// The menu, led by what a tap does: for a link that opens, Open Link; for one that opens the mail, Open the Mail.
-    /// Copy Link and the other stay.
+    /// The menu, led by what a tap does: for a link that opens, Open Link; for one that opens the mail, Open the Mail,
+    /// and no Open Link, since a stranger's link opens only from its mail, as the owner chose (the re-check of
+    /// 2026-12-01). Copy Link stays.
     static func menu(opensLink: Bool) -> [MenuItem] {
-        opensLink ? [.openLink, .copyLink, .openMail] : [.openMail, .openLink, .copyLink]
+        opensLink ? [.openLink, .copyLink, .openMail] : [.openMail, .copyLink]
     }
 
     static func menuTitle(_ item: MenuItem) -> String {

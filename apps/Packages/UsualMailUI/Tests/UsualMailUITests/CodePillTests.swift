@@ -8,8 +8,8 @@ import UsualMailKit
 @MainActor
 struct CodePillTests {
     let code = RecentCode(
-        code: "482 913", name: "Lumen Bank", domain: "lumen.example", threadId: "thr_15", inboxId: "inb_northwind",
-        receivedAt: SampleData.bundled.now)
+        code: "482 913", letIn: true, name: "Lumen Bank", domain: "lumen.example", threadId: "thr_15",
+        inboxId: "inb_northwind", receivedAt: SampleData.bundled.now)
 
     @Test func voiceOverSaysWhoItIsFromAndTheCodeACharacterAtATime() {
         #expect(CodePillWords.spoken(code) == "Code from Lumen Bank, lumen.example: 4 8 2 9 1 3")
@@ -17,6 +17,14 @@ struct CodePillTests {
         letters.code = "X7K-P2M"
         letters.name = ""
         #expect(CodePillWords.spoken(letters) == "Code from lumen.example: X 7 K P 2 M")
+    }
+
+    @Test func aStrangersCodeSaysItsDomainAloneAsTheLinkPillDoes() {
+        // The re-check of 2026-12-01: a sender not let in writes its name as it likes.
+        var stranger = code
+        stranger.letIn = false
+        #expect(CodePillWords.spoken(stranger) == "Code from lumen.example: 4 8 2 9 1 3")
+        #expect(CodePillWords.name(stranger) == nil && CodePillWords.name(code) == "Lumen Bank")
     }
 
     @Test func aCopyLastsUntilThePillEndsAndAtLeastTwoMinutes() {

@@ -5,8 +5,8 @@ import UsualMailKit
 /// been any OTP code in the last, let's say, five minutes, the last one should be shown on top in the header, in a
 /// liquid glass pill… It just needs to say what the code is for, and then the code"): who it is from, then the code,
 /// large and monospaced. Who it is from is the sender's name with the domain the mail came from ("Lumen Bank · lumen.example"), or
-/// the domain alone: a name is the sender's own to write, so a stranger signing as "WhatsApp" still shows their own
-/// domain (the review of 2026-11-28). On the Mac one line above the card (`MailWindow`); on the iPhone between the
+/// the domain alone: a name is the sender's own to write, so the domain always shows (the review of 2026-11-28), and a
+/// sender not let in has no name at all, whatever the server sent, as on the link pill (the re-check of 2026-12-01). On the Mac one line above the card (`MailWindow`); on the iPhone between the
 /// switcher and search (`PhoneTopBar`), who it is from small over the code, since one line of both doesn't fit beside
 /// the switcher on a 402-point screen (seen in the simulator, 2026-11-28): the name gives way to the domain, and a
 /// domain too long shrinks, then loses its middle, never its start. It shows while the store has a code (`MailStore.recentCode`, which ends five minutes
@@ -75,8 +75,8 @@ struct CodePill: View {
                 .transition(.opacity)
         } else {
             HStack(spacing: 0) {
-                if !code.name.isEmpty {
-                    Text(verbatim: code.name)
+                if let name = CodePillWords.name(code) {
+                    Text(verbatim: name)
                         .lineLimit(1)
                         .truncationMode(.tail)
                     Text(verbatim: " · ")
@@ -137,8 +137,13 @@ enum CodePillWords {
     /// read as a number.
     static func spoken(_ code: RecentCode) -> String {
         let characters = code.code.filter { !$0.isWhitespace && $0 != "-" }.map(String.init).joined(separator: " ")
-        let from = code.name.isEmpty ? code.domain : "\(code.name), \(code.domain)"
+        let from = name(code).map { "\($0), \(code.domain)" } ?? code.domain
         return "Code from \(from): \(characters)"
+    }
+
+    /// The sender's name beside the domain: only for a sender let in, as on the link pill (the re-check of 2026-12-01).
+    static func name(_ code: RecentCode) -> String? {
+        code.shownName
     }
 }
 
