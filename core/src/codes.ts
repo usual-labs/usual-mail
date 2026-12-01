@@ -48,8 +48,10 @@ export const RECENT_LINK_HOST_MAX = 40;
  * model, in mail sorted as a one-time code that arrived in the last five minutes. Only where it can't easily be a trap:
  * an `https` link without a user name, password or port, whose host is the sender's registrable domain or under it,
  * where the mail's provider proved that domain (Gmail's checker, as the screening gate and sender pictures take it),
- * and whose words say it signs in or confirms; when unsure, there is none. A secret like a code: only a person's
- * devices get it, never a log, a notification or a model, and the server never fetches it (many work once).
+ * and whose own words say it signs in or confirms an address or an account, in a mail that asks to approve, deny or lock
+ * nothing; when unsure, there is none. A secret like a code: only a person's devices get it, never a log, a
+ * notification or a model, and the server never fetches it (many work once). **Not guarded:** an open redirect on the
+ * proved domain itself; the domain's owner is trusted with its own links.
  */
 export interface RecentLink {
   /** The link, as a URL parser writes it: always `https:`. An app opens it as it is; nothing fetches it first. */
@@ -59,7 +61,18 @@ export interface RecentLink {
    * at most `RECENT_LINK_HOST_MAX` characters, cut in the middle. It is `domain` or under it.
    */
   host: string;
-  /** As `RecentCode.name`: the sender's display name, not verified, or "". */
+  /**
+   * What the link's own words say it does: `sign_in` ("Sign in to Lumen", "Log in", "magic link"), or `confirm` an
+   * email address, an account or a sign-up ("Confirm my email address", "Activate your account"). The pill says so.
+   */
+  kind: "sign_in" | "confirm";
+  /**
+   * Whether the person let the sender in. A stranger's sign-in mail reaches the pill when the screening gate let it
+   * skip Screening (`sign_in`, or `code` beside a code); then `name` is "" and only the proved `domain` says who it is
+   * from. The apps may open such a link only after showing the mail (the owner's choice).
+   */
+  letIn: boolean;
+  /** As `RecentCode.name`: the sender's display name, not verified, or "" (always "" while `letIn` is false). */
   name: string;
   /** The sender's registrable domain, which the provider's checker proved. */
   domain: string;

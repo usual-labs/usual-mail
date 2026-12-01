@@ -825,6 +825,16 @@ against the test server with memory mailboxes) and the proposed fix; none is bui
 
 ## Fixed
 
+- **The link pill could open a link that does the opposite of signing in** (server, the review of `80e0a80`, 2026-12-01;
+  fixed before release). A link whose own words named signing in beat a plain "Continue" ("Deny this sign-in", "Lock
+  my account and stop this login", "Approve sign-in"), confirm and verify words counted alone ("Confirm account
+  deletion", "Confirm transfer of 5,000 EUR", "Verify this device"), and the words before a link could be another
+  person's, quoted in a platform's notice. An attacker who starts a sign-in from elsewhere could have had it approved by
+  one tap. Now a link counts by its own words only (in plain text, its line, when it is the only link), confirm words
+  only beside an address or an account, never with words that lead elsewhere, and never in a mail that asks to approve,
+  deny, lock or delete (`server/src/codes/link.ts`). The same review: a stranger's display name showed on the pill (now
+  the proved domain alone), the Mac never cleared a copied code or link (now at the pill's end), and the apps' re-check
+  let `%2F` in a host and a final dot through.
 - **The dashboard offered a public IPv4 address as plain http, which the app refuses** (dashboard, the review of
   `cde2ea4`, 2026-12-01; fixed before release). A server on `0.0.0.0` whose machine has a public address (a VPS opened
   over an SSH tunnel at `localhost`), or one started with `--host <public address>`, listed `http://203.0.113.7:8484`

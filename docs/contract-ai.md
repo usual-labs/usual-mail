@@ -723,7 +723,9 @@ through its indexes.
 ### The newest sign-in link (2026-12-01)
 
 The owner's words: "show the notification tab, and also give them a pill like codes instead of codes put the button
-with link there so user can click on it quick". Shapes in `core/src/codes.ts` (`RecentLink`).
+with link there so user can click on it quick". Shapes in `core/src/codes.ts` (`RecentLink`). Narrowed the same day
+after an independent review found links that do the opposite of signing in ("Deny this sign-in", "Approve sign-in",
+"Confirm account deletion") taken for one.
 
 - **Delivered as the code is**, compatibly: `RecentCodeAnswer.link` and `code.changed`'s `link`, the newest sign-in link
   whose mail arrived in the last five minutes, or `null`; the event is sent when the code or the link changes. An older
@@ -734,33 +736,50 @@ with link there so user can click on it quick". Shapes in `core/src/codes.ts` (`
   blocked, inbox not paused, each thread by its newest mail someone else sent), **and** a sender's domain the
   provider proved: a Gmail inbox, whose checker proved the From address's own domain (`fromVerified`), which has a
   registrable domain by the Public Suffix List and isn't a shared platform's or a public mailbox provider's (as the
-  screening gate and sender pictures take it, `avatarDomain`). On IMAP there is never a link. A stranger's mail with a
-  link alone doesn't skip Screening (only a code does, [the gate](#mail-is-untrusted-input-to-a-model)): it shows once the
-  person lets the sender in.
-- **The link is found by fixed rules, never by a model** (`server/src/codes/link.ts`), in the mail's HTML (its first
-  200,000 characters: each `<a href>`, its own words, and the 160 visible characters before it) and its text (the
-  first 20,000: each URL, and its line and the line before). It must be:
-  - `https`, with no user name, password or port, at most 2,048 characters as a URL parser writes it (that form is
-    the one sent; a name in another script as `xn--`);
+  screening gate and sender pictures take it, `avatarDomain`). On IMAP there is never a link. **A stranger's** sign-in
+  mail reaches it once [the gate](#mail-is-untrusted-input-to-a-model) let it skip Screening (`sign_in`: the proved
+  domain, machine-sent, the sole sender, a signed To or Cc, a link beside sign-in words, and the AI's two answers,
+  `otp` then `sign_in`; or `code`, beside a code); then `letIn` is false and `name` is `""`: the display name is the
+  sender's own to write, and only the proved domain says who it is from. Whether the apps open a stranger's link at
+  once or show the mail first is the owner's to choose (asked 2026-12-01; the apps open it until then).
+- **The link is found by fixed rules, never by a model** (`server/src/codes/link.ts`). It must be:
+  - `https`, with no user name, password, port or final dot, at most 2,048 characters as a URL parser writes it (that
+    form is the one sent; a name in another script as `xn--`);
   - to the proved domain or under it (`lumen.example`, `accounts.lumen.example`; never `lumen.example.evil.example`,
     a tracker's address or another site);
-  - next to words that sign in or confirm: its own words (`sign in`, `log in`, `login`, `magic link`, `confirm…`,
-    `verify`, `verification`, `authenticat…`, and German, Spanish and French ones such as `anmelden`, `bestätigen`,
-    `iniciar sesión`, `se connecter`), or the 160 characters before it, with nothing in the 60 nearest it, nor in its
-    own words, that leads elsewhere (`unsubscribe`, `preferences`, `privacy`, `terms`, `help`, `support`, `report`,
-    `reset`, `not you`, `wasn't me`, `secure your`, `view in browser`, `abmelden` and the like);
-  - the only one: of different links whose own words sign in, none; with none such, of different links only near
-    such words, none. The same link twice (a button and its words written out) is one. **When unsure, there is none.**
-- **Its host** (`host`) is the link's, in ASCII, at most `RECENT_LINK_HOST_MAX` (40) characters, cut in the middle; the
-  apps show it so the person sees where it goes ("Lumen Bank · accounts.lumen.example"). `name` and `domain` are as a
-  code's; `domain` is the proved one.
+  - **in HTML** (its first 200,000 characters), a link whose **own words** (its text and its pictures' `alt`) sign in
+    (`sign in`, `log in`, `sign on`, `log on`, `magic link`, written with or without a space or hyphen, and
+    `anmelden`, `einloggen`, `iniciar sesión`, `se connecter`) or confirm an email, an address, an account, a sign-up,
+    a registration or a subscription, the two together as the gate's evidence has it (`confirm`, `verify`,
+    `activate`, `validate` and their German, Spanish and French words, beside `email`, `address`, `account`…). Words
+    before a link never make it one: they may be another person's, quoted in a platform's notice ("Mallory invited
+    you to the workspace 'Sign in to verify your account'" over "Join workspace"). An HTML mail's text part, its other
+    form, isn't read for links;
+  - **in a mail of plain text only** (its first 20,000 characters), a link whose line and the line before say so
+    within the 160 characters before it, and the mail's only link under the domain;
+  - with nothing in its own words (or, in plain text, the 60 characters nearest it) that leads elsewhere: unsubscribe,
+    preferences, privacy, terms, help, support, report, reset, change, learn more, view in, deny, block, lock, stop,
+    revoke, decline, reject, disable, remove, delete, close, cancel, approve, allow, authorize, grant, transfer, payment,
+    "not me", "it was me", "it's me", "wasn't me", "didn't request", "secure your", "new device", "another device" and
+    the like;
+  - in a mail that nowhere asks to approve, deny, lock, block or delete, nor names a transfer, a new or another device
+    or computer, "was this you" or someone "trying to sign in": in such a mail there is no link (one tap could approve
+    an attacker's sign-in from elsewhere);
+  - the only one: of different such links, none; the same link twice (a button and its words written out) is one.
+    **When unsure, there is none.**
+- **Its kind** (`kind`): `sign_in`, or `confirm` for a link that confirms an address or an account; the pill says "Sign
+  in" or "Confirm". **Its host** (`host`) is the link's, in ASCII, at most `RECENT_LINK_HOST_MAX` (40) characters, cut
+  in the middle; the apps show the host of the link they open, so the person sees where it goes. `domain` is the proved
+  one.
 - **A secret, like a code:** only a person's devices get it; never a log, an error's words, a record, the AI's usage
   or a notification, and no model sees it. **The server never fetches it** (many sign-in links work once): nothing
-  opens, previews or checks it. The apps open it only on a tap, in the browser, and only an `https` link to `domain` or
-  under it, whatever the server said; they put it on the pasteboard only when the person chooses Copy Link, for that
-  device only and until the pill's end, as a code.
-- **Not built:** a link letting mail skip Screening; links in IMAP inboxes (no proof); telling whether a link was
-  already used.
+  opens, previews or checks it. The apps open it only on a tap, in the browser, and only a link of a kind they know,
+  `https` without a user name, password, port, `%` in its host or final dot, to `domain` or under it, whatever the
+  server said; they put it on the pasteboard only when the person chooses Copy Link, for that device only, until the
+  pill's end (on the Mac cleared then, unless something else was copied since).
+- **Known residual risk:** an open redirect on the proved domain itself (`https://lumen.example/out?to=…`) isn't
+  guarded: the domain's owner is trusted with its own links.
+- **Not built:** links in IMAP inboxes (no proof); telling whether a link was already used.
 
 ## Records and correcting
 

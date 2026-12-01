@@ -1211,5 +1211,21 @@ codes instead of codes put the button with link there so user can click on it qu
 - **A tap opens the link in the browser,** as the owner chose; it doesn't mark the mail read (the code pill doesn't).
   Copying is in its menu, as a secret that ends, like a code.
 - **Never fetched, logged or sent to a model**, as many sign-in links work once.
-- **Not changed, for the owner to decide:** a stranger's mail with a link and no code still waits in Screening (the gate
-  lets mail skip it for a code only), so it shows in neither the tab nor the pill until the sender is let in.
+- ~~**Not changed, for the owner to decide:** a stranger's mail with a link and no code still waits in Screening.~~
+  **Wrong, corrected after the review of 2026-12-01:** such mail skips Screening as the gate's `sign_in` pass (0.1.4)
+  when Gmail proves its domain, it is machine-sent from the sole sender, its To or Cc is signed, a link sits beside
+  sign-in words and the AI answers `otp` and then `sign_in`; the pill then offers its link. The test that seemed to
+  show otherwise answered the gate's question with "otp", which is no kind.
+- **After the review of `80e0a80` and `0fd37f3` (NO-GO, 2026-12-01):**
+  - A link counts only by **its own words** in HTML (words before it may be another person's, quoted in a platform's
+    notice); confirm words only beside an email, an address, an account or a sign-up, as the gate's evidence; a long
+    list of words that lead elsewhere (deny, approve, lock, block, delete, cancel, change, allow, grant, transfer…); and
+    **no link at all** in a mail that asks to approve, deny, lock or delete anything or names a new device or a
+    transfer. Plain-text mail keeps the words on the line before, when the link is its only one under the domain.
+  - The link says what it does (`kind`: sign in or confirm), and whether its sender is let in (`letIn`); a stranger's
+    has no name, only the proved domain. Whether a stranger's link opens at once or the mail first is the owner's to
+    choose (`LinkPillWords.strangersOpenTheLink`; open until they answer).
+  - The Mac clears a copied code or link at the pill's end, unless something else was copied since.
+  - The tour's sample leaves code mail out of Notifications, as it leaves out the code pill, so its clips and
+    screenshots stay right; the full sample shows it.
+  - Residual: an open redirect on the proved domain isn't guarded (the contract says so).

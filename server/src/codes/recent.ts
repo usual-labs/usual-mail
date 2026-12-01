@@ -17,7 +17,8 @@
 // The newest code and the newest link are chosen apart (2026-12-01): the code as before, whatever links came after, so
 // an older app still shows it; the link from the first of those mails that holds one (link.ts), where the provider's
 // checker proved the sender's domain (`avatarDomain`, as the screening gate takes it: a Gmail inbox, the From address's
-// own domain, no shared platform or public mail domain). Neither is ever logged.
+// own domain, no shared platform or public mail domain), with whether its sender is let in and, if not, no name.
+// Neither is ever logged.
 
 import { RECENT_CODE_MS, type ProviderKind, type RecentCode, type RecentLink } from "@usualmail/core";
 import { and, desc, eq, gt, inArray, sql } from "drizzle-orm";
@@ -25,7 +26,7 @@ import { trustsChecker } from "../ai/gate.ts";
 import { avatarDomain } from "../avatars/rules.ts";
 import { inboxes, messages, senders, threads } from "../db/index.ts";
 import type { Ctx } from "../service/context.ts";
-import { blockedSenders } from "../service/store.ts";
+import { blockedSenders, senderStatus } from "../service/store.ts";
 import { iso } from "../util.ts";
 import { codeSender, findCode } from "./find.ts";
 import { findLink, type FoundLink } from "./link.ts";
@@ -88,7 +89,12 @@ export async function recentFinds(ctx: Ctx): Promise<RecentFinds> {
     const { name, domain } = codeSender(row.from, suffixes);
     const where = { threadId: row.threadId, inboxId: row.inboxId, receivedAt: iso(row.arrived) };
     if (!code && entry.code) code = { code: entry.code, name, domain, ...where };
-    if (!link && entry.link) link = { url: entry.link.url, host: entry.link.host, name, domain, ...where };
+    if (!link && entry.link) {
+      // A sender not let in (its mail skipped Screening by the gate's own check) writes its display name as it likes:
+      // only the proved domain says who it is from (the review of 2026-12-01).
+      const letIn = (await senderStatus(ctx, row.inboxId, row.from.email.toLowerCase())) === "known";
+      link = { url: entry.link.url, host: entry.link.host, kind: entry.link.kind, letIn, name: letIn ? name : "", domain, ...where };
+    }
   }
   return { code, link };
 }
