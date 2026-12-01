@@ -222,7 +222,7 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
     the stacks and waiting), the counts, the AI status and, for a person, the AI settings (a refusal leaves them as
     they were), the newest Handled page with silent records, the newest page of what needs a look (`attentionOnly`),
     every proposal, drafts, the latest brief and each inbox's rules.
-  - **`checkForMail(inboxId:)`** (the iPhone's pull down): `syncInbox` for that inbox, or every inbox, paused ones
+  - **`checkForMail(inboxId:)`** (a list pulled down, on the iPhone or with the Mac's trackpad): `syncInbox` for that inbox, or every inbox, paused ones
     left out, all at once and beside a refresh in a task of its own (not after them: they are only queued, and what
     they find comes as events). Returns, and puts in `problem`, why the server couldn't be reached when the refresh
     or a sync went offline; a refused sync says nothing.

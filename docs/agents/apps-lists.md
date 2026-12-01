@@ -84,7 +84,7 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
     restored then). So no post that came is left above the screen. A showing taken because the one held emptied
     starts the same way, nothing counting until a scroll. Shown afresh by:
     - the tab chosen, or another profile;
-    - a pull to refresh, once the refresh is done (the iPhone);
+    - a pull to refresh, once the refresh is done (the iPhone's, or the Mac's with two fingers on the trackpad);
     - the "new posts" capsule pressed;
     - the app back after five minutes or more away (`FeedSeen.resplitAfter`; `Comeback`): on the iPhone, in the
       background that long; on the Mac, the app or the window not in front that long, or the Mac asleep that long

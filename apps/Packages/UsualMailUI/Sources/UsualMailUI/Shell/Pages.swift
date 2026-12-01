@@ -155,57 +155,81 @@ struct Pages: View {
 }
 
 extension View {
-    /// On the iPhone, a list that checks for new mail when pulled down (`MailStore.checkForMail`): the inbox of the
-    /// profile showing, or every inbox, synced from its mailbox and everything fetched again, the spinner showing
-    /// until the server has answered, then `pulled`. Nothing on the Mac, whose lists aren't pulled.
-    @ViewBuilder func checksForMail(_ inboxId: String?, pulled: (@MainActor () -> Void)? = nil) -> some View {
-        #if os(iOS)
-            modifier(ChecksForMail(inboxId: inboxId, pulled: pulled))
-        #else
-            self
-        #endif
+    /// A list that checks for new mail when pulled down (`MailStore.checkForMail`): the inbox of the profile showing,
+    /// or every inbox, synced from its mailbox and everything fetched again, then `pulled`. On the iPhone with a finger,
+    /// the spinner showing until the server has answered; on the Mac with two fingers on the trackpad (`ListPull`),
+    /// "Checking for mail…" at the top of the list until then.
+    func checksForMail(_ inboxId: String?, pulled: (@MainActor () -> Void)? = nil) -> some View {
+        modifier(ChecksForMail(inboxId: inboxId, pulled: pulled))
     }
 }
 
-#if os(iOS)
-    /// The pull, and after one that couldn't reach the server, why, in a capsule at the top of the list for a few
-    /// seconds (and spoken to VoiceOver), so a pull never ends without a word: the store's problems aren't shown in
-    /// the window (apps.md, "Not done").
-    private struct ChecksForMail: ViewModifier {
-        let inboxId: String?
-        let pulled: (@MainActor () -> Void)?
-        @Environment(MailStore.self) private var store
-        @State private var unreached: String?
+/// The pull, and after one that couldn't reach the server, why, in a capsule at the top of the list for a few seconds
+/// (and spoken to VoiceOver), so a pull never ends without a word: the store's problems aren't shown in the window
+/// (apps.md, "Not done").
+private struct ChecksForMail: ViewModifier {
+    let inboxId: String?
+    let pulled: (@MainActor () -> Void)?
+    @Environment(MailStore.self) private var store
+    @State private var unreached: String?
+    #if os(macOS)
+        /// A pull's check still waiting on the server: a pull meanwhile asks nothing more.
+        @State private var checking = false
+    #endif
 
-        func body(content: Content) -> some View {
-            content
-                .refreshable {
-                    let words = await store.checkForMail(inboxId: inboxId)
-                    pulled?()
-                    if let words { AccessibilityNotification.Announcement(words).post() }
-                    withAnimation(Motion.move) { unreached = words }
+    func body(content: Content) -> some View {
+        pulls(content)
+            .overlay(alignment: .top) {
+                if let unreached {
+                    Text(verbatim: unreached)
+                        .font(Theme.sans(12))
+                        .foregroundStyle(Theme.ink)
+                        .multilineTextAlignment(.center)
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 9)
+                        .glassEffect(.regular.tint(.white.opacity(0.6)), in: Capsule())
+                        .padding(.horizontal, 16)
+                        .padding(.top, 12)
+                        .onTapGesture { withAnimation(Motion.move) { self.unreached = nil } }
+                        .transition(.blurReveal)
                 }
-                .overlay(alignment: .top) {
-                    if let unreached {
-                        Text(verbatim: unreached)
-                            .font(Theme.sans(12))
-                            .foregroundStyle(Theme.ink)
-                            .multilineTextAlignment(.center)
-                            .padding(.horizontal, 16)
-                            .padding(.vertical, 9)
-                            .glassEffect(.regular.tint(.white.opacity(0.6)), in: Capsule())
-                            .padding(.horizontal, 16)
-                            .padding(.top, 12)
-                            .onTapGesture { withAnimation(Motion.move) { self.unreached = nil } }
-                            .transition(.blurReveal)
+            }
+            .task(id: unreached) {
+                guard unreached != nil else { return }
+                // A newer pull's words cancel this wait; they aren't taken away by it.
+                guard (try? await Task.sleep(for: .seconds(5))) != nil else { return }
+                withAnimation(Motion.move) { unreached = nil }
+            }
+    }
+
+    @ViewBuilder private func pulls(_ content: Content) -> some View {
+        #if os(iOS)
+            content.refreshable { await check() }
+        #else
+            content
+                .pullsToCheck {
+                    guard !checking else { return }
+                    checking = true
+                    withAnimation(Motion.move) { unreached = nil }
+                    Task {
+                        await check()
+                        checking = false
                     }
                 }
-                .task(id: unreached) {
-                    guard unreached != nil else { return }
-                    // A newer pull's words cancel this wait; they aren't taken away by it.
-                    guard (try? await Task.sleep(for: .seconds(5))) != nil else { return }
-                    withAnimation(Motion.move) { unreached = nil }
+                .overlay(alignment: .top) {
+                    if checking {
+                        PullWord(words: "Checking for mail…", busy: true)
+                            .transition(.opacity)
+                    }
                 }
-        }
+                .animation(Motion.reveal, value: checking)
+        #endif
     }
-#endif
+
+    private func check() async {
+        let words = await store.checkForMail(inboxId: inboxId)
+        pulled?()
+        if let words { AccessibilityNotification.Announcement(words).post() }
+        withAnimation(Motion.move) { unreached = words }
+    }
+}

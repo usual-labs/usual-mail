@@ -1044,8 +1044,8 @@ a text or something. Then all the stuff which are read, but sorted by date." The
   the app back in front, a pull to refresh). Posts that arrive meanwhile wait for the next showing rather than coming
   in at the top: holding them back can't push anything on screen down, and keeping the place by the post at the top
   while a lazy list grows above it is not reliable when that post is far down or the list sits at its very top. The
-  next showing comes often (on the iPhone a pull or the foreground; on the Mac the window key again, or the tab chosen
-  again). The cost is newsletters that land mid-read show a little later (improvement-ideas.md).
+  next showing comes often (on the iPhone a pull or the foreground; on the Mac a pull with the trackpad, the window key
+  again, or the tab chosen again). The cost is newsletters that land mid-read show a little later (improvement-ideas.md).
 - **Receipts moves rows at once:** marking one read or unread there is the person's own action (a swipe, the menu,
   reading it), so the row goes to Seen or New as Home's do, dimmed like a seen notification but with no tick.
 - **The sample** gained three read newsletters (thr_29 to thr_31, filed by the mailbox, summarized), so the Feed shows
@@ -1181,6 +1181,17 @@ the row takes, the list still gets with nothing in it. On the Mac snooze's times
 and unsubscribe questions an alert with Cancel as its default, the Mac's own shapes (its confirmation dialog reads
 Cancel "OK"). After the review of the same day, a mail that scrolls sideways, a shield over the list (the undo strip,
 the open rail) and an up-and-down turn near the row's place keep the gesture from the row.
+
+## 2026-12-01: pulling a list down on the Mac
+
+The owner's words: "also pull to refresh?", after the trackpad's row swipes. The iPhone's pull, on the same lists and
+with the same check, now on the Mac with two fingers on the trackpad. SwiftUI's `refreshable` draws nothing there, so
+the list's own scroll is read: how far its rubber band is pulled past its top, and whether the fingers are on it. It
+checks the moment a pull passes the threshold, as the iPhone's control does, not on letting go: the system reports the
+fingers on the list until the band has sprung back, so letting go can't be told apart from a pull pushed back, and a
+check that waited for the bounce to end would come late. A flick that bounces at the top never checks. The threshold
+is 36 points of band, lower than the iPhone's, since the Mac's band gives far less than the fingers scroll (about a
+fifteenth in the tests); it is untried on a real trackpad. No menu command or shortcut was added; it is a pull, as asked.
 
 ## 2026-12-01: the dashboard's redesign, and the server's address
 

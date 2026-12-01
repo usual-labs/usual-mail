@@ -59,7 +59,7 @@ extension MailStore {
         return true
     }
 
-    /// Checking for new mail, as pulling a list down does on the iPhone: asks the server to sync `inboxId`, or every
+    /// Checking for new mail, as pulling a list down does (on the iPhone, and with the Mac's trackpad): asks the server to sync `inboxId`, or every
     /// inbox when nil, from the mailbox now, and fetches everything again (`refresh`) meanwhile, not after: the syncs
     /// only queue the work, and what they find comes as events. A paused inbox isn't asked (the server reads nothing
     /// from its mailbox). The refresh runs in a task of its own, so leaving the list mid-pull, which cancels the pull,

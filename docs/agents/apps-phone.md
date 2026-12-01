@@ -245,7 +245,7 @@ points since 2026-11-25, below).
   refresh is a task of its own, so leaving the list mid-pull doesn't cancel it. A pull that couldn't reach the server
   says why in a capsule at the top of the list for five seconds (spoken to VoiceOver too), since the store's problems
   aren't shown in the window; a sync refused (paused meanwhile, an error) says nothing, as the refresh brings the
-  inbox's state. The Mac has no pull. Tested in the Kit (the inboxes asked, a refusal, offline, leaving mid-pull);
+  inbox's state. The Mac pulls with two fingers on the trackpad, from 2026-12-01 (apps.md). Tested in the Kit (the inboxes asked, a refusal, offline, leaving mid-pull);
   not tried on a phone yet. On the Feed, once the refresh is done, the feed is shown afresh (`checksForMail`'s
   `pulled`), so the posts read go under the marker and those that came show at the top (apps-lists.md).
   Shown afresh, the feed marks nothing until the person scrolls it again.

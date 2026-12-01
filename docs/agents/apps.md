@@ -107,6 +107,24 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   Roasters Monthly?" cancelled it. Not seen: a real trackpad or Magic Mouse (posted events carry no window, so the app
   places them by their screen point), the list's own scroll with posted events (they reach no list even without this
   change), the shields, and the wide mail's own sideways scroll.
+- **Pulling a list down with two fingers on the trackpad checks for new mail** (2026-12-01; the owner's words: "also
+  pull to refresh?", after the row swipes): the iPhone's pull (apps-phone.md) on the same lists (Home, Screening, the
+  Feed, Notifications, Receipts, the Inbox page, To reply, Pinned and Snoozed; `checksForMail` in `Pages`, now on both),
+  the same `MailStore.checkForMail` and the same capsule when the server couldn't be reached. SwiftUI's `refreshable`
+  draws nothing on the Mac, so `pullsToCheck` (`Shell/ListPull.swift`) reads the list's own scroll: how far its rubber
+  band is pulled past the top (`onScrollGeometryChange`, the room above the first row taken off) and whether the
+  fingers are on it (`onScrollPhaseChange`). As the iPhone's control, it checks the moment a pull passes 36 points,
+  once a pull, not on letting go: the system reports the fingers on until the band has sprung back, so a release
+  can't be told from a pull pushed back. A pull ends when the fingers leave or the list is back at its top. In the
+  tests' events the band gives about a point for every 15 points scrolled, so 36 points of band is about 520 points
+  of scrolling; whether that feels right on a real trackpad is for the owner's pass to say. Past 6 points "Pull to check for mail" shows at the top in a small glass capsule, then "Checking for
+  mail…" with a spinner until the server has answered, and a pull meanwhile asks nothing more. A flick that bounces at
+  the top has no fingers on the list and never checks; a mouse's wheel has no rubber band. Tested: `ListPullTests` (the
+  threshold, once a pull, the fingers, the list scrolled down, the quiet first points; in a window, AppKit's own
+  rubber band pulled by phased trackpad events: a long pull checks and the next one again, a short one doesn't, a
+  two-row list pulls too, the room above the first row isn't a pull, the other way does nothing, and the pages' own
+  modifier over a server held waiting asks for one sync per inbox until it answers). Not seen: a real trackpad, or
+  the capsule in the app (posted events don't scroll the lists).
 - **The link pill** (`Pieces/LinkPill.swift`, 2026-12-01; the owner's words: "give them a pill like codes instead of
   codes put the button with link there so user can click on it quick"): in the code pill's place, glass and size, when
   the newest sign-in link (`MailStore.recentLink`, [the contract](../contract-ai.md#the-newest-sign-in-link-2026-12-01))
