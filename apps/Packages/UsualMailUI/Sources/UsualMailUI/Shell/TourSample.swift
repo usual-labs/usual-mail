@@ -14,6 +14,8 @@
             let code = data.recentCode
             data.recentLink = RecentLink(
                 url: "https://quillpad.example/login/verify?token=sample-only", host: "quillpad.example", kind: .signIn,
+                // Nothing in the mail doubts it; still, a tap opens the mail, since Quillpad isn't let in.
+                direct: true,
                 // Its code let Quillpad's mail skip Screening, but Quillpad isn't let in.
                 letIn: false,
                 // As a server sends it: "Quillpad" only repeats quillpad.example, so the host alone says who it is from.

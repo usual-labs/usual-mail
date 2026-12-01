@@ -298,7 +298,8 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
   and `letIn` (false when missing) since the review of 2026-12-01. Since its re-check, a `link` this app can't read
   (no `kind`, say) is no link, and the answer's and the event's code stay (`RecentCodeAnswer`'s and `MailEvent`'s
   decoders take it with `try?`); and `RecentCode.letIn` (false when missing, so an older server's codes show the domain
-  alone), with `shownName` and `from` naming only a sender let in. On Darwin `URLComponents` re-encodes a few path and query characters (`|`, `{`, `^`) of the URL
+  alone), with `shownName` and `from` naming only a sender let in. Since the second re-check, `RecentLink.direct`
+  (false when missing): only a direct link from a sender let in opens in one tap. On Darwin `URLComponents` re-encodes a few path and query characters (`|`, `{`, `^`) of the URL
   opened; the host never changes. The tour's sample marks its code mail done, as it drops the code pill. `.codeChanged(code, link:, now:)`
   defaults `link` to nil. The sample has none; `-UsualMailLink YES` gives it one on thr_15, a minute newer than the
   code (`SampleData.signInLink`, debug builds).

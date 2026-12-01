@@ -100,6 +100,10 @@ public struct RecentLink: Codable, Hashable, Sendable {
     /// What its own words say it does: sign in, or confirm an address or an account. A kind this app doesn't know is
     /// no link (`opens`).
     public var kind: RecentLinkKind
+    /// Whether nothing doubts it: no words of an approval, an attempt, another device or an account action in its mail
+    /// or its path (core's `RecentLink.direct`, since the second re-check of 2026-12-01). Only a direct link from a
+    /// sender let in opens in one tap; missing (an older server), it counts as doubted.
+    public var direct: Bool
     /// Whether the person let the sender in. A stranger's link has no name, and a tap on its pill opens the mail, as the
     /// owner chose, rather than the link (`LinkPillWords.tapOpensLink`). Missing, it counts as a stranger.
     public var letIn: Bool
@@ -114,12 +118,14 @@ public struct RecentLink: Codable, Hashable, Sendable {
     public var receivedAt: Date
 
     public init(
-        url: String, host: String, kind: RecentLinkKind, letIn: Bool, name: String, domain: String, threadId: String,
-        inboxId: String, receivedAt: Date
+        url: String, host: String, kind: RecentLinkKind, direct: Bool = false, letIn: Bool, name: String,
+        domain: String,
+        threadId: String, inboxId: String, receivedAt: Date
     ) {
         self.url = url
         self.host = host
         self.kind = kind
+        self.direct = direct
         self.letIn = letIn
         self.name = name
         self.domain = domain
@@ -129,7 +135,7 @@ public struct RecentLink: Codable, Hashable, Sendable {
     }
 
     private enum Keys: String, CodingKey {
-        case url, host, kind, letIn, name, domain, threadId, inboxId, receivedAt
+        case url, host, kind, direct, letIn, name, domain, threadId, inboxId, receivedAt
     }
 
     public init(from decoder: any Decoder) throws {
@@ -137,6 +143,7 @@ public struct RecentLink: Codable, Hashable, Sendable {
         url = try c.decode(String.self, forKey: .url)
         host = try c.decode(String.self, forKey: .host)
         kind = try c.decode(RecentLinkKind.self, forKey: .kind)
+        direct = try c.decodeIfPresent(Bool.self, forKey: .direct) ?? false
         letIn = try c.decodeIfPresent(Bool.self, forKey: .letIn) ?? false
         name = try c.decode(String.self, forKey: .name)
         domain = try c.decode(String.self, forKey: .domain)

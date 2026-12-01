@@ -11,8 +11,11 @@ import UsualMailKit
 /// link themselves, and once they let the sender in, its links open at once. The host is the one of the link it opens,
 /// never the server's word for it, and never cut from its start (the review of 2026-12-01). The server offers only an
 /// `https` link to the sender's proved domain or under it, and this app opens nothing else (`RecentLink.opens`). Nothing
-/// marks the mail read, as the code pill doesn't. Its menu, led by what a tap does, opens the link (never a stranger's:
-/// the re-check of 2026-12-01), copies it as a secret that ends (`Pasteboard.copySecret`, as a code), or opens the mail.
+/// marks the mail read, as the code pill doesn't. A link the server doubts (`RecentLink.direct` false: words of an
+/// approval or an account action in its mail or path) behaves as a stranger's even from a sender let in, and can't be
+/// copied either (the coordinator's call of 2026-12-01). Its menu, led by what a tap does, opens the link (never a
+/// stranger's or a doubted one), copies it as a secret that ends (`Pasteboard.copySecret`, as a code; a direct one
+/// only), or opens the mail.
 struct LinkPill: View {
     let link: RecentLink
     /// When the store stops showing it, by this device's clock (`MailStore.recentCodeEnd`).
@@ -37,7 +40,7 @@ struct LinkPill: View {
         }
         .buttonStyle(PlainControlStyle())
         .contextMenu {
-            ForEach(LinkPillWords.menu(opensLink: opensLink), id: \.self) { item in
+            ForEach(LinkPillWords.menu(for: link), id: \.self) { item in
                 Button(LinkPillWords.menuTitle(item)) { perform(item) }
             }
         }
@@ -48,7 +51,8 @@ struct LinkPill: View {
         .accessibilityActions {
             // A stranger's link opens only from its mail, the pill's own action (the re-check of 2026-12-01).
             if opensLink { Button("Open the mail") { open(link.threadId) } }
-            Button("Copy the link", action: copy)
+            // A doubted link isn't copied either: it opens only through its mail.
+            if LinkPillWords.copies(link) { Button("Copy the link", action: copy) }
         }
         .animation(Motion.reveal, value: feedback.copied)
         .animation(Motion.reveal, value: tint == nil)
@@ -127,7 +131,7 @@ struct LinkPill: View {
         static let compact = false
     #endif
 
-    /// Whether a tap opens the link, or (for a sender not let in, as the owner chose) the mail.
+    /// Whether a tap opens the link, or (for a sender not let in, or a doubted link) the mail.
     private var opensLink: Bool { LinkPillWords.tapOpensLink(link) }
 
     private func tap() {
@@ -148,9 +152,10 @@ struct LinkPill: View {
         openURL(url)
     }
 
-    /// Copies the link as the code pill copies a code: until the pill's end, and at least two minutes from now.
+    /// Copies the link as the code pill copies a code: until the pill's end, and at least two minutes from now; never a
+    /// doubted one.
     private func copy() {
-        guard let url = link.opens else { return }
+        guard LinkPillWords.copies(link), let url = link.opens else { return }
         Pasteboard.copySecret(url.absoluteString, until: CodePillWords.copyEnd(ends: ends, now: Date()))
         Task { await feedback.show() }
     }
@@ -217,18 +222,24 @@ enum LinkPillWords {
         opensLink ? "Opens the link in your browser." : "Opens the mail, with the link in it."
     }
 
-    /// Whether a tap opens the link (always for a sender let in), or the mail.
+    /// Whether a tap opens the link: only a direct one (nothing in its mail or path doubts it) from a sender let in;
+    /// otherwise the mail (the owner's "Open the mail first", which the coordinator extended to doubted links on
+    /// 2026-12-01).
     static func tapOpensLink(
         _ link: RecentLink, strangersOpenTheLink: Bool = LinkPillWords.strangersOpenTheLink
     ) -> Bool {
-        link.letIn || strangersOpenTheLink
+        (link.letIn || strangersOpenTheLink) && link.direct
     }
 
+    /// Whether the menu and VoiceOver offer to copy it: only a direct link. A doubted one opens only through its mail.
+    static func copies(_ link: RecentLink) -> Bool { link.direct }
+
     /// The menu, led by what a tap does: for a link that opens, Open Link; for one that opens the mail, Open the Mail,
-    /// and no Open Link, since a stranger's link opens only from its mail, as the owner chose (the re-check of
-    /// 2026-12-01). Copy Link stays.
-    static func menu(opensLink: Bool) -> [MenuItem] {
-        opensLink ? [.openLink, .copyLink, .openMail] : [.openMail, .copyLink]
+    /// and no Open Link, since a stranger's or a doubted link opens only from its mail (the re-checks of 2026-12-01).
+    /// Copy Link only for a direct link.
+    static func menu(for link: RecentLink) -> [MenuItem] {
+        if tapOpensLink(link) { return [.openLink, .copyLink, .openMail] }
+        return copies(link) ? [.openMail, .copyLink] : [.openMail]
     }
 
     static func menuTitle(_ item: MenuItem) -> String {

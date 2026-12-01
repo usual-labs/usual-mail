@@ -89,15 +89,20 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   what it is and where it goes ("Sign-in link · accounts.lumen.example", or "Confirmation link"), never the name the
   sender chose, then "Open the mail" with an envelope (on the iPhone's narrow pill the host alone over "Open mail");
   **a tap opens the mail**, where the person opens the link
-  themselves, and once they let the sender in its links open at once. Only a link this app would open whatever the
+  themselves, and once they let the sender in its links open at once. **A doubted link** (`RecentLink.direct` false:
+  words of an approval, an attempt, another device or an account action in its mail or its path; the coordinator's
+  call of 2026-12-01, extending the owner's choice) behaves as a stranger's even from a sender let in: "Open the mail",
+  the sender's name or "Sign-in link" beside the host, and a tap opens the mail. Only a link this app would open whatever the
   server said (`RecentLink.opens`: a kind it knows, `https`, no user name, password, port, `%` in its host or final
   dot, the host the proved domain or under it; otherwise no pill at all). Nothing marks the mail read, as the code pill
   doesn't. Its menu leads with what a tap does: Open Link, Copy Link (as a code is copied: this device only, until the
   pill's end or two minutes on) and Open the Mail; for a stranger Open the Mail and Copy Link, and no Open Link, since
-  a stranger's link opens only from its mail (the re-check of 2026-12-01). VoiceOver: "Sign-in link from Lumen Bank, to
-  accounts.lumen.example" (a stranger's: "Sign-in link to …"), the hint "Opens the link in your browser." with the link
-  trait and actions to open the mail and copy the link, or "Opens the mail, with the link in it." with the button
-  trait and an action to copy it. It goes five minutes after its mail arrived, as a code does; held in memory only.
+  a stranger's link opens only from its mail (the re-check of 2026-12-01); for a doubted link Open the Mail alone,
+  since only a direct link is copied (`LinkPillWords.menu(for:)`, `copies`). VoiceOver: "Sign-in link from Lumen Bank,
+  to accounts.lumen.example" (a stranger's: "Sign-in link to …"), the hint "Opens the link in your browser." with the
+  link trait and actions to open the mail and copy the link, or "Opens the mail, with the link in it." with the button
+  trait and, for a direct link, an action to copy it. The sample's link (Quillpad, a stranger) is direct; a doubted
+  one from a sender let in looks the same, with the sender's name, when it has one, in "Sign-in link"'s place. It goes five minutes after its mail arrived, as a code does; held in memory only.
 - **The code pill** (`Pieces/CodePill.swift`; the owner's request of 2026-11-28, "if there has been any OTP code in
   the last, let's say, five minutes, the last one should be shown on top in the header, in a liquid glass pill… It
   just needs to say what the code is for, and then the code"): the newest one-time code (`MailStore.recentCode`,

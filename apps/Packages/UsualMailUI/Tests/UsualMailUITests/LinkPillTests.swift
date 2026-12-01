@@ -12,10 +12,11 @@ struct LinkPillTests {
 
     func link(
         name: String = "Lumen Bank", host: String = "accounts.lumen.example", kind: RecentLinkKind = .signIn,
-        letIn: Bool = true
+        letIn: Bool = true, direct: Bool = true
     ) -> RecentLink {
         RecentLink(
-            url: "https://\(host)/login?t=1", host: host, kind: kind, letIn: letIn, name: name, domain: "lumen.example",
+            url: "https://\(host)/login?t=1", host: host, kind: kind, direct: direct, letIn: letIn, name: name,
+            domain: "lumen.example",
             threadId: "thr_15", inboxId: "inb_northwind", receivedAt: sample.now.addingTimeInterval(-30))
     }
 
@@ -74,12 +75,25 @@ struct LinkPillTests {
         #expect(LinkPillWords.lead(link(), opensLink: true, compact: true) == "Lumen Bank")
     }
 
+    @Test func aDoubtedLinkOpensOnlyThroughItsMailEvenFromASenderLetIn() {
+        // The coordinator's call of 2026-12-01, extending the owner's "Open the mail first": a link the server doubts
+        // (words of an approval in its mail, or in its path) opens as a stranger's does, and can't be copied.
+        let doubted = link(direct: false)
+        #expect(!LinkPillWords.tapOpensLink(doubted))
+        #expect(!LinkPillWords.tapOpensLink(doubted, strangersOpenTheLink: true))
+        #expect(LinkPillWords.menu(for: doubted) == [.openMail])
+        #expect(LinkPillWords.title(doubted, opensLink: false) == "Open the mail")
+        #expect(LinkPillWords.from(doubted, opensLink: false) == "Lumen Bank · accounts.lumen.example")
+        #expect(!LinkPillWords.copies(doubted) && LinkPillWords.copies(link(letIn: false)))
+    }
+
     @Test func theMenuLeadsWithWhatATapDoes() {
-        #expect(LinkPillWords.menu(opensLink: true) == [.openLink, .copyLink, .openMail])
+        #expect(LinkPillWords.menu(for: link()) == [.openLink, .copyLink, .openMail])
         // A stranger's link opens only from its mail, as the owner chose: no Open Link (the re-check of 2026-12-01).
-        #expect(LinkPillWords.menu(opensLink: false) == [.openMail, .copyLink])
+        #expect(LinkPillWords.menu(for: link(letIn: false)) == [.openMail, .copyLink])
+        #expect(LinkPillWords.menu(for: link(letIn: false, direct: false)) == [.openMail])
         #expect(
-            LinkPillWords.menu(opensLink: true).map(LinkPillWords.menuTitle) == [
+            LinkPillWords.menu(for: link()).map(LinkPillWords.menuTitle) == [
                 "Open Link", "Copy Link", "Open the Mail",
             ])
     }

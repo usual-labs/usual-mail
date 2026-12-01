@@ -17,7 +17,8 @@ struct RecentLinkTests {
         -> RecentLink
     {
         RecentLink(
-            url: url, host: URLComponents(string: url)?.host ?? "", kind: .signIn, letIn: true, name: "Lumen Bank",
+            url: url, host: URLComponents(string: url)?.host ?? "", kind: .signIn, direct: true, letIn: true,
+            name: "Lumen Bank",
             domain: domain, threadId: "thr_15", inboxId: "inb_northwind",
             receivedAt: sample.now.addingTimeInterval(-ago))
     }
@@ -34,7 +35,7 @@ struct RecentLinkTests {
             from: Data(
                 #"""
                 {"type":"code.changed","code":null,"link":{"url":"https://lumen.example/login?t=Zk3q",
-                 "host":"lumen.example","kind":"sign_in","letIn":true,"name":"Lumen Bank","domain":"lumen.example",
+                 "host":"lumen.example","kind":"sign_in","direct":true,"letIn":true,"name":"Lumen Bank","domain":"lumen.example",
                  "threadId":"thr_15","inboxId":"inb_northwind","receivedAt":"2026-11-16T09:29:30Z"},
                  "now":"2026-11-16T09:30:00Z"}
                 """#.utf8))
@@ -107,6 +108,8 @@ struct RecentLinkTests {
                  "domain":"lumen.example","threadId":"thr_15","inboxId":"inb_northwind","receivedAt":"2026-11-16T09:29:30Z"}
                 """#.utf8))
         #expect(decoded.kind == .confirm && !decoded.letIn && decoded.opens != nil)
+        // Without `direct` (a server before the second re-check of 2026-12-01): doubted, so it opens only through its mail.
+        #expect(!decoded.direct)
         // Without `letIn` (never sent so, but safest so): a stranger.
         let bare = try MailJSON.decoder().decode(
             RecentLink.self,
