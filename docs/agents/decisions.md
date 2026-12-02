@@ -1263,6 +1263,9 @@ or shows it by the label." Asked about mail already moved out: "Leave them where
   message of a thread is in the trash (clearing them let a restore untrash another message the person had deleted in
   Gmail); and a label a message comes out of the trash with is the person filing it, Gmail naming every category's
   label a message carries when it has two (`ProviderPlacement.categories`), since a trashed message keeps its own.
+- **After the check of `f72d533`** (GO, one regression): only a label the message didn't carry in the trash or spam
+  files its thread; labels it took in are old, and restoring it put back a screening, a stack or a category the person
+  had changed since. Of two new category labels, the first in `FILED_CATEGORIES` order.
 
 ## 2026-12-01: the dashboard's redesign, and the server's address
 

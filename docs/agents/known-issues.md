@@ -33,6 +33,12 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   restoring one of its messages in Gmail takes the thread out of the trash, and the server takes its other messages
   out too, all but those the person deleted in Gmail on their own (marked left in the trash): an older rule, left for
   the owner (the review of `74a5447`).
+- **Filing from the trash reads only labels a message didn't carry there** (server, the review of `f72d533`,
+  2026-12-02). A label the person adds to a message while it sits in Gmail's trash, restored in a later sync, isn't
+  read as filing: the server can't tell it from one the message took into the trash (accepted). And when a whole
+  conversation is trashed in Gmail, which of its messages are marked left in the trash depends on the order Gmail
+  reports them: restoring the first message then takes some of the others out of the trash and not others (with
+  three, the third but not the second). Not worse than before label only; left as it is.
 - **The privacy policy's wording on writes predates label only** (site, 2026-12-01). It says the server moves mail
   "into or out of your inbox", still true (done archives), but no longer says that sorting only labels or names the
   Snoozed label. Changing it needs a new effective date and a note of what changed, which the owner decides.

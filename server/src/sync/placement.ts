@@ -107,7 +107,7 @@ async function movedAtProvider(
     // message elsewhere archived the reply). A label it comes out with is the person filing it: a filed category's,
     // Screening's or a stack's; one it comes out without says nothing (the review of 74a5447: the server took the
     // person's label away).
-    next = fileFromTrash(next, state, after);
+    next = fileFromTrash(next, state, before, after);
     if (after.inInbox) next = { ...next, done: false, keptOut: false };
     else if (state.done && !next.done) next = { ...next, keptOut: true };
   } else {
@@ -223,18 +223,20 @@ function followLabels(
 }
 
 /**
- * The labels a message brings out of Gmail's trash or spam, as the person filing it: its filed category's (that
- * category, decided by the mailbox), Screening's (screened) or a stack's (on that stack, not done). A label it lacks
- * changes nothing.
+ * The labels a message brings out of Gmail's trash or spam, as the person filing it: a filed category's (that
+ * category, decided by the mailbox; of two new ones, the first in `FILED_CATEGORIES` order), Screening's (screened)
+ * or a stack's (on that stack, not done). Only a label it didn't carry there (`before`): a trashed message keeps its
+ * labels, so one it took into the trash is old, and the person may have changed the thread since (let the sender in,
+ * moved it on, re-sorted it: the review of f72d533). A label it lacks changes nothing.
  */
-function fileFromTrash(next: ThreadState, current: ThreadState, after: ProviderPlacement): ThreadState {
+function fileFromTrash(next: ThreadState, current: ThreadState, before: ProviderPlacement, after: ProviderPlacement): ThreadState {
   let result = { ...next };
-  // A trashed message keeps its label, so one moved from the trash to another carries both: the other is the filing.
-  const carried = after.categories ?? (isFiled(after.category) ? [after.category] : []);
-  const filed = carried.find((category) => category !== current.category);
+  const named = (placement: ProviderPlacement) => placement.categories ?? (isFiled(placement.category) ? [placement.category] : []);
+  const had = named(before);
+  const filed = named(after).find((category) => !had.includes(category) && category !== current.category);
   if (filed) result = { ...result, category: filed, ...BY_MAILBOX, ...(filed === "otp" && { summary: null }) };
-  if (after.screened && !current.screened) result = { ...result, screened: true, screenedByMailbox: true };
+  if (after.screened && !before.screened && !current.screened) result = { ...result, screened: true, screenedByMailbox: true };
   const stack = stackOf(after);
-  if (stack && stack !== current.stack) result = { ...result, stack, done: false };
+  if (stack && stack !== stackOf(before) && stack !== current.stack) result = { ...result, stack, done: false };
   return result;
 }

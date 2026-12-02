@@ -527,7 +527,8 @@ rules that let another inbox's address and a colleague at the inbox's own domain
   a message leaving the trash moves its thread only when it lands in the inbox; filtered mail into a trashed thread
   brings it back kept out (`e2e-gmail-labels-trash.test.ts`, the review of `d6ba865`); a message in spam is never
   marked, a move out of the trash or spam clears a mark, and the labels a message comes out of the trash with file
-  it (`e2e-gmail-labels-restore.test.ts`, the review of `74a5447`). Undo reads a pre-mark record's
+  it, only those it didn't carry there (`e2e-gmail-labels-restore.test.ts` and `e2e-gmail-labels-refile.test.ts`, the
+  reviews of `74a5447` and `f72d533`). Undo reads a pre-mark record's
   snooze at `record.at`. Tested: `gmail-labels.test.ts` (the rules), `e2e-gmail-labels.test.ts` and
   `e2e-gmail-labels-edges.test.ts` (against the fake Gmail; the second has the reviews' F1 to F7, untrash, "Move to"
   in two syncs, a refused Snoozed label, late mail, a reply into a trashed thread, an old undo record),

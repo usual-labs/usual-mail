@@ -287,7 +287,10 @@ same as before.
     the trash, and stays there when another message of its thread is restored); trashing a message the person marks
     "Not spam" (a message in spam is never left in the trash).
   - A message that leaves Gmail's trash or spam while its thread isn't trashed moves the thread only when it lands in
-    the inbox (back from done and into the inbox); elsewhere it changes nothing.
+    the inbox (back from done and into the inbox). Wherever it lands, a label it comes out with that it didn't carry
+    there files the thread: a category's (the first new one in `FILED_CATEGORIES` order, decided by the mailbox; a
+    one-time code's drops the summary), Screening's, or a stack's (on that stack, not done, so a done thread comes back
+    kept out of the inbox). Labels it carried into the trash are old and change nothing.
 
 **IMAP: folders, as before.** A message is in one folder, so sorting moves it. **A conversation or undecided thread is in
 the inbox exactly when it shows in Home.** A notification (in its own list, not Home, since 2026-11-19) stays as every
