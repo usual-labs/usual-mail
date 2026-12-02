@@ -404,6 +404,10 @@ Welcome, its copy untouched (seen 2026-11-24). Signed again, it opens on Home; d
   commit tagged `v0.1.9`, each after its `--check` (the Mac's signature check passed): iPhone 202611291752 and Mac
   202611291754, both valid in App Store Connect. They carry the two sets of tabs (above), the Feed holding its marks
   while the copy may be behind, and the screenshot pass's fixes. Version 0.1.9.
+- **The builds with 0.1.11** (2026-12-02, the coordinator's ship order after the reviews), from `a72bc6d`, the commit
+  tagged `v0.1.11`, each after its `--check` (the Mac's signature check passed): iPhone 202612020041 and Mac
+  202612020045, both valid in App Store Connect. They carry 0.1.10's fixes (never released alone), the link pill that
+  opens its mail, codes in Notifications, the Mac's trackpad swipes and pull, and the top capsule. Version 0.1.11.
 
 ## How to check
 
