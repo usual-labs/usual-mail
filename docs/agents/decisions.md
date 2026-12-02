@@ -1258,6 +1258,11 @@ or shows it by the label." Asked about mail already moved out: "Leave them where
   trash after 30 days); reviving a thread marks every older incoming message, so a trash held while the inbox was
   paused still reaches Gmail, and only a move out of the trash clears the mark. A blocked sender's reply into a
   trashed thread is trashed with it: accepted, both the person's choices.
+- **After the review of `74a5447`** (NO-GO, two small regressions; 2026-12-02): a message in spam is never left in the
+  trash ("Not spam" made the server trash it), and a move out of the trash or spam clears a mark; marks stay when every
+  message of a thread is in the trash (clearing them let a restore untrash another message the person had deleted in
+  Gmail); and a label a message comes out of the trash with is the person filing it, Gmail naming every category's
+  label a message carries when it has two (`ProviderPlacement.categories`), since a trashed message keeps its own.
 
 ## 2026-12-01: the dashboard's redesign, and the server's address
 

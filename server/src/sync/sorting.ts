@@ -4,7 +4,7 @@
 
 import type { FiledCategory, ProviderMessage, ProviderPlacement } from "@usualmail/core";
 import { FILED_CATEGORIES } from "@usualmail/core";
-import { and, eq, ne } from "drizzle-orm";
+import { and, eq, ne, sql } from "drizzle-orm";
 import { inboxes, messages, threads, type InboxRow, type ThreadRow } from "../db/index.ts";
 import type { Ctx } from "../service/context.ts";
 import { labelsOnly } from "./writeback.ts";
@@ -191,10 +191,12 @@ export async function newMailInThread(ctx: Ctx, thread: ThreadRow, message: Prov
   if (row.trashed) {
     // Out of the trash, where the new mail landed: in the inbox, or kept out of it. Every older message is left in the
     // trash (`leftInTrash`), so write-back leaves it there, and puts it there should the trash not have reached Gmail
-    // yet (held while the inbox was paused: the review of d6ba865).
+    // yet (held while the inbox was paused: the review of d6ba865); but not one in spam, which "Not spam" takes
+    // straight to the inbox (the review of 74a5447).
     next = { ...next, trashed: false, keptOut: !message.placement.inInbox };
     await ctx.db.update(messages).set({ leftInTrash: true })
-      .where(and(eq(messages.threadId, row.id), eq(messages.outgoing, false), ne(messages.ref, message.ref)));
+      .where(and(eq(messages.threadId, row.id), eq(messages.outgoing, false), ne(messages.ref, message.ref),
+        sql`json_extract(${messages.placement}, '$.spam') is not 1`));
   }
   if (row.comeBackAt !== null && row.comeBackAt > ctx.now() && row.comeBackIfNoReply
     && row.comeBackSetAt !== null && date > row.comeBackSetAt) {

@@ -294,6 +294,44 @@ describe("batches in any order", () => {
     });
   }
 
+  for (const kind of ["imap", "gmail"] as const) {
+    test(`a message deleted in another client while its thread stays: IMAP takes it out of the trash, Gmail leaves it (${kind})`, async () => {
+      // IMAP keeps its old rule: a thread is trashed once every message is, and the rest follows it. The marks of mail
+      // left in the trash are Gmail's alone (the review of 74a5447).
+      const inbox = await connect(kind);
+      provider.batches.push({ upserted: [message("d1", "Plans", at(-2 * HOUR)), message("d2", "Re: Plans", at(-HOUR))], removed: [], cursor: "2", more: false });
+      await t.sync(inbox);
+      await t.server.whenIdle();
+      const thread = await t.threadBySubject("Plans");
+      provider.applied.length = 0;
+      const trashed = { inInbox: false, category: null, screened: false, stack: null, trashed: true, spam: false };
+      provider.batches.push({ upserted: [], changed: [{ ref: "d1", seen: false, placement: trashed }], removed: [], cursor: "3", more: false });
+      await t.sync(inbox);
+      await t.server.whenIdle();
+      assert.equal((await t.server.thread(t.person, thread.id)).thread.trashed, false);
+      assert.deepEqual(provider.applied.filter((op) => op.op === "untrash").map((op) => op.ref), kind === "imap" ? ["d1"] : []);
+    });
+  }
+
+  for (const kind of ["imap", "gmail"] as const) {
+    test(`a message moved from the trash to the archive elsewhere: IMAP reads it archived, Gmail by its landing (${kind})`, async () => {
+      // IMAP keeps its old rule: out of the trash, the rest compared with where the thread belongs, so a message of a
+      // thread in Home landing in the archive is done. Gmail moves the thread only when it lands in the inbox.
+      const inbox = await connect(kind);
+      provider.batches.push({ upserted: [message("e1", "Lunch", at(-2 * HOUR)), message("e2", "Re: Lunch", at(-HOUR))], removed: [], cursor: "2", more: false });
+      await t.sync(inbox);
+      await t.server.whenIdle();
+      const thread = await t.threadBySubject("Lunch");
+      const placed = { inInbox: false, category: null, screened: false, stack: null, spam: false };
+      // In one sync, before any write: deleted, then moved from the trash to the archive.
+      provider.batches.push({ upserted: [], changed: [{ ref: "e1", seen: false, placement: { ...placed, trashed: true } }], removed: [], cursor: "3", more: true });
+      provider.batches.push({ upserted: [], changed: [{ ref: "e1", seen: false, placement: { ...placed, trashed: false } }], removed: [], cursor: "4", more: false });
+      await t.sync(inbox);
+      await t.server.whenIdle();
+      assert.equal((await t.server.thread(t.person, thread.id)).thread.done, kind === "imap");
+    });
+  }
+
   test("within one batch the oldest message starts the thread", async () => {
     const inbox = await connect();
     provider.batches.push({ upserted: [message("b2", "Re: Order", at(-HOUR)), message("b1", "Order", at(-2 * HOUR))], removed: [], cursor: "2", more: false });

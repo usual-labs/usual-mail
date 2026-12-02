@@ -312,7 +312,8 @@ Folders, keywords and placement, the cursor, sync, sending, watching and connect
   is left out, the result says `withoutSnoozed` with a note, and the label book doesn't ask for it again
   (`ensureOrRefused`); the fake refuses names in `refusedLabelNames`. Tested in `labels-only.test.ts`.
 - A message's labels read as: `category` the filed category whose label it carries (the first in core's
-  `FILED_CATEGORIES` order if someone added two) or `null`, also while screened; `screened` the Screening label;
+  `FILED_CATEGORIES` order if someone added two, and then `categories` names them all, since 2026-12-02) or `null`,
+  also while screened; `screened` the Screening label;
   `stack` the stack or `null`; `snoozed: true` only while the Snoozed label is there. The reset's label bits now hold
   the five categories, Screening, both stacks and the snooze (16 to 4096); a reset cursor a fourth-revision build wrote would read its pile bits as categories (only mid-reset; no real
   mailbox was connected).

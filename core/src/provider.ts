@@ -55,6 +55,12 @@ export interface ProviderPlacement {
    * message's one folder): the server then keeps the category itself and doesn't read anything into it.
    */
   category?: FiledCategory | null;
+  /**
+   * Every filed category whose label it carries, when it carries more than one (Gmail, where the person can add a
+   * second, and a trashed message keeps the one it had): `category` is the first of them in `FILED_CATEGORIES` order.
+   * Left out otherwise.
+   */
+  categories?: FiledCategory[];
   /** True while the provider's Screening label or folder holds it. */
   screened: boolean;
   /**

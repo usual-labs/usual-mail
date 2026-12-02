@@ -17,8 +17,11 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   `63d93b7`, 2026-12-01). (1) Whether Gmail's "Move to" a label comes as one change: if the archive comes in one sync
   and the `Usual Mail/` label in a later one, the thread is done, then filed there and kept out, as if in one; the
   label first and the archive later reads as filed, then archived: done, and nothing a test can tell from a person
-  doing just that. (2) What Gmail's untrash puts back: the thread follows wherever Gmail puts it (in the inbox, not
-  done; out of it, done), its labels its category, and the server writes no INBOX for it. (3) Whether Gmail takes the
+  doing just that. (2) What Gmail's untrash puts back: a trashed thread taken out of the trash in Gmail follows where
+  Gmail puts the message (in the inbox, not done; out of it, done), its labels its category; a message leaving the
+  trash while its thread isn't trashed moves the thread only when it lands in the inbox, its labels filing it, and the
+  server writes INBOX only to a message of a thread in the inbox (in Gmail's conversation view nothing moves). (3)
+  Whether Gmail takes the
   name `Usual Mail/Snoozed`: if it refuses it, the write goes on without the label, the record notes it, the snooze
   holds in Usual Mail, and syncs go on. The label is asked for again once each time the inbox's provider is opened
   afresh (a restart, a pause and resume, a reconnect, new credentials), not on every write. Only a 400 counts as a
@@ -26,8 +29,10 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
 - **Two of Gmail's trash and sent cases left as they are** (server, the review of `d6ba865`, 2026-12-02). A blocked
   sender's reply landing in the inbox of a thread the person trashed is trashed with it, not done: both are the
   person's own choices. And mail the person sends themselves (INBOX and SENT together) into a done thread leaves it
-  done in the app while Gmail shows it in the inbox; nothing is written. When every message of a thread is in Gmail's
-  trash, the marks of messages left there are cleared, so taking the thread out brings all of it back.
+  done in the app while Gmail shows it in the inbox; nothing is written. And after a thread is trashed in Usual Mail,
+  restoring one of its messages in Gmail takes the thread out of the trash, and the server takes its other messages
+  out too, all but those the person deleted in Gmail on their own (marked left in the trash): an older rule, left for
+  the owner (the review of `74a5447`).
 - **The privacy policy's wording on writes predates label only** (site, 2026-12-01). It says the server moves mail
   "into or out of your inbox", still true (done archives), but no longer says that sorting only labels or names the
   Snoozed label. Changing it needs a new effective date and a note of what changed, which the owner decides.

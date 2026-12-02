@@ -129,19 +129,22 @@ export function stateBits(labelIds: readonly string[], ids: Partial<Record<Label
 
 /**
  * A message's labels in Usual Mail's terms. Gmail keeps every label on a message, so `category` is the filed
- * category whose label it carries (the first in `FILED_CATEGORIES` order if a person added two) or null, also while
- * it is screened, and `stack` is the stack or null. `snoozed` is there only while the Snoozed label is.
+ * category whose label it carries (the first in `FILED_CATEGORIES` order if a person added two, with `categories`
+ * naming them all) or null, also while it is screened, and `stack` is the stack or null. `snoozed` is there only
+ * while the Snoozed label is.
  */
 export function placementFromBits(bits: number): ProviderPlacement {
+  const categories = FILED_CATEGORIES.filter((c) => (bits & STATE_BITS[c]) !== 0);
   const placement: ProviderPlacement = {
     inInbox: (bits & STATE_BITS.INBOX) !== 0,
-    category: FILED_CATEGORIES.find((c) => (bits & STATE_BITS[c]) !== 0) ?? null,
+    category: categories[0] ?? null,
     screened: (bits & STATE_BITS.screening) !== 0,
     stack: STACKS.find((s) => (bits & STATE_BITS[s]) !== 0) ?? null,
     trashed: (bits & STATE_BITS.TRASH) !== 0,
     spam: (bits & STATE_BITS.SPAM) !== 0,
   };
   if ((bits & STATE_BITS.snoozed) !== 0) placement.snoozed = true;
+  if (categories.length > 1) placement.categories = categories;
   return placement;
 }
 

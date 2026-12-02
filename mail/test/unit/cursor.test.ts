@@ -143,6 +143,15 @@ describe("Gmail label state", () => {
     assert.equal(seenFromBits(STATE_BITS.UNREAD), false);
   });
 
+  it("names every filed category's label a message carries when it carries two", () => {
+    // A trashed message keeps its label; the person moving it to another from the trash leaves it with two (the review
+    // of 74a5447).
+    const bits = stateBits(["Label_1", "Label_3"], { newsletter: "Label_1", receipt: "Label_3" });
+    const placement = placementFromBits(bits);
+    assert.deepEqual([placement.category, placement.categories], ["newsletter", ["newsletter", "receipt"]]);
+    assert.equal("categories" in placementFromBits(STATE_BITS.newsletter), false, "one: none named");
+  });
+
   it("reads the Snoozed label beside the inbox, and says nothing of a snooze without it", () => {
     // Since 2026-12-01 a snoozed thread keeps Gmail's inbox and carries the label (docs/contract-sync.md, "Providers").
     const bits = stateBits(["INBOX", "Label_9", "Label_1"], { newsletter: "Label_1", snoozed: "Label_9" });

@@ -144,7 +144,12 @@ new mail are on the contract's main page.
     of the inbox files it there, not done and kept out (Gmail's "Move to" seen in two syncs, the archive first, or the
     person filing it later); a person's own label does nothing.
   - Taking `Snoozed` away ends the snooze now; adding it does nothing, and the server takes it away again.
-  - Trashing, untrashing and the seen flag as for IMAP.
+  - Trashing there trashes the thread once every incoming message is in the trash; a message trashed on its own is
+    left there (`left_in_trash`), its thread staying out of the trash. A message leaving the trash or spam while its
+    thread isn't trashed moves the thread only when it lands in the inbox, and the labels it comes out with file it
+    (a category's, Screening's or a stack's; a second category's label beside the one it had is the filing). A thread
+    taken out of the trash there is out here too, and the server takes its other messages out with it, all but those
+    left in the trash (a known issue: known-issues.md). The seen flag as for IMAP.
 
   In an IMAP mailbox (and in Gmail before 2026-12-01):
   - Archiving a thread there (out of the inbox, under no filed category's label or folder) marks it done here.
@@ -274,9 +279,13 @@ same as before.
   - Trash: the person's trash in Usual Mail (every incoming message of the thread), and a blocked sender's reply into
     a thread the person trashed (trashed with it). A message left in the trash that Gmail doesn't have there yet (a
     trash held while the inbox was paused, or cut short) goes there.
-  - Untrash: the undo of the person's trash, for every message of the thread but those left in the trash.
+  - Untrash: the undo of the person's trash, for every message of the thread but those left in the trash; and when the
+    person takes one message of a trashed thread out of the trash in Gmail, the thread's other messages not left in
+    the trash (a known issue).
   - Never: taking new mail that lands in the inbox out of it, or trashing new mail a filter filed, done or trashed
-    thread or not (above, "After that"); untrashing a message the person trashed in Gmail (it is left in the trash).
+    thread or not (above, "After that"); untrashing a message the person trashed in Gmail on its own (it is left in
+    the trash, and stays there when another message of its thread is restored); trashing a message the person marks
+    "Not spam" (a message in spam is never left in the trash).
   - A message that leaves Gmail's trash or spam while its thread isn't trashed moves the thread only when it lands in
     the inbox (back from done and into the inbox); elsewhere it changes nothing.
 

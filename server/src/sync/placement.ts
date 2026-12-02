@@ -63,9 +63,9 @@ export async function takeProviderState(
     patch.unread = !reported.seen;
   }
   const moved = placementMoved(existing.placement, reported.placement);
-  // Moved out of the trash at the provider: nothing is left in it any more. Only a move: one the server is still to
-  // trash (a trash held while the inbox was paused) keeps its mark.
-  if (existing.leftInTrash && existing.placement.trashed && !reported.placement.trashed) patch.leftInTrash = false;
+  // Moved out of the trash or spam at the provider: nothing is left in the trash any more. Only a move: one the server
+  // is still to trash (a trash held while the inbox was paused) keeps its mark.
+  if (existing.leftInTrash && out(existing.placement) && !reported.placement.trashed) patch.leftInTrash = false;
   // Kept as the provider last reported it, so the next report compares with that.
   if (JSON.stringify(existing.placement) !== JSON.stringify(reported.placement)) patch.placement = reported.placement;
   if (Object.keys(patch).length === 0) return false;
@@ -93,9 +93,9 @@ async function movedAtProvider(
     const rest = await ctx.db.select({ placement: messages.placement }).from(messages)
       .where(and(eq(messages.threadId, threadId), eq(messages.outgoing, false)));
     if (rest.every((m) => out(m.placement))) {
+      // Its marks stay: restoring one message mustn't take out another the person deleted in Gmail (the review of
+      // 74a5447).
       next.trashed = true;
-      // All of it is in the trash: taking the thread out brings all of it back.
-      await ctx.db.update(messages).set({ leftInTrash: false }).where(eq(messages.threadId, threadId));
     } else if (after.trashed && labelsOnly(provider)) {
       // One message the person trashed in Gmail while its thread stays out of the trash: left there (the review of
       // d6ba865: write-back untrashed it).
@@ -104,8 +104,12 @@ async function movedAtProvider(
   } else if (out(before) && !state.trashed && labelsOnly(provider)) {
     // Out of the trash (or spam) in Gmail while its thread isn't trashed: the thread is already where it shows, so
     // only landing in the inbox moves it, back from done and into the inbox (the review of d6ba865: restoring an old
-    // message elsewhere archived the reply).
+    // message elsewhere archived the reply). A label it comes out with is the person filing it: a filed category's,
+    // Screening's or a stack's; one it comes out without says nothing (the review of 74a5447: the server took the
+    // person's label away).
+    next = fileFromTrash(next, state, after);
     if (after.inInbox) next = { ...next, done: false, keptOut: false };
+    else if (state.done && !next.done) next = { ...next, keptOut: true };
   } else {
     // Taken out of the trash there: out here too. While it was trashed only that counted, so the rest is compared
     // with where its thread belongs.
@@ -215,5 +219,22 @@ function followLabels(
   }
   // Whatever made a done thread out of the inbox not done (a stack's label too) leaves it where it is.
   if (current.done && !result.done && !after.inInbox) result.keptOut = true;
+  return result;
+}
+
+/**
+ * The labels a message brings out of Gmail's trash or spam, as the person filing it: its filed category's (that
+ * category, decided by the mailbox), Screening's (screened) or a stack's (on that stack, not done). A label it lacks
+ * changes nothing.
+ */
+function fileFromTrash(next: ThreadState, current: ThreadState, after: ProviderPlacement): ThreadState {
+  let result = { ...next };
+  // A trashed message keeps its label, so one moved from the trash to another carries both: the other is the filing.
+  const carried = after.categories ?? (isFiled(after.category) ? [after.category] : []);
+  const filed = carried.find((category) => category !== current.category);
+  if (filed) result = { ...result, category: filed, ...BY_MAILBOX, ...(filed === "otp" && { summary: null }) };
+  if (after.screened && !current.screened) result = { ...result, screened: true, screenedByMailbox: true };
+  const stack = stackOf(after);
+  if (stack && stack !== current.stack) result = { ...result, stack, done: false };
   return result;
 }
