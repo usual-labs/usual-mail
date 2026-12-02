@@ -488,6 +488,14 @@ Blocked's addresses, the switcher menu's icon, the iPhone's server address, the 
 The server changes only its version; no migration. The owner had it shipped straight after it was built, the
 independent review to follow; the tag is the commit the image and the apps' builds come from (iPhone
 202611291752, Mac 202611291754; [apps-phone.md](apps-phone.md)).
+0.1.11 (2026-12-02, released as `v0.1.11`) bumps the same places, with the apps' own version; 0.1.10 was never
+released, so its fixes ship here (catching up after the apps come back, the Mac waking, VoiceOver on the tab sets).
+It brings the dashboard's redesign with the server's address, codes and sign-in links in Notifications and the link
+pill that opens the link's mail ("Always open the mail"), the Mac's trackpad row swipes and pull to check for mail
+([apps-mac-trackpad.md](apps-mac-trackpad.md)), and Gmail label only: the server's sorting only labels Gmail and never
+moves mail, done archives ([decisions.md](decisions.md), "Gmail: label only, never move"). **Migration 0024**
+(`threads.kept_out`, `messages.left_in_trash`) marks mail older versions moved out of the inbox, which stays where it
+is. Each part was reviewed independently before release.
 
 ## Layout
 
