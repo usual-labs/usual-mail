@@ -91,7 +91,7 @@ Resources:
           cd /opt/usual-mail
           umask 077
           printf '%s\n' 'USUAL_MAIL_DOMAIN=${Domain}' 'USUAL_MAIL_OWNER_EMAIL=${OwnerEmail}' > .env
-          release=0.1.11
+          release=0.2.0
           curl --retry 5 -fsSLo compose.release.yaml "https://raw.githubusercontent.com/usual-labs/usual-mail/v$release/compose.caddy.yaml"
           sed "s|ghcr.io/usual-labs/usual-mail:latest|ghcr.io/usual-labs/usual-mail:$release|" compose.release.yaml > compose.yaml
           rm compose.release.yaml

@@ -521,6 +521,7 @@ Cloudflare yet:
 
 ## Not built yet
 
-An installer, starting the server when the computer starts (Node), public iPhone distribution (the project provides internal TestFlight builds), Gmail's push notifications (the server checks every minute instead), and Outlook. On
-Cloudflare: any mailbox but Gmail, a backup or export, a warning before the storage fills, and moving a server
-between hosts.
+An installer, starting the server when the computer starts (Node), public iPhone distribution (the project provides
+internal TestFlight builds; the Mac app is a notarized download since 0.2.0), Gmail's push notifications (the server
+checks every minute instead), and Outlook. On Cloudflare: any mailbox but Gmail, a backup or export, a warning before
+the storage fills, and moving a server between hosts.

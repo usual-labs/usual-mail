@@ -61,7 +61,12 @@ when you say so. Or type the address and your password into the app's **Connect 
 
 ## Get the app
 
-If you have a TestFlight invitation, install the Mac or iPhone app through TestFlight. To build from source, open
+- **Mac** (macOS 26 or later): `brew install --cask usual-labs/tap/usual-mail`, or download `UsualMail-<version>.zip`
+  from the [latest release](https://github.com/usual-labs/usual-mail/releases/latest), open it and move **UsualMail**
+  to Applications. It is signed with the project's Developer ID and notarized by Apple.
+- **iPhone** (iOS 26 or later): through TestFlight, for invited testers; not in the App Store yet.
+
+To build from source, open
 [UsualMail.xcodeproj](../apps/UsualMail.xcodeproj) in Xcode on a Mac: the `UsualMail` scheme for macOS 26 or later,
 `UsualMailPhone` for iOS 26 or later. For a signed build, copy
 [Local.xcconfig.example](../apps/Config/Local.xcconfig.example) to `apps/Config/Local.xcconfig` and set your development

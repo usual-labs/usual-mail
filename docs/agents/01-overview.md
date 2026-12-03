@@ -503,6 +503,22 @@ moves mail, done archives ([decisions.md](decisions.md), "Gmail: label only, nev
 (`threads.kept_out`, `messages.left_in_trash`) marks mail older versions moved out of the inbox, which stays where it
 is. Each part was reviewed independently before release. The tag is the commit the image and the apps' builds come
 from (iPhone 202612020041, Mac 202612020045; [apps-phone.md](apps-phone.md)).
+0.2.0 (2026-12-03, released as `v0.2.0`) bumps the same places, with the apps' own version, for the onboarding pass
+(the maintainer's order of 2026-12-03: everything the onboarding review proposed, with OpenRouter and IMAP). Both apps
+open with sample mail before a server, take pairing links (`usualmail://pair`, also as a QR code on the dashboard),
+offer every AI service the server takes and IMAP in the first run, and list their licences in About. The dashboard
+walks through Google's set-up (the client file, the redirect address, the browser agent's prompt) and checks the
+server; the server serves the pages a Google client needs to leave Testing (`/about`, `/privacy`, `/terms`). A new
+server is claimed from another computer only with its set-up code (the owner's code or `USUAL_MAIL_SETUP_CODE`); the
+first visitor only on its own machine ([server-owner.md](server-owner.md)). OpenRouter is a fourth AI service, and
+every interface shows the cost before a key is saved; the AI's history goes at an even pace and waits out a rate
+limit. A Gmail first sync stores its newest mail first in small batches. IMAP is ready for real mail (messages known
+by their own bytes, the Sent folder by hand; [mail-imap.md](mail-imap.md)), not yet tried with a real provider. A
+script sets up a Cloudflare server in one go; CI checks every part on pull requests with the Docker quick start; the
+README and the guides lead with a short path ([get-started.md](../get-started.md)) and a Tailscale recipe; the site
+shows the tour's clips. **Migration 0025** (`messages.source_hash` and `fingerprint`, `held_copies.source_hash`, two
+partial indexes); at its first start the server fills the fingerprint of IMAP mail stored before. Reviewed
+independently before release, the findings fixed.
 
 ## Layout
 

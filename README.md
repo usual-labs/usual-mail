@@ -23,7 +23,14 @@ to Home, and gives the rest of your mail a place of its own.
 
 ## Get the app
 
-The Mac and iPhone apps can **look around with sample mail** before you have a server.
+The Mac app is a download, signed and notarized by Apple (macOS 26 or later):
+
+```sh
+brew install --cask usual-labs/tap/usual-mail
+```
+
+or `UsualMail-<version>.zip` from the [latest release](https://github.com/usual-labs/usual-mail/releases/latest). The
+iPhone app is on TestFlight for invited testers. Both can **look around with sample mail** before you have a server.
 [Get the app](docs/get-started.md#get-the-app).
 
 ## Run your server
