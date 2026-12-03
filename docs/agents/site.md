@@ -22,6 +22,12 @@ hold the files, preview, deploy, design and copy rules.
   what it does today, how it uses Gmail (`gmail.modify`, what it reads, writes and sends, how access stops), where it
   stands (early, nothing to download, IMAP not ready for real mail, Outlook and iPhone later), and a footer with the
   privacy policy, the terms, a contact address and Google's Limited Use statement.
+- **For 0.2.0 (2026-12-03, deployed with the release):** a "See it move" section with four of the Mac tour's clips
+  (`public/video/`: home, feed, receipts, screening; `<video autoplay muted loop playsinline>`, no script, cached a
+  week), "Where it stands" rewritten for what ships (Docker or Cloudflare, the dashboard's set-up, IMAP, the apps'
+  sample mail, the GitHub link), the AI services with OpenRouter, and the privacy policy's AI paragraph with
+  OpenRouter and its routing (effective 2026-12-03). The clips play whatever the visitor's reduced-motion setting: no
+  script can pause them.
 - **The privacy policy** (`public/privacy/`, effective 2026-11-19): who makes it, that each person runs their own
   server and nothing reaches the maker; the Google data read and written with `gmail.modify`; its uses (shown,
   synced, sorted, labelled, summed up, screened, sent) and what it is never used for (ads, selling, profiles, credit,

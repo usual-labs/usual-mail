@@ -174,12 +174,34 @@
         </figure>
       </section>
 
+      <section class="section" aria-labelledby="tour">
+        <h2 id="tour" class="label glass reveal">See it move</h2>
+        <div class="grid tour">
+          <figure class="feature panel glass reveal">
+            <video src="/video/home.mp4" autoplay muted loop playsinline preload="metadata" aria-label="Home: the conversations that need you, a line on each"></video>
+            <figcaption>Home holds the conversations that need you, with a line on each.</figcaption>
+          </figure>
+          <figure class="feature panel glass reveal">
+            <video src="/video/feed.mp4" autoplay muted loop playsinline preload="metadata" aria-label="Feed: newsletters as posts"></video>
+            <figcaption>Newsletters read as posts in Feed.</figcaption>
+          </figure>
+          <figure class="feature panel glass reveal">
+            <video src="/video/receipts.mp4" autoplay muted loop playsinline preload="metadata" aria-label="Receipts: what you paid and what is due"></video>
+            <figcaption>Receipts and invoices, with what you paid and what is due.</figcaption>
+          </figure>
+          <figure class="feature panel glass reveal">
+            <video src="/video/screening.mp4" autoplay muted loop playsinline preload="metadata" aria-label="Screening: let a new sender in, or block them"></video>
+            <figcaption>New senders wait in Screening until you let them in.</figcaption>
+          </figure>
+        </div>
+      </section>
+
       <section class="section" aria-labelledby="what">
         <h2 id="what" class="label glass reveal">What it does today</h2>
         <div class="grid">
           <div class="feature panel glass reveal">
             <h3><svg class="icon" aria-hidden="true"><use href="#i-inbox"/></svg>Your inboxes, as they are</h3>
-            <p>Connect the mailboxes you already have, Gmail first. No new address. Your mailbox stays the main copy of your mail; your server keeps in step with it and writes what it works out back as labels.</p>
+            <p>Connect the mailboxes you already have: Gmail, or any mailbox with IMAP. No new address. Your mailbox stays the main copy of your mail; your server keeps in step with it and writes what it works out back as labels.</p>
           </div>
           <div class="feature panel glass reveal">
             <h3><svg class="icon" aria-hidden="true"><use href="#i-home"/></svg>Sorted by what it is</h3>
@@ -195,7 +217,7 @@
           </div>
           <div class="feature panel glass reveal">
             <h3><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg>Your server, your AI key</h3>
-            <p>You run the server, on your own computer, and you hold the AI key: Vercel’s AI Gateway, OpenAI or Anthropic. Before you save it, you see exactly what is sent and to whom.</p>
+            <p>You run the server, on your own computer or your own Cloudflare account, and you hold the AI key: Vercel’s AI Gateway, OpenRouter, OpenAI or Anthropic. Before you save it, you see exactly what is sent, to whom, and roughly what it costs.</p>
           </div>
           <div class="feature panel glass reveal">
             <h3><svg class="icon" aria-hidden="true"><use href="#i-letin"/></svg>Pictures without trackers</h3>
@@ -225,9 +247,9 @@
         <div class="wide panel glass reveal">
           <div>
             <h2 id="stands">Where it stands</h2>
-            <p>Usual Mail is early and in development. The first build is in progress and nothing is released, so there is nothing to download yet.</p>
+            <p>Usual Mail is early: free software you run yourself, in the open on <a href="https://github.com/usual-labs/usual-mail">GitHub</a>.</p>
           </div>
-          <p>Today it runs on a server you set up on a computer of your own, with Gmail connected by signing in with Google and a Mac app paired to it. IMAP is built but not yet ready for real mail; Outlook and an iPhone app come later.</p>
+          <p>Its server runs with Docker on a computer of your own or in your own Cloudflare account, and its dashboard walks you through setting it up. Gmail connects by signing in with Google; other mailboxes connect with IMAP. The Mac and iPhone apps can look around with sample mail before you have a server. Outlook comes later. <a href="https://github.com/usual-labs/usual-mail#run-your-server">Run your server</a>.</p>
         </div>
       </section>
       <div class="after"></div>

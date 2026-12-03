@@ -166,3 +166,8 @@
     font-size: clamp(56px, 17vw, 80px);
   }
 }
+
+/* The tour: the app's own clips, looping without sound (no script: the video element alone). */
+.tour figure { margin: 0; }
+.tour video { display: block; width: 100%; height: auto; border-radius: 12px; background: rgba(255, 255, 255, 0.4); }
+.tour figcaption { margin-top: 12px; }
