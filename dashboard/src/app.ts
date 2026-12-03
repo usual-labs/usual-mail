@@ -25,6 +25,7 @@ import { aboutPage, LEGAL_PATHS, privacyPage, termsPage } from "./pages/legal.ts
 import { passwordSignInPage } from "./pages/owner.ts";
 import { agentRefusedPage, signInPage } from "./pages/sign-in.ts";
 import { aiRoutes } from "./routes/ai.ts";
+import { checkRoutes } from "./routes/check.ts";
 import { deviceRoutes } from "./routes/devices.ts";
 import { homeRoutes } from "./routes/home.ts";
 import { inboxRoutes } from "./routes/inboxes.ts";
@@ -214,6 +215,7 @@ export function createDashboard(interfaceDeps: InterfaceDeps, options: Dashboard
   aiRoutes(app, deps);
   deviceRoutes(app, deps);
   accountRoutes(app, deps);
+  checkRoutes(app, deps);
 
   app.notFound((c) => {
     const view = c.get("view");

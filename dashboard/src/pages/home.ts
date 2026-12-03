@@ -182,6 +182,7 @@ ${data.ai.status.detail ? html`<p class="meta">It said: ${data.ai.status.detail}
       lede: data.inboxes.length
         ? `${count(data.inboxes.length, "inbox", "inboxes")} on this server.`
         : "This server has no inboxes yet.",
+      actions: html`<a class="button quiet" href="${href(view, "/check")}">${icon(view, "approve")}Check the server</a>`,
     })}
 ${notice(view, o.done)}
 ${o.error ? alert(view, "error", o.error) : ""}

@@ -449,6 +449,15 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-8); }
 .guide-file { border-top: var(--size-line) solid var(--color-line); padding-top: var(--space-12); }
 input[type="file"] { font: var(--type-body); color: var(--color-body); max-width: 100%; }
 
+/* The server check (pages/check.ts): one line per check, the worst first */
+.check-list { list-style: none; margin: 0; padding: 0; display: grid; gap: var(--space-16); }
+.check-line { display: flex; gap: var(--space-12); align-items: flex-start; }
+.check-body { display: grid; gap: var(--space-4); min-width: 0; }
+.check-mark { color: var(--color-meta); padding-top: var(--space-2); }
+.check-line.ok .check-mark { color: var(--color-success); }
+.check-line.warn .check-mark { color: var(--color-attention); }
+.check-line.fail .check-mark { color: var(--color-danger); }
+
 /* A pairing code as a link and a QR code (pages/devices.ts, view/qr.ts): dark on white, whatever the theme */
 .pair-link { display: grid; gap: var(--space-12); justify-items: start; }
 .qr-box { border: var(--size-line) solid var(--color-line); border-radius: var(--radius-md); overflow: hidden; }
