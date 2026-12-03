@@ -420,6 +420,13 @@ Welcome, its copy untouched (seen 2026-11-24). Signed again, it opens on Home; d
   tagged `v0.1.11`, each after its `--check` (the Mac's signature check passed): iPhone 202612020041 and Mac
   202612020045, both valid in App Store Connect. They carry 0.1.10's fixes (never released alone), the link pill that
   opens its mail, codes in Notifications, the Mac's trackpad swipes and pull, and the top capsule. Version 0.1.11.
+- **The builds with 0.2.0** (2026-12-03, the owner's order to build everything in the onboarding review and release
+  it), from `8c616cb`, the commit tagged `v0.2.0`, with the clean tree checked first: iPhone 202612032201, then the
+  Mac's `--check` (202612032203, its signature check passed through `mac-signing.sh`, which `testflight.sh` now shares
+  with `mac-download.sh`) and Mac 202612032205; both uploaded builds valid in App Store Connect. They carry sample mail
+  before a server, pairing links, the four AI services with the cost, IMAP in the first run, the set-up code when
+  claiming, and the licences in About. Version 0.2.0. The Mac app is also a notarized download since this release
+  ([apps.md](apps.md)).
 
 ## How to check
 

@@ -65,8 +65,9 @@ xcrun stapler staple "$app"
 xcrun stapler validate "$app"
 spctl --assess --type execute --verbose=2 "$app"
 
-zip="$out/UsualMail-$version.zip"
-ditto -c -k --keepParent "$app" "$zip"
-shasum -a 256 "$zip" | tee "$zip.sha256"
+zip="UsualMail-$version.zip"
+ditto -c -k --keepParent "$app" "$out/$zip"
+# The checksum names the zip alone, so `shasum -c` checks it in whatever folder both were downloaded to.
+(cd "$out" && shasum -a 256 "$zip" | tee "$zip.sha256")
 rm -f "$out/notarize.zip"
-echo "Ready: $zip"
+echo "Ready: $out/$zip"

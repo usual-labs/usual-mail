@@ -503,7 +503,9 @@ moves mail, done archives ([decisions.md](decisions.md), "Gmail: label only, nev
 (`threads.kept_out`, `messages.left_in_trash`) marks mail older versions moved out of the inbox, which stays where it
 is. Each part was reviewed independently before release. The tag is the commit the image and the apps' builds come
 from (iPhone 202612020041, Mac 202612020045; [apps-phone.md](apps-phone.md)).
-0.2.0 (2026-12-03, released as `v0.2.0`) bumps the same places, with the apps' own version, for the onboarding pass
+0.2.0 (2026-12-03, released as `v0.2.0`, `8c616cb` on `main`; its image `sha256:af159680…a165` for amd64 and arm64,
+tagged `0.2.0`, `0.2` and `latest`, its provenance verified with `gh attestation verify`: `image.yml` at
+`refs/tags/v0.2.0`, `8c616cb`; the release carries the notarized Mac download, `UsualMail-0.2.0.zip`) bumps the same places, with the apps' own version, for the onboarding pass
 (the maintainer's order of 2026-12-03: everything the onboarding review proposed, with OpenRouter and IMAP). Both apps
 open with sample mail before a server, take pairing links (`usualmail://pair`, also as a QR code on the dashboard),
 offer every AI service the server takes and IMAP in the first run, and list their licences in About. The dashboard
@@ -518,7 +520,9 @@ script sets up a Cloudflare server in one go; CI checks every part on pull reque
 README and the guides lead with a short path ([get-started.md](../get-started.md)) and a Tailscale recipe; the site
 shows the tour's clips. **Migration 0025** (`messages.source_hash` and `fingerprint`, `held_copies.source_hash`, two
 partial indexes); at its first start the server fills the fingerprint of IMAP mail stored before. Reviewed
-independently before release, the findings fixed.
+independently before release, the findings fixed. The tag is the commit the image and the apps' builds come from
+(iPhone 202612032201, Mac 202612032205, the Mac download 202612032158; [apps-phone.md](apps-phone.md),
+[apps.md](apps.md)).
 
 ## Layout
 
@@ -539,6 +543,8 @@ compose.coolify.yaml    Coolify v4 (no ports; the address and the key from Cooli
 deploy/                 Azure portal template and Bicep source, AWS CloudFormation stack, Railway Compose import
 render.yaml             a Render Blueprint (Dockerfile build, starter plan, 5 GB disk at /data)
 .github/workflows/image.yml   publishes the image to ghcr.io/usual-labs/usual-mail (amd64, arm64) on a release
+.github/workflows/checks.yml  every part's checks, the mail servers in Docker and the Docker quick start from nothing,
+                              on pull requests and pushes to main (since 0.2.0)
 package.json, wrangler.jsonc   deploy the server to Cloudflare (`npm ci`, `npx wrangler deploy`) and test it in workerd
 LICENSE      the GNU AGPL-3.0 (every package.json says AGPL-3.0-only); THIRD_PARTY_NOTICES.md: what comes from others
 CONTRIBUTING.md, CLA.md   how to contribute, and the contributor agreement (a draft without a legal review)
@@ -549,22 +555,25 @@ docs/        contract.md (the entry point), contract-ai.md, contract-sync.md, se
 
 ## Checks
 
-Re-run on 2026-11-23 on this Mac after the review of first-sync progress and the licence (the pause fix, count-only
-events, the apps' summed count, the sample's first-sync count, the licence wording). `design/` changed only by the
-licence field in its `package.json` and lockfile; its `npm run check` was re-run, its Swift checks weren't.
+Run on 2026-12-03 on this Mac for 0.2.0, on the version commit `8c616cb`. The same commit's first run of
+`.github/workflows/checks.yml` on GitHub passed every job: each TypeScript part on Ubuntu (the mail servers in
+Docker in a job of their own) and the Docker quick start from nothing (healthy, unclaimed, `claim: "password"` from
+the runner's own `127.0.0.1`, the claim page, the log's pairing code). It runs on every pull request and every push
+to `main`.
 
 | Part | Command | Last result |
 |---|---|---|
-| `core/` | `npm install && npm run check` | 2026-11-23 (the review's fixes): type check clean; sample.json consistent (3 inboxes, 28 threads, 37 messages, 2 drafts, 21 actions, 4 rules; AI working, 4 pending; Home 5), Personal now with a first sync's count (1,840 of 2,600), so the sample check's `firstSync` branch runs; the agent prompt matches its doc |
-| root (Cloudflare) | `npm install && npm run check:cloudflare` (each part's own `npm install` first for development); `npx wrangler deploy --dry-run` builds without deploying | 2026-11-24 (the final review's fixes): both Cloudflare type checks clean; 82 workerd tests pass (`wrangler deploy --dry-run` not run) |
-| `server/` | `npm install && npm run check` (`npm install` in `mail/` first) | 2026-11-24 (the final review's fixes and libSQL's local client): both type checks clean; `npm test` 1,018 tests (1,012 pass, 6 skipped), the 3 new ones seen failing first; two scratch builds byte-identical; a scratch bundle inside `server/` smoke-tested and moved to the Trash (`dist/` not rebuilt) ([server-checks.md](server-checks.md)) |
-| `mail/` | `npm install && npm run check` (`USUAL_MAIL_SKIP_DOCKER=1` skips the Docker probe) | 2026-11-23 (the review's fixes, nothing in `mail/` changed): type check clean; 552 tests in 73 suites: 537 pass, 15 skipped (Docker skipped) ([mail-checks.md](mail-checks.md)) |
-| `cli/` | `npm install && npm run check`; `npm run build` writes `dist/usual-mail.mjs` | 2026-11-23 (the review's fixes): type check clean; 169 tests in 19 suites pass (the bundle not rebuilt) |
-| `mcp/` | `npm install && npm run check` | 2026-11-23 (the review's fixes): design file current; both type checks clean; 134 tests in 32 suites pass |
-| `dashboard/` | `npm install && npm run check` | 2026-11-23 (the review's fixes): assets current; both type checks clean; 161 tests in 31 suites pass |
-| `design/` | `npm install && npm run build && npm run check`, then `npm run check:swift` and `npm run check:ios` | 2026-11-23 (after the licence field): 120 generated files current (nothing to regenerate after the sample change), 38 tests pass; Swift 19 tests in 7 suites passed in the review of 2026-11-17 (not re-run: no Swift or generated file changed) |
-| `apps/` | `apps/scripts/check.sh` (`--fast` skips the Mac and iPhone builds). Keep the Mac unlocked: one test uses the Keychain | 2026-11-23 (the review's fixes): exit 0, lint clean, `UsualMailKit` 502 tests in 80 suites and `UsualMailUI` 383 in 57 pass, the unsigned Mac build and the iPhone simulator build with no warnings (a first run failed `ActivityNoteTests` on the sample's new count: its helper now clears it) |
+| `core/` | `npm install && npm run check` | 2026-12-03 (0.2.0): type check clean; sample.json consistent; the agent prompt matches its doc |
+| root (Cloudflare) | `npm install && npm run check:cloudflare` (each part's own `npm install` first for development); `npx wrangler deploy --dry-run` builds without deploying | 2026-12-03 (0.2.0): both Cloudflare type checks clean; 94 workerd tests pass; `--dry-run` 5,953.38 KiB with 26 migrations (0025 in) |
+| `server/` | `npm install && npm run check` (`npm install` in `mail/` first) | 2026-12-03 (0.2.0): both type checks clean; 1,590 tests (1,584 pass, 6 skipped); the build and the bundle's smoke test pass ([server-checks.md](server-checks.md)) |
+| `mail/` | `npm install && npm run check` (`USUAL_MAIL_SKIP_DOCKER=1` skips the Docker probe) | 2026-12-03 (0.2.0): type check clean; 721 tests (693 pass, 28 skipped by design), GreenMail and Dovecot in Docker included |
+| `cli/` | `npm install && npm run check`; `npm run build` writes `dist/usual-mail.mjs` | 2026-12-03 (0.2.0): type check clean; 188 tests pass |
+| `mcp/` | `npm install && npm run check` | 2026-12-03 (0.2.0): design file current; both type checks clean; 136 tests pass |
+| `dashboard/` | `npm install && npm run check` | 2026-12-03 (0.2.0): assets current; both type checks clean; 226 tests pass |
+| `design/` | `npm install && npm run build && npm run check`, then `npm run check:swift` and `npm run check:ios` | 2026-12-03 (0.2.0): `npm run check` current, 38 tests pass; the Swift checks not re-run |
+| `apps/` | `apps/scripts/check.sh` (`--fast` skips the Mac and iPhone builds). Keep the Mac unlocked: one test uses the Keychain | 2026-12-03 (0.2.0), run alone: exit 0, lint clean, `UsualMailKit` 657 tests and `UsualMailUI` 607 pass, both builds. Beside the other parts' suites a few timing-bound UI tests failed ([apps-tests.md](apps-tests.md)) |
 
-Docker didn't answer from 2026-11-16 until Docker Desktop was updated on 2026-11-23. That day the image, `compose.yaml`,
-`init --mode docker`, `compose.caddy.yaml` and `compose.coolify.yaml` ran in Docker Desktop, and `image.yml`'s steps
-against a local registry ([cli-checks.md](cli-checks.md)); the Docker-backed mail tests weren't re-run.
+Docker Desktop runs `mail/`'s mail servers (GreenMail, Dovecot). On 2026-12-03 an image built from the release's code
+ran the Compose quick start there: unclaimed, the first visitor on this Mac may claim it; a proxy header, a foreign
+Host, another container on the Compose network and a public address each ask for the set-up code; a cross-site claim
+is refused ([server-owner.md](server-owner.md)).

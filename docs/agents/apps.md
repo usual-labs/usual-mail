@@ -426,7 +426,13 @@ exports it signed with the team's Developer ID (the resource bundles' developmen
 every signature checked to be the app's own afterwards, as for TestFlight: `scripts/mac-signing.sh`, which both
 scripts source), has Apple notarize it with an App Store Connect API key (`ASC_KEY_PATH`, `ASC_KEY_ID`,
 `ASC_ISSUER_ID`), staples the ticket, asks Gatekeeper (`spctl`), and zips it as `build/Download/UsualMail-<version>.zip`
-with its SHA-256, for the GitHub release and the Homebrew cask. Not yet run (written for 0.2.0's release).
+with its SHA-256, for the GitHub release and the Homebrew cask. First run for 0.2.0 (2026-12-03) from `8c616cb`, the
+commit tagged `v0.2.0`: build 202612032158, every signature the Developer ID's own, notarization accepted, the ticket
+stapled, Gatekeeper "accepted, source=Notarized Developer ID"; a 17 MB zip of a universal app (arm64, x86_64,
+sandboxed, hardened runtime, macOS 26 or later), on the release with its checksum. The cask `usual-mail` in
+`usual-labs/homebrew-tap` installs it (`brew install --cask usual-labs/tap/usual-mail`); its address and checksum were
+checked with curl, `brew style` passed, and nothing was installed on this Mac. Not yet opened on a Mac that downloaded
+it.
 
 Earlier check runs are in [apps-tests.md](apps-tests.md).
 

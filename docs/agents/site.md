@@ -27,7 +27,8 @@ hold the files, preview, deploy, design and copy rules.
   week), "Where it stands" rewritten for what ships (Docker or Cloudflare, the dashboard's set-up, IMAP, the apps'
   sample mail, the GitHub link), the AI services with OpenRouter, and the privacy policy's AI paragraph with
   OpenRouter and its routing (effective 2026-12-03). The clips play whatever the visitor's reduced-motion setting: no
-  script can pause them.
+  script can pause them. "Where it stands" points to the Mac app's notarized download (the latest release, or
+  `brew install --cask usual-labs/tap/usual-mail`) and says the iPhone app is in testing on TestFlight.
 - **The privacy policy** (`public/privacy/`, effective 2026-11-19): who makes it, that each person runs their own
   server and nothing reaches the maker; the Google data read and written with `gmail.modify`; its uses (shown,
   synced, sorted, labelled, summed up, screened, sent) and what it is never used for (ads, selling, profiles, credit,
@@ -44,7 +45,15 @@ hold the files, preview, deploy, design and copy rules.
   ("Wallpaper: Unsplash", the owner's word). The photo's page has been known since 2026-11-24
   (`THIRD_PARTY_NOTICES.md`); the deployed footers don't link it yet (improvement-ideas.md).
 
-## Deployed (2026-11-19)
+## Deployed
+
+**0.2.0 (2026-12-03):** `npx wrangler@4 deploy` (Wrangler 4.158) from `site/` of the release's tree (`8c616cb`), with
+`CLOUDFLARE_ACCOUNT_ID` set to the account that holds the zone, since the deployer's login sees two. Seven new or
+changed files uploaded, 31 already there; the custom domain `mail.usual.dev` kept. Checked with curl: `/`, `/privacy/`
+and `/terms/` 200 and byte for byte the release's files; the four clips 200 as `video/mp4` at their sizes; the CSP, HSTS
+and `nosniff` still sent.
+
+**First (2026-11-19):**
 
 `npx wrangler@4 deploy` from `site/` (Wrangler 4.157.0), into the account that holds the `usual.dev` zone. The first
 run uploaded the 34 files and the Worker, then failed attaching the domain with 10007 ("This Worker does not exist on

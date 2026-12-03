@@ -86,6 +86,10 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
   `Packages/UsualMailUI`); run it after changing the swipe's question. The other hosted tests stay offscreen.
 - **Hosted pulls on a busy machine** (`ListPullTests`): each pull waits for a quiet main thread, and a check is waited
   for rather than read at once; the events' times are 16 milliseconds apart whatever the load.
+- **Run the apps' check alone before a release** (2026-12-03, 0.2.0): run at the same time as the server's and mail's
+  suites (Docker's mail servers included), `check.sh` failed with 10 issues, all about 8 seconds in: `ComebackTests`
+  (2) and `MailDropStoreTests` (1) caught `CancellationError` at `HeldStore`'s deadline, and `ConnectStepTests`'
+  key step kept moving past its 5-second settle. Run alone straight after, exit 0 with every test passing.
 
 - **After the review of 0.1.9** (2026-11-29; each rule taken out made a test fail, 2 icon, 13 Kit and 8 UI mutations):
   - `MenuIconTests` (UI): the template's rule (the darkest whole, a much lighter fill gone, a grey drawing whole); every
