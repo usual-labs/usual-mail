@@ -19,7 +19,8 @@
   },
   "dependencies": {
     "@usualmail/core": "file:../core",
-    "hono": "4.13.18"
+    "hono": "4.13.18",
+    "uqr": "0.1.3"
   },
   "devDependencies": {
     "@types/node": "22.20.5",

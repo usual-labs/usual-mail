@@ -202,11 +202,33 @@ describe("where the dashboard shows it", () => {
     assert.ok(body.indexOf("mail.example.org") < body.indexOf('class="code"'), "the address comes before the code, as the app asks for them");
   });
 
+  test("the code for an app also comes as a pairing link: a QR code of it for a phone, and a link for the app on this Mac", async () => {
+    const app = setup({ where: PUBLIC });
+    const body = await (await app.post("/devices/pair-app")).text();
+    const link = `usualmail://pair?server=${encodeURIComponent("https://mail.example.org")}&amp;code=CODE-0003`;
+    assert.match(body, /<svg class="qr" viewBox="0 0 \d+ \d+" role="img" aria-label="A QR code that opens the Usual Mail app with this server&#39;s address and code"/);
+    assert.match(body, /<path d="(M\d+ \d+h\d+v1h-\d+z)+" fill="#000000"\/>/);
+    assert.ok(body.includes(`href="${link}">Open in the Usual Mail app on this Mac</a>`), "the link carries the shared address and the code");
+    assert.doesNotMatch(body, /style=/, "no style attribute: the policy refuses them");
+  });
+
+  test("on a server's own machine the QR code carries the address a phone reaches (Tailscale's first), and the Mac link this machine's", async () => {
+    const app = setup({ origin: "http://localhost:8484", where: { local: network("192.168.1.20", "100.101.102.103") } });
+    const body = await (await app.post("/devices/pair-app")).text();
+    assert.ok(body.includes(`href="usualmail://pair?server=${encodeURIComponent("http://localhost:8484")}&amp;code=CODE-0003"`));
+    assert.match(body, /<svg class="qr"/);
+    const alone = setup({ origin: "http://localhost:8484", where: { local: { reach: "this-machine" } } });
+    const lonely = await (await alone.post("/devices/pair-app")).text();
+    assert.doesNotMatch(lonely, /<svg class="qr"/, "no phone reaches a server on this machine only");
+    assert.match(lonely, /Open in the Usual Mail app on this Mac/);
+  });
+
   test("the code for an agent comes with the server's address and its connector's", async () => {
     const app = setup({ where: PUBLIC });
     const body = await (await app.post("/devices/pair-agent", { inboxIds: "inb_northwind" })).text();
     assert.match(body, /data-copy="https:\/\/mail\.example\.org"/);
     assert.match(body, /data-copy="https:\/\/mail\.example\.org\/mcp"/);
+    assert.doesNotMatch(body, /usualmail:\/\/|<svg class="qr"/, "an agent's code is never an app link");
   });
 
   test("Devices and agents, and Home, show it", async () => {

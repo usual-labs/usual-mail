@@ -1,10 +1,11 @@
 // Devices and agents: what holds a token for this server, pairing codes for a new app or agent, and removing one.
-import type { Device, Inbox, PairingCode } from "@usualmail/core";
+import { pairingLink, type Device, type Inbox, type PairingCode } from "@usualmail/core";
 import type { ServerAddress } from "../http/address.ts";
 import { html, type Html } from "../html.ts";
 import { addressBody, addressCard, copyable } from "../view/address.ts";
 import { alert, href, icon, notice, ownerCodeWhere, page, pageHead, postForm, type View } from "../view/layout.ts";
 import { checkbox, confirmStep, hatLabel } from "../view/parts.ts";
+import { qrCode } from "../view/qr.ts";
 import { clockTime, fullTime } from "../view/words.ts";
 
 /** `lastPerson` is true when this is the only app or browser paired: removing it makes the server a new owner's code. */
@@ -96,8 +97,29 @@ ${agents.length ? html`<ul class="list">${agents.map((device) => deviceCard(view
 }
 
 /**
+ * For an app: the code as a pairing link (since 0.2.0), a QR code the iPhone's camera opens in the app, with the
+ * address a phone reaches (the shared one, else Tailscale's, else the network's), and a link for the app on this Mac.
+ * Nothing when no other device reaches the server and this page isn't on this machine either.
+ */
+function linkStep(code: PairingCode, address: ServerAddress): Html | "" {
+  const phone = address.shared ?? address.network.find((item) => item.tailscale)?.url ?? address.network[0]?.url ?? null;
+  const mac = address.shared ?? address.here;
+  if (!phone && !mac) return "";
+  return html`<section class="card pair-link" aria-labelledby="link-step-title">
+<h2 class="step-label" id="link-step-title"><span class="step-n" aria-hidden="true">3</span>Or open it in the app</h2>
+${phone
+  ? html`<div class="qr-box">${qrCode(pairingLink(phone, code.code), "A QR code that opens the Usual Mail app with this server's address and code")}</div>
+<p class="note">Point your iPhone's camera at it: it opens the Usual Mail app with the address and the code filled in. Then tap Connect.</p>`
+  : ""}
+${mac ? html`<p><a class="button" href="${pairingLink(mac, code.code)}">Open in the Usual Mail app on this Mac</a></p>` : ""}
+<p class="meta">The app asks before it connects. The link holds the same code, so it works once too.</p>
+</section>`;
+}
+
+/**
  * A new code, shown once, beside the server's address: the two things the app's "Connect to your server" asks for, in
- * its order and with its words. An agent gets the address of the server and of its connector.
+ * its order and with its words, and for an app the same as a link and a QR code. An agent gets the address of the
+ * server and of its connector.
  */
 export function pairingCodePage(view: View, code: PairingCode, kind: "person" | "agent", inboxes: Inbox[], address: ServerAddress): Html {
   const forAgent = kind === "agent";
@@ -143,6 +165,7 @@ ${blocked.length ? alert(view, "attention", html`Agent access is off for ${block
 <p class="meta">This page shows the code once. Leave it and it isn't shown again; make a new one if you need it.</p>
 </section>
 </div>
+${forAgent ? "" : linkStep(code, address)}
 <div class="actions"><a class="button large" href="${href(view, "/devices")}">Done</a></div>`,
   });
 }

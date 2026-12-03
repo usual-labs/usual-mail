@@ -449,6 +449,11 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-8); }
 .guide-file { border-top: var(--size-line) solid var(--color-line); padding-top: var(--space-12); }
 input[type="file"] { font: var(--type-body); color: var(--color-body); max-width: 100%; }
 
+/* A pairing code as a link and a QR code (pages/devices.ts, view/qr.ts): dark on white, whatever the theme */
+.pair-link { display: grid; gap: var(--space-12); justify-items: start; }
+.qr-box { border: var(--size-line) solid var(--color-line); border-radius: var(--radius-md); overflow: hidden; }
+.qr { display: block; width: calc(var(--size-measure) * 0.4); height: auto; max-width: 100%; }
+
 /* Piece: the server's address, with its copy button (view/address.ts) */
 .copy-row { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); max-width: 100%; }
 .address {

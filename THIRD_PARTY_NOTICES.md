@@ -124,6 +124,7 @@ on no copy of it.
 | `split2` | 4.2.0 | ISC | `mail/` |
 | `@standard-schema/spec` | 1.1.0 | MIT | `mcp/`, `server/` |
 | `thread-stream` | 4.2.1 | MIT | `mail/` |
+| `uqr` | 0.1.3 | MIT | `dashboard/` |
 | `valibot` | 1.5.0 | MIT | `server/` |
 | `@vercel/oidc` | 3.2.0 | Apache-2.0 | `server/` |
 | `which` | 2.0.2 | ISC | `mcp/` |

@@ -826,6 +826,13 @@ version rises.**
     code is read, never the log. Without the file, or with a code no longer valid, it makes a new one.
   - Demo mode prints the code and writes no file (its store is new at every start, so every code is new).
 - `DELETE /v1/devices/:id` with a caller's own id ends that caller's token. Only a person may revoke others.
+- **Pairing links** (since 0.2.0; `pairingLink` in `core/src/pairing-link.ts`): a code made for an app may travel as
+  `usualmail://pair?server=<the server's address>&code=<the code>`, each value percent-encoded, nothing else in it.
+  The dashboard shows it beside a new code for an app, as a QR code (with the address a phone reaches: the shared
+  one, else Tailscale's, else the network's) and as a link for the app on the same Mac. The apps take only that
+  scheme and host, check the address as they check one typed, fill in the address and the code, and wait for the
+  person to connect: a link never pairs, signs out or disconnects by itself. The code in it is the same one-time code,
+  with the same expiry; an agent's code is never shown as a link.
 
 ### The owner's password
 
