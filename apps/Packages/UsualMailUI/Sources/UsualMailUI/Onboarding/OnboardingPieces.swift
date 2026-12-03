@@ -110,11 +110,13 @@ struct StepField: View {
     }
 }
 
-/// The step's one filled button (`DarkButtonLabel`), on Return.
+/// The step's one filled button (`DarkButtonLabel`), on Return unless another of the step's buttons takes Return for
+/// a while (`isDefault` false: the connect step's Continue while the IMAP form shows).
 struct PrimaryButton: View {
     let title: String
     var busy = false
     var enabled = true
+    var isDefault = true
     let action: () -> Void
 
     var body: some View {
@@ -123,7 +125,7 @@ struct PrimaryButton: View {
         }
         .buttonStyle(PlainControlStyle())
         .disabled(!enabled || busy)
-        .keyboardShortcut(.defaultAction)
+        .keyboardShortcut(isDefault ? .defaultAction : nil)
     }
 }
 

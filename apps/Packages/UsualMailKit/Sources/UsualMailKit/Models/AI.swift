@@ -22,16 +22,19 @@ public enum AiJob: OpenEnum, CodingKeyRepresentable {
     }
 }
 
-/// A service whose one key reaches several providers' models. Model ids are `provider/model`.
+/// A service whose one key reaches several providers' models. Model ids are `provider/model`. OpenRouter since 0.2.0;
+/// an app from before reads it as `.unknown("openrouter")`.
 public enum AiGateway: OpenEnum {
     case vercel
+    case openrouter
     case unknown(String)
 
-    public static let known: [AiGateway] = [.vercel]
+    public static let known: [AiGateway] = [.vercel, .openrouter]
 
     public var rawValue: String {
         switch self {
         case .vercel: "vercel"
+        case .openrouter: "openrouter"
         case .unknown(let raw): raw
         }
     }
@@ -201,6 +204,10 @@ public struct AiSettings: Codable, Hashable, Sendable, Versioned {
     public var credentialsSet: Bool
     /// One per job, in the order of `AiJob.known`.
     public var jobs: [AiJobSetting]
+    /// The services the server takes a key for, in the order to offer them (core's `AI_SERVICE_CHOICES`), so a service
+    /// the server learns later needs no new app. Nil from a server before 0.2.0, which takes the three of 0.1
+    /// (`offeredServices`). Kept with the rest of the settings, written only when present.
+    public var services: [AiServiceChoice]?
     /// True while the person paused the AI: nothing is sent to the service, for any inbox.
     public var paused: Bool
     /// The browser agent that opens a sender's unsubscribe page when nothing cheaper works (docs/contract.md,
@@ -212,11 +219,13 @@ public struct AiSettings: Codable, Hashable, Sendable, Versioned {
 
     public init(
         connection: AiConnection? = nil, credentialsSet: Bool = false, jobs: [AiJobSetting] = [],
-        paused: Bool = false, browserAgent: BrowserAgentSettings? = nil, version: Int = 1
+        services: [AiServiceChoice]? = nil, paused: Bool = false, browserAgent: BrowserAgentSettings? = nil,
+        version: Int = 1
     ) {
         self.connection = connection
         self.credentialsSet = credentialsSet
         self.jobs = jobs
+        self.services = services
         self.paused = paused
         self.browserAgent = browserAgent
         self.version = version

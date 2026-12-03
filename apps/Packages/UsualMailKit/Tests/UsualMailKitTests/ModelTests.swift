@@ -47,7 +47,7 @@ struct SampleDecodingTests {
                     smtp: ServerLogin(host: "smtp.home.example", port: 465, secure: true, user: "me@home.example"),
                     saveSent: true))
         let harbor = try #require(sample.inboxes.first { $0.id == "inb_harbor" })
-        guard case .imap(_, let smtp, _) = harbor.connection else {
+        guard case .imap(_, let smtp, _, _, _) = harbor.connection else {
             Issue.record("Harbor & Pine connects over IMAP")
             return
         }

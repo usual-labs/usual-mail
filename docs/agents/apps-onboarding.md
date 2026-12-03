@@ -26,15 +26,18 @@ This part's files (the rest of `apps/` is the Mac app's, in [apps.md](apps.md)):
 - Since 2026-12-03 (the onboarding release): `Shell/SampleMail.swift` (`SampleMailView` in every build, the sample's
   marker, `SampleExit`), `Shell/PairingDoor.swift` (pairing links in, `PairingNotice`, the switch question), the
   visitor's sample in `Shell/TourSample.swift`, `RootView`'s choice between pairing and the sample; in the Kit
-  `Pairing/PairingLink.swift`, `Sample/SampleTransport.swift` and `Store/OnboardingSample.swift` (the words).
+  `Pairing/PairingLink.swift`, `Sample/SampleTransport.swift` and `Store/OnboardingSample.swift` (the words). Then
+  `Onboarding/ImapForm.swift` and `Onboarding/MailboxChoice.swift` (another mailbox by IMAP), and in the Kit
+  `Store/ImapConnect.swift` and `Models/AiService.swift` (below, "Every AI service, another mailbox, the set-up code").
 - In `UsualMailKit`: `Store/Onboarding.swift` (steps, resume, `isNeeded`, words), `Store/OnboardingProgress.swift`,
   `Store/OnboardingAiKey.swift` (with an internal `MailStore.keep(aiStatus:)`, which writes the status read after
   saving a key through the same versioned path as `ai.status.changed`, as the Mac app session confirmed),
   `Store/GoogleSignInFlow.swift`, `Models/GoogleSignIn.swift`, and since 2026-11-21 `Store/GoogleClientSetup.swift`
   (the set-up's model, `GoogleClientFile`, `MailStore.googleClientGiven`) and `Store/OnboardingGoogleClient.swift`
   (its words, `Onboarding.GoogleClient`).
-- Tests: `UsualMailKitTests/Onboarding{,Gate,AiKey}Tests.swift`, `GoogleSignInTests.swift`,
-  `GoogleClientSetupTests.swift`, `UsualMailUITests/OnboardingViewTests.swift`, `GoogleClientSetupViewTests.swift`.
+- Tests: `UsualMailKitTests/Onboarding{,Gate,AiKey,AiService}Tests.swift`, `ImapConnectTests.swift`,
+  `AiServiceTests.swift`, `GoogleSignInTests.swift`, `GoogleClientSetupTests.swift`,
+  `UsualMailUITests/OnboardingViewTests.swift`, `ConnectStepTests.swift`, `GoogleClientSetupViewTests.swift`.
 - The disclosure's model and route (`AiDisclosure`, `APIClient.aiDisclosure(for:)`) are the Mac app session's.
 
 ## The flow
@@ -54,7 +57,8 @@ left ("Mail" lighter, as usual.dev writes "Usual" and "dev"); margins as usual.d
 3. **Connect to your server:** server address, then the server's password by default (2026-11-24, the owner's
    password: `AppSession+Owner.swift` in the Kit), the help line, "Use a pairing code instead", Back, "Connect". Before
    signing in, the app asks the server what it needs (`passwordStep`): with a password it signs in; a server nobody
-   owns turns the card into **Set up your server** (email optional, the new password twice, "Set up": `claim`); one
+   owns turns the card into **Set up your server** (email optional, the new password twice, "Set up": `claim`), since
+   0.2.0 from another computer than the server's own (`claim: "code"`) with its **set-up code** too (below); one
    whose host named the owner's email says to set it up in a browser; one without a password switches to the code
    with words saying so. The code mode is as before (`AppSession.pair`), its help unchanged; it links back to the
    password. On the iPhone the card sits at the screen's foot and rises above the keyboard (apps-phone.md).
@@ -69,7 +73,8 @@ keeps the store running under it (wired by the Mac app session, 2026-11-17 eveni
 The order after pairing is the owner's of 2026-11-18: how much old mail first, since the server's first-sync window
 applies only to inboxes connected after it is set.
 4. **How much old mail?** The body ("New mail comes in as it arrives. Usual Mail also brings in some of the mail you
-   already have, and the AI sorts and summarizes all of it; each message costs a little on your Vercel account."),
+   already have, and the AI sorts and summarizes all of it; each message costs a little on your AI account."; "your
+   Vercel account" until 2026-12-03, as the service is now chosen two steps later),
    then "The last 7 days (recommended)" and "The last 30 days", plus the server's own days when they are neither
    ("The last day" for 1), so a window set elsewhere isn't changed silently; the server's days are picked. The window is
    `store.firstSyncWindow` (`GET /v1/first-sync`, filled by the refresh; the step asks again with
@@ -78,23 +83,29 @@ applies only to inboxes connected after it is set.
    Not changeable: the rows can't be picked, with "Your server is set to bring in the last {n} days, and that can't be
    changed from here." Not read: "Your server didn't say how much old mail it brings in. Continue to use its own
    setting." and Continue moves on without saving. The AI's own `historyDays` is gone from the contract.
-5. **Connect your Gmail:** the body, `GoogleSignInStep`, the two notes on Google's warning and the weekly sign-in. Once
-   a Gmail inbox exists: a row per Gmail inbox (`Onboarding.gmailInboxes`; IMAP ones aren't this step's, and until
-   2026-11-29 were listed as "Connected, fetching mail" too): "{address} · Connected, fetching mail" while its first
+5. **Connect your Gmail** (`GmailStep`), on a server that connects only Gmail; where it takes IMAP too, **Connect your
+   mail**, with "Gmail" and "Another mailbox (IMAP)" as choice rows (below). On the Gmail row: the body,
+   `GoogleSignInStep`, the two notes on Google's warning and the weekly sign-in. Once
+   an inbox exists: a row per inbox the step connects (`Onboarding.connectedInboxes`: the Gmail ones, and the IMAP
+   ones where it offers IMAP): "{address} · Connected, fetching mail" while its first
    sync runs, with "· 120 of 340" once the server says how far it has got (2026-11-23), "Connected" once it has its
    mail; "Needs you" or the server's words when it needs attention; "Paused"), "Add another Gmail" as a light button with the test-user note, and Continue enabled
-   (it shows from the start, greyed out until the first inbox; seen 2026-11-21). The step
-   is rebuilt for each inbox (`.id(count)`), so the button comes back. Without a Google client: the guided set-up
+   (it shows from the start, greyed out until the first inbox; seen 2026-11-21). Google's step
+   is rebuilt for each Gmail inbox (`.id(gmail.count)`), so the button comes back. Without a Google client: the guided set-up
    (below), and the two notes wait until it is done.
-6. **Add your AI key:** the body; a secure field "Vercel AI Gateway key"; "Get a key from Vercel" (the dashboard's AI
-   Gateway API keys page, the address Vercel's docs give); then the server's words: destination and terms always
-   shown, the lead, the three sent items and the history under "What the AI sees" (scrolls past 240 points);
+6. **Add your AI key:** the body (no service named since 2026-12-03); the services the server takes as choice rows
+   in its order (below), none when it takes one; a secure field "{service} key" ("Vercel's AI Gateway key",
+   "OpenRouter key"); "Get a key from {service}" (its `keyUrl`); then the server's words for that service:
+   destination, terms and, since 0.2.0, the rough cost always shown, the lead, the sent items and the history under
+   "What the AI sees". The choice, the field and the words scroll together where the window is short (`FittedScroll`,
+   at least 120 points; the title and the foot stay), so "What the AI sees" no longer scrolls on its own.
    "Save and test" is disabled until those words loaded, and a plain error with "Try again" shows if they can't be had.
-   Saving: `MailStore.updateAiSettings` with only the credentials; the field is emptied the moment it is sent; then
-   `GET /v1/ai/status` (the server answered after its test) is kept in the store and said: working or paused moves on
-   by itself; key refused, out of credit, unavailable in the approved words; model not found in the server's
-   `detail`. A refusal shows the store's words (key masked) and is taken off `store.problem`. With a key already on
-   the server that failed, an empty field offers "Test again" (`testAi`).
+   Saving: `MailStore.updateAiSettings` with only the credentials, that service's; the field is emptied the moment it
+   is sent; then `GET /v1/ai/status` (the server answered after its test) is kept in the store and said: working or
+   paused moves on by itself; key refused, out of credit, unavailable in the approved words, naming the service's
+   company ("Vercel", "OpenRouter"; `Onboarding.keyCheck(_:company:)`); model not found in the server's `detail`. A
+   refusal shows the store's words (key masked) and is taken off `store.problem`. With a key already on the server for
+   the chosen service that failed, an empty field offers "Test again" (`testAi`).
 7. **While your mail comes in:** nine slides (`Onboarding.slides`, title and line): Home is what needs you, A line on
    every message, Feed, Receipts, Notifications, Reply later / pin / snooze, Screening, Your whole inbox, Your inboxes
    (Notifications and Your whole inbox added by the owner on 2026-11-20). Two lines name the iPhone's own way
@@ -209,6 +220,62 @@ code for an app.
   with no warranty.", "Usual Mail is built with these. Each keeps its own licence.", the entries' names and lines
   (`Acknowledgements.swift`), "Source code", "The photo on Unsplash", "Done", and for VoiceOver "Shows the licence's
   full text."
+
+## Every AI service, another mailbox, the set-up code (2026-12-03)
+
+The coordinator's second apps order for the onboarding release (0.2.0), on the server's routes of the same day.
+
+- **The key step offers every service the server takes** (Kit `OnboardingAiKey`, `Models/AiService.swift`):
+  `AiSettings.services` in its order (core's `AI_SERVICE_CHOICES`: Vercel's AI Gateway, OpenRouter, OpenAI,
+  Anthropic), those this app can send a key for (a gateway or a provider, known or not, so a later server's gateway is
+  offered by its own name; a new kind of connection is not); from a server before 0.2.0, which sends no list, the three
+  of 0.1 (`AiServiceChoice.olderServer`, core's words). Rows (`ServiceChoice`): two side by side on the Mac, one above
+  the other on the iPhone, each the name and what its key reaches. Chosen at the start: the service the server holds
+  a key for (or remembers one for), else the first. Each service's words are asked once, as it is chosen
+  (`?gateway=openrouter`, `?provider=openai`); an answer that comes after another was chosen is kept for its own.
+  "Get a key from {service}" only for an https `keyUrl` with a host and no user (`keyPage`). The words on a refused key
+  name the company (`AiServiceChoice.company`; a service this app doesn't know by its own name; "the AI service" when
+  none is known), as the carousel's line does. A held key's refusal, and "Test again", only while its service is
+  chosen. Settings' AI tab names the service by the server's list, else core's (`AIWords.service`: "OpenRouter").
+- **Another mailbox by IMAP** (`MailboxChoice`, `ImapForm`; Kit `ImapConnect`, `MailStore.connectInbox`): offered
+  where `/v1/info`'s `providers` lists `imap` or a server sends no list; Gmail alone where it lists only `gmail`
+  (Cloudflare) and until the store has heard (`serverInfo`, asked by the step and the sheet when missing). The connect
+  step and the add sheet show "Gmail" and "Another mailbox (IMAP)" as choice rows; the sheet's Google page then waits
+  for its button. The form: the email address, the password, the IMAP and SMTP servers with their ports (993, 465)
+  and TLS (on), and under "More settings" the IMAP user name (empty: the address), the SMTP user name and password
+  (empty: the IMAP ones) and the Sent folder (empty: the server finds it). Return presses Connect (the step's Continue
+  and the sheet's Done give way meanwhile, `PrimaryButton.isDefault`). What is missing or wrong is said before anything
+  is sent. Sent: core's `ConnectInboxInput`, named by the address in the slate hat's colour (#5A697C) as a Gmail inbox
+  signed in with Google is; `address` only when the login isn't it; `sentFolder` only when typed; no `saveSent`, trust
+  or icon (the server's defaults). The passwords leave their fields as they are sent; a refusal is the server's words
+  (the provider's on `provider_error`) with anything typed as a password shown as "•••". Connected: the form empties,
+  "Connected. Your mail is on its way.", the inbox listed at once as connecting. The fields scroll where the room is
+  short, Connect and the words above it staying. Not offered: saving sent mail off, trust, changing an IMAP inbox's
+  credentials (the dashboard's).
+- **The Sent folder in Accounts:** under an IMAP inbox whose `sentFound` is `null`, core's `NO_SENT_FOLDER_WORDS` word
+  for word in red, and "Open its connection details on the dashboard" (the inbox's dashboard page names the folder).
+- **The set-up code** (`ServerStep`; Kit `AppSession.claim(…code:)`): `claim: "code"` asks for "Set-up code" under the
+  new passwords, with where it is; "Set up" waits for it; it is sent trimmed as `code`; `unauthorized` says "That
+  set-up code is wrong, used or expired." and the field is cleared; an empty one is refused before asking.
+- **Words** (for the owner's review; none approved): "Connect your mail", "Gmail", "Another mailbox (IMAP)", "Use the
+  details your mail provider gives for other mail apps. The password stays on your server; no app or device sees it
+  again.", "Email address", "you@example.com", "Password", "An app password, if your mail provider offers them.",
+  "IMAP server", "imap.example.com", "SMTP server", "smtp.example.com", "Port", "Use TLS from the start (usually port
+  993)" and "(usually port 465; leave off for 587)" (the dashboard's), "More settings", "IMAP user name", "Same as the
+  email address", "SMTP user name", "Same as the IMAP user name", "SMTP password", "Same as the IMAP password", "Sent
+  folder", "Found by your server", the dashboard's Sent folder note, "Connect", "Connected. Your mail is on its way."
+  (Google's step's), "Type the mailbox's email address.", "This doesn't look like an email address.", "Type the
+  password.", "Type the IMAP server's name.", "The IMAP port is a number from 1 to 65535.", "Type the SMTP server's
+  name.", "The SMTP port is a number from 1 to 65535.", the dashboard's Sent folder refusal, "The mailbox wasn't
+  connected. Try again.", "Add a mailbox", "Open its connection details on the dashboard"; the key step's new body,
+  "{service} key", "Get a key from {service}", "Your server named no AI service this app can set up. Set the key on
+  your server's dashboard, or update the app.", the refusals with "{company}", "The AI service", "Your AI account",
+  "the AI service", and "your AI account" in the history step; "Set-up code", "Your server printed it in its log, with
+  a set-up link; on Cloudflare it is the set-up code the set-up script printed, or the owner's code in Data Studio.",
+  "That set-up code is wrong, used or expired.", "Enter your server's set-up code."
+- **Seen on screen: nothing.** Laid out offscreen in the app's fonts (`ConnectStepTests`): the key step with three
+  services and the server's words is 460 × 615 and whole at 1512 × 950, 512 high with its middle scrolling in 311 at
+  820 × 560; the IMAP form's card 440 × 606 and whole, then 512 with the fields scrolling in 215 and Connect in view.
 
 ## The Google client's guided set-up (2026-11-21)
 
@@ -339,7 +406,7 @@ session's, `Pieces/Glass.swift`) get the hand while enabled and tell their label
 lightens (`DarkButtonLabel`), "Add another Gmail" (`LightButtonLabel`), the run and history rows (`ChoiceRowLabel`) and
 the carousel's arrows brighten, the dots darken, and the "What the AI sees" toggle (a button with a turning chevron, no
 longer a `DisclosureGroup`) takes `rowHover()`. Link-style buttons (`QuietButton`: Back, "Use another server…",
-"Try again", "Stop waiting") and web links (`WebLink`: "Get a key from Vercel", and the setup guide links) take
+"Try again", "Stop waiting") and web links (`WebLink`: "Get a key from {service}", and the setup guide links) take
 `.pointer()` and underline under the pointer (`LinkWords`). The disabled "Usual hosted" row gets no hand.
 
 ## When it shows, and where it resumes
@@ -393,37 +460,17 @@ longer a `DisclosureGroup`) takes `rowHover()`. Link-style buttons (`QuietButton
 
 ## Checks
 
-- 2026-11-17: `apps/scripts/check.sh` exit 0 (lint, `UsualMailKit` 300 tests in 53 suites, `UsualMailUI` 52 in 11, the
-  unsigned Mac build). Onboarding's own: 42 in the Kit (steps and resume, words, history, slides, progress, the gate,
-  progress kept per server without the address, the key step against the sample server with the disclosure route
-  stubbed, Google sign-in's 1-second asking, 15-second grace and http pages), 5 in the UI (copy, bundle, margins).
-- A scratch server from `server/` (port 8797, `--dev-fake-ai`, scratch data, stopped and deleted afterwards): the real
-  disclosure has the six fields and the three labels; no service is 400; the Kit's gate said Gmail for a new server;
-  the words loaded before saving was allowed; a stand-in key saved, tested `working` and moved on (2026-11-17, before
-  the first-sync window replaced the AI's history setting).
-- 2026-11-18: the Kit's onboarding tests (33 in 3 suites) pass with the new order, resume, choices, preselection,
-  the not-changeable words, and no request when unchanged. `HistoryStep` uses the Mac app session's
-  `store.firstSyncWindow`, `loadFirstSyncWindow()` and `updateFirstSync(days:)`.
-- 2026-11-20, with the first-sync window and the nine slides: `apps/scripts/check.sh` exit 0 (lint, `UsualMailKit` 371
-  tests in 63 suites, `UsualMailUI` 214 in 32, the unsigned Mac build).
-- 2026-11-21, with the Google client's set-up after the review's fixes and both layout fixes: `apps/scripts/check.sh`
-  exit 0 (lint, `UsualMailKit` 495 tests in 79 suites, `UsualMailUI` 382 in 57, the unsigned Mac build and the iPhone
-  simulator build, no warnings); the set-up's own: 31 in the Kit (`GoogleClientSetupModelTests`,
-  `GoogleClientSetupLoadingTests`, `GoogleClientGivingTests` with one test run four times, `GoogleClientFileTests`),
-  14 in the UI (`GoogleClientSetupViewTests`, and `GoogleSetupLayoutTests`, one of them run at two window sizes,
-  which lays the Gmail step out in the app's fonts in an offscreen window that is never shown and reads the card, the
-  scroll view, the file section, its drop area and its note from layout marks, `LayoutMarks`, that nothing in the app
-  reads). (Earlier runs that day: 484 and 373, then 495 and 380.)
-- 2026-11-21, with "Copy the prompt" moved first in the agent's path: `apps/scripts/check.sh` exit 0 (lint,
-  `UsualMailKit` 495 tests in 79 suites, `UsualMailUI` 382 in 57, the unsigned Mac and iPhone simulator builds, no
-  warnings). `GoogleSetupLayoutTests` now also checks that row (`LayoutMark.promptActions`) inside the scrolling
-  part and clear of its bottom fade at 1512 × 982, 1100 × 620 and 820 × 592; on the old order it failed at the two
-  short sizes.
+The first run's earlier check runs (2026-11-17 to 2026-11-21, and the scratch server of 2026-11-17) are in
+[apps-tests.md](apps-tests.md), "Earlier check runs".
 
 - 2026-12-03, with the sample, pairing links and the About tab's licences: `apps/scripts/check.sh` exit 0 (lint,
   `UsualMailKit` 630 tests in 96 suites, `UsualMailUI` 602 in 80, the unsigned Mac build and the iPhone simulator build,
   no new warnings; before, 610 in 94 and 583 in 77). New: `PairingLinkTests`, `SampleLookAroundTests` in the Kit,
   `PairingDoorTests`, `VisitorSampleTests`, `AcknowledgementsTests` in the UI ([apps-tests.md](apps-tests.md)).
+- 2026-12-03, with every AI service, IMAP and the set-up code: `apps/scripts/check.sh` exit 0 (lint, `UsualMailKit` 657
+  tests in 99 suites, `UsualMailUI` 607 in 81, the unsigned Mac build and the iPhone simulator build, no new
+  warnings). New: `AiServiceTests`, `OnboardingAiServiceTests`, `ImapConnectTests` in the Kit, `ConnectStepTests` in the
+  UI ([apps-tests.md](apps-tests.md)).
 
 ## Changed for the iPhone app (2026-11-20, by the session that started it)
 
@@ -451,6 +498,9 @@ from the screen's edges, `StepField` doesn't capitalise there, and the link butt
   and the sheets are laid out offscreen only. The offscreen layout can't show glass, materials, the shadow, the
   fade or the scroll bar as drawn, nor hover; it does use the app's fonts and real layout.
 - `OnboardingView` inside `MailWindow`'s `.onboarding` stage, and the hand-over to `.mail` on "Go to Home".
+- Nothing of the second part of 2026-12-03 was seen on screen or run against a server: the service rows and their
+  words, a real key for OpenRouter, OpenAI or Anthropic, the IMAP form, its choice rows and sheet, a real IMAP
+  mailbox, the Sent folder's words in Accounts, the set-up code's card, the iPhone's switches and rows, VoiceOver.
 - Nothing of 2026-12-03 was seen on screen (no app was run): the welcome's two buttons and their fit, the server step's
   foot, the hand-over between pairing and the sample, the sample's marker on either app and the room kept under the
   Mac's lists, the filled step, the link's notice and the alert's keys, Settings' sample rows, the About tab's licence

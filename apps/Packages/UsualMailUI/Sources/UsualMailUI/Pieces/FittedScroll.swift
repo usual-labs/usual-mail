@@ -161,9 +161,9 @@ struct FittedScrollFits: PreferenceKey {
 }
 
 /// Where a few pieces of a screen end up, by name: the first run's card, a fitted scroll's viewport, the Google
-/// set-up's file section, its drop area and its note, and the agent's row with "Copy the prompt". Nothing in the app
-/// reads them; the layout tests resolve them to check that the card keeps its margin and that what should show is
-/// inside what shows.
+/// set-up's file section, its drop area and its note, the agent's row with "Copy the prompt", the key step's words on
+/// what leaves the server, and the IMAP form's Connect. Nothing in the app reads them; the layout tests resolve them to
+/// check that the card keeps its margin and that what should show is inside what shows.
 struct LayoutMarks: PreferenceKey {
     static var defaultValue: [LayoutMark: Anchor<CGRect>] { [:] }
 
@@ -173,7 +173,7 @@ struct LayoutMarks: PreferenceKey {
 }
 
 enum LayoutMark: Hashable, Sendable {
-    case card, viewport, file, drop, fileNote, promptActions
+    case card, viewport, file, drop, fileNote, promptActions, disclosure, connectButton
 }
 
 extension View {

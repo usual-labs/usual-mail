@@ -39,6 +39,16 @@ and the notes:
 
 ## Ideas
 
+- **Change an IMAP inbox's connection in the apps** (apps, 2026-12-03). The apps connect an IMAP mailbox but don't
+  change one's credentials: naming a Sent folder the server can't find (the Accounts row's `NO_SENT_FOLDER_WORDS`) and
+  reconnecting after a password change go through the dashboard's inbox page. `MailStore.changeCredentials` and
+  `ImapCredentials.sentFolder` exist; a form like `ImapForm` starting from `Inbox.connection` would do it, the
+  passwords typed again.
+- **Make the apps' IMAP form quicker to fill** (apps, 2026-12-03): TLS following the port until the person sets it
+  (143 and 587 off); known providers' servers filled in from the address's domain; the iPhone's email and number
+  keyboards and password managers' content types on the fields (`StepField` sets none); "Save a copy of sent mail"
+  and trust, left to the server's defaults.
+
 - **Ask htmlparser2 to keep its open elements in push order** (mail, 2026-11-26, from 0.1.3's freeze fix). Its
   `Parser` adds each open element at the front of an array (`stack.unshift`, `Parser.js:299` in 12.0.0) and finds a
   closing tag's element with `indexOf` (`:346`), so a tag costs as much as the elements open around it; 0.1.3 bounds

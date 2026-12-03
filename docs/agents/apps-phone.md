@@ -56,7 +56,8 @@ screening capsule with its count. Text and controls are the Mac's sizes (12-poin
   address, "All inboxes", or the page, Settings too) and opens the system's menu: every inbox and All inboxes (the one
   showing in the mail stack chosen), then To reply, Pinned and Snoozed with the server's counts as badges and Inbox
   (the one showing chosen), then Settings (chosen while it shows). "Add Gmail" left the menu the same day: adding a
-  Gmail account is Settings' Accounts tab's "Add a Gmail account…", under the inboxes. The rows are plain buttons, so
+  Gmail account is Settings' Accounts tab's "Add a Gmail account…", under the inboxes ("Add a mailbox…" since
+  2026-12-03 where the server takes IMAP too, its sheet at half the screen first). The rows are plain buttons, so
   the menu keeps no column for ticks; the chosen row's icon is a check mark instead (owner's words of 2026-11-24), and
   every icon is drawn into the same 18-point box (`Icon.menuImage`; the design package's inbox icons, as the rocket,
   showed larger than the app's own). The menu's words are cut to one line in the middle before they reach it, 16
@@ -284,6 +285,10 @@ screening capsule with its count. Text and controls are the Mac's sizes (12-poin
   mail comes in" plays the iPhone's own clips, the phone's screen standing up in the card (owner's words of
   2026-11-25, "in iphone, the videos should show the iphone UI not mac UI!"; [apps-onboarding.md](apps-onboarding.md)),
   and its last slide says the inboxes are switched from the menu at the top.
+- **Every AI service, IMAP and the set-up code** (2026-12-03, [apps-onboarding.md](apps-onboarding.md)): the key
+  step's services stand one above the other (two side by side on the Mac), and the IMAP form's TLS settings are the
+  system's switches (the Mac's small checkboxes), their words at 12 points; both scroll inside the card at the foot.
+  Built for the simulator; not run there.
 - **The sample and pairing links** (2026-12-03, [apps-onboarding.md](apps-onboarding.md)): the welcome's "Look around
   with sample mail" sits before "Get started" and above it where a narrow screen can't hold both in a row; in the
   sample, its marker ("Sample mail", "Connect your server") stands above the row of tabs, under the undo strip, in the

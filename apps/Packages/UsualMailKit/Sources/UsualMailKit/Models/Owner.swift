@@ -2,18 +2,21 @@ import Foundation
 
 // The server's owner and their password (docs/contract.md, "The owner's password"; `core/src/owner.ts`).
 
-/// How an unclaimed server is claimed: by whoever comes first, or, when its host named the owner's email, by signing in
-/// with Google as that address first (in a browser: the app can't).
+/// How an unclaimed server is claimed, as the request asking sees it: by whoever comes first on the server's own
+/// machine; from anywhere else (since 0.2.0) with the server's set-up code too; or, when its host named the owner's
+/// email, by signing in with Google as that address first (in a browser: the app can't).
 public enum OwnerClaim: OpenEnum {
     case password
+    case code
     case google
     case unknown(String)
 
-    public static let known: [OwnerClaim] = [.password, .google]
+    public static let known: [OwnerClaim] = [.password, .code, .google]
 
     public var rawValue: String {
         switch self {
         case .password: "password"
+        case .code: "code"
         case .google: "google"
         case .unknown(let value): value
         }
@@ -59,11 +62,14 @@ public struct OwnerClaimInput: Codable, Hashable, Sendable {
     public var name: String
     /// Optional; shown only to the owner.
     public var email: String?
+    /// With `claim: "code"`: the server's set-up code (since 0.2.0). Wrong ones count with wrong pairing codes.
+    public var code: String?
 
-    public init(password: String, name: String, email: String? = nil) {
+    public init(password: String, name: String, email: String? = nil, code: String? = nil) {
         self.password = password
         self.name = name
         self.email = email
+        self.code = code
     }
 }
 

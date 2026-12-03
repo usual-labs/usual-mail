@@ -143,15 +143,26 @@ public struct ServerInfo: Codable, Hashable, Sendable {
     /// Whether the owner has a password and whether the server can be claimed. A server that leaves it out has no
     /// password (`OwnerInfo.none`).
     public var owner: OwnerInfo?
+    /// The kinds of mailbox this server connects (since 0.2.0): IMAP and Gmail on Node, Gmail alone on Cloudflare. Nil
+    /// from an older server, which takes both (`connects`).
+    public var providers: [ProviderKind]?
 
     public init(
-        name: String, version: String, apiVersion: Int, googleSignIn: GoogleSignInInfo? = nil, owner: OwnerInfo? = nil
+        name: String, version: String, apiVersion: Int, googleSignIn: GoogleSignInInfo? = nil, owner: OwnerInfo? = nil,
+        providers: [ProviderKind]? = nil
     ) {
         self.name = name
         self.version = version
         self.apiVersion = apiVersion
         self.googleSignIn = googleSignIn
         self.owner = owner
+        self.providers = providers
+    }
+
+    /// Whether this server connects mailboxes of `kind`: listed, or any of the two a server that sends no list takes.
+    public func connects(_ kind: ProviderKind) -> Bool {
+        guard let providers else { return kind == .imap || kind == .gmail }
+        return providers.contains(kind)
     }
 }
 

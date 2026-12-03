@@ -151,6 +151,20 @@ struct AISettingsWordsTests {
         removed.credentialsSet = false
         #expect(AIWords.connection(removed) == "Vercel's AI Gateway, no key")
         #expect(AIWords.connection(AiSettings()) == "No AI service yet")
+        // OpenRouter by its name (since 0.2.0); a service this app doesn't know by the name the server gives it.
+        #expect(AIWords.service(.gateway(.openrouter)) == "OpenRouter")
+        var openrouter = settings
+        openrouter.connection = .gateway(.openrouter)
+        #expect(AIWords.connection(openrouter) == "OpenRouter")
+        var later = settings
+        later.connection = .gateway(.unknown("futuregate"))
+        #expect(AIWords.connection(later) == "futuregate")
+        later.services = [
+            AiServiceChoice(
+                connection: .gateway(.unknown("futuregate")), name: "Future Gateway", about: "one key",
+                keyUrl: "https://future.example/keys")
+        ]
+        #expect(AIWords.connection(later) == "Future Gateway")
         let categorize = try #require(settings.job(.categorize))
         let summarize = try #require(settings.job(.summarize))
         #expect(AIWords.job(.categorize) == "Categorize" && AIWords.job(.unknown("extract")) == "Extract")

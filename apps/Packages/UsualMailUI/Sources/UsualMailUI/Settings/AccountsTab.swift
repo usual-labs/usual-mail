@@ -3,8 +3,9 @@ import UsualMailDesign
 import UsualMailKit
 
 /// Settings' Accounts tab, in three sections: Inboxes, each with its icon (`InboxIconPicker`), name, address and how it
-/// stands, and for Gmail signing in with Google again, then "Add a Gmail account…" (`AddGmailSheet`; on the iPhone the
-/// one way to add one, as its switcher's menu has none); Server, its address and its password (`ServerPassword`); and
+/// stands, for Gmail signing in with Google again, and for IMAP whether the server found its Sent folder, then "Add a
+/// Gmail account…", or "Add a mailbox…" where the server takes IMAP too (`AddMailboxSheet`; on the iPhone the one way
+/// to add one, as its switcher's menu has none); Server, its address and its password (`ServerPassword`); and
 /// disconnecting from it, in red, alone at the foot. Opened from the notice on an inbox that
 /// stopped syncing (`SyncNotice`), it scrolls to that Gmail inbox and signs it in with Google again at once.
 struct AccountsTab: View {
@@ -12,7 +13,7 @@ struct AccountsTab: View {
     @Environment(MailStore.self) private var store
     @Environment(\.windowSize) private var window
     @State private var confirming = false
-    @State private var addingGmail = false
+    @State private var addingMailbox = false
     /// The Gmail inbox being signed in with Google again.
     @State private var signingIn: String?
 
@@ -53,7 +54,9 @@ struct AccountsTab: View {
                 if store.lists.inboxes.isEmpty {
                     SettingsView.words("No inboxes yet.")
                 }
-                SettingsView.action("\(AddGmailSheet.title)…", icon: "plus") { addingGmail = true }
+                SettingsView.action("\(AddMailboxSheet.title(store.serverInfo))…", icon: "plus") {
+                    addingMailbox = true
+                }
             }
             if store.isSample {
                 // No server, no password and nothing to disconnect: the marker at the foot leads to pairing.
@@ -72,8 +75,10 @@ struct AccountsTab: View {
             }
         }
         .animation(Motion.move, value: signingIn)
-        .sheet(isPresented: $addingGmail) {
-            AddGmailSheet { addingGmail = false }
+        // What kinds of mailbox the server connects, for "Add a mailbox…", if the store hasn't heard yet.
+        .task { if store.serverInfo == nil { await store.loadServerInfo() } }
+        .sheet(isPresented: $addingMailbox) {
+            AddMailboxSheet { addingMailbox = false }
                 .environment(store)
                 .environment(\.windowSize, window)
                 // On the iPhone half the screen first, as the switcher's sheet was.
@@ -88,11 +93,14 @@ struct AccountsTab: View {
 }
 
 /// One inbox in Settings: its icon, which changes it (`InboxIconPicker`), name and address, how it stands, why a new
-/// icon wasn't kept, and for a Gmail inbox, signing in with Google again (each week while the server's Google client
-/// is in Testing, and whenever it needs attention).
+/// icon wasn't kept, for a Gmail inbox, signing in with Google again (each week while the server's Google client
+/// is in Testing, and whenever it needs attention), and for an IMAP inbox whose Sent folder the server found none of,
+/// core's words on it and where to name it: the inbox's connection details on the dashboard, as the app doesn't change
+/// an inbox's credentials.
 private struct InboxRow: View {
     let inbox: Inbox
     @Binding var signingIn: String?
+    @Environment(MailStore.self) private var store
     @State private var icon = InboxIconChoice()
 
     var body: some View {
@@ -130,6 +138,12 @@ private struct InboxRow: View {
                 SettingsView.refusal(refusal)
                     .transition(.blurReveal)
             }
+            if inbox.connection.lacksSentFolder {
+                SettingsView.refusal(InboxConnection.noSentFolderWords)
+                SettingsView.link(InboxWords.nameSentFolder, size: SettingsType.note) {
+                    Links.open(store.dashboardURL(inboxId: inbox.id))
+                }
+            }
             // Any Gmail inbox: one connected by hand moves to the server's Google client when signed in again.
             if inbox.provider == .gmail {
                 if signingIn == inbox.id {
@@ -154,6 +168,10 @@ private struct InboxRow: View {
 
 /// How an inbox stands, in a word or two; while its first sync runs, how far it has got, in core's words.
 enum InboxWords {
+    /// Under core's words on a Sent folder the server can't find: the inbox's page on the dashboard, whose connection
+    /// details name it.
+    static let nameSentFolder = "Open its connection details on the dashboard"
+
     static func status(_ inbox: Inbox) -> String {
         if let progress = inbox.fetching { return progress.words }
         return switch inbox.status {

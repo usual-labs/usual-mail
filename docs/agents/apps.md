@@ -49,13 +49,16 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   inbox, then one icon per inbox, the design's person, building and briefcase in turn, until a person picks; the name
   shows on hover; it filters Home and the screening count); the classic inbox; settings. Profiles are the inboxes in
   `position` order, each with its own `icon`; house, shop and globe, which the Figma file lacks, were drawn from the
-  same Hugeicons free set at the same size and stroke. Last in the pill, a plus (`plus-sign`, "Add a Gmail account";
-  owner's request of 2026-11-19) opens a sheet with the shared `GoogleSignInStep` (`Shell/AddGmail.swift`; a sheet
-  because a popover would close when the browser comes forward and the step stops following the sign-in): connected,
-  signed in again in place for an account already there, the server's reason on failure, or its explanation when Sign in
-  with Google isn't set up (without a Google client, the guided set-up of [apps-onboarding.md](apps-onboarding.md),
-  here, in Settings and in search's sheet); the new inbox joins the switch through the store's refresh, the profile
-  doesn't change. Then To reply, Pinned and Snoozed (own `Place` cases, the launch values unchanged; selected like the
+  same Hugeicons free set at the same size and stroke. Last in the pill, a plus (`plus-sign`; owner's request of
+  2026-11-19) opens a sheet (`Shell/AddMailbox.swift`, `AddMailboxButton`, `AddMailboxSheet`; a sheet because a popover
+  would close when the browser comes forward and the step stops following the sign-in). Where the server connects only
+  Gmail (Cloudflare), or before the app has heard what it connects, it is "Add a Gmail account" with the shared
+  `GoogleSignInStep`, opening Google's page at once: connected, signed in again in place for an account already there,
+  the server's reason on failure, or its explanation when Sign in with Google isn't set up (without a Google client,
+  the guided set-up of [apps-onboarding.md](apps-onboarding.md), here, in Settings and in search's sheet). Since
+  2026-12-03, where the server takes IMAP too (`ServerInfo.providers`, or no list from a server before 0.2.0), it is
+  "Add a mailbox": "Gmail" and "Another mailbox (IMAP)", Google's page waiting for its button, the second the IMAP
+  form ([apps-onboarding.md](apps-onboarding.md)). The new inbox joins the switch; the profile doesn't change. Then To reply, Pinned and Snoozed (own `Place` cases, the launch values unchanged; selected like the
   inbox button, the glass tinted), the classic inbox, and settings pinned to the rail's foot as far from the bottom as
   the rail's top is from the top. Four inboxes fit in the pill at the smallest window (820 × 560), 16 at 1512 × 982;
   beyond that the inboxes scroll inside the pill, the all-inboxes circle and the plus fixed, their tooltips drawn
@@ -248,7 +251,7 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   `Onboarding.isNeeded(store)`: once the server has answered, while it has no inbox, no AI key, or this Mac hasn't
   finished the first run with it. Before a Mac with no copy hears from the server, only the wallpaper shows
   (`MailWindow.Stage`). The store runs underneath either way. Sign in with Google's button (`GoogleSignInStep`) is
-  also used in Settings.
+  also used in Settings. Since 2026-12-03: IMAP, every AI service the server takes, and the set-up code.
 - **Settings** (`Settings/`, owner's request of 2026-11-20 for tabs; the coordinator's approved spec): its own stack,
   the top row only its five glass tabs, Accounts · AI · Appearance · Blocked · About
   (`SettingsTab.swift`; icons user-account, ai-magic, paint-board, user-block-01, information-circle from the
@@ -266,8 +269,11 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   - **Accounts** (`AccountsTab.swift`): the inboxes, each with its icon picker (`InboxIconPicker.swift`, the contract's
     fourteen icons; a save waits for the server, a refusal shows in red), name, address, state ("Needs you" and the
     reason in red, and the notice over the lists, above; while a first sync runs, core's "Fetching your mail · 120 of
-    340", `InboxWords.status`) and, for Gmail, "Sign in with Google again…"; "Add a Gmail account…" (the shared sheet,
-    `Shell/AddGmail.swift`); the paired server, its password (`ServerPassword.swift`, 2026-11-24: "Password set …" or
+    340", `InboxWords.status`) and, for Gmail, "Sign in with Google again…"; for an IMAP inbox whose Sent folder the
+    server found none of (`sentFound: null`, 0.2.0), core's `NO_SENT_FOLDER_WORDS` in red and "Open its connection
+    details on the dashboard" (the inbox's dashboard page, which names the folder; the apps don't change an inbox's
+    credentials); "Add a Gmail account…", or "Add a mailbox…" where the server takes IMAP (the shared sheet,
+    `Shell/AddMailbox.swift`); the paired server, its password (`ServerPassword.swift`, 2026-11-24: "Password set …" or
     "No password yet", and "Set a password…"/"Change the password…" opening two secure fields inline, saved with `PUT
     /v1/owner/password`; since 2026-11-25 a Password row, "Set 24 Nov 2026" or "Not set", "Not known" when `GET
     /v1/owner` can't be read; over plain http to a local network it says to set the password from a device on https, the
@@ -275,7 +281,8 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
     does, it must first show the server's disclosure, as onboarding does. In the sample (2026-12-03), the Server section
     is the row "Address: Sample data, no server" alone: no password, nothing to disconnect.
   - **AI** (`AITab.swift`, `AIUsageSection.swift`, `UsageTable.swift`, `BrowserAgentSection.swift`): Service (the
-    connection, then a row per job with its model), Status with how many wait, and Usage: the period in the system's
+    connection, by the name the server's list of services gives it, else core's, "OpenRouter" since 0.2.0, then a row
+    per job with its model), Status with how many wait, and Usage: the period in the system's
     segmented control ("Today", "7 days", "30 days"), on the Mac one table of requests, tokens and cost per job, on the
     iPhone a row per job and one for the total ("not reported", "at least …"), asked of the server while Settings is
     open, at most every 5 seconds, hidden until it answers. Then **Unsubscribing** (2026-11-27, the owner's request;

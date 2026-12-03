@@ -4,10 +4,11 @@ import Foundation
 // "Usage"), for a person's Settings. Only what the service reported is counted: where it reported no tokens or no
 // cost, the number is nil and an interface says "not reported", never an estimate. Person only.
 
-/// A cost the service reported: Vercel's AI Gateway's own figure for each generation, looked up after the request.
+/// A cost the service reported: OpenRouter's with each answer (since 0.2.0), or Vercel's AI Gateway's own figure for
+/// each generation, looked up after the request. A provider's own key reports none.
 public struct AiUsageCost: Codable, Hashable, Sendable {
     public var amount: Double
-    /// ISO 4217. The gateway reports US dollars (`USD`).
+    /// ISO 4217. The gateways report US dollars (`USD`).
     public var currency: String
 
     public init(amount: Double, currency: String = "USD") {

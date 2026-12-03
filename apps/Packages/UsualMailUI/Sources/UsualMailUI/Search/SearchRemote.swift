@@ -129,7 +129,7 @@ struct SignInAgain: Identifiable {
 
 /// Signing an inbox in with Google again, from older mail's answer: the shared step (`GoogleSignInStep`, as the rail's
 /// plus and Settings use it), which opens Google's page at once, in a sheet so it keeps following the sign-in while
-/// the browser is in front (`AddGmailButton`). Done closes it, and older mail is asked for again.
+/// the browser is in front (`AddMailboxButton`). Done closes it, and older mail is asked for again.
 struct SignInAgainSheet: View {
     let inboxId: String
     let done: () -> Void
@@ -157,6 +157,6 @@ struct SignInAgainSheet: View {
         #else
             .frame(maxWidth: .infinity, alignment: .leading)
         #endif
-        .frame(maxHeight: AddGmailSheet.maxHeight(window: window))
+        .frame(maxHeight: AddMailboxSheet.maxHeight(window: window))
     }
 }

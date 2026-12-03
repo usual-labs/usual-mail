@@ -214,7 +214,8 @@ struct RailWidthTests {
         let font = try #require(NSFont(name: "Geist-Regular", size: 12))
         let room = RailFit.openWidth - RailFit.labelStart - RailFit.labelEnd
         for name in [
-            AddGmailButton.help, "All inboxes", "To reply", "Pinned", "Snoozed", "Search", "Inbox", "Settings",
+            AddMailboxSheet.gmailTitle, AddMailboxSheet.mailboxTitle, "All inboxes", "To reply", "Pinned", "Snoozed",
+            "Search", "Inbox", "Settings",
         ] {
             let width = (name as NSString).size(withAttributes: [.font: font]).width
             #expect(width <= room, "\(name) is \(width) wide, the room \(room)")

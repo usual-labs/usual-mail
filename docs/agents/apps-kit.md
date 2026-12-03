@@ -19,7 +19,8 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
     (`count(in:)`, `doneCount`, `trashCount`). `Counts` (`all`, `inboxes`, `version`, `counts(for:)`) of
     `ThreadCounts` (home, unread, categories, stacks, waiting, screened). `AiStatus` (state, detail, job, lastRunAt,
     pending, version; `AiState` with `needsAPerson`), `AiSettings` (connection, credentialsSet, jobs, paused,
-    version), `AiConnection` (gateway or direct, an unknown kind kept whole),
+    version), `AiConnection` (gateway or direct, an unknown kind kept whole; `AiGateway.openrouter` since 0.2.0, which an
+    older app reads as `.unknown("openrouter")`),
     `AiCredentials` and `AiSettingsPatch` (the key is sent, never stored on the device). Events `counts.changed`,
     `ai.status.changed`, `ai.settings.changed`.
   - The AI history setting is gone (2026-11-18, the server's Part B): no `historyDays`, `maxHistoryDays` or
@@ -98,8 +99,19 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
     `Rule.createdBy`; the events `rule.changed` and `rule.removed`; `HandledQuery.attentionOnly`.
   - An older server's store may give an empty host, user or client id; those decode and show as "Not known". A rule
     from before rules recorded their maker has `createdBy` `system`.
-  - New credentials have their own types, in core's shapes: `ImapCredentials`, `GmailCredentials` and
-    `InboxCredentials`, whose `json` goes into `InboxPatch.credentials`. They are never stored on the device.
+  - New credentials have their own types, in core's shapes: `ImapCredentials` (with `sentFolder` since 0.2.0, sent
+    only when named), `GmailCredentials` and `InboxCredentials`, whose `json` goes into `InboxPatch.credentials` and
+    `ConnectInboxInput.credentials`. They are never stored on the device.
+  - The onboarding release's (0.2.0, 2026-12-03; `Models/AiService.swift`): `AiSettings.services` (`AiServiceChoice`:
+    connection, name, about, `keyUrl`; `keyPage` only an https address with a host and no user; `company`, whom the
+    key is from; `canBeOffered`, a gateway or a provider), nil from an older server, written only when present;
+    `offeredServices` (the server's offerable ones, or `AiServiceChoice.olderServer`, the three of 0.1 in core's words)
+    and `service(_:)`; `AiConnection.serviceName` (core's `aiServiceName`) and `company`; `AiDisclosure.cost` (nil
+    from an older server; `costWords` only when it says something). `ServerInfo.providers` (`[ProviderKind]?`) and
+    `connects(_:)`, true for both kinds when no list came. `InboxConnection.imap` gained `sentFolder` (named by hand)
+    and `sentFound` (`SentFolderFound`: `.found(path)`, `.notFound` for core's `null`, nil while absent; written back as
+    it came), `lacksSentFolder`, and `InboxConnection.noSentFolderWords`, core's `NO_SENT_FOLDER_WORDS` word for word.
+    `OwnerClaim.code` and `OwnerClaimInput.code`.
   - Signing in with Google (`core/src/google.ts`, 2026-11-17): `ServerInfo.googleSignIn` (`GoogleSignInInfo`:
     available, the redirect address, what is `missing`; nil from an older server, which can't), `.gmail(clientId:
     signIn:)` with `InboxConnection.signsInWithGoogle`, and `GoogleSignInInput`, `GoogleSignInStart`, `GoogleSignIn`
@@ -163,8 +175,10 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
   `signInOwner`, `claimOwner`, `owner`, `setOwnerPassword`. `AppSession.passwordStep(address:)` reads `/v1/info` and
   answers `.signIn`, `.claim`, `.claimInBrowser` (the host named an owner email: words to set it up in a browser) or
   `.codeOnly` (no password yet: words to pair with a code, then set one in Settings); `signIn(address:password:)`;
-  `claim(address:email:password:again:)`, which refuses two passwords that differ or one under 12 characters before
-  asking. Pairing, signing in and claiming share `connect(address:trade:refused:)` (the address checked, the server
+  `claim(address:email:password:again:code:)`, which refuses two passwords that differ or one under 12 characters before
+  asking; since 0.2.0 `.claimWithCode` (`claim: "code"`, from another computer than the server's own): the set-up code
+  goes trimmed as `code`, an empty one is refused before asking ("Enter your server's set-up code."), `unauthorized`
+  reads "That set-up code is wrong, used or expired." and `claim` returns true so the screen clears the field. Pairing, signing in and claiming share `connect(address:trade:refused:)` (the address checked, the server
   checked with `speaksTo`, the token kept, the copy opened); `pair` still refuses an empty code before asking.
   Refusals: "That password is wrong. Forgot it? …", "Too many wrong codes or passwords. Wait …", and `conflict` or
   `forbidden` in words. **A password travels only where `ServerAddress.carriesPasswords` allows** (the security
@@ -264,6 +278,13 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
   - **Inboxes and rules:** `updateInbox(_:_:)`, `setRule(_:enabled:)` and `deleteRule(_:)` wait for the server and
     keep its answer. `dashboardURL(inboxId:)` is the dashboard's inbox page, the contract's `DASHBOARD_PATHS.inbox`:
     `/inboxes/<id>` under the server's root, the id percent-encoded, a path prefix kept.
+  - **A new inbox** (since 2026-12-03, `Store/ImapConnect.swift`): `connectInbox(_:secrets:)` sends
+    `POST /v1/inboxes` and answers `.connected(inbox)`, which it puts in the copy at once so the lists have it, or
+    `.refused(words)`, the server's (the provider's on `provider_error`) with the secrets replaced by "•••", or why the
+    server couldn't be asked; no problem is raised, a refused token still signs out. `ImapConnect` is the IMAP form's
+    model ([apps-onboarding.md](apps-onboarding.md)): its fields and defaults, `canConnect`, `problem` (what is missing
+    or wrong, in words, the dashboard's rules), `input` (core's `ConnectInboxInput`) and `connect()`, which empties the
+    password fields as it sends.
   - **New credentials:** `changeCredentials(_:to:)` sends `InboxPatch(credentials:)` and answers `.saved(inbox)` or
     `.refused(words)`. The words are the server's: the provider's on `provider_error`, "These credentials are for …"
     on `invalid`, or why the server couldn't be asked. Any secret typed (four characters or more) is replaced with

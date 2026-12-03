@@ -183,7 +183,8 @@ extension SampleServer {
         case .imap:
             guard let imap = login(credentials["imap"]), let smtp = login(credentials["smtp"]) else { return nil }
             let saveSent: Bool = if case .bool(let value) = credentials["saveSent"] { value } else { true }
-            return .imap(imap: imap, smtp: smtp, saveSent: saveSent)
+            return .imap(
+                imap: imap, smtp: smtp, saveSent: saveSent, sentFolder: credentials["sentFolder"]?.stringValue)
         case .gmail: return credentials["clientId"]?.stringValue.map { .gmail(clientId: $0) }
         case .unknown: return nil
         }

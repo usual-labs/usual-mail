@@ -21,6 +21,9 @@ public struct AiDisclosure: Codable, Hashable, Sendable {
     public var destination: String
     /// That the service's own terms then apply.
     public var terms: String
+    /// What it costs, roughly, on the person's own account at the service: an estimate for the server's default models
+    /// (`aiCostWords`). Nil from a server before 0.2.0, which sends none; then nothing is shown for it.
+    public var cost: String?
     /// "For each thread the AI processes, the server sends:"
     public var lead: String
     /// To categorize it, to summarize it, and never, in that order.
@@ -29,13 +32,21 @@ public struct AiDisclosure: Codable, Hashable, Sendable {
     public var history: String
 
     public init(
-        service: String, destination: String, terms: String, lead: String, sent: [Item], history: String
+        service: String, destination: String, terms: String, cost: String? = nil, lead: String, sent: [Item],
+        history: String
     ) {
         self.service = service
         self.destination = destination
         self.terms = terms
+        self.cost = cost
         self.lead = lead
         self.sent = sent
         self.history = history
+    }
+
+    /// The cost sentence, when the server sent one with words in it.
+    public var costWords: String? {
+        guard let cost = cost?.trimmingCharacters(in: .whitespacesAndNewlines), !cost.isEmpty else { return nil }
+        return cost
     }
 }

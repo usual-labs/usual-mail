@@ -3,6 +3,41 @@
 Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps themselves are described in
 [apps.md](apps.md); `apps/scripts/check.sh` runs them all, but one.
 
+- **The onboarding release's second apps part** (2026-12-03; [apps-onboarding.md](apps-onboarding.md), "Every AI
+  service, another mailbox, the set-up code"):
+  - `AiServiceTests` (Kit): OpenRouter decoded and its credentials written as core has them, a later gateway kept
+    whole; the server's services in its order and written back, an older server's three; a later gateway offered by
+    its own name, a new kind of connection not; only an https key page with a host and no user (not http,
+    `javascript:`, `mailto:`, `file:`, no host, a user); the disclosure asked as `?gateway=openrouter` and
+    `?provider=openai`, its `cost`, and none from an older server or a blank one; the names and the three of 0.1 found
+    word for word in core/src/ai-words.ts.
+  - `OnboardingAiServiceTests` (Kit, the stand-in server with core's four services): offered in the server's order, the
+    first chosen; an older server's three; a key already set chooses its service and says its trouble in its name, and
+    may be tested again; choosing OpenRouter waits for its own words (asked once), saves its credentials and says a
+    refusal in its name; each service's words kept and not asked again; Anthropic saved as a direct connection; "Test
+    again" only for the service the server holds; a later service asked for and saved by its own name; none offered
+    when the server lists none this app can send a key for. `OnboardingTests`: the key's words per company and with
+    none, the carousel's line in OpenRouter's name, the connect step's inboxes.
+  - `ImapConnectTests` (Kit): `providers` (Cloudflare's Gmail alone, Node's both, an older server's none taking both, a
+    later kind kept); what is missing or wrong said before anything is sent (address, ports including non-ASCII digits,
+    the Sent folder's rules, empty fields); exactly what is sent (named by the address in slate, the address left out
+    when it is the login, SMTP's login the IMAP one, no Sent folder); more settings as typed; a refusal in the server's
+    words with the passwords as "•••", the passwords gone from the form and the rest kept; an unreachable server; the
+    Sent folder found, `null` and absent, written back as they came; core's `NO_SENT_FOLDER_WORDS` word for word.
+    The stand-in gained `POST /v1/inboxes` (`SampleServer+Connect.swift`), `providers` and the set-up code.
+  - `OwnerPasswordTests` (Kit): `claim: "code"` decoded and asked as `.claimWithCode`; an empty code refused before
+    asking; a wrong one in the app's words with the screen told to clear it; differing passwords said first; the right
+    one, trimmed, sent as `code`.
+  - `ConnectStepTests` (UI): the key step's label and link per service and its body naming none; the connect step's
+    words, the dashboard's where it has them, and none with a dash or "error"; the key step (three services and core-
+    length words) and the IMAP form laid out offscreen in the app's fonts at 1512 × 950 and 820 × 560, keeping the
+    first run's margin, whole at the first, the middle scrolling at the second with Connect in view below it (read
+    once the layout has stopped moving: the server's words reveal over 0.4 s, and frames read mid-way were wrong).
+    `RailPlusTests`: what the plus and the sheet are called per server, `MailboxChoice.offered`, Google's page at once
+    only where Gmail is all the sheet offers. `AISettingsWordsTests`: OpenRouter, and a later service by the server's
+    name. `GoogleSetupLayoutTests`' stand-in now says it connects Gmail only, so the Gmail step it measures is as before.
+  - The run: `apps/scripts/check.sh` exit 0, `UsualMailKit` 657 tests in 99 suites, `UsualMailUI` 607 in 81, both
+    builds, no new warnings. Nothing was run on a screen or against a real server.
 - **The onboarding release's apps part** (2026-12-03; [apps-onboarding.md](apps-onboarding.md), "Before pairing"):
   - `PairingLinkTests` (Kit): the dashboard's links read (https, http to a private address or this machine, a port, a
     path prefix, Tailscale; the scheme and host in any case, a slash, either order); codes trimmed and otherwise as
@@ -301,6 +336,36 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
   `AnotherGmailTests` expect `.needsClient` for a server without a client.
 
 ## Earlier check runs
+
+**The first run's** (moved from [apps-onboarding.md](apps-onboarding.md) on 2026-12-03):
+
+- 2026-11-17: `apps/scripts/check.sh` exit 0 (lint, `UsualMailKit` 300 tests in 53 suites, `UsualMailUI` 52 in 11, the
+  unsigned Mac build). Onboarding's own: 42 in the Kit (steps and resume, words, history, slides, progress, the gate,
+  progress kept per server without the address, the key step against the sample server with the disclosure route
+  stubbed, Google sign-in's 1-second asking, 15-second grace and http pages), 5 in the UI (copy, bundle, margins).
+- A scratch server from `server/` (port 8797, `--dev-fake-ai`, scratch data, stopped and deleted afterwards): the real
+  disclosure has the six fields and the three labels; no service is 400; the Kit's gate said Gmail for a new server;
+  the words loaded before saving was allowed; a stand-in key saved, tested `working` and moved on (2026-11-17, before
+  the first-sync window replaced the AI's history setting).
+- 2026-11-18: the Kit's onboarding tests (33 in 3 suites) pass with the new order, resume, choices, preselection,
+  the not-changeable words, and no request when unchanged. `HistoryStep` uses the Mac app session's
+  `store.firstSyncWindow`, `loadFirstSyncWindow()` and `updateFirstSync(days:)`.
+- 2026-11-20, with the first-sync window and the nine slides: `apps/scripts/check.sh` exit 0 (lint, `UsualMailKit` 371
+  tests in 63 suites, `UsualMailUI` 214 in 32, the unsigned Mac build).
+- 2026-11-21, with the Google client's set-up after the review's fixes and both layout fixes: `apps/scripts/check.sh`
+  exit 0 (lint, `UsualMailKit` 495 tests in 79 suites, `UsualMailUI` 382 in 57, the unsigned Mac build and the iPhone
+  simulator build, no warnings); the set-up's own: 31 in the Kit (`GoogleClientSetupModelTests`,
+  `GoogleClientSetupLoadingTests`, `GoogleClientGivingTests` with one test run four times, `GoogleClientFileTests`),
+  14 in the UI (`GoogleClientSetupViewTests`, and `GoogleSetupLayoutTests`, one of them run at two window sizes,
+  which lays the Gmail step out in the app's fonts in an offscreen window that is never shown and reads the card, the
+  scroll view, the file section, its drop area and its note from layout marks, `LayoutMarks`, that nothing in the app
+  reads). (Earlier runs that day: 484 and 373, then 495 and 380.)
+- 2026-11-21, with "Copy the prompt" moved first in the agent's path: `apps/scripts/check.sh` exit 0 (lint,
+  `UsualMailKit` 495 tests in 79 suites, `UsualMailUI` 382 in 57, the unsigned Mac and iPhone simulator builds, no
+  warnings). `GoogleSetupLayoutTests` now also checks that row (`LayoutMark.promptActions`) inside the scrolling
+  part and clear of its bottom fade at 1512 × 982, 1100 × 620 and 820 × 592; on the old order it failed at the two
+  short sizes.
+
 
 **Checks run 2026-11-17 on this Mac, on the fifth revision:** `apps/scripts/check.sh` exited 0: lint clean,
 `UsualMailKit` 252 tests in 46 suites (`FifthRevisionModelTests`, `FifthRevisionStoreTests` new; every test that used

@@ -97,7 +97,7 @@ struct MailStoreCredentialsTests {
             moved = .imap(imap)
         }
         _ = await store.changeCredentials("inb_personal", to: moved)
-        guard case .imap(_, let smtp, _) = store.lists.inbox(id: "inb_personal")?.connection else {
+        guard case .imap(_, let smtp, _, _, _) = store.lists.inbox(id: "inb_personal")?.connection else {
             Issue.record("Personal connects over IMAP")
             return
         }

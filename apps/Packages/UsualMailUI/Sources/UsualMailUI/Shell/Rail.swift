@@ -3,7 +3,7 @@
     import UsualMailKit
 
     /// The left side, top to bottom: search; the profile switch (every inbox, then each inbox in its `position`, with its
-    /// `icon`, then the plus that adds a Gmail account, `AddGmailButton`); the person's lists, To reply, Pinned and
+    /// `icon`, then the plus that adds a mailbox, `AddMailboxButton`); the person's lists, To reply, Pinned and
     /// Snoozed (owner's request of 2026-11-19: they were tabs); the classic inbox; and, at the foot of the column,
     /// settings. Each of those but search is a stack of its own, as the switcher's profiles are the mail stack's (owner's
     /// words of 2026-11-20): a button whose stack is showing is chosen, lit (white under its glass, its icon dark,
@@ -183,7 +183,7 @@
                 } else {
                     inboxRows
                 }
-                AddGmailButton()
+                AddMailboxButton()
             }
             // None of the switch takes mail: it dims while mail is dragged, its glass as it is.
             .animation(RailLook.dimming) { $0.opacity(look.strength(takesMail: false)) }

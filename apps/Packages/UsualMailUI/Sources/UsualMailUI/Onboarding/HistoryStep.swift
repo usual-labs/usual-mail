@@ -17,7 +17,7 @@ struct HistoryStep: View {
     static let title = "How much old mail?"
     static let words =
         "New mail comes in as it arrives. Usual Mail also brings in some of the mail you already have, and the AI sorts "
-        + "and summarizes all of it; each message costs a little on your Vercel account."
+        + "and summarizes all of it; each message costs a little on your AI account."
 
     var body: some View {
         let window = store.firstSyncWindow

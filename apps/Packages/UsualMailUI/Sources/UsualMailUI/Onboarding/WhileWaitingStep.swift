@@ -76,10 +76,13 @@ struct WhileWaitingStep: View {
                 dots
                 Divider().opacity(0.5)
                 HStack(alignment: .center) {
-                    Text(verbatim: Onboarding.progressWords(status: store.aiStatus, inboxes: store.lists.inboxes))
-                        .font(Theme.sans(12))
-                        .foregroundStyle(Theme.secondary)
-                        .contentTransition(.opacity)
+                    Text(
+                        verbatim: Onboarding.progressWords(
+                            status: store.aiStatus, inboxes: store.lists.inboxes, company: company)
+                    )
+                    .font(Theme.sans(12))
+                    .foregroundStyle(Theme.secondary)
+                    .contentTransition(.opacity)
                     Spacer(minLength: 12)
                     PrimaryButton(title: "Go to Home", action: home)
                 }
@@ -88,6 +91,13 @@ struct WhileWaitingStep: View {
             .revealOnAppear()
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: OnboardingLayout.cardAlignment)
         }
+    }
+
+    /// Whom the server's key is from, for the progress line's words on a stuck AI: "Vercel", "OpenRouter", or a service
+    /// the server names this app doesn't know by its own name.
+    private var company: String? {
+        guard let settings = store.aiSettings, let connection = settings.connection else { return nil }
+        return settings.service(connection)?.company ?? connection.company
     }
 
     private var dots: some View {

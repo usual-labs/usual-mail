@@ -1704,6 +1704,14 @@ the same step applies there ([apps-phone.md](apps-phone.md), "Sending it to Test
 condition only to `.inbox`. Written that way in `TopBar.items` it would have emptied the Mac's row on To reply, Pinned
 and Snoozed; caught before any build was kept. Test the condition before the `switch`, or repeat `where` per pattern.
 
+## An offscreen layout test can read a view mid-animation (SwiftUI, 2026-12-03)
+
+A view whose content comes in under `.animation(_:value:)` is laid out again through the animation, and anchor
+preferences resolved by a `GeometryReader` follow it. Read 100 ms after the AI key step's words appeared, its scrolling
+part measured 192 points and didn't fit; once still, 414 and whole (1512 × 950). `ConnectStepTests` reads the marks once
+they haven't moved for four reads 50 ms apart; a layout test of a view that animates in should do the same
+(`GoogleSetupLayoutTests` still waits a fixed 100 ms).
+
 ## zsh skips its EXIT trap when `set -e` stops a function, and `status` is read-only (2026-11-25)
 
 Found by the review of the tour script (`apps/scripts/make-tour.sh phone`, which sets the simulator's status bar to

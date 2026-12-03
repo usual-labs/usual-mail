@@ -28,6 +28,10 @@ final class SampleServer: HTTPTransport {
         /// The owner's password, and what `GET /v1/info` says of the owner (`SampleServer+Owner.swift`).
         var ownerPassword: String?
         var ownerInfo: OwnerInfo?
+        /// What `GET /v1/info` says the server connects; nil sends no list, as a server before 0.2.0.
+        var providers: [ProviderKind]?
+        /// The set-up code a claim from another computer takes (`SampleServer+Owner.swift`).
+        var setupCode = "SETUP-CODE-1234"
         /// "POST /v1/actions" → a gate that route's answers wait for.
         var holds: [String: Gate] = [:]
         /// Like `holds`, but the answer is worked out first and waits afterwards, so it arrives stale.
@@ -195,11 +199,14 @@ final class SampleServer: HTTPTransport {
             let (code, link) = state.withLock { ($0.recentCode, $0.recentLink) }
             return .json(RecentCodeAnswer(code: code, link: link, now: data.now))
         } else if route("GET v1/info") != nil {
-            let owner = state.withLock { $0.ownerInfo }
-            return .json(ServerInfo(name: "usual-mail", version: "0.1.0", apiVersion: 1, owner: owner))
+            let (owner, providers) = state.withLock { ($0.ownerInfo, $0.providers) }
+            return .json(
+                ServerInfo(name: "usual-mail", version: "0.1.0", apiVersion: 1, owner: owner, providers: providers))
         } else if let reply = try ownerReply(method: method, parts: parts, body: body) {
             return reply
         } else if let reply = sendersReply(method: method, parts: parts) {
+            return reply
+        } else if let reply = try connectReply(method: method, parts: parts, body: body) {
             return reply
         } else if route("POST v1/pair") != nil {
             let input = try MailJSON.decoder().decode(PairInput.self, from: body)

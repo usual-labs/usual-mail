@@ -73,14 +73,14 @@ struct GoogleSetupLayoutTests {
         for (window, fits) in [(CGSize(width: 1512, height: 950), true), (Self.small, false)] {
             let setup = try await loadedSetup(path: .agent)
             let sheet = VStack(alignment: .leading, spacing: 16) {
-                StepTitle(AddGmailSheet.title)
+                StepTitle(AddMailboxSheet.gmailTitle)
                 GoogleClientGuide(setup: setup)
                 StepText(GmailStep.testUser, size: 10, color: Theme.time)
                 Color.gray.frame(height: 32)
             }
             .padding(24)
             .frame(width: 380, alignment: .leading)
-            .frame(maxHeight: AddGmailSheet.maxHeight(window: window))
+            .frame(maxHeight: AddMailboxSheet.maxHeight(window: window))
             .environment(\.windowSize, window)
             // A sheet is as tall as its content wants, at most its limit.
             Theme.registerFonts()
@@ -123,8 +123,8 @@ struct GoogleSetupLayoutTests {
         #expect(GoogleClientGuide.cap(window: CGSize(width: 1512, height: 982)) == CGFloat(742))
         #expect(GoogleClientGuide.cap(window: Self.small) == CGFloat(320))
         #expect(GoogleClientGuide.cap(window: CGSize(width: 400, height: 300)) == 240)
-        #expect(AddGmailSheet.maxHeight(window: .zero) == nil)
-        #expect(AddGmailSheet.maxHeight(window: Self.small) == CGFloat(512))
+        #expect(AddMailboxSheet.maxHeight(window: .zero) == nil)
+        #expect(AddMailboxSheet.maxHeight(window: Self.small) == CGFloat(512))
     }
 
     @Test func theScrollTakesItsContentsHeightWhereverThereIsRoom() {
@@ -274,7 +274,8 @@ private struct SetupServer: HTTPTransport {
         switch request.url?.path {
         case "/v1/info":
             body =
-                #"{"name":"usual-mail","version":"0.2.0","apiVersion":1,"googleSignIn":{"available":false,"#
+                #"{"name":"usual-mail","version":"0.2.0","apiVersion":1,"providers":["gmail"],"#
+                + #""googleSignIn":{"available":false,"#
                 + #""redirectUri":"http://127.0.0.1:8484/v1/google/callback","missing":["client"]}}"#
         case "/v1/google/setup":
             body = GoogleSetupFixture.core

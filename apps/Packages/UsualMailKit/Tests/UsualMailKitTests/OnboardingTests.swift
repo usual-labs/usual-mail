@@ -60,24 +60,51 @@ struct OnboardingStepTests {
         #expect(Onboarding.keyCheck(AiStatus(state: .working)) == .works)
         // Paused elsewhere by the person: the key is saved, and the test can't say more.
         #expect(Onboarding.keyCheck(AiStatus(state: .paused)) == .works)
+        // For Vercel, word for word as approved.
         #expect(
-            Onboarding.keyCheck(AiStatus(state: .keyRefused, detail: "401 from the gateway"))
+            Onboarding.keyCheck(AiStatus(state: .keyRefused, detail: "401 from the gateway"), company: "Vercel")
                 == .problem("Vercel didn't accept this key. Check that you copied all of it, or make a new one."))
         #expect(
-            Onboarding.keyCheck(AiStatus(state: .outOfCredit))
+            Onboarding.keyCheck(AiStatus(state: .outOfCredit), company: "Vercel")
                 == .problem("Your Vercel account is out of credit. Add some, then test again."))
         #expect(
-            Onboarding.keyCheck(AiStatus(state: .unavailable))
+            Onboarding.keyCheck(AiStatus(state: .unavailable), company: "Vercel")
                 == .problem("Your server couldn't reach Vercel. Check its internet connection and try again."))
         // The server's words name the job and the model.
         let detail = "On Vercel's AI Gateway, categorizing needs a decision model; example/text-1 is a language model."
         #expect(
             Onboarding.keyCheck(AiStatus(state: .modelNotFound, detail: detail, job: .categorize)) == .problem(detail))
         #expect(
-            Onboarding.keyCheck(AiStatus(state: .modelNotFound, detail: "  ", job: .summarize))
+            Onboarding.keyCheck(AiStatus(state: .modelNotFound, detail: "  ", job: .summarize), company: "Vercel")
                 == .problem("Vercel doesn't know the model chosen for summaries."))
         #expect(
             Onboarding.keyCheck(AiStatus(state: .unknown("later"), detail: "Newer words.")) == .problem("Newer words."))
+    }
+
+    @Test func theKeysWordsNameItsService() {
+        #expect(
+            Onboarding.keyCheck(AiStatus(state: .keyRefused), company: "OpenRouter")
+                == .problem("OpenRouter didn't accept this key. Check that you copied all of it, or make a new one."))
+        #expect(
+            Onboarding.keyCheck(AiStatus(state: .outOfCredit), company: "Anthropic")
+                == .problem("Your Anthropic account is out of credit. Add some, then test again."))
+        #expect(
+            Onboarding.keyCheck(AiStatus(state: .unavailable), company: "OpenAI")
+                == .problem("Your server couldn't reach OpenAI. Check its internet connection and try again."))
+        // Whose key it is, unknown: the AI service.
+        #expect(
+            Onboarding.keyCheck(AiStatus(state: .keyRefused))
+                == .problem(
+                    "The AI service didn't accept this key. Check that you copied all of it, or make a new one."))
+        #expect(
+            Onboarding.keyCheck(AiStatus(state: .outOfCredit))
+                == .problem("Your AI account is out of credit. Add some, then test again."))
+        #expect(
+            Onboarding.keyCheck(AiStatus(state: .unavailable))
+                == .problem("Your server couldn't reach the AI service. Check its internet connection and try again."))
+        #expect(
+            Onboarding.keyCheck(AiStatus(state: .modelNotFound, job: .categorize))
+                == .problem("The AI service doesn't know the model chosen for sorting."))
     }
 
     @Test func howMuchOldMailOffersTheAgreedChoices() {
@@ -183,8 +210,13 @@ struct OnboardingStepTests {
     @Test func aStuckAISaysWhyUnderTheCarousel() {
         let synced = inboxes(.ok)
         #expect(
-            Onboarding.progressWords(status: AiStatus(state: .outOfCredit, pending: 40), inboxes: synced)
+            Onboarding.progressWords(
+                status: AiStatus(state: .outOfCredit, pending: 40), inboxes: synced, company: "Vercel")
                 == "Your Vercel account is out of credit. Add some, then test again.")
+        #expect(
+            Onboarding.progressWords(
+                status: AiStatus(state: .keyRefused, pending: 40), inboxes: synced, company: "OpenRouter")
+                == "OpenRouter didn't accept this key. Check that you copied all of it, or make a new one.")
         #expect(
             Onboarding.progressWords(status: AiStatus(state: .paused, pending: 40), inboxes: synced)
                 == "Sorting is paused on your server.")
@@ -212,6 +244,16 @@ struct OnboardingStepTests {
         #expect(listed.allSatisfy { $0.provider == .gmail })
     }
 
+    @Test func theConnectStepListsTheKindsItConnects() {
+        let inboxes = SampleData.bundled.inboxes
+        // Gmail alone where it offers only Gmail; the IMAP ones too where it offers IMAP.
+        #expect(Onboarding.connectedInboxes(inboxes, imap: false).map(\.id) == ["inb_northwind"])
+        #expect(
+            Set(Onboarding.connectedInboxes(inboxes, imap: true).map(\.id))
+                == Set(inboxes.filter { $0.provider == .gmail || $0.provider == .imap }.map(\.id)))
+        #expect(Onboarding.connectedInboxes(inboxes, imap: true).count == 3)
+    }
+
     @Test func onboardingLinksToThePublicSetupGuides() throws {
         #expect(Onboarding.publishedDocs?.absoluteString == "https://github.com/usual-labs/usual-mail/blob/main/docs")
         #expect(
@@ -221,7 +263,8 @@ struct OnboardingStepTests {
             Onboarding.googleSetupGuide?.absoluteString
                 == "https://github.com/usual-labs/usual-mail/blob/main/docs/google-setup.md")
         #expect(Onboarding.docs(in: ProjectLinks.sourceCode(published: false)) == nil)
-        let keys = try #require(Onboarding.vercelKeys)
+        // "Get a key from Vercel's AI Gateway": the AI Gateway's API keys in the person's Vercel dashboard.
+        let keys = try #require(AiServiceChoice.olderServer.first?.keyPage)
         #expect(keys.scheme == "https" && keys.host == "vercel.com")
     }
 }

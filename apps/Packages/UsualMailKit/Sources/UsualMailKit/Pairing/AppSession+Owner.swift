@@ -1,8 +1,9 @@
 import Foundation
 
 // Connecting with the owner's password (docs/contract.md, "The owner's password"): the server's `GET /v1/info` says
-// whether it has a password, can be claimed here, must be claimed in a browser (its host named the owner's email, which
-// Google proves), or has no password yet (a pairing code, then a password in Settings).
+// whether it has a password, can be claimed here (from another computer than the server's own, since 0.2.0, with the
+// set-up code it printed), must be claimed in a browser (its host named the owner's email, which Google proves), or has
+// no password yet (a pairing code, then a password in Settings).
 
 extension AppSession {
     /// What connecting with a password needs, by what the server says of its owner.
@@ -11,6 +12,9 @@ extension AppSession {
         case signIn
         /// Nobody owns it yet: set its password here, and this device is its owner's.
         case claim
+        /// Nobody owns it yet, and this device isn't on the server's own machine: set its password here with the
+        /// server's set-up code (since 0.2.0), which its log printed (on Cloudflare, the set-up script or Data Studio).
+        case claimWithCode
         /// Nobody owns it yet, but its host named the owner's email: set it up in a browser, through Google.
         case claimInBrowser
         /// It has an owner but no password yet: pair with a code, then set a password in Settings.
@@ -40,7 +44,7 @@ extension AppSession {
             switch step {
             case .claimInBrowser: pairingProblem = Self.ownerWords.claimInBrowser(typed)
             case .codeOnly: pairingProblem = Self.ownerWords.codeOnly
-            case .signIn, .claim: break
+            case .signIn, .claim, .claimWithCode: break
             }
             return step
         } catch let error as ServerAddress.ParseError {
@@ -57,7 +61,11 @@ extension AppSession {
     static func passwordStep(_ owner: OwnerInfo) -> PasswordStep {
         if owner.password { return .signIn }
         guard owner.claimable else { return .codeOnly }
-        return owner.claim == .password ? .claim : .claimInBrowser
+        switch owner.claim {
+        case .password: return .claim
+        case .code: return .claimWithCode
+        default: return .claimInBrowser
+        }
     }
 
     /// Signs this device in with the owner's password.
@@ -74,24 +82,41 @@ extension AppSession {
         }
     }
 
-    /// Claims an unclaimed server with a new password (twice, so a typo isn't kept), and an optional email.
-    public func claim(address: String, email: String, password: String, again: String) async {
+    /// Claims an unclaimed server with a new password (twice, so a typo isn't kept), an optional email and, where the
+    /// server asks for one (`claimWithCode`), its set-up code. Returns true when the server refused that code (wrong,
+    /// used or expired), so the screen clears it; the words are in `pairingProblem`.
+    @discardableResult
+    public func claim(
+        address: String, email: String, password: String, again: String, code: String? = nil
+    ) async -> Bool {
         guard password == again else {
             pairingProblem = Self.ownerWords.differ
-            return
+            return false
         }
         guard password.count >= ownerPasswordMinimum else {
             pairingProblem = Self.ownerWords.tooShort
-            return
+            return false
+        }
+        let code = code?.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard code?.isEmpty != true else {
+            pairingProblem = Self.ownerWords.typeSetupCode
+            return false
         }
         let email = email.trimmingCharacters(in: .whitespacesAndNewlines)
+        var codeRefused = false
         await connect(address: address) { client in
             try Self.refusePlainHTTP(client.server)
             return try await client.claimOwner(
-                OwnerClaimInput(password: password, name: self.deviceName, email: email.isEmpty ? nil : email))
+                OwnerClaimInput(
+                    password: password, name: self.deviceName, email: email.isEmpty ? nil : email, code: code))
         } refused: { error in
-            Self.ownerProblem(error, address: address.trimmingCharacters(in: .whitespaces))
+            if code != nil, error.code == .unauthorized {
+                codeRefused = true
+                return Self.ownerWords.wrongSetupCode
+            }
+            return Self.ownerProblem(error, address: address.trimmingCharacters(in: .whitespaces))
         }
+        return codeRefused
     }
 
     /// Refuses to send a password where `ServerAddress.carriesPasswords` says it would travel readable.
@@ -128,6 +153,10 @@ extension AppSession {
             "This server already has an owner, or has no password yet. Connect with a pairing code instead."
         static let codeOnly =
             "This server has no password yet. Connect with a pairing code, then set a password in Settings."
+        /// A claim from another computer than the server's own, without the set-up code.
+        static let typeSetupCode = "Enter your server's set-up code."
+        /// The server refused the set-up code (`unauthorized`).
+        static let wrongSetupCode = "That set-up code is wrong, used or expired."
         static func plainHTTP(_ address: String) -> String {
             """
             \(address) is reached over plain http, so anyone on that network could read a password sent to it. Connect \

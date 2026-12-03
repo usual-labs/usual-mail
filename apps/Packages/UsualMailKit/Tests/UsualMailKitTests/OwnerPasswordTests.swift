@@ -65,6 +65,50 @@ struct OwnerPasswordTests {
             sent.jsonBody == json(#"{"email":"me@example.org","name":"Test Mac","password":"correct horse battery"}"#))
     }
 
+    @Test func fromAnotherComputerTheClaimTakesTheServersSetupCode() async throws {
+        let info = try MailJSON.decoder().decode(
+            OwnerInfo.self, from: Data(#"{"password":false,"claimable":true,"claim":"code"}"#.utf8))
+        #expect(info.claim == .code)
+        #expect(AppSession.passwordStep(info) == .claimWithCode)
+        // A kind of claim a later server names: in a browser, as before.
+        #expect(
+            AppSession.passwordStep(OwnerInfo(password: false, claimable: true, claim: .unknown("passkey")))
+                == .claimInBrowser)
+
+        let server = SampleServer()
+        server.owner(password: nil, info: OwnerInfo(password: false, claimable: true, claim: .code))
+        let session = session(server)
+        #expect(await session.passwordStep(address: "127.0.0.1:8787") == .claimWithCode)
+        #expect(session.pairingProblem == nil)
+        let password = "correct horse battery"
+        func claims() -> [URLRequest] { server.requests.filter { $0.url?.path == "/v1/owner/claim" } }
+
+        // No code: said before the server is asked.
+        var refused = await session.claim(
+            address: "127.0.0.1:8787", email: "", password: password, again: password, code: " \n")
+        #expect(!refused && session.pairingProblem == "Enter your server's set-up code.")
+        #expect(claims().isEmpty)
+
+        // A wrong one: the server's `unauthorized` in the app's words, and the screen told to clear it.
+        refused = await session.claim(
+            address: "127.0.0.1:8787", email: "", password: password, again: password, code: "WRONG-CODE")
+        #expect(refused && session.pairingProblem == "That set-up code is wrong, used or expired.")
+        #expect(session.store == nil && claims().count == 1)
+
+        // Two passwords that differ are said first, and nothing is asked: the code isn't the problem.
+        refused = await session.claim(
+            address: "127.0.0.1:8787", email: "", password: password, again: "another one", code: "WRONG-CODE")
+        #expect(!refused && claims().count == 1)
+
+        // The right one, as copied from the log with its line break: this device is the owner's.
+        refused = await session.claim(
+            address: "127.0.0.1:8787", email: "", password: password, again: password, code: " SETUP-CODE-1234\n")
+        #expect(!refused && session.pairingProblem == nil && session.store != nil)
+        let sent = try #require(claims().last)
+        #expect(
+            sent.jsonBody == json(#"{"code":"SETUP-CODE-1234","name":"Test Mac","password":"correct horse battery"}"#))
+    }
+
     @Test func aServerClaimedInABrowserOrWithoutAPasswordSaysWhatToDo() async {
         let server = SampleServer()
         server.owner(password: nil, info: OwnerInfo(password: false, claimable: true, claim: .google))

@@ -208,15 +208,19 @@ the guided Google set-up of 2026-11-21):**
 - **`apps/`** (see [apps.md](apps.md)): `UsualMailKit` (models, a client for every route, the event stream, an
   on-device copy in SQLite, `MailStore`, the sign-in, set-up and search models) and `UsualMailUI`, the screens of two
   app targets. **The Mac app**, rebuilt from 2026-11-17 to the owner's Figma design (Liquid Glass over a wallpaper): a
-  rail (search, the profile switch with "Add a Gmail account", To reply, Pinned and Snoozed with the server's counts,
+  rail (search, the profile switch with "Add a Gmail account" (or "Add a mailbox" where the server takes IMAP), To reply, Pinned and Snoozed with the server's counts,
   the Inbox page with every inbox's mail as Gmail's inbox lists it, Settings) that opens on hover; tabs Home (New
   above Seen, "Sender - summary"), Feed (newsletters as posts), Receipts (money rows) and Notifications (events,
   groups, a seen tick); Screening by sender with let in and block; the mail page in the card with its actions, the
   row's right-click menu and the undo strip; a row dragged onto To reply, Pinned or Snoozed; sender pictures and
   pictures from the web through the server;
   search with Ask ([apps-search.md](apps-search.md)); Settings in five tabs (Accounts, AI with usage, Appearance with a
-  background picture, Blocked with Unblock, About); the first run from welcome and pairing through old mail, Gmail
-  (with the guided Google client set-up) and the AI key ([apps-onboarding.md](apps-onboarding.md)). Seen on screen,
+  background picture, Blocked with Unblock, About); the first run from welcome and pairing (a new server's set-up code when
+  claimed from another computer) through old mail, Gmail (with the guided Google client set-up) or another mailbox by
+  IMAP where the server takes it, and the AI key for any service the server takes ([apps-onboarding.md](apps-onboarding.md)).
+  Before pairing, "Look around with sample mail" shows the mail window on a sample with no server, in release builds
+  too, and `usualmail://pair` links fill in "Connect to your server"; Settings → About lists the AGPL and what the apps
+  ship from others, each licence's text bundled (2026-12-03; built and tested, not seen on screen). Seen on screen,
   reached through launch options, on the sample and on the owner's own server with real mail
   ([apps-runs.md](apps-runs.md)); this Mac gives the sessions no pointer or keyboard, so they clicked, typed and
   hovered nothing. **The iPhone app** (2026-11-20, [apps-phone.md](apps-phone.md)) is a second target on the same

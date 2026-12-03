@@ -66,10 +66,11 @@ struct OnboardingViewTests {
                 + "later ones come from the dashboard's Devices and agents page. A code works once.")
         #expect(AiKeyStep.words.hasSuffix("The key stays on your server; no app or device sees it again."))
         #expect(HistoryStep.title == "How much old mail?")
+        // Before the AI's service is chosen, so no service is named (until 0.2.0 it said "your Vercel account").
         #expect(
             HistoryStep.words
                 == "New mail comes in as it arrives. Usual Mail also brings in some of the mail you already have, and "
-                + "the AI sorts and summarizes all of it; each message costs a little on your Vercel account.")
+                + "the AI sorts and summarizes all of it; each message costs a little on your AI account.")
     }
 
     @Test func noWordsSpeakOfAnAISwitchPerInbox() {

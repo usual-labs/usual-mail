@@ -2,13 +2,18 @@ import SwiftUI
 import UsualMailDesign
 import UsualMailKit
 
-/// "Connect your Gmail", the first step after pairing: sign in with Google, as often as there are Gmail inboxes to
-/// connect; each connected inbox is listed, and Continue waits for the first.
+/// The first step after pairing that connects mail. "Connect your Gmail" on a server that connects only Gmail: sign in
+/// with Google, as often as there are Gmail inboxes to connect. Where the server takes IMAP too (`MailboxChoice`),
+/// "Connect your mail", with Gmail and "Another mailbox (IMAP)" as choice rows, the second the IMAP form (`ImapForm`).
+/// Each inbox the step connects is listed, and Continue waits for the first.
 struct GmailStep: View {
     let session: AppSession
     let next: () -> Void
     @Environment(MailStore.self) private var store
 
+    static let title = "Connect your Gmail"
+    /// Its title where it offers another mailbox too.
+    static let mailTitle = "Connect your mail"
     static let words =
         "Sign in with Google and allow Usual Mail to read, sort and label your mail. Your server keeps the access; your "
         + "password stays with Google."
@@ -23,13 +28,23 @@ struct GmailStep: View {
     /// While the step has nothing to sign in with yet (asking the server, or its Google client's set-up), the notes on
     /// signing in wait; hidden from the start, so they don't flash before the set-up shows.
     @State private var holdsNotes = true
+    @State private var kind = MailboxKind.gmail
+    @State private var imap: ImapConnect?
 
     var body: some View {
-        // This step connects Gmail inboxes, so it lists those (`Onboarding.gmailInboxes`).
-        let inboxes = Onboarding.gmailInboxes(store.lists.inboxes)
+        let kinds = MailboxChoice.offered(store.serverInfo)
+        let offersImap = kinds.contains(.imap)
+        let shown = offersImap ? kind : .gmail
+        // The inboxes this step connects (`Onboarding.connectedInboxes`): the Gmail ones, and the IMAP ones where it
+        // offers IMAP.
+        let inboxes = Onboarding.connectedInboxes(store.lists.inboxes, imap: offersImap)
+        let gmail = Onboarding.gmailInboxes(store.lists.inboxes)
         VStack(alignment: .leading, spacing: 16) {
-            StepTitle("Connect your Gmail")
-            StepText(Self.words)
+            StepTitle(offersImap ? Self.mailTitle : Self.title)
+            if offersImap {
+                MailboxKindChoice(kinds: kinds, chosen: shown) { kind = $0 }
+            }
+            StepText(shown == .imap ? ImapForm.lead : Self.words)
             if !inboxes.isEmpty {
                 VStack(alignment: .leading, spacing: 6) {
                     ForEach(inboxes) { inbox in
@@ -43,29 +58,45 @@ struct GmailStep: View {
                     }
                 }
             }
-            VStack(alignment: .leading, spacing: 8) {
-                // A new step for each inbox connected, so the button comes back for the next one.
-                GoogleSignInStep(
-                    title: inboxes.isEmpty ? "Sign in with Google" : "Add another Gmail", prominent: inboxes.isEmpty,
-                    holdsNotes: $holdsNotes
-                )
-                .id(inboxes.count)
-                if !holdsNotes {
-                    VStack(alignment: .leading, spacing: 4) {
-                        ForEach(inboxes.isEmpty ? Self.headsUp : [Self.testUser], id: \.self) { note in
-                            StepText(note, size: 10, color: Theme.time)
+            switch shown {
+            case .gmail:
+                VStack(alignment: .leading, spacing: 8) {
+                    // A new step for each Gmail inbox connected, so the button comes back for the next one.
+                    GoogleSignInStep(
+                        title: gmail.isEmpty ? "Sign in with Google" : "Add another Gmail",
+                        prominent: store.lists.inboxes.isEmpty, holdsNotes: $holdsNotes
+                    )
+                    .id(gmail.count)
+                    if !holdsNotes {
+                        VStack(alignment: .leading, spacing: 4) {
+                            ForEach(gmail.isEmpty ? Self.headsUp : [Self.testUser], id: \.self) { note in
+                                StepText(note, size: 10, color: Theme.time)
+                            }
                         }
                     }
                 }
+            case .imap:
+                if let imap {
+                    ImapForm(model: imap, prominent: store.lists.inboxes.isEmpty)
+                        .transition(.blurReveal)
+                }
             }
             OnboardingFooter(session: session) {
-                // Any inbox will do: one connected another way (IMAP on the dashboard) moves on too.
-                PrimaryButton(title: "Continue", enabled: !store.lists.inboxes.isEmpty, action: next)
+                // Any inbox will do: one connected another way (IMAP on the dashboard) moves on too. Return is the IMAP
+                // form's while it shows.
+                PrimaryButton(
+                    title: "Continue", enabled: !store.lists.inboxes.isEmpty, isDefault: shown != .imap, action: next)
             }
         }
         .animation(Motion.reveal, value: inboxes.map(\.id))
+        .animation(Motion.move, value: shown)
         .onboardingCard()
         .revealOnAppear()
+        .task {
+            if imap == nil { imap = ImapConnect(store: store) }
+            // What kinds of mailbox the server connects, if the store hasn't heard yet.
+            if store.serverInfo == nil { await store.loadServerInfo() }
+        }
     }
 }
 

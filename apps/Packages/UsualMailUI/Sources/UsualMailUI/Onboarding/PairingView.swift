@@ -98,8 +98,9 @@ struct Wordmark: View {
 
 /// The server's address, then its owner's password (`AppSession.signIn`) or a pairing code (`AppSession.pair`), with the
 /// server's problem in words. With the password, the app first asks what the server wants (`passwordStep`): an
-/// unclaimed server is set up here with a new password (`claim`; the owner's decisions of 2026-11-24); one whose host
-/// named the owner's email is set up in a browser; one with no password yet takes a pairing code.
+/// unclaimed server is set up here with a new password (`claim`; the owner's decisions of 2026-11-24), from another
+/// computer than the server's own with its set-up code too (`claimWithCode`, since 0.2.0; a refused code is cleared);
+/// one whose host named the owner's email is set up in a browser; one with no password yet takes a pairing code.
 struct ServerStep: View {
     let session: AppSession
     /// Where a pairing link's address and code come from: taken into the fields, the code mode chosen, nothing sent.
@@ -112,6 +113,9 @@ struct ServerStep: View {
     @State private var password = ""
     @State private var again = ""
     @State private var email = ""
+    /// The server's set-up code, asked for while setting up a server nobody owns from another computer than its own.
+    @State private var setupCode = ""
+    @State private var needsSetupCode = false
     @State private var mode = Mode.password
 
     /// What the card asks for after the address.
@@ -155,6 +159,12 @@ struct ServerStep: View {
         "Nobody owns this server yet. Set its password, and this device is its owner's: you'll sign in with it here, "
         + "in the other apps and on its dashboard. At least 12 characters."
 
+    /// Where the set-up code is, under its field (the coordinator's words for 0.2.0): the server's log on Node, which
+    /// prints it with a set-up link; on Cloudflare the deploy script's, or the owner's code in Data Studio.
+    static let setupCodeHelp =
+        "Your server printed it in its log, with a set-up link; on Cloudflare it is the set-up code the set-up script "
+        + "printed, or the owner's code in Data Studio."
+
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             StepTitle(mode == .claim ? "Set up your server" : "Connect to your server")
@@ -170,6 +180,11 @@ struct ServerStep: View {
                     StepField(label: "New password", text: $password, secure: true)
                     StepField(label: "New password again", text: $again, secure: true)
                         .onSubmit(connect)
+                    if needsSetupCode {
+                        StepField(label: "Set-up code", text: $setupCode)
+                            .onSubmit(connect)
+                        StepText(Self.setupCodeHelp, size: 10, color: Theme.time)
+                    }
                 case .code:
                     StepField(label: "Pairing code", text: $code)
                         .onSubmit(connect)
@@ -224,7 +239,9 @@ struct ServerStep: View {
         let filled: Bool =
             switch mode {
             case .password: !password.isEmpty
-            case .claim: !password.isEmpty && !again.isEmpty
+            case .claim:
+                !password.isEmpty && !again.isEmpty
+                    && (!needsSetupCode || !setupCode.trimmingCharacters(in: .whitespaces).isEmpty)
             case .code: !code.trimmingCharacters(in: .whitespaces).isEmpty
             }
         return !session.isPairing && !address.trimmingCharacters(in: .whitespaces).isEmpty && filled
@@ -237,15 +254,28 @@ struct ServerStep: View {
             case .code:
                 await session.pair(address: address, code: code)
             case .claim:
-                await session.claim(address: address, email: email, password: password, again: again)
+                let codeRefused = await session.claim(
+                    address: address, email: email, password: password, again: again,
+                    code: needsSetupCode ? setupCode : nil)
+                // A wrong, used or expired code goes, so the next one is typed afresh.
+                if codeRefused { setupCode = "" }
             case .password:
                 switch await session.passwordStep(address: address) {
                 case .signIn: await session.signIn(address: address, password: password)
-                case .claim: withAnimation(Motion.move) { mode = .claim }
+                case .claim: claim(withCode: false)
+                case .claimWithCode: claim(withCode: true)
                 case .codeOnly: withAnimation(Motion.move) { mode = .code }
                 case .claimInBrowser, nil: break
                 }
             }
+        }
+    }
+
+    /// Turns the card into "Set up your server", asking for the set-up code too when the server wants it.
+    private func claim(withCode: Bool) {
+        withAnimation(Motion.move) {
+            needsSetupCode = withCode
+            mode = .claim
         }
     }
 }

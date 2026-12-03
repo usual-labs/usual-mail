@@ -4,8 +4,8 @@ import Foundation
 /// needs them, where they resume, and the words that come from no server.
 ///
 /// Before pairing: the welcome, where Usual Mail runs, and connecting to the server (`AppSession.pair`). After pairing,
-/// in place of the mail window: how much old mail a new inbox brings in, Gmail, the AI key, and what to expect while the
-/// mail comes in.
+/// in place of the mail window: how much old mail a new inbox brings in, connecting mail (Gmail, and another mailbox by
+/// IMAP where the server takes it), the AI key, and what to expect while the mail comes in.
 public enum Onboarding {
     public enum Step: String, CaseIterable, Comparable, Sendable {
         /// The wordmark and the manifesto.
@@ -17,9 +17,10 @@ public enum Onboarding {
         /// How much old mail an inbox's first sync brings in (the server's first-sync window). Only before the first
         /// inbox, since the window applies to inboxes connected from then on.
         case history
-        /// Signing in with Google, as often as there are Gmail inboxes to connect.
+        /// Connecting mail: signing in with Google, as often as there are Gmail inboxes to connect, and, where the server
+        /// takes it, another mailbox by IMAP.
         case gmail
-        /// A Vercel AI Gateway key, after what leaves the server.
+        /// A key for one of the AI services the server takes, after what leaves the server.
         case aiKey
         /// What Usual Mail does, while the first mail is sorted.
         case whileWaiting
@@ -107,22 +108,27 @@ public enum Onboarding {
         case problem(String)
     }
 
-    /// The approved words for each way a key can fail; a model the service doesn't know is said in the server's own
-    /// words, which name the job and the model.
-    public static func keyCheck(_ status: AiStatus) -> KeyCheck {
+    /// The approved words for each way a key can fail, naming `company`, whom the key is from ("Vercel", "OpenRouter",
+    /// `AiServiceChoice.company`), or the AI service when it isn't known; a model the service doesn't know is said in the
+    /// server's own words, which name the job and the model.
+    public static func keyCheck(_ status: AiStatus, company: String? = nil) -> KeyCheck {
         let detail = given(status.detail)
         switch status.state {
         case .working, .paused:
             return .works
         case .keyRefused:
-            return .problem("Vercel didn't accept this key. Check that you copied all of it, or make a new one.")
+            return .problem(
+                "\(company ?? "The AI service") didn't accept this key. Check that you copied all of it, or make a new one."
+            )
         case .outOfCredit:
-            return .problem("Your Vercel account is out of credit. Add some, then test again.")
+            return .problem("Your \(company ?? "AI") account is out of credit. Add some, then test again.")
         case .unavailable:
-            return .problem("Your server couldn't reach Vercel. Check its internet connection and try again.")
+            return .problem(
+                "Your server couldn't reach \(company ?? "the AI service"). Check its internet connection and try again."
+            )
         case .modelNotFound:
             let job = status.job == .summarize ? "summaries" : "sorting"
-            return .problem(detail ?? "Vercel doesn't know the model chosen for \(job).")
+            return .problem(detail ?? "\(company ?? "The AI service") doesn't know the model chosen for \(job).")
         case .notSetUp:
             return .problem(detail ?? "Your server didn't keep the key. Save it again.")
         case .unknown:
@@ -226,12 +232,13 @@ public enum Onboarding {
 
     /// The line under the carousel. The server counts only what is left (`pending`), not a total, and counts 0 until
     /// an inbox's first sync has listed its mail, so "All sorted" waits until no inbox is still fetching; meanwhile it
-    /// says how far the first syncs have got, those with a count ("Fetching your mail · 120 of 340").
-    public static func progressWords(status: AiStatus?, inboxes: [Inbox]) -> String {
+    /// says how far the first syncs have got, those with a count ("Fetching your mail · 120 of 340"). A stuck AI says
+    /// the key step's words, naming `company`, whom the server's key is from.
+    public static func progressWords(status: AiStatus?, inboxes: [Inbox], company: String? = nil) -> String {
         guard let status else { return "Sorting your mail" }
         switch status.state {
         case .keyRefused, .outOfCredit, .unavailable, .modelNotFound:
-            if case .problem(let words) = keyCheck(status) { return words }
+            if case .problem(let words) = keyCheck(status, company: company) { return words }
         case .paused:
             return "Sorting is paused on your server."
         case .notSetUp:
@@ -252,6 +259,12 @@ public enum Onboarding {
     /// listed there (until 2026-11-29 every inbox was, each "Connected, fetching mail").
     public static func gmailInboxes(_ inboxes: [Inbox]) -> [Inbox] {
         inboxes.filter { $0.provider == .gmail }
+    }
+
+    /// The inboxes the connect step lists: those it connects, so the Gmail ones and, where the server takes IMAP and the
+    /// step offers it (`imap`), the IMAP ones too.
+    public static func connectedInboxes(_ inboxes: [Inbox], imap: Bool) -> [Inbox] {
+        inboxes.filter { $0.provider == .gmail || (imap && $0.provider == .imap) }
     }
 
     /// A connected inbox's row: "{address} · Connected, fetching mail" while its first sync runs, with how far it has
@@ -304,11 +317,6 @@ public enum Onboarding {
     static func guide(_ guide: Guide, in docs: URL?) -> URL? {
         docs?.appending(path: guide.rawValue)
     }
-
-    /// "Get a key from Vercel": the AI Gateway's API keys in the person's Vercel dashboard, the address Vercel's own
-    /// documentation gives (vercel.com/docs/ai-gateway/authentication-and-byok, read 2026-11-17).
-    public static let vercelKeys = URL(
-        string: "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys&title=AI+Gateway+API+Keys")
 
     /// The server's words, unless it sent none.
     private static func given(_ words: String?) -> String? {

@@ -3,7 +3,8 @@ import Foundation
 @testable import UsualMailKit
 
 /// The stand-in server's owner's password (docs/contract.md, "The owner's password"): signing in with it, claiming
-/// while `ownerInfo` says the server is claimable, and the owner as `GET /v1/owner` answers.
+/// while `ownerInfo` says the server is claimable (with the set-up code where it says `code`), and the owner as
+/// `GET /v1/owner` answers.
 extension SampleServer {
     /// Starts the stand-in as a server with this password (nil: none yet) and this owner info.
     func owner(password: String?, info: OwnerInfo) {
@@ -32,7 +33,18 @@ extension SampleServer {
             let input = try MailJSON.decoder().decode(OwnerClaimInput.self, from: body)
             let info = state.withLock { $0.ownerInfo } ?? .none
             guard info.claimable else { return .error("conflict", "This server already has an owner.", status: 409) }
-            guard info.claim == .password else { return .error("forbidden", "Sign in with Google first.", status: 403) }
+            switch info.claim {
+            case .password: break
+            case .code:
+                // From another computer: the set-up code, counted with wrong pairing codes.
+                guard let code = input.code else {
+                    return .error("forbidden", "Claiming from here takes the server's set-up code.", status: 403)
+                }
+                guard code == state.withLock({ $0.setupCode }) else {
+                    return .error("unauthorized", "That set-up code is wrong, used or expired.", status: 401)
+                }
+            default: return .error("forbidden", "Sign in with Google first.", status: 403)
+            }
             state.withLock {
                 $0.ownerPassword = input.password
                 $0.ownerInfo = OwnerInfo(password: true, claimable: false)

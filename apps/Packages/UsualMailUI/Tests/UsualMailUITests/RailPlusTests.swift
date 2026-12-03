@@ -5,8 +5,8 @@ import UsualMailKit
 @testable import UsualMailUI
 
 /// The switch's plus: last in the pill, drawn as the profiles are, saying what it does until its sheet opens, and
-/// opening the shared Sign in with Google step for a new inbox. And how many profiles fit with it, and the circle for
-/// every inbox picked.
+/// opening the shared steps for a new inbox (Sign in with Google, and IMAP where the server takes it). And how many
+/// profiles fit with it, and the circle for every inbox picked.
 @MainActor
 struct RailPlusTests {
     @Test func itIsAHugeiconsPlusInTheCatalog() {
@@ -15,11 +15,30 @@ struct RailPlusTests {
     }
 
     @Test func itsTooltipSaysWhatItDoesUntilItsSheetOpens() {
-        #expect(AddGmailButton.tooltip(isOpen: false) == "Add a Gmail account")
-        #expect(AddGmailButton.tooltip(isOpen: true) == nil)
-        #expect(AddGmailSheet.title == "Add a Gmail account")
+        let help = AddMailboxButton.help(nil)
+        #expect(AddMailboxButton.tooltip(help, isOpen: false) == "Add a Gmail account")
+        #expect(AddMailboxButton.tooltip(help, isOpen: true) == nil)
         // The open rail names it beside its icon instead.
-        #expect(AddGmailButton.tooltip(isOpen: false, railOpen: true) == nil)
+        #expect(AddMailboxButton.tooltip(help, isOpen: false, railOpen: true) == nil)
+    }
+
+    @Test func itAddsAMailboxWhereTheServerTakesIMAPAndGmailWhereItDoesnt() {
+        func info(_ providers: [ProviderKind]?) -> ServerInfo {
+            ServerInfo(name: "usual-mail", version: "0.2.0", apiVersion: 1, providers: providers)
+        }
+        // Not heard from the server yet, or a server on Cloudflare: Gmail alone, as before.
+        #expect(AddMailboxSheet.title(nil) == "Add a Gmail account")
+        #expect(AddMailboxSheet.title(info([.gmail])) == "Add a Gmail account")
+        // Node, and a server before 0.2.0, which sends no list and takes both.
+        #expect(AddMailboxSheet.title(info([.imap, .gmail])) == "Add a mailbox")
+        #expect(AddMailboxSheet.title(info(nil)) == "Add a mailbox")
+        #expect(AddMailboxButton.help(info(nil)) == "Add a mailbox")
+        #expect(MailboxChoice.offered(nil) == [.gmail])
+        #expect(MailboxChoice.offered(info([.gmail])) == [.gmail])
+        #expect(MailboxChoice.offered(info([.gmail, .imap])) == [.gmail, .imap])
+        #expect(MailboxChoice.offered(info(nil)) == [.gmail, .imap])
+        #expect(MailboxChoice.offered(info([.gmail, .unknown("exchange")])) == [.gmail])
+        #expect(MailboxChoice.title(.gmail) == "Gmail" && MailboxChoice.title(.imap) == "Another mailbox (IMAP)")
     }
 
     @Test func thePickedCircleForEveryInboxHasADot() {
@@ -33,12 +52,15 @@ struct RailPlusTests {
         #expect(Icon.allInboxesChosen.designed == nil && Icon.allInboxesChosen.catalog == Icon.bundle)
     }
 
-    @Test func itOpensTheSharedStepForANewInboxAtOnce() {
-        // The same step as Settings' "Add Gmail…": no inbox to reconnect, Google's page opened as soon as it can.
-        let step = AddGmailSheet.step
+    @Test func itOpensTheSharedStepForANewInboxAtOnceWhereGmailIsAllItOffers() {
+        // The same step as Settings' "Add a Gmail account…": no inbox to reconnect, Google's page opened as soon as it
+        // can.
+        let step = AddMailboxSheet.step(offersImap: false)
         #expect(step.inboxId == nil)
         #expect(step.startsAtOnce)
         #expect(step.title == "Sign in with Google")
+        // Where another mailbox is offered too, Google's page waits for its button: the person may have come for IMAP.
+        #expect(!AddMailboxSheet.step(offersImap: true).startsAtOnce)
     }
 
     @Test func aNewInboxShowsTheIconTheServerGaveIt() {

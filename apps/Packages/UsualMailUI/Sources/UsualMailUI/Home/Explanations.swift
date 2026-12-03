@@ -50,14 +50,18 @@ enum AIWords {
         }
     }
 
-    /// The service the server's AI reaches, as core names it (`aiServiceName`): "Vercel's AI Gateway", "OpenAI",
-    /// "Anthropic"; one a newer server names, by its own name.
-    static func service(_ connection: AiConnection) -> String {
-        switch connection {
-        case .gateway(.vercel): "Vercel's AI Gateway"
+    /// The service the server's AI reaches: by the name the server gives it in its list of services (`services`, since
+    /// 0.2.0), else as core names it (`aiServiceName`: "Vercel's AI Gateway", "OpenRouter", "OpenAI", "Anthropic"),
+    /// else by what the server calls it.
+    static func service(_ connection: AiConnection, services: [AiServiceChoice] = []) -> String {
+        if let listed = services.first(where: { $0.connection == connection })?.name,
+            !listed.trimmingCharacters(in: .whitespaces).isEmpty
+        {
+            return listed
+        }
+        if let name = connection.serviceName { return name }
+        return switch connection {
         case .gateway(let gateway): gateway.rawValue
-        case .direct(.openai): "OpenAI"
-        case .direct(.anthropic): "Anthropic"
         case .direct(let provider): provider.rawValue
         case .unknown(let kind, _): kind
         }
@@ -66,7 +70,8 @@ enum AIWords {
     /// Settings' line on how the AI is reached: the service, and whether its key is gone.
     static func connection(_ settings: AiSettings) -> String {
         guard let connection = settings.connection else { return "No AI service yet" }
-        return settings.credentialsSet ? service(connection) : "\(service(connection)), no key"
+        let name = service(connection, services: settings.services ?? [])
+        return settings.credentialsSet ? name : "\(name), no key"
     }
 
     /// "Categorize", "Summarize"; a job a newer server names, capitalized.
