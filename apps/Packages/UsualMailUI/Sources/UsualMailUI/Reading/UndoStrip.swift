@@ -41,12 +41,12 @@ struct UndoStrip: View {
         }
     }
 
+    /// The strip's height.
+    static let height: CGFloat = 36
+
     private func strip<Content: View>(@ViewBuilder _ content: () -> Content) -> some View {
         HStack(spacing: 12) { content() }
-            .padding(.leading, 16)
-            .padding(.trailing, 6)
-            .frame(height: 36)
-            .glassEffect(.regular.tint(.white.opacity(0.6)), in: Capsule())
+            .stripCapsule()
     }
 
     private func button(_ title: String, action: @escaping () -> Void) -> some View {
@@ -84,8 +84,18 @@ enum ActionWords {
     }
 }
 
-/// The strip's button (Undo): white at 30%, brighter under the pointer.
-private struct StripButtonLabel: View {
+extension View {
+    /// The undo strip's capsule, which the sample's marker shares (`SampleMarker`): lightly white glass, 36 high.
+    func stripCapsule() -> some View {
+        padding(.leading, 16)
+            .padding(.trailing, 6)
+            .frame(height: UndoStrip.height)
+            .glassEffect(.regular.tint(.white.opacity(0.6)), in: Capsule())
+    }
+}
+
+/// The strip's button (Undo, and the sample marker's "Connect your server"): white at 30%, brighter under the pointer.
+struct StripButtonLabel: View {
     let title: String
     @Environment(\.isControlHovered) private var hovered
 

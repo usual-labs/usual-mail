@@ -71,6 +71,8 @@ extension MailStore {
     /// for an inbox paused meanwhile, an error) is said nowhere: the refresh brings the inbox's state.
     @discardableResult
     public func checkForMail(inboxId: String? = nil) async -> String? {
+        // The sample has no server to ask, and no new mail comes to it.
+        guard !isSample else { return Onboarding.Sample.noNewMail }
         let asked = lists.inboxes.filter { ($0.id == inboxId || inboxId == nil) && $0.status != .paused }.map(\.id)
         async let offline = Self.askToSync(asked, client: client)
         // Until the lists are loaded, whether this pull's refresh ran or one already running did.

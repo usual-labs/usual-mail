@@ -31,6 +31,9 @@ struct UsualMailApp: App {
             // The design is light glass over a light wallpaper; a dark version comes later.
             .preferredColorScheme(.light)
         }
+        // Pairing links (usualmail://pair, RootView's onOpenURL) come to this window, the only one there is, whether
+        // the app was running or a link launched it.
+        .handlesExternalEvents(matching: ["usualmail"])
         .windowStyle(.hiddenTitleBar)
         .windowBackgroundDragBehavior(.enabled)
         // The design's frame is a 14-inch MacBook Pro's window, 1512 × 982.

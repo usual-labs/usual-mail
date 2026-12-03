@@ -284,6 +284,13 @@ screening capsule with its count. Text and controls are the Mac's sizes (12-poin
   mail comes in" plays the iPhone's own clips, the phone's screen standing up in the card (owner's words of
   2026-11-25, "in iphone, the videos should show the iphone UI not mac UI!"; [apps-onboarding.md](apps-onboarding.md)),
   and its last slide says the inboxes are switched from the menu at the top.
+- **The sample and pairing links** (2026-12-03, [apps-onboarding.md](apps-onboarding.md)): the welcome's "Look around
+  with sample mail" sits before "Get started" and above it where a narrow screen can't hold both in a row; in the
+  sample, its marker ("Sample mail", "Connect your server") stands above the row of tabs, under the undo strip, in the
+  bottom inset, so the lists end above it; the tab dots aren't saved in the sample (`TabNews.update(keeps:)`). A
+  pairing link from the camera's QR code opens the app (`onOpenURL` on `RootView`, the scheme in the shared
+  `Config/Info.plist`); its notice sits 12 points under the top row, where a list's top capsule does. Built for the
+  simulator; none of it run or seen there.
 
 ## Seen in the simulator (2026-11-20, the sample)
 

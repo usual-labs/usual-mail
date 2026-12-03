@@ -73,7 +73,7 @@ struct GmailStep: View {
 /// allows Usual Mail; their server receives Google's answer and keeps the access. Then it says how it ended. With an
 /// `inboxId` it signs that Gmail inbox in again, in place. While the server has no Google client, the guided set-up
 /// (`GoogleClientSetupView`) shows instead, and once the server has one, the button. Settings uses it too: keep its
-/// parameters working.
+/// parameters working. In the sample, which has no server, it says so and asks nothing.
 struct GoogleSignInStep: View {
     var inboxId: String? = nil
     var title = "Sign in with Google"
@@ -90,6 +90,14 @@ struct GoogleSignInStep: View {
     @State private var running: Task<Void, Never>?
 
     var body: some View {
+        if store.isSample {
+            note(Onboarding.Sample.gmail)
+        } else {
+            signingIn
+        }
+    }
+
+    private var signingIn: some View {
         VStack(alignment: alignment, spacing: 10) {
             switch flow?.step ?? .checking {
             case .checking:

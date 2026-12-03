@@ -1,13 +1,17 @@
 import Foundation
 
 extension MailStore {
-    /// A store showing the sample with no server behind it, for previews. It reads as offline, so an
-    /// action shows and is then taken back, as it would be without a connection; only search answers, from the sample
-    /// itself (`SampleSearch`).
-    public static func sample(_ data: SampleData = .bundled, openThread: String? = nil) async throws -> MailStore {
+    /// A store showing the sample with no server behind it, for previews, tests and the sample a person looks around
+    /// in. It reads as offline (`APIError.sample`, in the sample's words); only search answers, from the sample itself
+    /// (`SampleSearch`). An action shows and is then taken back, as it would be without a connection, unless
+    /// `keepsActions`: then it stays, with its undo, as if a server had taken it (`SampleTransport`). Nothing of it is
+    /// kept on disk: the copy is in memory.
+    public static func sample(
+        _ data: SampleData = .bundled, openThread: String? = nil, keepsActions: Bool = false
+    ) async throws -> MailStore {
         let client = APIClient(
             server: try ServerAddress(parsing: "mail.example.com"), token: "sample",
-            transport: SampleTransport(data: data))
+            transport: SampleTransport(data: data, keepsActions: keepsActions))
         let now = data.now
         let store = MailStore(client: client, local: try await LocalStore.sample(data), clock: { now })
         await store.loadFromDisk()

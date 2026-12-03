@@ -89,6 +89,7 @@
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     VStack(spacing: 8) {
                         UndoStrip()
+                        SampleMarker()
                         WindowBar(
                             nav: $nav, screeningCount: screeningCount, namesSettingsTabs: false, compact: true,
                             dots: news.dots(
@@ -123,7 +124,8 @@
             // The tab looked at counts what it lists as seen, as the lists change (`TabNews`).
             .onChange(of: newsLook, initial: true) { _, look in
                 guard look.loaded else { return }
-                news.update(lists: look.lists, inbox: look.inbox, now: store.now, looking: look.looking)
+                news.update(
+                    lists: look.lists, inbox: look.inbox, now: store.now, looking: look.looking, keeps: !store.isSample)
             }
         }
 

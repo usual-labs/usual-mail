@@ -52,6 +52,7 @@ struct AddGmailSheet: View {
     let done: () -> Void
     /// The window the sheet is on, so it never grows taller than it (the presenter passes it on).
     @Environment(\.windowSize) private var window
+    @Environment(MailStore.self) private var store
 
     static let title = "Add a Gmail account"
 
@@ -71,7 +72,10 @@ struct AddGmailSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             StepTitle(Self.title)
             Self.step
-            StepText(GmailStep.testUser, size: 10, color: Theme.time)
+            // The sample has no Google client to list test users in.
+            if !store.isSample {
+                StepText(GmailStep.testUser, size: 10, color: Theme.time)
+            }
             HStack {
                 Spacer(minLength: 0)
                 Button(action: done) {

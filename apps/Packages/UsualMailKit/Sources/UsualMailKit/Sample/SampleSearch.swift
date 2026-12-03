@@ -225,32 +225,3 @@ struct SampleSearch {
         return values.filter { seen.insert($0.lowercased()).inserted }
     }
 }
-
-/// The sample mode's transport: `GET /v1/search` and `POST /v1/search/ask` answered from the sample (`SampleSearch`),
-/// everything else offline, as the sample reads.
-struct SampleTransport: HTTPTransport {
-    let data: SampleData
-
-    func data(for request: URLRequest) async throws -> (Data, HTTPURLResponse) {
-        guard let url = request.url else { throw URLError(.notConnectedToInternet) }
-        let body: Data
-        switch (request.httpMethod, url.path) {
-        case ("GET", "/v1/search"):
-            let items = URLComponents(url: url, resolvingAgainstBaseURL: false)?.queryItems ?? []
-            let parameters = Dictionary(items.map { ($0.name, $0.value ?? "") }, uniquingKeysWith: { _, last in last })
-            body = try MailJSON.encoder().encode(SampleSearch(data: data).result(parameters))
-        case ("POST", "/v1/search/ask"):
-            let input = try MailJSON.decoder().decode(SearchAskInput.self, from: request.httpBody ?? Data())
-            body = try MailJSON.encoder().encode(SampleSearch(data: data).ask(input))
-        default:
-            throw URLError(.notConnectedToInternet)
-        }
-        let response = HTTPURLResponse(
-            url: url, statusCode: 200, httpVersion: "HTTP/1.1", headerFields: ["Content-Type": "application/json"])!
-        return (body, response)
-    }
-
-    func stream(for request: URLRequest) async throws -> (HTTPURLResponse, AsyncThrowingStream<Data, any Error>) {
-        throw URLError(.notConnectedToInternet)
-    }
-}

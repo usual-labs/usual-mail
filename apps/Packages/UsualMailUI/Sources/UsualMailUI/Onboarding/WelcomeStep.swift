@@ -2,10 +2,13 @@ import SwiftUI
 import UsualMailKit
 
 /// The welcome, laid out like usual.dev: the wordmark stays at the top left (`PairingView`), the manifesto sits at the
-/// bottom left in a few lines of one width, over the wallpaper's hills, with one button at the right of that column
-/// (owner's words of 2026-11-24: "move the get started button to right", on the Mac and the iPhone).
+/// bottom left in a few lines of one width, over the wallpaper's hills, with its buttons at the right of that column
+/// (owner's words of 2026-11-24: "move the get started button to right", on the Mac and the iPhone): "Get started",
+/// and before it the light "Look around with sample mail", for someone without a server yet (the onboarding release,
+/// 2026-12-03), above it where both don't fit in a row.
 struct WelcomeStep: View {
     let start: () -> Void
+    var lookAround: () -> Void = {}
 
     /// The owner's manifesto (option D, chosen 2026-11-17).
     static let manifesto =
@@ -27,12 +30,23 @@ struct WelcomeStep: View {
                 .shadow(color: .black.opacity(0.3), radius: 2, y: 1)
                 .shadow(color: .black.opacity(0.35), radius: 8, y: 1)
                 .fixedSize(horizontal: false, vertical: true)
-            PrimaryButton(title: "Get started", action: start)
-                .frame(maxWidth: .infinity, alignment: .trailing)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 8) { buttons }
+                VStack(alignment: .trailing, spacing: 8) { buttons }
+            }
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
         .frame(maxWidth: 440, alignment: .leading)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .bottomLeading)
         .revealOnAppear(delay: 0.1)
+    }
+
+    @ViewBuilder private var buttons: some View {
+        Button(action: lookAround) {
+            LightButtonLabel(title: Onboarding.Sample.lookAround)
+        }
+        .buttonStyle(PlainControlStyle())
+        PrimaryButton(title: "Get started", action: start)
     }
 }
 

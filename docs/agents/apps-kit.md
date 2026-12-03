@@ -149,7 +149,9 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
   can't reach is `APIError.unreachable` with the reason in words for the common cases (`APIError.reason(for:)`:
   "This device is offline.", "Nothing answered at its address.", …) and none otherwise, so no system error code
   shows; it keeps the system's reason as `cause` for a screen that words a case its own way. The transport is a
-  protocol, so tests need no network.
+  protocol, so tests need no network. The sample's transport refuses with `APIError.sample` (2026-12-03), which counts
+  as offline (`isOffline`, so everything waiting on a server is taken back or kept quiet as offline is) and reads
+  "This is sample mail, so there's no server to ask." (`Onboarding.Sample.noServer`) wherever an error's words show.
 - **Pairing's words** (`AppSession.pairingProblem(_:address:)`, the owner's approved copy of 2026-11-17 from the
   onboarding session): nothing answered at the typed address (check it, and `usual-mail status`); no secure
   connection (the scheme); a code that didn't work (mistyped, used or expired; `usual-mail pair` or
@@ -326,6 +328,26 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
   usage); `LocalStore.sample()` and `MailStore.sample()` fill a store from it, counts, AI status and settings, the
   first-sync window and usage included, for the sample mode and tests. `SampleData.detail(threadId:)` leaves out sent
   drafts without a note, as the server does.
+- **The sample with no server** (`Sample/SampleTransport.swift`, `Sample/SampleStore.swift`; 2026-12-03, for the
+  welcome's "Look around with sample mail", [apps.md](apps.md)): `MailStore.sample(_:openThread:keepsActions:)`'s copy is
+  in memory only (`LocalStore()`), its client points at `mail.example.com` through `SampleTransport`, which answers
+  search and asking from the sample (`SampleSearch`) and refuses everything else with `APIError.sample`. With
+  `keepsActions` (the visitor's sample only), `POST /v1/actions` answers with an applied, undoable record of the
+  person's (`dev_sample`) for each named sample thread and no thread copies, and undo, approve and reject answer with
+  nothing new: the store's own change, shown at once as always, is then kept (`PendingChanges.accepted` applies it to
+  the confirmed copy), with the undo strip. Without it (previews, tests, `-UsualMailSample`) every action is taken back
+  as before. `checkForMail` in the sample asks nothing and answers "This is sample mail, so no new mail comes in.";
+  `unsubscribe(threadID:)` blocks (kept, with its undo) and its strip says "Blocked. This is sample mail, so nobody is
+  asked to stop." The sample's words are `Onboarding.Sample` (`Store/OnboardingSample.swift`).
+- **Pairing links** (`Pairing/PairingLink.swift`, 2026-12-03): `PairingLink(url)` reads
+  `usualmail://pair?server=…&code=…` strictly (the rules are in [apps.md](apps.md), "Pairing links") and
+  `PairingLink.outcome(of:pairedWith:inSample:)` says what opening it does: `.refused`, `.fill`, `.leaveSample`,
+  `.alreadyConnected` or `.askToSwitch`. `ServerAddress.isSameServer(as:)` compares two addresses however they were
+  written (scheme and host in any case, the scheme's own port given or not, the path). A link's `description` never
+  holds its code.
+- **`OnboardingProgress.looksAround`** (2026-12-03): true from "Look around with sample mail" (`lookAround()`) until
+  `stopLookingAround()`, in the app's defaults (`UsualMailLookingAround`), never the Keychain; nothing else of the
+  first run moves with it.
 
 ## Decisions
 

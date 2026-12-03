@@ -1,10 +1,43 @@
-#if DEBUG
-    import UsualMailKit
+import UsualMailKit
 
+extension SampleData {
+    /// The sample a person looks around in before they have a server (the welcome's "Look around with sample mail",
+    /// release builds too): core's, with every inbox syncing well, nothing left for the AI and a summary on every mail,
+    /// so no warning reads as a fault and no note waits for ever with no server to move it on. Its code pill and code
+    /// mail stay, a feature to look at.
+    static var visitor: SampleData {
+        var data = SampleData.bundled
+        for index in data.inboxes.indices {
+            data.inboxes[index].status = .ok
+            data.inboxes[index].statusDetail = nil
+            data.inboxes[index].statusReason = nil
+            data.inboxes[index].firstSync = nil
+        }
+        data.aiStatus.pending = 0
+        for index in data.threads.indices where (data.threads[index].summary ?? "").isEmpty {
+            data.threads[index].summary = summaries[data.threads[index].id]
+        }
+        return data
+    }
+
+    /// What the AI would have said of the sample's mail that has no summary yet.
+    private static let summaries: [String: String] = [
+        "thr_14": "Can't make Thursday; asks to move the call to Friday at the same time.",
+        "thr_15": "Your Quillpad sign-in code, valid for ten minutes.",
+        "thr_16": "Sent the three design directions; asks which one to take forward.",
+        "thr_11": "Two items are on their way and arrive on Wednesday.",
+        "thr_12": "Dinner at theirs on Saturday at seven; bring wine if you like.",
+        "thr_26": "The sale is over, but here is 15% off anyway.",
+        "thr_27": "Asks for fifteen minutes this week to talk about your sales pipeline.",
+        "thr_28": "Follows up on an offer to write a guest post for your blog.",
+    ]
+}
+
+#if DEBUG
     /// The sample as the onboarding tour's clips show it (`-UsualMailTour YES`, made by `apps/scripts/make-tour.sh`):
-    /// every inbox syncing well, nothing left for the AI, a summary on every mail and no code pill or code mail, so no warning,
-    /// note, pill or opening words take the eye from the feature a clip shows. Debug builds only; the sample itself
-    /// stays as core has it.
+    /// the visitor's sample (every inbox syncing well, nothing left for the AI, a summary on every mail) with no code
+    /// pill or code mail, so no warning, note, pill or opening words take the eye from the feature a clip shows. Debug
+    /// builds only; the sample itself stays as core has it.
     extension SampleData {
         /// The sample with a sign-in link on Quillpad's code mail (`thr_15`), a minute after its code, so the link pill
         /// shows (`-UsualMailLink YES`): where the mail's "Sign in to Quillpad" button goes. Core's sample has none; a
@@ -50,36 +83,14 @@
         }
 
         static var tour: SampleData {
-            var data = SampleData.bundled
-            for index in data.inboxes.indices {
-                data.inboxes[index].status = .ok
-                data.inboxes[index].statusDetail = nil
-                data.inboxes[index].statusReason = nil
-                data.inboxes[index].firstSync = nil
-            }
-            data.aiStatus.pending = 0
+            var data = SampleData.visitor
             data.recentCode = nil
             // Nor its code mail, which Notifications lists since 2026-12-01: the tour's clips and screenshots show the tab
             // without it (the review of 2026-12-01). The full sample keeps it.
             for index in data.threads.indices where data.threads[index].category == .otp {
                 data.threads[index].done = true
             }
-            for index in data.threads.indices where (data.threads[index].summary ?? "").isEmpty {
-                data.threads[index].summary = tourSummaries[data.threads[index].id]
-            }
             return data
         }
-
-        /// What the AI would have said of the sample's mail that has no summary yet.
-        private static let tourSummaries: [String: String] = [
-            "thr_14": "Can't make Thursday; asks to move the call to Friday at the same time.",
-            "thr_15": "Your Quillpad sign-in code, valid for ten minutes.",
-            "thr_16": "Sent the three design directions; asks which one to take forward.",
-            "thr_11": "Two items are on their way and arrive on Wednesday.",
-            "thr_12": "Dinner at theirs on Saturday at seven; bring wine if you like.",
-            "thr_26": "The sale is over, but here is 15% off anyway.",
-            "thr_27": "Asks for fifteen minutes this week to talk about your sales pipeline.",
-            "thr_28": "Follows up on an offer to write a guest post for your blog.",
-        ]
     }
 #endif

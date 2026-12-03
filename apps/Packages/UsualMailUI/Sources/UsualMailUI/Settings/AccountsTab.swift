@@ -55,13 +55,20 @@ struct AccountsTab: View {
                 }
                 SettingsView.action("\(AddGmailSheet.title)…", icon: "plus") { addingGmail = true }
             }
-            SettingsView.group("Server") {
-                SettingsView.row("Address", value: session.credentials?.server.displayName ?? "Not paired")
-                ServerPassword()
-            }
-            SettingsView.group(nil, footer: [SettingsWords.disconnecting]) {
-                SettingsView.action("Disconnect from this server…", destructive: true) { confirming = true }
-                    .disabled(session.credentials == nil || session.isDisconnecting)
+            if store.isSample {
+                // No server, no password and nothing to disconnect: the marker at the foot leads to pairing.
+                SettingsView.group("Server") {
+                    SettingsView.row("Address", value: Onboarding.Sample.noServerRow)
+                }
+            } else {
+                SettingsView.group("Server") {
+                    SettingsView.row("Address", value: session.credentials?.server.displayName ?? "Not paired")
+                    ServerPassword()
+                }
+                SettingsView.group(nil, footer: [SettingsWords.disconnecting]) {
+                    SettingsView.action("Disconnect from this server…", destructive: true) { confirming = true }
+                        .disabled(session.credentials == nil || session.isDisconnecting)
+                }
             }
         }
         .animation(Motion.move, value: signingIn)

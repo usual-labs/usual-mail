@@ -829,9 +829,11 @@ version rises.**
 - **Pairing links** (since 0.2.0; `pairingLink` in `core/src/pairing-link.ts`): a code made for an app may travel as
   `usualmail://pair?server=<the server's address>&code=<the code>`, each value percent-encoded, nothing else in it.
   The dashboard shows it beside a new code for an app, as a QR code (with the address a phone reaches: the shared
-  one, else Tailscale's, else the network's) and as a link for the app on the same Mac. The apps take only that
-  scheme and host, check the address as they check one typed, fill in the address and the code, and wait for the
-  person to connect: a link never pairs, signs out or disconnects by itself. The code in it is the same one-time code,
+  one, else Tailscale's, else the network's) and as a link for the app on the same Mac. `server` is the address with
+  its scheme (`https://mail.example.com`, `http://192.168.1.20:8484`). The apps read it strictly (the scheme and host,
+  both items once, an http or https address they would connect to, a code of letters, digits, spaces and dashes; at
+  most 2,048 bytes in all, 512 for the address, 64 for the code), fill in their pairing step, and wait for the person
+  to connect: a link never pairs, signs out or disconnects by itself. The code in it is the same one-time code,
   with the same expiry; an agent's code is never shown as a link.
 - **`GET /v1/info`** also answers `providers` (since 0.2.0): the kinds of mailbox this server connects, `imap` and
   `gmail` on Node, `gmail` alone on Cloudflare. An interface offers only those; a server that leaves it out is older

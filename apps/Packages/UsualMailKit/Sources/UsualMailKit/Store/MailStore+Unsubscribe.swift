@@ -50,7 +50,9 @@ extension MailStore {
             _ = await act(.blockSender, on: [threadID], reason: nil, asked: true, words: Self.oldServerWords)
             return nil
         }
-        let blocked = await act(.blockSender, on: [threadID], reason: nil, asked: true, words: Self.unsubscribeWords)
+        // The sample blocks too, but asks nobody to stop, and says so.
+        let words = isSample ? Onboarding.Sample.unsubscribed : Self.unsubscribeWords
+        let blocked = await act(.blockSender, on: [threadID], reason: nil, asked: true, words: words)
         guard blocked, !isSample else { return nil }
         do {
             let answer = try await client.unsubscribe(threadId: threadID)

@@ -2,10 +2,15 @@ import SwiftUI
 import UsualMailKit
 
 /// Settings' About tab, in sections: the wordmark and the owner's manifesto (onboarding's, `WelcomeStep.manifesto`);
-/// Links, a row each (the website; the source code once the repository is public, `ProjectLinks.isPublished`); and
-/// Versions, a row each for this app and the server (its API's too), or that the sample has no server.
+/// Links, a row each (the website; the source code once the repository is public, `ProjectLinks.isPublished`);
+/// Versions, a row each for this app and the server (its API's too), or that the sample has no server; the app's
+/// Licence, and the Acknowledgements of what it ships from others (`Acknowledgements`), each row opening its full text
+/// (`LicenceSheet`), offline.
 struct AboutTab: View {
     @Environment(MailStore.self) private var store
+    @Environment(\.windowSize) private var window
+    /// The licence whose text shows.
+    @State private var reading: Acknowledgement?
 
     var body: some View {
         SettingsView.page {
@@ -42,9 +47,42 @@ struct AboutTab: View {
                     SettingsView.row(line.label, value: line.value)
                 }
             }
+            SettingsView.group("Licence", footer: [AboutWords.licence]) {
+                licenceRow(Acknowledgements.own)
+            }
+            SettingsView.group("Acknowledgements", footer: [AboutWords.acknowledgements]) {
+                ForEach(Acknowledgements.others) { licenceRow($0) }
+            }
         }
         .animation(Motion.reveal, value: store.serverInfo)
         .task { await store.loadServerInfo() }
+        .sheet(item: $reading) { entry in
+            LicenceSheet(entry: entry) { reading = nil }
+                .environment(\.windowSize, window)
+                #if os(iOS)
+                    .presentationDetents([.large])
+                #endif
+        }
+    }
+
+    /// A row with what it is at the left and its licence at the right, opening the licence's text.
+    private func licenceRow(_ entry: Acknowledgement) -> some View {
+        Button {
+            reading = entry
+        } label: {
+            LabeledContent {
+                Text(verbatim: entry.licence)
+                    .foregroundStyle(Theme.secondary)
+                    .multilineTextAlignment(.trailing)
+            } label: {
+                Text(verbatim: entry.name)
+                    .foregroundStyle(Theme.ink)
+            }
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .pointer()
+        .accessibilityHint(AboutWords.opensText)
     }
 
     private var versions: [AboutWords.Line] {
@@ -57,6 +95,18 @@ struct AboutTab: View {
 
 /// The About tab's words.
 enum AboutWords {
+    /// Under the app's licence: what the AGPL's notices ask an app to say (it is free software under that licence,
+    /// with no warranty; the row shows the licence). For the owner's review.
+    static let licence =
+        "Usual Mail is free software: you may share and change it under the GNU Affero General Public License, "
+        + "version 3 only. It comes with no warranty."
+
+    /// Under the acknowledgements.
+    static let acknowledgements = "Usual Mail is built with these. Each keeps its own licence."
+
+    /// What VoiceOver hears a licence's row does.
+    static let opensText = "Shows the licence's full text."
+
     struct Link: Hashable {
         let title: String
         let url: URL
@@ -88,7 +138,7 @@ enum AboutWords {
             default: "Not known"
             }
         if sample {
-            return [Line(label: "App", value: app), Line(label: "Server", value: "Sample data, no server")]
+            return [Line(label: "App", value: app), Line(label: "Server", value: Onboarding.Sample.noServerRow)]
         }
         guard let server else {
             return [Line(label: "App", value: app), Line(label: "Server", value: "Not heard from yet")]

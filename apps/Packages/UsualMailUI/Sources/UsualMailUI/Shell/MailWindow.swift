@@ -13,6 +13,8 @@
         @Environment(MailStore.self) private var store
         /// The window is the key window of the app in front.
         @Environment(\.appearsActive) private var appearsActive
+        /// Given only in the sample a person looks around in, whose marker leaves it (`SampleMarker`).
+        @Environment(\.sampleExit) private var sampleExit
         /// The stack showing, what each holds (the mail stack's profile among it), and search over it.
         @State private var nav = LaunchOptions.current.navigation
         /// The Feed's posts' messages, kept while the window is open.
@@ -80,10 +82,18 @@
                     VStack(spacing: MailLayout.gap) {
                         bar(namesSettingsTabs: SettingsTab.showsNames(cardWidth: layout.center))
                             .zIndex(1)
-                        Card { content }
-                            .overlay(alignment: .bottom) {
-                                UndoStrip().trackpadSwipeShield().padding(.bottom, 20)
+                        Card {
+                            // In the sample, the lists end above its marker.
+                            content.safeAreaPadding(.bottom, sampleExit == nil ? 0 : SampleMarker.room)
+                        }
+                        .overlay(alignment: .bottom) {
+                            VStack(spacing: 8) {
+                                UndoStrip()
+                                SampleMarker()
                             }
+                            .trackpadSwipeShield()
+                            .padding(.bottom, 20)
+                        }
                     }
                     .frame(width: layout.center)
                     // The newest one-time code's pill, in the window's header: centred over the card, in the room

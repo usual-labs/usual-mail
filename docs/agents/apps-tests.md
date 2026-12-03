@@ -3,6 +3,47 @@
 Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps themselves are described in
 [apps.md](apps.md); `apps/scripts/check.sh` runs them all, but one.
 
+- **The onboarding release's apps part** (2026-12-03; [apps-onboarding.md](apps-onboarding.md), "Before pairing"):
+  - `PairingLinkTests` (Kit): the dashboard's links read (https, http to a private address or this machine, a port, a
+    path prefix, Tailscale; the scheme and host in any case, a slash, either order); codes trimmed and otherwise as
+    written (lower case, inner spaces); other schemes, hosts, a path, user, port or fragment refused; missing,
+    repeated, empty or extra items refused; `javascript:`, `file:`, `ftp:`, no scheme, plain http to the internet, a
+    user, query, fragment or space in the address refused; codes with other characters (underscore, slash, markup,
+    a right-to-left override, a non-ASCII letter, a line break, an emoji) refused; overlong code, address and link
+    refused, the longest code taken; a link's description never holds its code; and the outcome in each state: not
+    paired fills, the sample leaves for the step, the same server however written only says so (the sample too: pairing
+    decides first), another server (host, port, path or scheme) asks, a malformed link is refused anywhere.
+  - `SampleLookAroundTests` (Kit): the choice kept in the defaults across instances and removed on leaving, nothing else
+    of the first run moving; in the keeping sample an archive leaves Home with its record and undo, and Undo brings it
+    back; opening keeps a mail read; letting a sender in takes their mail out of Screening; without keeping, as before,
+    an action is taken back with the sample's words as the problem; starting reads as offline in the sample's words,
+    quietly; a pull says no new mail comes; unblocking puts the row back with the sample's words; unsubscribing blocks
+    with the sample's strip.
+  - `PairingDoorTests` (UI, real `AppSession`s in memory, a stand-in server that records what it is asked): a link that
+    launches the app waits for the session; not paired the step takes the address and code once, then the door holds
+    nothing, and nothing is sent; in the sample it leaves it; paired with that server, the notice and nothing else;
+    another server, the question, Cancel changing nothing; yes revokes the device on the old server (`DELETE
+    /v1/devices/dev_1`, nothing else asked), signs out and fills the step; a bad link's notice leaves the sample alone;
+    the same notice again is a new one.
+  - `VisitorSampleTests` (UI): the visitor's sample has no stopped inbox (no notice), no corner note, a summary on every
+    mail and its code; core's sample unchanged, the tour without the code; it goes straight to the mail (no first run,
+    the stage `.mail` before and after starting) and About says "Sample data, no server"; the marker is laid out only
+    with a way out (36 high, offscreen); the sample's tab looks aren't saved, a paired window's are; the words hold no
+    dash, "error" or "offline".
+  - `AcknowledgementsTests` (UI): every entry's text loads from its bundle and starts as its licence does; the bundled
+    AGPL is the repository's `LICENSE` byte for byte; the three `Package.resolved` files pin GRDB.swift alone, at the
+    list's version; the GRDB text is the resolved checkout's `LICENSE`, the Rails notice is line for line in its
+    `Inflections+English.swift`, and its `Cursor.swift` still names the Swift project's licence; every font the design
+    package registers has an entry; the wallpaper is in the bundle with its entry and page; the list is exactly the
+    eight entries (no npm packages). Where the texts come from: the repository's `LICENSE` (sha256 0d96a4ff…, as
+    decisions-licence.md records); GRDB.swift's `LICENSE` from its checkout at 7.12.0 (revision 92a554c); swift.org's
+    `LICENSE.txt`, fetched 2026-12-03 (11,753 bytes; its Apache part the same as `server/scripts/licences/Apache-2.0.txt`
+    but for spacing); the Rails notice taken from GRDB's file; the Unsplash License's "Longform" paragraph, the same in
+    the Internet Archive's copies of unsplash.com/license of 2 January, 1 June, 2 September, 1 October and 2 November
+    2025 (the live page refused an automated read on 2026-12-03; a reader quoted its start and its last sentence the
+    same); the fonts' OFL texts and Hugeicons' licence from the design package's bundle, not copied.
+  - The run: `apps/scripts/check.sh` exit 0, `UsualMailKit` 630 tests in 96 suites, `UsualMailUI` 602 in 80, both
+    builds, no new warnings (the four in older tests stay). Nothing was run on a screen.
 - **On screen, opt in** (2026-12-01): `TrackpadHostedTests.escapeCancelsTheQuestionAndReturnPressesNothing` reads the
   swipe question's keys from the alert AppKit draws, and a titled window with an attached sheet can't be kept off the
   screen (known-issues.md), so it showed "Unsubscribe from Kestrel Roasters?" for about a second in every run. It runs

@@ -4,9 +4,12 @@ import UsualMailKit
 
 /// Before the Mac is paired, over the wallpaper with the wordmark at the top left: the welcome, where Usual Mail should
 /// run, then the server's address and a pairing code. A Mac signed out with a reason, or whose person already chose
-/// their own server, starts at the address.
+/// their own server, starts at the address. The welcome and the address step offer to look around with sample mail
+/// (`lookAround`); a pairing link opens the address step filled in (`door`).
 struct PairingView: View {
     let session: AppSession
+    var door: PairingDoor? = nil
+    var lookAround: () -> Void = {}
     @State private var step: Onboarding.Step?
 
     private var progress: OnboardingProgress { .shared }
@@ -22,7 +25,7 @@ struct PairingView: View {
                 Group {
                     switch shown {
                     case .welcome:
-                        WelcomeStep { go(.whereToRun) }
+                        WelcomeStep(start: { go(.whereToRun) }, lookAround: lookAround)
                             .padding(.horizontal, margin.width)
                             .padding(.bottom, margin.width)
                     case .whereToRun:
@@ -33,7 +36,7 @@ struct PairingView: View {
                         .padding(.bottom, OnboardingLayout.cardsAtFoot ? margin.width : 0)
                         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: OnboardingLayout.cardAlignment)
                     default:
-                        ServerStep(session: session) { go(.whereToRun) }
+                        ServerStep(session: session, door: door, lookAround: lookAround) { go(.whereToRun) }
                             .padding(.bottom, OnboardingLayout.cardsAtFoot ? margin.width : 0)
                             .frame(
                                 maxWidth: .infinity, maxHeight: .infinity, alignment: OnboardingLayout.cardAlignment)
@@ -45,6 +48,8 @@ struct PairingView: View {
             .frame(width: geometry.size.width, height: geometry.size.height, alignment: .topLeading)
         }
         .background { Wallpaper() }
+        // A pairing link while the welcome or "Where should Usual Mail run?" shows: the address step, which takes it.
+        .onChange(of: door?.fills ?? 0) { go(.server) }
         // On the iPhone the keyboard's room is kept, so a card at the foot rises above it; the wallpaper fills the
         // screen anyway.
         #if os(iOS)
@@ -97,6 +102,10 @@ struct Wordmark: View {
 /// named the owner's email is set up in a browser; one with no password yet takes a pairing code.
 struct ServerStep: View {
     let session: AppSession
+    /// Where a pairing link's address and code come from: taken into the fields, the code mode chosen, nothing sent.
+    var door: PairingDoor? = nil
+    /// The quiet "Look around with sample mail"; none without.
+    var lookAround: (() -> Void)? = nil
     let back: () -> Void
     @State private var address = ""
     @State private var code = ""
@@ -182,8 +191,13 @@ struct ServerStep: View {
                 StepText(problem, color: UsualColor.danger)
                     .transition(.blurReveal)
             }
-            HStack {
+            HStack(spacing: 4) {
                 QuietButton("Back", action: back)
+                // For someone without a server yet; not while setting one up.
+                if mode != .claim, let lookAround {
+                    Text(verbatim: "·").font(Theme.sans(10)).foregroundStyle(Theme.time)
+                    QuietButton(Onboarding.Sample.lookAround, action: lookAround)
+                }
                 Spacer(minLength: 12)
                 PrimaryButton(
                     title: mode == .claim ? "Set up" : "Connect", busy: session.isPairing, enabled: canConnect,
@@ -194,6 +208,16 @@ struct ServerStep: View {
         .animation(Motion.move, value: mode)
         .onboardingCard(width: 400)
         .revealOnAppear()
+        // A pairing link: its address and code in the fields, in the code mode; the person presses Connect.
+        .onChange(of: door?.fills ?? 0, initial: true) { take() }
+    }
+
+    /// Takes a pairing link's address and code from the door, which then holds them no longer.
+    private func take() {
+        guard let link = door?.takeFill() else { return }
+        address = link.server
+        code = link.code
+        mode = .code
     }
 
     private var canConnect: Bool {

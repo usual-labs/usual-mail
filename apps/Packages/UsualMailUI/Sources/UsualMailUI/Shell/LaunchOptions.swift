@@ -6,14 +6,16 @@ import UsualMailKit
 #endif
 
 /// Launch arguments that open a debug build in a given state, so its screens can be looked at and captured on a Mac
-/// where nothing may drive the window. In a release build every option reads as absent, and the sample and pairing
-/// at launch are not compiled at all.
+/// where nothing may drive the window. In a release build every option reads as absent, and the sample option and
+/// pairing at launch are not compiled at all. (The sample's window itself, `SampleMailView`, is in every build: the
+/// welcome's "Look around with sample mail" shows it, `RootView`.)
 ///
 /// ```sh
 /// open UsualMail.app --args -UsualMailSample YES -UsualMailPlace home -UsualMailInbox inb_northwind
 /// ```
 ///
-/// - `-UsualMailSample YES`: core's sample data on the device, with no server (it reads as offline).
+/// - `-UsualMailSample YES`: core's sample data on the device, with no server (it reads as offline: actions are taken
+///   back, and there is no marker to leave it), whether the app is paired or not.
 /// - `-UsualMailTour YES`: the sample as the onboarding tour's clips show it (`SampleData.tour`: every inbox well,
 ///   nothing left for the AI, a summary on every mail); implies `-UsualMailSample`.
 /// - `-UsualMailPairServer <address> -UsualMailPairCode <code>`: pair at launch when not paired. The code is used
@@ -190,53 +192,6 @@ public struct LaunchOptions: Sendable {
         ["YES", "yes", "true", "1"].contains(value(key) ?? "")
     }
 }
-
-#if DEBUG
-    /// The mail on core's sample data, with no server behind it: what `-UsualMailSample YES` shows. Actions show and
-    /// are then taken back, as they would be offline.
-    public struct SampleMailView: View {
-        let session: AppSession
-
-        /// `-UsualMailArrive`'s threads, three seconds after launch, by the event new mail comes with.
-        private static func arrive(_ threads: [MailThread], in store: MailStore) async {
-            guard !threads.isEmpty else { return }
-            guard (try? await Task.sleep(for: .seconds(3))) != nil else { return }
-            for thread in threads { await store.receive(.threadChanged(thread)) }
-        }
-        @State private var store: MailStore?
-        @State private var problem: String?
-
-        public init(session: AppSession) {
-            self.session = session
-        }
-
-        public var body: some View {
-            if let store {
-                #if os(macOS)
-                    MailWindow(session: session)
-                        .environment(store)
-                #else
-                    PhoneWindow(session: session)
-                        .environment(store)
-                #endif
-            } else {
-                Text(problem ?? "Loading the sample…")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .task {
-                        do {
-                            let sample = LaunchOptions.current.sampleAtLaunch
-                            let loaded = try await MailStore.sample(sample.data)
-                            store = loaded
-                            // Its own task: this one ends as the loading words go.
-                            Task { await Self.arrive(sample.arriving, in: loaded) }
-                        } catch {
-                            problem = "Couldn't load the sample: \(error.localizedDescription)"
-                        }
-                    }
-            }
-        }
-    }
-#endif
 
 extension View {
     /// Applies `-UsualMailWindowSize` in debug builds: the window takes that content size once it opens. Changes

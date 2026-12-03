@@ -13,6 +13,9 @@ public enum APIError: Error, Hashable, Sendable {
     case unexpectedResponse(status: Int, detail: String)
     /// A route that needs a token was called before the device was paired.
     case notPaired
+    /// The sample (`MailStore.sample`) has no server: nothing is asked. Treated as offline, so what is waiting on the
+    /// server is taken back quietly, as it would be, and said in the sample's own words where words are shown.
+    case sample
 
     /// The contract's error code, when the server sent one.
     public var code: ErrorCode? {
@@ -26,7 +29,10 @@ public enum APIError: Error, Hashable, Sendable {
 
     /// True when the request may succeed later without anything changing on this device.
     public var isOffline: Bool {
-        if case .unreachable = self { true } else { false }
+        switch self {
+        case .unreachable, .sample: true
+        default: false
+        }
     }
 
     /// Why a request didn't reach the server, in words, for the common cases; empty otherwise, so no system error
@@ -73,6 +79,7 @@ extension APIError: LocalizedError {
             detail.isEmpty ? "Can't reach your server." : "Can't reach your server. \(detail)"
         case .unexpectedResponse(let status, let detail): "The server sent something unexpected (\(status)). \(detail)"
         case .notPaired: "Pair this device with your server first."
+        case .sample: Onboarding.Sample.noServer
         }
     }
 }

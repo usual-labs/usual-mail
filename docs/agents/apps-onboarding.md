@@ -23,6 +23,10 @@ This part's files (the rest of `apps/` is the Mac app's, in [apps.md](apps.md)):
 - The tour's clips, `tour-*.mp4` in `UsualMailUI/Resources` (they replaced the one imageset `onboarding-screenshot` on
   2026-11-25), `Onboarding/TourClip.swift` and `Shell/TourSample.swift`, and `apps/scripts/make-tour.sh` with
   `apps/scripts/tour/`.
+- Since 2026-12-03 (the onboarding release): `Shell/SampleMail.swift` (`SampleMailView` in every build, the sample's
+  marker, `SampleExit`), `Shell/PairingDoor.swift` (pairing links in, `PairingNotice`, the switch question), the
+  visitor's sample in `Shell/TourSample.swift`, `RootView`'s choice between pairing and the sample; in the Kit
+  `Pairing/PairingLink.swift`, `Sample/SampleTransport.swift` and `Store/OnboardingSample.swift` (the words).
 - In `UsualMailKit`: `Store/Onboarding.swift` (steps, resume, `isNeeded`, words), `Store/OnboardingProgress.swift`,
   `Store/OnboardingAiKey.swift` (with an internal `MailStore.keep(aiStatus:)`, which writes the status read after
   saving a key through the same versioned path as `ai.status.changed`, as the Mac app session confirmed),
@@ -41,7 +45,10 @@ left ("Mail" lighter, as usual.dev writes "Usual" and "dev"); margins as usual.d
 1. **Welcome:** the manifesto at the bottom left, white over the hills with a soft shadow and, since 2026-11-24 (the
    owner's "a bit of shadow behind text"), a tight one close behind the letters, 15 points, at most 440 wide,
    and "Get started" under it at that column's right (owner's words of 2026-11-24, on the Mac and the iPhone; it was
-   at the left). Left-aligned: SwiftUI's `Text` can't justify, so the lines are even by width only.
+   at the left). Left-aligned: SwiftUI's `Text` can't justify, so the lines are even by width only. Since 2026-12-03,
+   "Look around with sample mail" before it, the light button (`LightButtonLabel`, white on the hills), above it where
+   the two don't fit in a row (`ViewThatFits`; by the type's width about 320 points with the gap, which a 375-point
+   screen's 327 holds, barely): the sample (below).
 2. **Where should Usual Mail run?** "Your own server" (chosen) and "Usual hosted · Coming soon" (faded, can't be
    chosen); Back, Continue. Choosing their own server is remembered, so pairing again starts at step 3.
 3. **Connect to your server:** server address, then the server's password by default (2026-11-24, the owner's
@@ -52,6 +59,8 @@ left ("Mail" lighter, as usual.dev writes "Usual" and "dev"); margins as usual.d
    with words saying so. The code mode is as before (`AppSession.pair`), its help unchanged; it links back to the
    password. On the iPhone the card sits at the screen's foot and rises above the keyboard (apps-phone.md).
    `session.pairingProblem` shows in red, in the approved words, which `AppSession` owns. "Set up a server" opens the public self-hosting guide, which leads to the setup prompt and the manual route. A Mac signed out with a reason starts here.
+   Since 2026-12-03 the foot reads "Back · Look around with sample mail" (a `QuietButton`; not while setting up a
+   server nobody owns) beside Connect, and a pairing link fills the address and code in, in the code mode (below).
 
 After pairing, `OnboardingView(session:)` takes the whole window while `Onboarding.isNeeded(store)`: `MailWindow`
 picks a `Stage` (`.waiting` until `store.counts` is set, showing only the wallpaper; then `.onboarding` or `.mail`) and
@@ -132,6 +141,74 @@ applies only to inboxes connected after it is set.
      window's height); since 2026-11-25 the card is as wide as the screen leaves it and sits at the foot like the
      other steps. The clip's size is never below zero (the geometry reader's first size can be zero, and SwiftUI then
      logged "Invalid frame dimension").
+
+## Before pairing: looking around with sample mail, and pairing links (2026-12-03)
+
+The coordinator's order for the onboarding release (0.2.0): someone who installs the app with no server, and
+Apple's beta review, can see the product; the dashboard shows a link and a QR code of it beside each new pairing
+code for an app.
+
+- **Looking around with sample mail:** "Look around with sample mail" on the welcome and, quietly, at the foot of
+  "Connect to your server" (steps 1 and 3 above) shows the mail window on the visitor's sample, in release builds too.
+  `RootView` shows it while the device is unpaired and `OnboardingProgress.looksAround` is set (`UsualMailLookingAround`
+  in the app's defaults, never the Keychain): it survives a relaunch and ends when the person leaves it. The visitor's
+  sample (`SampleData.visitor`) is core's with every inbox syncing well (core's Personal inbox "stopped syncing", which
+  would put a red notice over the lists), nothing left for the AI (the corner note would wait for ever) and a summary on
+  every mail; its code pill and code mail stay. **The marker** (`SampleMarker`, `Shell/SampleMail.swift`), in the undo
+  strip's look and always shown: "Sample mail" and "Connect your server", which leaves the sample for the pairing
+  screens at the server's address (`choseOwnServer`); on the Mac at the card's foot under the undo strip, the lists
+  keeping 56 points under their last row for it; on the iPhone above the row of tabs. It shows only where the root gives
+  the way out (`sampleExit`), so neither a paired window nor `-UsualMailSample` shows it. **In the sample:** actions
+  stay, with the undo strip and Undo (`MailStore.sample(keepsActions:)`, [apps-kit.md](apps-kit.md)), opening a mail
+  marks it read, letting a sender in or blocking them moves their other mail too; a pull says "This is sample mail, so
+  no new mail comes in."; "Add a Gmail account" and "Sign in with Google again" say "Gmail connects through your own
+  server, and sample mail has none. Connect your server first." in place of the step (`GoogleSignInStep`; the sheet
+  drops its test-user note); anything else a server would answer (an inbox's icon, the Browser Use key, unblocking,
+  older mail in search) says "This is sample mail, so there's no server to ask."; Accounts and About say "Sample data,
+  no server". **Why it never touches a pairing:** it runs under the root's own `AppSession`, in-memory credentials, no
+  database directory, no event stream, never paired (so its Disconnect could forget nothing), on `MailStore.sample`,
+  whose copy is in-memory SQLite and whose transport reaches no network; the paired session, its Keychain item and its
+  copy (`Application Support/UsualMail/mail-<hash>.sqlite`) are opened only by `AppSession.restore` and `connect`.
+  `RootView` decides on the session's state first, so a paired device never shows the sample, and becoming paired by any
+  way clears the choice; leaving the sample only clears it. The iPhone's tab dots (`TabNews`, the app's defaults, not
+  per server) aren't saved in the sample, so a pairing after it starts them as a first time. **Still odd in the
+  sample:** counts don't follow actions (the rail's, the switcher's and the tabs' badges, Screening's "16 New Items"); a
+  sender blocked there doesn't join Settings' Blocked list; snoozed mail never comes back (the sample's moment doesn't
+  move); older mail in search offers "Try again", which says the same; links in sample mail open `.example` pages that
+  don't exist; sender pictures are initials; a picture chosen in Appearance is the app's own setting and stays after the
+  sample. Built and tested (`SampleLookAroundTests`, `VisitorSampleTests`); not seen on screen.
+- **Pairing links:** `usualmail://pair?server=<address>&code=<code>`, each percent-encoded. The scheme is registered for
+  both apps (`CFBundleURLTypes` in `Config/Info.plist`, which both targets use). Read strictly (`PairingLink`, Kit): the
+  scheme `usualmail` and host `pair` in any case, no user, port, path (but `/`) or fragment, exactly `server` and `code`
+  once each and nothing else, at most 2,048 bytes; the server an `http` or `https` address written with its scheme, no
+  space or control, at most 512 bytes, that `ServerAddress` takes as it takes a typed address (so plain http only to a
+  private host); the code trimmed as the pairing step trims it, at most 64 bytes, only ASCII letters, digits, spaces and
+  dashes (the server reads case, spaces and dashes). `RootView`'s `onOpenURL` hands it to `PairingDoor`
+  (`Shell/PairingDoor.swift`), which waits until the session knows whether it is paired (a link that launched the app),
+  then by `PairingLink.outcome`: not paired, "Connect to your server" in pairing-code mode with the address and code
+  filled in (`ServerStep` takes them once, nothing is sent until Connect); in the sample, it leaves it for that step;
+  paired with that server (`ServerAddress.isSameServer`), "This app is already connected to {server}."; paired with
+  another, the system's alert "Connect to {new} instead of {current}?" with "This app disconnects from {current} first.
+  Then check the address and code, and press Connect.", a red Disconnect and Cancel (Escape; Return presses neither, as
+  the swipe's question), yes doing what "Use another server…" does (`session.disconnect()`), then the filled step;
+  anything else, "That link isn't a Usual Mail pairing link." A notice shows for four seconds near the top of the window
+  where a list says its own few words (`PairingNotice`), a tap taking it away, and is said to VoiceOver. The code lives
+  only in the door until the step takes it, or the question is answered: no log (`PairingLink`'s description leaves it
+  out), no defaults, no disk. The Mac's one `Window` scene can't open a second window, and says it takes `usualmail`
+  links (`handlesExternalEvents(matching:)`, `App/UsualMailApp.swift`). Tested (`PairingLinkTests`, `PairingDoorTests`);
+  not run, so whether SwiftUI hands the Mac's `Window` and the iPhone's scene a link on a cold start and while running
+  is not verified.
+- **Words** (`Onboarding.Sample`, `Onboarding.PairingLinkWords`, `AboutWords`; for the owner's review, none approved
+  yet): "Look around with sample mail", "Sample mail", "Connect your server", "This is sample mail, so there's no server
+  to ask.", "This is sample mail, so no new mail comes in.", "Gmail connects through your own server, and sample mail
+  has none. Connect your server first.", "Blocked. This is sample mail, so nobody is asked to stop.", "Sample data, no
+  server" (About's, now Accounts' too); "That link isn't a Usual Mail pairing link.", "This app is already connected to
+  {server}.", "Connect to {new} instead of {current}?", "This app disconnects from {current} first. Then check the
+  address and code, and press Connect.", "Disconnect", "Cancel"; and About's "Licence", "Acknowledgements", "Usual Mail
+  is free software: you may share and change it under the GNU Affero General Public License, version 3 only. It comes
+  with no warranty.", "Usual Mail is built with these. Each keeps its own licence.", the entries' names and lines
+  (`Acknowledgements.swift`), "Source code", "The photo on Unsplash", "Done", and for VoiceOver "Shows the licence's
+  full text."
 
 ## The Google client's guided set-up (2026-11-21)
 
@@ -274,7 +351,9 @@ longer a `DisclosureGroup`) takes `rowHover()`. Link-style buttons (`QuietButton
 - `OnboardingProgress.shared`: per server (a 12-byte SHA-256 of the address, as `AppSession` names its copy), the
   step reached, in `UserDefaults` (`UsualMailOnboardingSteps`), set when the steps after pairing begin, updated at
   each step, removed by "Go to Home". Observable, so the window leaves the first run as soon as it ends. Also
-  `UsualMailOnboardingOwnServer`.
+  `UsualMailOnboardingOwnServer`, and since 2026-12-03 `UsualMailLookingAround` (`looksAround`: the sample instead of
+  pairing until the person leaves it; a pairing link or the marker's "Connect your server" also sets the own-server
+  choice, so pairing opens at the address).
 - `Onboarding.resume`: no inbox → how much old mail, when nothing or that step is saved, else Gmail; with an inbox,
   never the history step (at least Gmail); no key → at most the key step; otherwise the step reached; a key that
   already works moves on from the key step to the carousel. `step(after:in:)` uses the same rule, so Gmail's Continue
@@ -341,6 +420,11 @@ longer a `DisclosureGroup`) takes `rowHover()`. Link-style buttons (`QuietButton
   part and clear of its bottom fade at 1512 × 982, 1100 × 620 and 820 × 592; on the old order it failed at the two
   short sizes.
 
+- 2026-12-03, with the sample, pairing links and the About tab's licences: `apps/scripts/check.sh` exit 0 (lint,
+  `UsualMailKit` 630 tests in 96 suites, `UsualMailUI` 602 in 80, the unsigned Mac build and the iPhone simulator build,
+  no new warnings; before, 610 in 94 and 583 in 77). New: `PairingLinkTests`, `SampleLookAroundTests` in the Kit,
+  `PairingDoorTests`, `VisitorSampleTests`, `AcknowledgementsTests` in the UI ([apps-tests.md](apps-tests.md)).
+
 ## Changed for the iPhone app (2026-11-20, by the session that started it)
 
 Small edits in this session's files so `UsualMailUI` builds for iOS and the first run fits a phone
@@ -367,3 +451,8 @@ from the screen's edges, `StepField` doesn't capitalise there, and the link butt
   and the sheets are laid out offscreen only. The offscreen layout can't show glass, materials, the shadow, the
   fade or the scroll bar as drawn, nor hover; it does use the app's fonts and real layout.
 - `OnboardingView` inside `MailWindow`'s `.onboarding` stage, and the hand-over to `.mail` on "Go to Home".
+- Nothing of 2026-12-03 was seen on screen (no app was run): the welcome's two buttons and their fit, the server step's
+  foot, the hand-over between pairing and the sample, the sample's marker on either app and the room kept under the
+  Mac's lists, the filled step, the link's notice and the alert's keys, Settings' sample rows, the About tab's licence
+  rows and sheet. Not tried at all: a link from the iPhone's camera or a click on the Mac, on a cold start or while
+  running (whether SwiftUI's `onOpenURL` reaches the Mac's single `Window` and the iPhone's scene), and VoiceOver.

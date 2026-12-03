@@ -272,7 +272,8 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
     /v1/owner/password`; since 2026-11-25 a Password row, "Set 24 Nov 2026" or "Not set", "Not known" when `GET
     /v1/owner` can't be read; over plain http to a local network it says to set the password from a device on https, the
     server's machine or Tailscale) and "Disconnect from this server…" at the foot. It doesn't set the AI key; if it ever
-    does, it must first show the server's disclosure, as onboarding does.
+    does, it must first show the server's disclosure, as onboarding does. In the sample (2026-12-03), the Server section
+    is the row "Address: Sample data, no server" alone: no password, nothing to disconnect.
   - **AI** (`AITab.swift`, `AIUsageSection.swift`, `UsageTable.swift`, `BrowserAgentSection.swift`): Service (the
     connection, then a row per job with its model), Status with how many wait, and Usage: the period in the system's
     segmented control ("Today", "7 days", "30 days"), on the Mac one table of requests, tokens and cost per job, on the
@@ -310,10 +311,20 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
     a server's answers yet.
   - **About** (`AboutTab.swift`): the manifesto (`WelcomeStep.manifesto`, as it is), mail.usual.dev, the source link
     (`ProjectLinks.repository`) shown now that the repository is public, the app's version and build, and the
-    server's and API version (`/v1/info`; "Sample data, no server" in the sample). No licence list exists to show.
+    server's and API version (`/v1/info`; "Sample data, no server" in the sample). Since 2026-12-03 (the onboarding
+    release), **Licence** (Usual Mail, AGPL-3.0-only: "Usual Mail is free software: you may share and change it under
+    the GNU Affero General Public License, version 3 only. It comes with no warranty."; no copyright line, its holder
+    not settled) and **Acknowledgements** of what the apps ship from others (`Acknowledgements.swift`: GRDB.swift
+    7.12.0, the Swift project's code and Rails' inflections inside it, the fonts, Hugeicons, the wallpaper), each row
+    opening its full text, offline, in a sheet (`LicenceSheet.swift`); where each text comes from is in
+    [apps-tests.md](apps-tests.md) (`AcknowledgementsTests`). Not the server's npm packages nor SF Symbols, which the
+    apps don't ship. Not seen on screen.
 - **Pairing** (`Onboarding/PairingView.swift`): a frosted card on the wallpaper: the Prociono wordmark, one
   line, the server's address and the code, a black "Pair" pill (`DarkButtonLabel`, shared with Sign in with Google);
   the problem in words. The onboarding session is turning it into Welcome, then the choice of server, then this.
+- **Looking around with sample mail and pairing links** (2026-12-03, the onboarding release): before pairing, the
+  mail window on the visitor's sample, in release builds too, with a marker that leads back to pairing; and
+  `usualmail://pair` links that fill in "Connect to your server". Both in [apps-onboarding.md](apps-onboarding.md).
 - **Mail page edges** (`Reading/ReadingView.swift`, owner's direction of 2026-11-18: Apple's native effect): the
   header (subject, when, who) is pinned as a bar over the scroll view (`safeAreaBar`), and the summary and the mail
   scroll beneath it under the system's own scroll edge effect in its default style
@@ -343,7 +354,8 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
     its pictures. The "Show them" bar is gone. An app from before shows no web pictures from such a server, and this
     one none from an older server: update both together.
 - **Launch options, debug builds only** (`Shell/LaunchOptions.swift`, `LaunchOptions.current`): `-UsualMailSample
-  YES` shows core's sample with no server (`SampleMailView`; it reads as offline, so opening doesn't stick);
+  YES` shows core's sample with no server (`SampleMailView`, `Shell/SampleMail.swift`; offline, so opening doesn't
+  stick; no marker, so captures look as a paired app does);
   `-UsualMailPairServer <address> -UsualMailPairCode <code>` pairs at launch when the Mac isn't paired (`pairIfAsked`);
   `-UsualMailPlace home|reads|receipts|reply|pinned|snoozed|screening|search|inbox|settings`, `-UsualMailInbox <id>`
   (the profile) and `-UsualMailThread <id>` (read in the card) say where the window opens; `-UsualMailWindowSize
@@ -353,8 +365,9 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   with nothing new) and `-UsualMailArrive thr_8` (done at launch, then brought by a `thread.changed` three seconds
   later, for the Feed's "new posts" capsule; both 2026-11-29). They exist so screens can be looked at and captured on a
   Mac where nothing may drive the window.
-  - The sample, pairing at launch and the sizing are inside `#if DEBUG`; in a release build `LaunchOptions.current`
-    reads nothing. Checked 2026-11-17 on the first UI: a Release binary held none of the option names.
+  - The sample option, pairing at launch and the sizing are inside `#if DEBUG`; in a release build
+    `LaunchOptions.current` reads nothing (a Release binary held none of the option names, 2026-11-17). The sample's
+    window (`SampleMailView`) and the visitor's sample (`SampleData.visitor`) are in every build since 2026-12-03.
   - The pairing code is used once and kept nowhere: not in a file, not in a log. It is visible in the process's
     arguments while the app runs. Only the token pairing gives is saved, in the Keychain.
 - **Removed on 2026-11-17** (kept outside the repository as a backup in the session's scratch area, which a reboot may
@@ -412,7 +425,7 @@ apps/
   Config/                 xcconfigs (Phone.xcconfig: the iPhone's), Info.plist (ATS), Mac entitlements
   Packages/UsualMailKit/  Models/ API/ Events/ Storage/ Store/ Pairing/ Sample/ Resources/sample.json
   Packages/UsualMailUI/   Theme/ Pieces/ Shell/ Phone/ Home/ Reading/ Screening/ Lists/ Onboarding/ Settings/
-                          Thread/ Resources/Assets.xcassets
+                          Thread/ Resources/Assets.xcassets, Resources/Licences (the About tab's texts)
   scripts/                check.sh, copy-sample.sh, run-mac.sh, testflight.sh (either app), make-app-icon.sh and
                           make-tour.sh (the onboarding tour's clips, with tour/)
 ```

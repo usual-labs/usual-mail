@@ -16,6 +16,22 @@
 		<key>NSAllowsArbitraryLoads</key>
 		<true/>
 	</dict>
+	<!-- Pairing links, usualmail://pair?server=…&code=… (UsualMailKit's PairingLink): the dashboard shows one beside
+	     each new pairing code for an app, with its QR code; opening one fills in "Connect to your server" and
+	     sends nothing. Both apps use this file, so the Mac and the iPhone take the same links. -->
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>$(PRODUCT_BUNDLE_IDENTIFIER).pairing</string>
+			<key>CFBundleTypeRole</key>
+			<string>Viewer</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>usualmail</string>
+			</array>
+		</dict>
+	</array>
 	<!-- What a mail row carries while it is dragged onto the rail (UsualMailUI's MailDrag): the app's own type, so
 	     nothing from another app is taken for it. -->
 	<key>UTExportedTypeDeclarations</key>

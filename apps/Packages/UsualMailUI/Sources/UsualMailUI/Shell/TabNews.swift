@@ -56,8 +56,10 @@ final class TabNews {
     /// Brings what is seen up to date with the lists (once they hold any mail): a tab not started takes everything it
     /// lists in every inbox as seen; the tab `looking` at takes what it lists in the profile showing; and every tab
     /// forgets threads the copy no longer holds as they were (done, trashed, or with newer mail), so what is kept stays
-    /// as small as the copy. Saved when it changed.
-    func update(lists: MailLists, inbox: String?, now: Date, looking: Tab?) {
+    /// as small as the copy. Saved when it changed, unless `keeps` is false: the sample's threads never reach what a
+    /// paired server's lists are later compared with (they would count as seen, and the paired copy's unread mail as
+    /// new).
+    func update(lists: MailLists, inbox: String?, now: Date, looking: Tab?, keeps: Bool = true) {
         let every = lists.everyThread
         guard !every.isEmpty else { return }
         let held = Set(every.map(Self.mark(of:)))
@@ -74,6 +76,7 @@ final class TabNews {
         }
         guard next != seen else { return }
         seen = next
+        guard keeps else { return }
         defaults.set(
             Dictionary(uniqueKeysWithValues: next.map { ($0.key.rawValue, $0.value.sorted()) }),
             forKey: Self.defaultsKey)
