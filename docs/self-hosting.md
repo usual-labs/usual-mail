@@ -1,15 +1,16 @@
 # Running your own Usual Mail server
 
-To set up your server with your own agent, [copy the starter prompt](../README.md#get-started).
-[Choose your setup path](get-started.md) if you’re using an iPhone, pairing another device or trying sample mail.
-To set it up by hand, start with [Docker Compose](deploy.md) or follow sections 1–3 below for a CLI-managed
-server. Cloudflare has [its own instructions](#on-cloudflare).
+[The short path](get-started.md) takes you from nothing to your first inbox; with your own agent,
+[copy the starter prompt](../README.md#run-your-server). This page is the reference: sections 1–3 run the server with
+the `usual-mail` command from a copy of the repository, sections 4–8 hold for every server, and Cloudflare has
+[its own part](#on-cloudflare). Most people start with [Docker Compose](deploy.md) instead of sections 1–3.
 
-**Usual Mail is early: 0.1.0 is its first release.** Everything below is built, but much of it hasn't been proven
-outside this project's own tests: the Docker image has run only on a Mac, the Cloudflare version has been deployed
-once and has not yet connected a mailbox there, signing in with Google has worked once (the maintainer's own Gmail,
-2026-11-17), and real AI models have run only on the maintainer's own server, through Vercel's AI Gateway (never with
-an OpenAI or Anthropic key of their own). Expect rough edges, and keep your mailbox's own app at hand.
+**Usual Mail is early.** Everything below is built; what has run outside this project's own tests: the Docker image
+on Macs; the Cloudflare server, in daily use with several Gmail inboxes on the maintainer's own account since
+2026-11-25, with Google sign-in and the AI through Vercel's AI Gateway. Not yet with a real key: OpenRouter, OpenAI and
+Anthropic. Not yet with a real mail provider: IMAP (it passes the tests against Dovecot and GreenMail in Docker; what held it
+back from real mail was fixed in 0.2.0). Expect
+rough edges, and keep your mailbox's own app at hand.
 
 ## 1. What you need first
 
@@ -147,8 +148,11 @@ Copy the prompt** includes your server’s redirect address. The paired CLI prin
 You can also [copy the Google browser-agent prompt here](google-setup-agent.md#the-prompt) or
 [follow the manual steps](google-setup.md#1-at-google-cloud).
 
-Give the downloaded JSON to the app with **Choose file…**, or [install the client on the host](google-setup.md#2-give-it-to-your-server).
-Then use **Sign in with Google** for each mailbox. `usual-mail google` reports whether sign-in is available.
+Give the downloaded JSON to the app with **Choose file…**, to the dashboard's Gmail page (**Inboxes → Connect an
+inbox → Gmail**, which since 0.2.0 shows the same set-up and takes the file), or
+[install the client on the host](google-setup.md#2-give-it-to-your-server). Then use **Sign in with Google** for each
+mailbox. `usual-mail google` reports whether sign-in is available. A client in Testing asks each inbox to sign in
+again every seven days; [Leaving Testing](google-setup.md#leaving-testing) ends that.
 
 You can skip this and connect Gmail with a client id, secret and refresh token you made yourself, or connect any
 other mailbox over IMAP.
@@ -158,7 +162,9 @@ other mailbox over IMAP.
 The app needs the server's address and a pairing code, or the server's password once it has one.
 
 - **The address:** `http://127.0.0.1:8484` when the app runs on the server's Mac (with another port, that port).
-- **A pairing code:** run `usual-mail pair`. It prints a code that works once, for 15 minutes.
+- **A pairing code:** run `usual-mail pair`, or on the dashboard's **Devices and agents**, **Make a code for an app**.
+  It works once, for 15 minutes. The dashboard shows it with a QR code (since 0.2.0): your iPhone's camera opens it in
+  the app with the address and the code filled in, and on the Mac **Open in the Usual Mail app** does the same.
 - **The password:** if you claimed the dashboard after starting Docker Compose, use that password in the app. If
   `usual-mail init` paired the command with the server, the server has an owner but no password yet. Once the app is paired, set one in the app's **Settings**, **Accounts** (or on the dashboard's **Account**
   page): from then on the app on another Mac, the iPhone app and the dashboard sign in with the address and it.
@@ -167,12 +173,13 @@ In the Mac app, press **Get started**, choose **Your own server** and press **Co
 server**, enter the address as **Server address**, press **Use a pairing code instead**, enter the code as **Pairing
 code**, and press **Connect**. With a password set, enter it as **Password** instead.
 
-**A server set up without `init`** (with Compose, or on a host in [deploy.md](deploy.md)) has no owner at first:
-whoever opens its address and sets its password first owns it, in a browser or in the app (**Connect** with a new
-password offers **Set up your server**: type it twice, and an email if you like). On a server others can reach, do
-it at once, or set `USUAL_MAIL_OWNER_EMAIL` to your email before it first starts (the exact address your Google account
-shows, including dots and a `+` suffix). Then a public claim needs Google sign-in as that address. You can also
-use the owner’s code from the host and set the password on **Account**. [First sign-in](deploy.md#claiming-your-server). Once used (a password set, a device paired, even one since signed out,
+**A server set up without `init`** (with Compose, or on a host in [deploy.md](deploy.md)) has no owner at first. On
+the server's own computer, whoever opens its address and sets its password first owns it, in a browser or in the app
+(**Connect** with a new password offers **Set up your server**: type it twice, and an email if you like). From any
+other computer (since 0.2.0) the server also asks for its **set-up code**, the owner's code below, so nobody who finds
+the address first can take it. With `USUAL_MAIL_OWNER_EMAIL` set before it first starts (the exact address your Google
+account shows, including dots and a `+` suffix), a claim needs Google sign-in as that address instead. You can also
+sign in with the owner's code and set the password on **Account**. [First sign-in](deploy.md#claiming-your-server). Once used (a password set, a device paired, even one since signed out,
 or an inbox), a server can never be claimed again; claiming ends the owner's code, so pair the `usual-mail` command
 afterwards with a code from the dashboard's **Devices and agents** page.
 
@@ -201,10 +208,11 @@ or that it listens on this computer only (the default; see [Who can reach it](#3
 
 ## 6. Connect Gmail
 
-Right after pairing, the Mac app asks **How much old mail?**: the last 7 days (recommended) or the last 30 days of the
+Right after pairing, the app asks **How much old mail?**: the last 7 days (recommended) or the last 30 days of the
 mail already there, brought in when an inbox is connected, and every bit of it sorted and summed up with your AI key.
-Then it shows **Connect your Gmail**: press **Sign in with Google** (and **Add another Gmail** for more, then
-**Continue**). Or run:
+Then it shows **Connect your mail**: **Gmail**, where you press **Sign in with Google** (and **Add another Gmail** for
+more, then **Continue**), or, where the server takes it, **Another mailbox (IMAP)** with the details your provider
+gives other mail apps. Or run:
 
 ```
 usual-mail inbox add --provider gmail
@@ -229,18 +237,25 @@ needs it at once. An inbox none of whose syncs has finished for 15 minutes (or f
 server.
 
 Other mailboxes: `usual-mail inbox add --provider imap` asks for the IMAP and SMTP servers and the password.
-**IMAP inboxes are not yet safe for real mail:** use them only to try Usual Mail out, with a mailbox that holds
-nothing that matters, until the known issues for IMAP are fixed (Gmail inboxes aren't affected).
+Use an app password where your provider offers them (Fastmail and iCloud require one). If the server can't find your
+mailbox's Sent folder, the dashboard and `usual-mail inbox list` say so; name it with the Sent folder field or
+`usual-mail inbox reconnect <inbox> --sent-folder "Sent Items"`. A mail server on the same machine as Usual Mail,
+reached at 127.0.0.1, is reached without STARTTLS: use its TLS port (usually 993) with TLS from the start. IMAP has so
+far run against test servers only, not a real provider's.
 `usual-mail inbox list` shows each inbox and how its first sync goes: it says "connecting" until the first sync is
 done, which can take a few minutes for a busy mailbox.
 
 ## 7. Your AI key
 
 The server can sort each mail by what it is (a conversation, a newsletter, an invoice and so on) and sum it up in a
-line, with an AI key of your own: Vercel's AI Gateway, OpenAI or Anthropic.
+line, with an AI key of your own: **Vercel's AI Gateway** or **OpenRouter** (each one key for several companies'
+models), **OpenAI** or **Anthropic**. On OpenRouter the server asks for companies that don't store or train on what
+they receive. Before you save a key, every interface shows what is sent, to whom, and a rough cost: 20 to 50 US cents
+for every 1,000 messages with the server's default models (December 2026's prices), on your own account at the service.
 
-In the Mac app, the step after Gmail is **Add your AI key**: a Vercel AI Gateway key, then **Save and test**. The AI
-sorts and sums up all the mail the server brings in that isn't archived. From the command line:
+In the apps, the step after connecting mail is **Add your AI key**; on the dashboard, its **AI** page. The AI sorts and
+sums up all the mail the server brings in that isn't archived, new mail first, the rest at an even pace; when the
+service asks it to slow down, it waits and goes on. From the command line:
 
 ```
 usual-mail ai set
@@ -278,11 +293,10 @@ Instead of a computer of your own, the server can run in your own Cloudflare acc
 Durable Object that holds the whole server, with your mail in the object's own storage. Your apps reach it from
 anywhere, over HTTPS, at its Cloudflare address.
 
-**Deployed once, and not yet used with mail there.** Everything in this section is built and tested in Cloudflare's
-runtime on this project's own machine. On 2026-11-23 the maintainer deployed it to a real Cloudflare account with
-`npx wrangler deploy`, where it answered over HTTPS; Google sign-in, a sync and the AI haven't run on Cloudflare yet,
-and the Deploy button hasn't been tried ([what hasn't been tried](#what-hasnt-been-tried-on-cloudflare)). It connects
-**Gmail only**.
+**In daily use.** The maintainer's own server has run on Cloudflare since 2026-11-25 with several Gmail inboxes,
+signing in with Google at a custom domain, with the AI through Vercel's AI Gateway, and updated in place with each
+release. The set-up script below is how a new one starts; the Deploy button hasn't been tried
+([what hasn't been tried](#what-hasnt-been-tried-on-cloudflare)). It connects **Gmail only**.
 
 ### What you need for Cloudflare
 
@@ -302,18 +316,30 @@ when reached and so stops your mail server.
 
 ### Deploy it
 
-In the repository's folder:
+In a copy of the repository (`git clone https://github.com/usual-labs/usual-mail.git`), signed in to Cloudflare:
 
 ```
-npm ci
 npx wrangler login
-npx wrangler deploy
+sh deploy/cloudflare/setup.sh
 ```
 
-`npm ci` installs the server's parts as well (each from its own lockfile, only where nothing is installed yet) and
-prepares its database migrations. `npx wrangler deploy` (or `npm run deploy`) bundles the server, uploads it as the
-Worker `usual-mail` with its Durable Object, and prints its address, `https://usual-mail.<your subdomain>.workers.dev`.
-Nothing asks for a secret.
+The script (since 0.2.0) installs what the deploy needs, makes the server's two secrets (the key that seals your
+mailboxes' credentials, and a set-up code), deploys the Worker `usual-mail` with both in the same step, so the server
+has them from its first request, and prints:
+
+- its address, `https://usual-mail.<your subdomain>.workers.dev`;
+- the **set-up link**, `<address>/claim?code=…`: open it, set your password, and the server is yours. Nobody without
+  the link can claim it;
+- the sealing key, to keep in your password manager. You need it again only to move the server's data.
+
+Give another name as its first word (`sh deploy/cloudflare/setup.sh my-mail`) for another Worker. It refuses a name
+that exists, so a server in use never gets new secrets. Tried on 2026-12-03 from a clean copy, on Workers Paid: it
+deployed in about a minute, the server answered at its workers.dev address unclaimed and Gmail only, a wrong code was
+refused, the set-up link claimed it, and the same code was refused afterwards.
+
+**By hand** instead: `npm ci`, then `npx wrangler deploy`, which bundles the server, uploads it as the Worker
+`usual-mail` with its Durable Object, and prints its address. Without the script's set-up code, the server's own
+set-up code is the owner's code in [Data Studio](#the-first-pairing-code).
 
 **Updating:** bring your copy up to date with this repository and run `npx wrangler deploy` again. The deploy
 restarts the server, which upgrades its store when it starts. Variables you set in the Worker's settings survive each
@@ -473,18 +499,17 @@ empty server anyone can reach.
 
 ### What hasn't been tried on Cloudflare
 
-Every check ran in Cloudflare's runtime (workerd) on this project's machine; `npx wrangler deploy --dry-run` builds
-the Worker. One deploy to a real account (2026-11-23, `npx wrangler deploy` on Workers Paid, from a clean copy of the
-repository) built, uploaded and answered over HTTPS, at a custom domain and at workers.dev. Not seen on Cloudflare
-yet:
+Every check runs in Cloudflare's runtime (workerd) on this project's machine; `npx wrangler deploy --dry-run` builds
+the Worker. On a real account (Workers Paid): the maintainer's server since 2026-11-23, at a custom domain, with Gmail
+synced, Google sign-in, the AI, and each release deployed over it with the object coming back on its own. Not seen on
+Cloudflare yet:
 
 - a deploy by the Deploy button (whose builds prepare the server through `package.json`);
 - a Free account;
-- Google taking a workers.dev redirect address;
+- Google taking a workers.dev redirect address (the maintainer's server uses a custom domain);
 - that Cloudflare sends the Worker no request for another name, which the address rule relies on;
 - how much memory (an object has 128 MB) and CPU real mail takes, and how Cloudflare counts the server's own
   background requests;
-- the alarm bringing the server back after Cloudflare stops it or after a deploy;
 - how Data Studio shows the owner's code and the key;
 - the time zone and network address Cloudflare gives a real request; variables surviving a deploy, and a setting
   saved in the dashboard restarting the server;

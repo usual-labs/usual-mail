@@ -1,17 +1,24 @@
 # Deploying Usual Mail's server
 
-For guided setup, [give your agent the starter prompt](../README.md#get-started). For manual setup, choose
-where you want to reach your server. Docker Compose is the default on a computer you manage.
+Where your server runs decides which devices reach it. In the order these paths have been tried:
 
 | Where you want to use it | How to start |
 |---|---|
-| On this computer | [Run the published image locally](#on-this-computer). Docker keeps the dashboard on loopback. |
-| On a server with your own domain | [Use Docker with Caddy](#docker-on-a-server-of-your-own). Caddy gets and renews your HTTPS certificate. |
-| On a new cloud VM | [Azure with a generated domain](deploy-cloud-vms.md#azure) or [AWS with your own domain](deploy-cloud-vms.md#aws). Both set up Docker and Caddy. |
-| Behind an HTTPS proxy you already run | [Use the local Compose file with your proxy](#use-an-existing-https-proxy). |
+| On this computer | [The Docker quick start](#on-this-computer): two commands. The dashboard stays on this computer. |
+| On your phone too, with nothing to run | [Cloudflare](self-hosting.md#on-cloudflare) (Workers Paid; Gmail only): `sh deploy/cloudflare/setup.sh` from a checkout. |
+| On your phone too, from a computer at home | [The Docker quick start with Tailscale](#with-tailscale): an https address on your own tailnet. Tried on a Mac. |
+| On a server with your own domain | [Docker with Caddy](#docker-on-a-server-of-your-own); Caddy gets and renews the certificate. Not tried on a real VPS yet. |
+| On a new cloud VM | [Azure or AWS](deploy-cloud-vms.md), each setting up Docker and Caddy. Not tried yet. |
+| Behind an HTTPS proxy you already run | [The local Compose file with your proxy](#use-an-existing-https-proxy). |
+| On a platform | [Coolify](#coolify), [Render](#render) or [Railway](#railway). Not tried on those hosts yet. |
 
-You can also deploy on [Coolify](#coolify), [Render](#render), [Railway](#railway) or [Cloudflare](self-hosting.md#on-cloudflare)
-(Gmail only). For the Node and CLI setup, see [self-hosting](self-hosting.md#1-what-you-need-first).
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/usual-labs/usual-mail)
+[![Deploy to Azure](https://aka.ms/deploytoazurebutton)](https://portal.azure.com/#create/Microsoft.Template/uri/https%3A%2F%2Fraw.githubusercontent.com%2Fusual-labs%2Fusual-mail%2Fmain%2Fdeploy%2Fazure%2Fmain.json)
+[![Deploy to Cloudflare](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/usual-labs/usual-mail)
+
+The buttons haven't been tried. With Cloudflare's, read the [set-up code from Data Studio](self-hosting.md#the-first-pairing-code)
+to claim the server; the script does that part for you. For the Node and command-line set-up, see
+[self-hosting](self-hosting.md#1-what-you-need-first). With an agent, [give it the README's prompt](../README.md#run-your-server).
 
 ## On this computer
 
@@ -22,11 +29,12 @@ curl -fsSLO https://raw.githubusercontent.com/usual-labs/usual-mail/main/compose
 docker compose up -d --no-build --wait
 ```
 
-Open [the dashboard](http://127.0.0.1:8484) on the same computer and set the owner's password. For Gmail, [set up your Google client with
-a browser agent](google-setup-agent.md#the-prompt) or [by hand](google-setup.md#1-at-google-cloud), then give it to the server from
-the paired app or through the two Google variables in a private `.env` beside the Compose file. Run
-`docker compose up -d --no-build --wait` again after changing that file. To use the Mac app, build it from this repo
-and sign in with the same address and password. [Mac setup](self-hosting.md#5-pair-the-mac-app)
+Open [the dashboard](http://127.0.0.1:8484) on the same computer and set the owner's password: on the server's own
+computer the first visitor owns it. Then, on the dashboard: **Inboxes → Connect an inbox**. For Gmail the page walks
+you through your server's Google client (a prompt for your browser agent, or the steps by hand) and takes the file
+Google downloads; for another mailbox, give its IMAP and SMTP settings. **AI** takes your key, and **Devices and
+agents** makes a code for the app, with a QR code your iPhone's camera opens. **Check the server** on Home says what is
+left. [The whole path](get-started.md)
 
 Use the same folder for future Compose commands. `docker compose stop` stops the server and keeps the named data
 volume. For updates, back up the data first, then run `docker compose pull` and repeat the start command.
@@ -44,6 +52,41 @@ and one holding other files, which it leaves alone), a read-only mount (the fold
 a space, a read-only mount above it, and a container started with `--read-only`), a container without capabilities
 (`--cap-drop ALL --user 1000:1000`), and stopping it while two IMAP inboxes' first syncs ran. Not tried
 yet: a real VPS, public certificate issuance, or a deployment on Azure, AWS, Coolify, Render or Railway.
+
+## With Tailscale
+
+For a computer at home that runs the [Docker quick start](#on-this-computer): [Tailscale](https://tailscale.com)
+gives it an https address that only your own devices reach, wherever they are, with no port opened to the internet.
+
+1. Install Tailscale on that computer and on your iPhone, signed in to the same tailnet. In the Tailscale admin
+   console, under DNS, turn on MagicDNS and HTTPS certificates.
+2. On the computer, publish the server on your tailnet over https:
+
+   ```sh
+   tailscale serve --bg 8484
+   ```
+
+   It prints the address, `https://<computer>.<tailnet>.ts.net`. Tailscale keeps serving it across restarts.
+3. In the folder with `compose.yaml`, put the address and Tailscale's proxy in a `.env` file, then start again:
+
+   ```sh
+   printf 'USUAL_MAIL_PUBLIC_URL=https://<computer>.<tailnet>.ts.net\nUSUAL_MAIL_TRUSTED_PROXIES=private\n' > .env
+   docker compose up -d --no-build --wait
+   ```
+
+   The public address is where Google sends you back after signing in to Gmail, and what the dashboard tells the apps.
+   `private` lets the server see each device's own address behind Tailscale's proxy, so wrong passwords are counted
+   per device.
+4. Open the `ts.net` address. From another device the server asks for its set-up code with the password. The
+   container was made again in step 3, so its log no longer shows the code; read it with
+   `docker compose exec usual-mail cat /data/owner-pairing-code`, or open
+   `https://<computer>.<tailnet>.ts.net/claim?code=<that code>`, which fills it in. Register
+   `https://<computer>.<tailnet>.ts.net/v1/google/callback` at Google as the redirect address.
+
+The server is reachable only while the computer is on and Tailscale runs on both devices. Tried on 2026-12-03 on a
+Mac with Docker Desktop: the tailnet address answered over https with a valid certificate; there the server asked
+for the set-up code (and on `127.0.0.1` for none), refused a wrong one and was claimed with the right one. Not tried
+yet: an iPhone on the tailnet, and whether Google takes a `ts.net` redirect address.
 
 ## What any host must give it
 
