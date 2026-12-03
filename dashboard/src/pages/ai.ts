@@ -5,7 +5,7 @@
 import type { AiConnection, AiDisclosure, AiSettings, AiStatus, FirstSyncWindow, Inbox } from "@usualmail/core";
 import { AI_JOBS } from "@usualmail/core";
 import { flag, html, type Html } from "../html.ts";
-import { disclosure, JOB_NAMES, reachWords, SERVICE_CHOICES, serviceKey, serviceName, STATE_NAMES, stateWords, waitingWords } from "../view/ai.ts";
+import { disclosure, JOB_NAMES, keyPage, reachWords, SERVICE_CHOICES, serviceKey, serviceName, STATE_NAMES, stateWords, waitingWords } from "../view/ai.ts";
 import { alert, href, icon, notice, page, pageHead, postForm, type View } from "../view/layout.ts";
 import { hidden, textField } from "../view/parts.ts";
 import { count, fullTime } from "../view/words.ts";
@@ -73,6 +73,7 @@ export function chosenService(settings: AiSettings, asked: string | undefined): 
 function keySection(view: View, settings: AiSettings, words: AiDisclosure, o: { service?: string; error?: string }): Html {
   const [value, , connection] = chosenService(settings, o.service);
   const name = serviceName(connection);
+  const page = keyPage(connection);
   return html`<section class="card" id="ai-key-card" aria-labelledby="ai-key-title">
 <h2 id="ai-key-title">Connection</h2>
 <dl class="facts"><div><dt>Service</dt><dd>${settings.credentialsSet ? `${serviceName(settings.connection)}, key set` : "No key is set"}</dd></div></dl>
@@ -95,6 +96,7 @@ ${textField({
   autocomplete: "off",
   hint: "Sent to this server once, which stores it sealed. It is never shown again, here or anywhere.",
 })}
+${page ? html`<p class="hint"><a href="${page}" target="_blank" rel="noopener noreferrer">Get a key from ${name}</a></p>` : ""}
 <div class="actions"><button class="button primary" type="submit">Save the key and send every inbox's mail to ${name}</button></div>
 <p class="hint">The server tests the key at once, with no mail in it.</p>`,
   "form",

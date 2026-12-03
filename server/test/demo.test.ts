@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { after, before, describe, test } from "node:test";
 import sampleJson from "@usualmail/core/fixtures/sample.json" with { type: "json" };
-import { CATEGORIES, HOME_CATEGORIES, STACKS, type ActionRecord, type Caller, type SampleData, type Thread } from "@usualmail/core";
+import { AI_SERVICE_CHOICES, CATEGORIES, HOME_CATEGORIES, STACKS, type ActionRecord, type Caller, type SampleData, type Thread } from "@usualmail/core";
 import { aesGcmSecrets, DEMO_SUFFIXES, demoModels, demoProviders, MailServer, MemoryEventBus, seedSample, seedSamplePictures, webRandom, type Demo, type FakeModels, type Host } from "../src/index.ts";
 import { openDatabase } from "../src/node/db.ts";
 import { ManualClock } from "../src/testing/index.ts";
@@ -53,7 +53,8 @@ after(async () => {
 describe("demo mode", () => {
   test("inboxes, the AI's settings, its status and the counts are the sample's", async () => {
     assert.deepEqual(await server.listInboxes(person), sample.inboxes);
-    assert.deepEqual(await server.aiSettings(person), sample.ai);
+    // The sample leaves out the services a key can be for (since 0.2.0); the server always lists core's.
+    assert.deepEqual(await server.aiSettings(person), { ...sample.ai, services: [...AI_SERVICE_CHOICES] });
     assert.deepEqual(await server.aiStatus(person), sample.aiStatus);
     assert.deepEqual(await server.counts(person), sample.counts);
   });

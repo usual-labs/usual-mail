@@ -42,6 +42,7 @@ export const MISSING_MODEL = "example/missing-model";
 
 const DEFAULTS: Record<string, Record<AiJob, string>> = {
   "gateway:vercel": { categorize: "example/decision-1", summarize: "example/text-small-1" },
+  "gateway:openrouter": { categorize: "example/text-small-1", summarize: "example/text-small-1" },
   "direct:openai": { categorize: "example-openai-small", summarize: "example-openai-small" },
   "direct:anthropic": { categorize: "example-anthropic-small", summarize: "example-anthropic-small" },
 };
@@ -90,8 +91,8 @@ export class StandInAi {
   disclosure(query: URLSearchParams): AiDisclosure {
     const gateway = query.get("gateway");
     const provider = query.get("provider");
-    if ((gateway === null) === (provider === null)) throw new AiRefusal("invalid", "Name the service: gateway=vercel, provider=openai or provider=anthropic");
-    if (gateway !== null && !(AI_GATEWAYS as readonly string[]).includes(gateway)) throw new AiRefusal("invalid", "gateway is vercel");
+    if ((gateway === null) === (provider === null)) throw new AiRefusal("invalid", "Name the service: gateway=vercel, gateway=openrouter, provider=openai or provider=anthropic");
+    if (gateway !== null && !(AI_GATEWAYS as readonly string[]).includes(gateway)) throw new AiRefusal("invalid", "gateway is vercel or openrouter");
     if (provider !== null && !(AI_PROVIDERS as readonly string[]).includes(provider)) throw new AiRefusal("invalid", "provider is openai or anthropic");
     const connection = (gateway !== null ? { kind: "gateway", gateway } : { kind: "direct", provider }) as AiConnection;
     const current = this.connection() ?? this.service;
@@ -174,7 +175,7 @@ function checkCredentials(value: unknown): AiCredentials | null {
   const c = value as Record<string, unknown>;
   if (typeof c?.apiKey !== "string" || !c.apiKey) throw new AiRefusal("invalid", "credentials need an apiKey");
   if (c.kind === "gateway" && (AI_GATEWAYS as readonly unknown[]).includes(c.gateway) && Object.keys(c).length === 3) {
-    return { kind: "gateway", gateway: c.gateway as "vercel", apiKey: c.apiKey };
+    return { kind: "gateway", gateway: c.gateway as "vercel" | "openrouter", apiKey: c.apiKey };
   }
   if (c.kind === "direct" && (AI_PROVIDERS as readonly unknown[]).includes(c.provider) && Object.keys(c).length === 3) {
     return { kind: "direct", provider: c.provider as "openai" | "anthropic", apiKey: c.apiKey };

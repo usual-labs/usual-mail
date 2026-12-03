@@ -107,12 +107,12 @@ export interface AiModels {
 /** What kind of model the gateway says a model is, as the words for a model that can't do its job name it. */
 export type ModelKind = "decision" | "language" | string;
 
-/** The kind of model each job needs on a gateway. */
+/** The kind of model each job needs on Vercel's AI Gateway. */
 const NEEDS: Record<AiJob, "decision" | "language"> = { categorize: "decision", summarize: "language" };
 
 /**
- * The words for a model that can't do its job on a gateway, or null when its kind fits: "On Vercel's AI Gateway,
- * categorizing needs a decision model; anthropic/claude-haiku-5.5 is a language model. …"
+ * The words for a model that can't do its job on Vercel's AI Gateway, or null when its kind fits: "On Vercel's AI
+ * Gateway, categorizing needs a decision model; anthropic/claude-haiku-5.5 is a language model. …"
  */
 export function unfitWords(job: AiJob, model: string, kind: ModelKind): string | null {
   const needs = NEEDS[job];
@@ -121,6 +121,21 @@ export function unfitWords(job: AiJob, model: string, kind: ModelKind): string |
   const doing = job === "categorize" ? "categorizing" : "summarizing";
   return `On Vercel's AI Gateway, ${doing} needs a ${needs} model; ${model} is a${/^[aeiou]/.test(kind) ? "n" : ""} ${kind} model. `
     + `Choose a ${needs} model for ${job}, or go back to the server's default.`;
+}
+
+/**
+ * The words for a model OpenRouter lists that can't answer in the fixed form both jobs ask for (structured output),
+ * as its own model list says (`supported_parameters`).
+ */
+export function unstructuredWords(job: AiJob, model: string): string {
+  const doing = job === "categorize" ? "Categorizing" : "Summarizing";
+  return `${doing} needs a model that answers in a fixed form (structured output), and OpenRouter lists ${model} without it. `
+    + `Choose another model for ${job}, or go back to the server's default.`;
+}
+
+/** The words for a model OpenRouter's list doesn't hold. */
+export function unlistedWords(job: AiJob, model: string): string {
+  return `OpenRouter doesn't list a model named ${model}. Choose another model for ${job}, or go back to the server's default.`;
 }
 
 /** How the server reaches models: which defaults it uses for each kind of connection, and models for given credentials. */

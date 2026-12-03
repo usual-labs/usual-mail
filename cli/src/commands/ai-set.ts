@@ -3,7 +3,7 @@
 // asks (or takes --yes); only then is the key asked unseen or read from standard input, sent to the server once in
 // `PATCH /v1/ai`, and never echoed, stored or logged here (docs/contract-ai.md, "Jobs and settings").
 
-import { AI_GATEWAYS, AI_PROVIDERS, type AiConnection, type AiCredentials, type AiDisclosure, type AiSettings } from "@usualmail/core";
+import { AI_GATEWAYS, AI_PROVIDERS, AI_SERVICE_CHOICES, type AiConnection, type AiCredentials, type AiDisclosure, type AiSettings } from "@usualmail/core";
 import { disclosureLines, serviceName } from "../ai-words.ts";
 import { clientFor } from "../client.ts";
 import { flag, noQuestions, text, type Command, type Values } from "../command.ts";
@@ -13,18 +13,19 @@ import { askSecret, choose, confirm } from "../prompt.ts";
 import { withoutSecrets } from "./credentials.ts";
 import { loadAi, printStatus } from "./ai.ts";
 
-const CHOICES: Array<{ label: string; value: AiConnection }> = [
-  { label: "Vercel's AI Gateway: one key reaches several companies' models", value: { kind: "gateway", gateway: "vercel" } },
-  { label: "OpenAI: OpenAI's own key", value: { kind: "direct", provider: "openai" } },
-  { label: "Anthropic: Anthropic's own key", value: { kind: "direct", provider: "anthropic" } },
-];
+/** Core's list of services, as every interface offers them. */
+const CHOICES: Array<{ label: string; value: AiConnection; keyUrl: string }> = AI_SERVICE_CHOICES.map((choice) => ({
+  label: `${choice.name}: ${choice.about}`,
+  value: choice.connection,
+  keyUrl: choice.keyUrl,
+}));
 
 export const aiSet: Command = {
   name: "ai set",
   summary: "give the server the AI key it uses, for every inbox's mail (shows what is sent and asks first)",
-  usage: "usual-mail ai set [--gateway vercel | --provider openai|anthropic] [--key-stdin] [--yes] [--json]",
+  usage: "usual-mail ai set [--gateway vercel|openrouter | --provider openai|anthropic] [--key-stdin] [--yes] [--json]",
   details: `
---gateway vercel              a key for Vercel's AI Gateway, which reaches several companies' models
+--gateway vercel|openrouter   a key for Vercel's AI Gateway or OpenRouter, each reaching several companies' models
 --provider openai|anthropic   a key for one provider's own models
 --key-stdin                   read the key from standard input (its first line) instead of asking
 --yes                         save it without asking; needed without a terminal. What is sent and to whom is
@@ -63,7 +64,7 @@ Example without a terminal:
     }
     const given = connectionFrom(values);
     if (!ctx.interactive) {
-      const missing = [given ? "" : "--gateway vercel or --provider openai|anthropic", flag(values, "key-stdin") ? "" : "--key-stdin"].filter(Boolean);
+      const missing = [given ? "" : "--gateway vercel|openrouter or --provider openai|anthropic", flag(values, "key-stdin") ? "" : "--key-stdin"].filter(Boolean);
       if (missing.length) {
         if (!flag(values, "yes")) missing.push("--yes");
         throw new Failure(`${noQuestions(ctx)} Pass ${andList(missing)}. \`usual-mail ai set --help\` shows an example.`, "not_a_terminal");
@@ -84,6 +85,11 @@ Example without a terminal:
       const write = ctx.json ? (line: string) => ctx.stderr.write(`${line}\n`) : (line: string) => say(ctx, line);
       if (prompter) say(ctx);
       for (const line of disclosureLines(words)) write(line);
+      const page = CHOICES.find((choice) => sameService(choice.value, connection))?.keyUrl;
+      if (page && prompter) {
+        say(ctx);
+        say(ctx, `Make a key at ${page} if you don't have one.`);
+      }
       if (!flag(values, "yes")) {
         if (!prompter) {
           throw new Failure(
@@ -133,7 +139,7 @@ function connectionFrom(values: Values): AiConnection | undefined {
   const provider = text(values, "provider");
   if (gateway !== undefined && provider !== undefined) throw new UsageError("Pass --gateway or --provider, not both.");
   if (gateway !== undefined) {
-    if (!(AI_GATEWAYS as readonly string[]).includes(gateway)) throw new UsageError(`--gateway takes ${AI_GATEWAYS.join(", ")}, not "${gateway}".`);
+    if (!(AI_GATEWAYS as readonly string[]).includes(gateway)) throw new UsageError(`--gateway takes ${AI_GATEWAYS.join(" or ")}, not "${gateway}".`);
     return { kind: "gateway", gateway: gateway as (typeof AI_GATEWAYS)[number] };
   }
   if (provider !== undefined) {

@@ -2,6 +2,7 @@
  * The server's own AI: the jobs it runs on mail, the person's settings for it, and its status.
  * What the AI may do, what leaves the server and how mail is passed to a model are in docs/contract-ai.md.
  */
+import type { AiServiceChoice } from "./ai-words.ts";
 import type { IsoTime } from "./domain.ts";
 import type { BrowserAgentCredentials, BrowserAgentSettings } from "./unsubscribe.ts";
 
@@ -13,9 +14,12 @@ import type { BrowserAgentCredentials, BrowserAgentSettings } from "./unsubscrib
 export type AiJob = "categorize" | "summarize";
 export const AI_JOBS = ["categorize", "summarize"] as const;
 
-/** A service whose one key reaches several providers' models. Model ids are "provider/model". */
-export type AiGateway = "vercel";
-export const AI_GATEWAYS = ["vercel"] as const;
+/**
+ * A service whose one key reaches several providers' models. Model ids are "provider/model". On Vercel's AI Gateway
+ * categorizing runs on a decision model; OpenRouter (since 0.2.0) reaches language models, which do both jobs.
+ */
+export type AiGateway = "vercel" | "openrouter";
+export const AI_GATEWAYS = ["vercel", "openrouter"] as const;
 
 /** A provider whose own key reaches only its own models. Model ids are the provider's own. */
 export type AiProvider = "openai" | "anthropic";
@@ -41,7 +45,7 @@ export type AiCredentials =
 export interface AiJobSetting {
   job: AiJob;
   /**
-   * The model the person chose, as the service names it, or null for the server's default. On a gateway the
+   * The model the person chose, as the service names it, or null for the server's default. On Vercel's AI Gateway the
    * `categorize` job needs a decision model and `summarize` a language model; a model that can't do its job fails the
    * test with `model_not_found` and words that say why.
    */
@@ -61,6 +65,14 @@ export interface AiSettings {
   credentialsSet: boolean;
   /** One per job, in the order of `AI_JOBS`. */
   jobs: AiJobSetting[];
+  /**
+   * The services this server takes a key for, in the order to offer them (`AI_SERVICE_CHOICES`): each with its name,
+   * what its key reaches and the page where a person makes one. An interface that isn't built with core (the apps)
+   * offers these and sends the chosen `connection` back with the key, so a service the server learns later needs no
+   * new app. Since 0.2.0, and always sent since: a server that leaves it out is older, and takes the three services
+   * of 0.1 (Vercel's AI Gateway, OpenAI, Anthropic).
+   */
+  services?: AiServiceChoice[];
   /** True while the person paused the AI: nothing is sent to the service, for any inbox. */
   paused: boolean;
   /**
@@ -98,7 +110,7 @@ export interface AiSettingsPatch {
 /**
  * Whether the AI works. `not_set_up`: no credentials. `paused`: the person paused it. `working`: its last request was
  * answered. `key_refused`: the service refused the key. `model_not_found`: the service doesn't know a job's model, or
- * the model can't do that job (on a gateway, categorizing needs a decision model), and `job` says which; `detail` says
+ * the model can't do that job (on Vercel's AI Gateway, categorizing needs a decision model), and `job` says which; `detail` says
  * why. `out_of_credit`: the account has no credit or reached its limit. `unavailable`: the service couldn't be reached
  * or failed for a while, which usually passes by itself.
  */

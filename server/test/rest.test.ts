@@ -73,6 +73,8 @@ describe("routes", () => {
         apiVersion: 1,
         googleSignIn: { available: false, missing: ["client", "address"] },
         owner: { password: false, claimable: false },
+        // The kinds of mailbox its host registered, so the apps and the dashboard offer only those.
+        providers: ["imap", "gmail"],
       },
     });
   });

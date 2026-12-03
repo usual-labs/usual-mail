@@ -290,7 +290,14 @@ export class MailServer implements MailService {
 
   async info(): Promise<ServerInfo> {
     const ctx = this.#ctx;
-    return { name: "usual-mail", version: ctx.options.version, apiVersion: 1, googleSignIn: await google.googleSignInInfo(ctx), owner: await owner.ownerInfo(ctx) };
+    return {
+      name: "usual-mail",
+      version: ctx.options.version,
+      apiVersion: 1,
+      googleSignIn: await google.googleSignInInfo(ctx),
+      owner: await owner.ownerInfo(ctx),
+      providers: ctx.providers.kinds(),
+    };
   }
 
   // --- Inboxes -------------------------------------------------------------------------------------------

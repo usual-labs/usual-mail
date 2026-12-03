@@ -688,6 +688,12 @@ export interface ServerInfo {
   googleSignIn: GoogleSignInInfo;
   /** Whether the owner has a password and whether the server can be claimed (docs/contract.md, "The owner's password"). */
   owner: OwnerInfo;
+  /**
+   * The kinds of mailbox this server can connect. A server on Cloudflare takes Gmail only, so an interface offers
+   * IMAP only where it is listed. Since 0.2.0, and always sent since: a server that leaves it out is older, and takes
+   * both.
+   */
+  providers?: ProviderKind[];
 }
 
 export interface Page<T> {

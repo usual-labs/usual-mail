@@ -29,9 +29,16 @@ in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail
   decided only by the first sync's window ([the first sync](contract-sync.md#sync), `GET`/`PATCH /v1/first-sync`). A
   patch naming `historyDays` is `invalid`, like any unknown field.
 - **How models are reached.** Either a gateway's key, which reaches several providers' models (`gateway`: Vercel's AI
-  Gateway, `vercel`; model ids are `provider/model`), or a provider's own key (`direct`: `openai` or `anthropic`;
-  model ids are the provider's own). A later revision adds signing in with a provider instead of a key as a third
-  kind of `AiConnection`; the two kinds and the rest of the settings stay as they are.
+  Gateway, `vercel`, or since 0.2.0 OpenRouter, `openrouter`; model ids are `provider/model`), or a provider's own
+  key (`direct`: `openai` or `anthropic`; model ids are the provider's own). A later revision adds signing in with a
+  provider instead of a key as a third kind of `AiConnection`; the two kinds and the rest of the settings stay as
+  they are.
+- **The services offered** (since 0.2.0): `AiSettings.services` lists every service the server takes a key for, in
+  the order to offer them, each with its `connection`, its `name`, what its key reaches (`about`) and the page at the
+  service where a person makes a key (`keyUrl`, https). It is core's `AI_SERVICE_CHOICES`: Vercel's AI Gateway,
+  OpenRouter, OpenAI, Anthropic. The command and the dashboard offer core's list; the apps offer what the server
+  sends, so a service added later needs no new app. A server that leaves `services` out is older than 0.2.0 and
+  takes the first, third and fourth.
 - **The key** is stored encrypted, as mailbox credentials are. No route returns it, no agent sees it, no log holds
   it: the settings say only whether credentials are set (`credentialsSet`). New credentials replace the stored ones
   whole, and `null` removes them. **Setting credentials is the person's consent** to the mail of every inbox, those
@@ -47,12 +54,15 @@ in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail
 - **Models.** Each job uses the model the person chose (`model`) or, when that is null, the server's default for the
   current connection (`defaultModel`). The server chooses the defaults and may change them in a later version; the
   settings show them to the person. Model ids are as the service names them.
-- **The kinds of model each job needs.** On a gateway, `categorize` needs a decision model (it goes through the
-  gateway's decision API) and `summarize` a language model. With a provider's own key both jobs use language models,
-  categorizing through structured output. When a person sets a model the server can't use for its job, the test
+- **The kinds of model each job needs.** On Vercel's AI Gateway, `categorize` needs a decision model (it goes through
+  the gateway's decision API) and `summarize` a language model. On OpenRouter and with a provider's own key both jobs
+  use language models, categorizing through structured output; on OpenRouter a model must be one its list offers
+  structured output for (`supported_parameters` holds `structured_outputs`). When a person sets a model the server can't use for its job, the test
   fails with `model_not_found`, that job, and words that say why ("On Vercel's AI Gateway, categorizing needs a
   decision model; anthropic/claude-haiku-5.5 is a language model. …"), before any request is sent to it. The server
-  tells from the gateway's own list of models; a model the list doesn't name is left to the request.
+  tells from the gateway's own list of models (Vercel's with the key; OpenRouter's public list, without it); a model
+  Vercel's list doesn't name is left to the request, and one OpenRouter's list doesn't name fails the test. Reading
+  a list sends nothing of the person's mail.
 - **Saving credentials or a model tests them at once,** as `testAi` does, and **the call answers only after that test
   has run**, so a status read straight after says how it went. They are stored even when the service refuses them,
   so the person can fix the account and test again.
@@ -182,7 +192,10 @@ in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail
 ## What leaves the server
 
 For each thread the AI processes, the server sends to the service the person chose (a gateway, which passes it on
-to the company that runs the model, or that provider itself). These words are `AI_SENT_WORDS` in
+to the company that runs the model, or that provider itself). **On OpenRouter** every request also asks its routing
+to use only companies that don't store what they receive or train on it (`provider.data_collection: "deny"`, as
+OpenRouter lists them), only ones that take every part of the request (`require_parameters`, so the fixed form of an
+answer is kept), and the answer's cost with the answer (`usage.include`); no header names the project or the server. These words are `AI_SENT_WORDS` in
 `core/src/ai-words.ts`, built from the same numbers and field names the server builds its requests with
 (`AI_SENT_FIELD_WORDS`); the server's tests fail if a request carries a field they don't name.
 
@@ -243,11 +256,16 @@ that the service's own terms then apply, in core's words (`aiDisclosure` in `cor
 command shows them and asks (`--yes` without a terminal); the dashboard shows them above the key field and its
 button. Saving the key is the yes.
 
-**The server builds the words** and serves them: `GET /v1/ai/disclosure?gateway=vercel` (or `provider=openai`,
-`provider=anthropic`), person only, no credentials needed, answers `AiDisclosure` (`service`, `destination`, `terms`,
-`lead`, `sent` as labelled items, `history`) from `aiDisclosure` in `core/src/ai-words.ts`, with the models that would
-do each job for that service (the person's chosen ones for the service already set, otherwise its defaults); `history`
-says it processes new mail as it arrives, then all the synced mail that isn't done, newest first. A missing, doubled
+**The server builds the words** and serves them: `GET /v1/ai/disclosure?gateway=vercel` (or `gateway=openrouter`,
+`provider=openai`, `provider=anthropic`), person only, no credentials needed, answers `AiDisclosure` (`service`,
+`destination`, `terms`, `cost`, `lead`, `sent` as labelled items, `history`) from `aiDisclosure` in
+`core/src/ai-words.ts`, with the models that would do each job for that service (the person's chosen ones for the
+service already set, otherwise its defaults); `history` says it processes new mail as it arrives, then all the synced
+mail that isn't done, newest first. For OpenRouter `destination` adds that the server asks it for companies that
+don't store or train on what they receive. `cost` (since 0.2.0) is a rough estimate with the server's default models,
+`AI_COST_ESTIMATE_CENTS`: 20 to 50 US cents for every 1,000 messages at the prices of December 2026, worked out from
+the size of the server's requests and the default models' list prices (`aiCostWords`); it is never a promise, and
+the person's account at the service shows what it really costs. An interface shows it with the rest. A missing, doubled
 or unknown service is `invalid`. The command, the dashboard and the apps all
 show what it answers, so their words can't differ.
 
@@ -838,7 +856,10 @@ The owner's request of 2026-11-18: a person's Settings show what the AI used of 
 - **Only what the service reported counts; nothing is estimated.** Tokens are what the AI SDK reports for the call:
   language models report input and output tokens; the gateway's Decisions API may report them or not. A failed
   request reports nothing.
-- **The cost** comes only from Vercel's AI Gateway, and only for a request whose answer carried the gateway's
+- **OpenRouter's cost** comes with each answer (`usage.cost` in its usage, in US dollars, asked for with
+  `usage.include`), so it is counted with the request and needs no lookup; an answer without one leaves that
+  request's cost unreported.
+- **Vercel's cost** comes only from Vercel's AI Gateway, and only for a request whose answer carried the gateway's
   generation id (`providerMetadata.gateway.generationId`; its documentation promises one for text calls, so for
   summaries; for its Decisions API it names one only inside fallback attempts, which the server doesn't ask for, so a
   categorize's cost is likely not reported). The amount is the gateway's own figure for that generation, the

@@ -30,13 +30,14 @@ type Status = Parameters<typeof render>[2];
  */
 export async function showHome(c: Ctx, deps: Deps, o: { done?: string; error?: string } = {}, status: Status = 200) {
   const caller = callerOf(c);
-  const [inboxes, waiting, attention, drafts, aiStatus, devices] = await Promise.all([
+  const [inboxes, waiting, attention, drafts, aiStatus, devices, info] = await Promise.all([
     deps.service.listInboxes(caller),
     deps.service.handled(caller, { states: ["proposed"], limit: HOME_WAITING }),
     deps.service.handled(caller, { attentionOnly: true, limit: TROUBLE_PAGE }),
     deps.service.listDrafts(caller, { limit: DRAFTS_PAGE }),
     deps.service.aiStatus(caller),
     deps.service.listDevices(caller),
+    deps.service.info(),
   ]);
   const ownId = c.get("deviceId");
   const ai = NEEDS_PERSON_STATES.includes(aiStatus.state) ? { status: aiStatus, settings: await deps.service.aiSettings(caller) } : undefined;
@@ -59,6 +60,7 @@ export async function showHome(c: Ctx, deps: Deps, o: { done?: string; error?: s
         setup: {
           aiKey: aiStatus.state !== "not_set_up",
           appPaired: devices.some((device) => device.kind === "person" && device.id !== ownId),
+          kinds: Array.isArray(info.providers) && info.providers.length ? info.providers : ["imap", "gmail"],
         },
         address: serverAddress(c.req.raw, deps.where),
       },

@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
-import { aiDisclosure, type Inbox, type MailEvent } from "@usualmail/core";
+import { AI_SERVICE_CHOICES, aiDisclosure, type Inbox, type MailEvent } from "@usualmail/core";
 import { dataItems } from "../src/index.ts";
 import { createApp } from "../src/rest/app.ts";
 import { KNOWN, listen, makeServer, TEST_KEY, type TestServer } from "./helpers.ts";
@@ -106,7 +106,7 @@ describe("the words before a key is saved (GET /v1/ai/disclosure)", () => {
     assert.match(other.destination, /out of your server to OpenAI \(categorize: fake\/categorize; summarize: fake\/summarize\)\.$/);
     assert.equal((await call("?provider=anthropic")).status, 200);
 
-    for (const query of ["", "?gateway=openrouter", "?provider=mistral", "?gateway=vercel&provider=openai", "?gateway="]) {
+    for (const query of ["", "?gateway=example", "?provider=mistral", "?gateway=vercel&provider=openai", "?gateway="]) {
       const bad = await call(query);
       assert.equal(bad.status, 400, query);
       assert.equal(((await bad.json()) as { error: { code: string } }).error.code, "invalid");
@@ -126,9 +126,32 @@ describe("the settings", () => {
     assert.deepEqual(settings, {
       credentialsSet: false,
       jobs: [{ job: "categorize", model: null, defaultModel: "" }, { job: "summarize", model: null, defaultModel: "" }],
+      services: [...AI_SERVICE_CHOICES],
       paused: false,
       version: 1,
     });
+  });
+
+  test("the services a key can be for, in the order to offer them, each with its key page at the service", async () => {
+    const { services } = await t.server.aiSettings(t.person);
+    assert.deepEqual(services!.map((service) => service.connection), [
+      { kind: "gateway", gateway: "vercel" },
+      { kind: "gateway", gateway: "openrouter" },
+      { kind: "direct", provider: "openai" },
+      { kind: "direct", provider: "anthropic" },
+    ]);
+    assert.deepEqual(services!.map((service) => service.name), ["Vercel's AI Gateway", "OpenRouter", "OpenAI", "Anthropic"]);
+    for (const service of services!) assert.match(service.keyUrl, /^https:\/\/(vercel\.com|openrouter\.ai|platform\.openai\.com|platform\.claude\.com)\//);
+  });
+
+  test("an OpenRouter key is taken, tested at once, and its words say it asks for careful companies and roughly what it costs", async () => {
+    const words = await t.server.aiDisclosure(t.person, { kind: "gateway", gateway: "openrouter" });
+    assert.match(words.destination, /out of your server to OpenRouter, which passes it on to the company that runs each model/);
+    assert.match(words.destination, /The server asks OpenRouter to use only companies that don't store what they receive or train on it/);
+    assert.match(words.cost ?? "", /roughly 20 to 50 US cents on your OpenRouter account/);
+    const settings = await t.server.updateAiSettings(t.person, { credentials: { kind: "gateway", gateway: "openrouter", apiKey: TEST_KEY } });
+    assert.deepEqual(settings.connection, { kind: "gateway", gateway: "openrouter" });
+    assert.equal(settings.credentialsSet, true);
   });
 
   test("shows the connection and each job's default without the key; versions rise and people hear of it", async () => {

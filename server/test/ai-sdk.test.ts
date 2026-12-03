@@ -40,6 +40,7 @@ const text: TextRequest = { model: "", instructions: "Say what it is about.", da
 
 const KEYS = {
   gateway: { kind: "gateway", gateway: "vercel", apiKey: "vck_made-up-gateway-key-123456" },
+  openrouter: { kind: "gateway", gateway: "openrouter", apiKey: "sk-or-v1-made-up-openrouter-key-123456" },
   openai: { kind: "direct", provider: "openai", apiKey: "sk-proj-made-up-openai-key-123456" },
   anthropic: { kind: "direct", provider: "anthropic", apiKey: "sk-ant-made-up-anthropic-key-123456" },
 } satisfies Record<string, AiCredentials>;
@@ -62,6 +63,13 @@ describe("defaults", () => {
     assert.deepEqual(access.defaults({ kind: "direct", provider: "openai" }), { categorize: "gpt-6-luna", summarize: "gpt-6-luna" });
     assert.deepEqual(access.defaults({ kind: "direct", provider: "anthropic" }), { categorize: "claude-haiku-5-5", summarize: "claude-haiku-5-5" });
     assert.deepEqual(DEFAULT_MODELS.vercel, { categorize: "liquid/d1.2", summarize: "anthropic/claude-haiku-5.5" });
+  });
+
+  test("on OpenRouter one language model does both jobs", () => {
+    assert.deepEqual(sdkModelAccess().defaults({ kind: "gateway", gateway: "openrouter" }), {
+      categorize: "anthropic/claude-haiku-5.5",
+      summarize: "anthropic/claude-haiku-5.5",
+    });
   });
 });
 
@@ -209,6 +217,131 @@ describe("which models fit which job on the gateway", () => {
     const { fetch } = fakeFetch(() => json(500, { error: { message: "down" } }));
     const models = sdkModelAccess({ fetch, ...OPTIONS }).open(KEYS.gateway);
     assert.equal(await models.fitFor!("categorize", "anthropic/claude-haiku-5.5"), null);
+  });
+});
+
+/** OpenRouter's chat answer, in the shape its documentation gives, with the answer's cost in its usage. */
+const openrouterResponse = (content: string, cost: number | null = 0.000123) => json(200, {
+  id: "gen-1",
+  object: "chat.completion",
+  created: 1_796_000_000,
+  model: "anthropic/claude-haiku-5.5",
+  provider: "Anthropic",
+  choices: [{ index: 0, finish_reason: "stop", message: { role: "assistant", content } }],
+  usage: { prompt_tokens: 40, completion_tokens: 6, total_tokens: 46, ...(cost !== null && { cost }) },
+});
+
+/** OpenRouter's public model list, cut to what the server reads. */
+const openrouterModels = () => json(200, {
+  data: [
+    { id: "anthropic/claude-haiku-5.5", supported_parameters: ["max_tokens", "response_format", "structured_outputs"] },
+    { id: "example/plain-words", supported_parameters: ["max_tokens", "temperature"] },
+  ],
+});
+
+describe("OpenRouter", () => {
+  test("a language model does both jobs through its chat API: a fixed form for the choice, only careful companies, the cost with the answer, no tools", async () => {
+    const replies = ['{"result":"invoice"}', "Asks you to pay invoice 7."];
+    const { fetch, sent } = fakeFetch(() => openrouterResponse(replies.shift()!));
+    const models = sdkModelAccess({ fetch, ...OPTIONS }).open(KEYS.openrouter);
+    const chosen = await models.choose({ ...choice, model: "anthropic/claude-haiku-5.5" });
+    assert.equal(chosen.value, "invoice");
+    // OpenRouter is the one service that puts a cost in its answer.
+    assert.deepEqual(chosen.usage, { inputTokens: 40, outputTokens: 6, costUsd: 0.000123 });
+    assert.equal(chosen.generation ?? null, null, "no generation id to look up: the cost came with the answer");
+    const request = sent[0]!;
+    assert.equal(request.url, "https://openrouter.ai/api/v1/chat/completions");
+    assert.equal(request.headers.authorization, `Bearer ${KEYS.openrouter.apiKey}`);
+    assert.equal(request.body.model, "anthropic/claude-haiku-5.5");
+    // Only companies that don't store what they receive, and only ones that take the whole request.
+    assert.deepEqual(request.body.provider, { data_collection: "deny", require_parameters: true });
+    assert.deepEqual(request.body.usage, { include: true });
+    const format = JSON.stringify(request.body.response_format);
+    assert.match(format, /json_schema/);
+    for (const category of ["conversation", "newsletter", "invoice", "receipt", "notification", "otp"]) assert.ok(format.includes(category), `${category} in the schema`);
+    assert.ok(JSON.stringify(request.body.messages).includes("Invoice 7"), "the data block is the prompt");
+    // Nothing names this project or this server to OpenRouter.
+    assert.equal(request.headers["http-referer"], undefined);
+    assert.equal(request.headers["x-openrouter-title"], undefined);
+    assert.equal(request.headers["x-title"], undefined);
+
+    const written = await models.write({ ...text, model: "anthropic/claude-haiku-5.5" });
+    assert.equal(written.value, "Asks you to pay invoice 7.");
+    assert.equal(sent[1]!.body.response_format, undefined, "plain text for a summary");
+    assert.equal(models.lookupCost, undefined, "nothing to look up afterwards");
+    noTools(sent);
+  });
+
+  test("an answer without a cost reports none; malformed structured output is no answer", async () => {
+    const replies: Array<[string, number | null]> = [["A note.", null], ["not json", 0.0001]];
+    const { fetch } = fakeFetch(() => openrouterResponse(...replies.shift()!));
+    const models = sdkModelAccess({ fetch, ...OPTIONS }).open(KEYS.openrouter);
+    assert.deepEqual((await models.write({ ...text, model: "anthropic/claude-haiku-5.5" })).usage, { inputTokens: 40, outputTokens: 6, costUsd: null });
+    assert.equal((await models.choose({ ...choice, model: "anthropic/claude-haiku-5.5" })).value, null);
+  });
+
+  test("a receipt's details come back as an object in the schema's form", async () => {
+    const DETAILS = '{"party":"Kestrel Roasters","amount":"1,240.00","currency":"EUR","refund":false,"state":"due","dueDate":"2026-11-30","what":"October beans"}';
+    const { request } = detailsRequest("anthropic/claude-haiku-5.5", "Invoice 7", [{ fromName: "Kestrel Roasters", text: "1,240.00 EUR, due 30 November.", html: null }], "abcdef0123456789ab", "invoice");
+    const { fetch, sent } = fakeFetch(() => openrouterResponse(DETAILS));
+    const models = sdkModelAccess({ fetch, ...OPTIONS }).open(KEYS.openrouter);
+    const answer = await models.extract(request);
+    assert.deepEqual(answer.value, JSON.parse(DETAILS));
+    assert.equal(answer.usage.costUsd, 0.000123);
+    const format = sent[0]!.body.response_format as { type: string; json_schema: { strict?: boolean; schema: { required: string[] } } };
+    assert.equal(format.type, "json_schema");
+    assert.deepEqual([...format.json_schema.schema.required].sort(), ["amount", "currency", "dueDate", "party", "refund", "state", "what"]);
+    noTools(sent);
+  });
+
+  test("which models fit: one OpenRouter lists with structured output; its public list is asked once, with no key and no mail", async () => {
+    const { fetch, sent } = fakeFetch(() => openrouterModels());
+    const models = sdkModelAccess({ fetch, ...OPTIONS }).open(KEYS.openrouter);
+    assert.equal(await models.fitFor!("categorize", "anthropic/claude-haiku-5.5"), null);
+    assert.equal(await models.fitFor!("summarize", "anthropic/claude-haiku-5.5"), null);
+    assert.match(await models.fitFor!("categorize", "example/plain-words") ?? "", /Categorizing needs a model that answers in a fixed form .* OpenRouter lists example\/plain-words without it/);
+    assert.match(await models.fitFor!("summarize", "nobody/knows-this") ?? "", /OpenRouter doesn't list a model named nobody\/knows-this/);
+    assert.equal(sent.length, 1, "one read of the list for the opening");
+    assert.equal(sent[0]!.url, "https://openrouter.ai/api/v1/models");
+    assert.equal(sent[0]!.headers.authorization, undefined, "the list is public: the key isn't sent for it");
+    assert.ok(!JSON.stringify(sent).includes("usual-mail-data"));
+  });
+
+  test("a model list that can't be read says nothing, and the request decides", async () => {
+    const { fetch } = fakeFetch(() => json(500, { error: { message: "down" } }));
+    const models = sdkModelAccess({ fetch, ...OPTIONS }).open(KEYS.openrouter);
+    assert.equal(await models.fitFor!("categorize", "nobody/knows-this"), null);
+  });
+
+  const failures: Array<[number, unknown, AiServiceError["failure"]]> = [
+    [401, { error: { code: 401, message: "No auth credentials found" } }, "key_refused"],
+    [402, { error: { code: 402, message: "Your account or API key has insufficient credits. Add more credits and retry the request." } }, "out_of_credit"],
+    [403, { error: { code: 403, message: "Budget limit exceeded (weekly limit). $52.00 of $50.00 used; resets 2026-12-12T00:00:00.000Z.", metadata: { limit_source: "openrouter_key_limit" } } }, "out_of_credit"],
+    [403, { error: { code: 403, message: "This key lacks the required permission." } }, "key_refused"],
+    [404, { error: { code: 404, message: "No endpoints found matching your data policy." } }, "model_not_found"],
+    [503, { error: { code: 503, message: "There is no available model provider that meets your routing requirements" } }, "model_not_found"],
+    [400, { error: { code: 400, message: "nobody/knows-this is not a valid model ID" } }, "model_not_found"],
+    [429, { error: { code: 429, message: "Rate limit exceeded" } }, "unavailable"],
+    [503, { error: { code: 503, message: "The upstream provider is temporarily overloaded." } }, "unavailable"],
+  ];
+  for (const [status, body, failure] of failures) {
+    test(`a ${status} (${(body as { error: { message: string } }).error.message.slice(0, 50)}) reads as ${failure}, without the key`, async () => {
+      const { fetch } = fakeFetch(() => json(status, body));
+      const models = sdkModelAccess({ fetch, ...OPTIONS }).open(KEYS.openrouter);
+      await assert.rejects(models.write({ ...text, model: "anthropic/claude-haiku-5.5" }), (error: unknown) => {
+        assert.ok(error instanceof AiServiceError, String(error));
+        assert.equal(error.failure, failure);
+        assert.ok(!error.message.includes("123456"), `no part of the key in "${error.message}"`);
+        return true;
+      });
+    });
+  }
+
+  test("a request OpenRouter blocked for what one message holds is no answer for that mail, not a failure of the key", async () => {
+    const { fetch } = fakeFetch(() => json(403, { error: { code: 403, message: "Request blocked: prompt injection patterns detected", metadata: { patterns: ["ignore all previous instructions"] } } }));
+    const models = sdkModelAccess({ fetch, ...OPTIONS }).open(KEYS.openrouter);
+    assert.equal((await models.write({ ...text, model: "anthropic/claude-haiku-5.5" })).value, null);
+    assert.equal((await models.choose({ ...choice, model: "anthropic/claude-haiku-5.5" })).value, null);
   });
 });
 

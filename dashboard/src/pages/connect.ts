@@ -57,10 +57,13 @@ export interface CredentialFieldOptions {
   addressHint?: string;
 }
 
-function providerTabs(view: View, provider: ConnectProvider): Html {
+/** A tab for each kind of mailbox the server connects; none when it connects only one. */
+function providerTabs(view: View, provider: ConnectProvider, kinds: readonly ConnectProvider[]): Html | "" {
+  if (kinds.length < 2) return "";
   const tab = (key: ConnectProvider, label: string) =>
     html`<a class="chip-all" href="${href(view, `/inboxes/new?provider=${key}`)}"${key === provider ? html` aria-current="page"` : ""}>${label}</a>`;
-  return html`<nav class="chips" aria-label="Kind of mailbox">${tab("imap", "IMAP and SMTP")}${tab("gmail", "Gmail")}</nav>`;
+  const labels: Record<ConnectProvider, string> = { gmail: "Gmail", imap: "IMAP and SMTP" };
+  return html`<nav class="chips" aria-label="Kind of mailbox">${kinds.map((kind) => tab(kind, labels[kind]))}</nav>`;
 }
 
 export function imapFields(v: CredentialValues, errors: FieldErrors, o: CredentialFieldOptions = {}): Html {
@@ -110,6 +113,8 @@ export function connectPage(
     errors?: FieldErrors;
     /** Gmail on a server with Google sign-in: the choice to sign in, with what was typed into it. */
     google?: { name?: string; color?: string; error?: string };
+    /** The kinds of mailbox the server connects (`ServerInfo.providers`). Default: both. */
+    kinds?: readonly ConnectProvider[];
   } = {},
 ): Html {
   const google = o.google ? googleConnectCard(view, o.google) : googleSetupHelp;
@@ -140,7 +145,7 @@ ${trustChoices(view, "trust", v.trust)}
       back: { path: "/inboxes", label: "Inboxes" },
       lede: "Usual Mail works with the mailbox you already have. The server checks the connection before it keeps anything.",
     })}
-${providerTabs(view, provider)}
+${providerTabs(view, provider, o.kinds ?? ["imap", "gmail"])}
 ${o.error ? alert(view, "error", o.error) : ""}
 ${provider === "gmail" ? html`<div class="two">${google}${form}</div>` : form}`,
   });

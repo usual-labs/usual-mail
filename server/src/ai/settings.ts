@@ -9,6 +9,7 @@ import {
   AI_GATEWAYS,
   AI_JOBS,
   AI_PROVIDERS,
+  AI_SERVICE_CHOICES,
   BROWSER_AGENT_SERVICES,
   aiDisclosure,
   ServiceError,
@@ -81,16 +82,23 @@ export async function readAiSettings(ctx: Ctx): Promise<AiSettings> {
     ...(set && { connection: structuredClone(row.aiService!) }),
     credentialsSet: set,
     jobs: AI_JOBS.map((job) => ({ job, model: row.aiModels[job] ?? null, defaultModel: defaults?.[job] ?? "" })),
+    services: structuredClone([...AI_SERVICE_CHOICES]),
     paused: row.aiPaused,
     ...(browserAgent && { browserAgent }),
     version: row.settingsVersion,
   };
 }
 
+/** "gateway=vercel, gateway=openrouter, provider=openai or provider=anthropic": how a query names a service. */
+export function serviceQueryWords(): string {
+  const names = [...AI_GATEWAYS.map((gateway) => `gateway=${gateway}`), ...AI_PROVIDERS.map((provider) => `provider=${provider}`)];
+  return `${names.slice(0, -1).join(", ")} or ${names.at(-1)}`;
+}
+
 const connectionSchema = v.variant("kind", [
   v.strictObject({ kind: v.literal("gateway"), gateway: v.picklist(AI_GATEWAYS, `gateway is ${AI_GATEWAYS.join(" or ")}`) }),
   v.strictObject({ kind: v.literal("direct"), provider: v.picklist(AI_PROVIDERS, `provider is ${AI_PROVIDERS.join(" or ")}`) }),
-], "Name the service: gateway=vercel, provider=openai or provider=anthropic");
+], `Name the service: ${serviceQueryWords()}`);
 
 /**
  * What saving a key for `connection` would send, and to whom: core's words, with the models that would do each job

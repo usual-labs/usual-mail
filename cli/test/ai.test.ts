@@ -165,12 +165,12 @@ describe("ai set", () => {
   });
 
   test("prints the server's words for the service, word for word (GET /v1/ai/disclosure), before anything is sent", async () => {
-    for (const [flagName, value, query] of [["--gateway", "vercel", "gateway=vercel"], ["--provider", "openai", "provider=openai"], ["--provider", "anthropic", "provider=anthropic"]] as const) {
+    for (const [flagName, value, query] of [["--gateway", "vercel", "gateway=vercel"], ["--gateway", "openrouter", "gateway=openrouter"], ["--provider", "openai", "provider=openai"], ["--provider", "anthropic", "provider=anthropic"]] as const) {
       const ran = await run(["ai", "set", flagName, value, "--key-stdin"], { ...options, stdin: `${KEY}\n` });
       assert.equal(ran.code, 2, "without --yes it stops after the words");
       const words = server.ai.disclosure(new URLSearchParams(query));
       const flat = ran.stdout.replace(/\s+/g, " ");
-      for (const sentence of [words.destination, words.terms, words.lead, ...words.sent.map((item) => `${item.label}: ${item.words}`), words.history]) {
+      for (const sentence of [words.destination, words.terms, words.lead, ...words.sent.map((item) => `${item.label}: ${item.words}`), words.history, words.cost ?? ""]) {
         assert.ok(flat.includes(sentence), `${query}: ${sentence.slice(0, 50)}`);
       }
       const asked = server.calls("aiDisclosure").at(-1)!;
@@ -180,10 +180,11 @@ describe("ai set", () => {
   });
 
   test("in a terminal: asks which service, shows what is sent and to whom, asks for a yes, then the key unseen", async () => {
-    const ran = await run(["ai", "set"], { ...options, interactive: true, answers: ["3", "y", KEY] });
+    const ran = await run(["ai", "set"], { ...options, interactive: true, answers: ["4", "y", KEY] });
     assert.equal(ran.code, 0, ran.stderr);
     assert.deepEqual(ran.questions, ["Number [1]: ", "Save a key for Anthropic and send every inbox's mail there? [y/N] ", "(secret) Anthropic API key (not shown): "]);
-    assert.match(ran.stdout, /Which service is the key for\?\n\s+1\s+Vercel's AI Gateway: one key reaches several companies' models\n\s+2\s+OpenAI: OpenAI's own key\n\s+3\s+Anthropic: Anthropic's own key/);
+    assert.match(ran.stdout, /Which service is the key for\?\n\s+1\s+Vercel's AI Gateway: one key reaches several companies' models\n\s+2\s+OpenRouter: one key reaches several companies' models\n\s+3\s+OpenAI: OpenAI's own key\n\s+4\s+Anthropic: Anthropic's own key/);
+    assert.match(ran.stdout, /Make a key at https:\/\/platform\.claude\.com\/settings\/keys if you don't have one\./);
     assertDisclosure(ran.stdout, /Saving this key sends the mail of every inbox connected to this server, now and later, out of your server to Anthropic \(categorize: example-anthropic-small; summarize: example-anthropic-small\)\. Anthropic's own terms/);
     assert.deepEqual(patches()[0], { credentials: { kind: "direct", provider: "anthropic", apiKey: KEY } });
     assertNowhere(KEY, ran.stdout + ran.stderr);
@@ -226,7 +227,7 @@ describe("ai set", () => {
   test("without a terminal, or with --json, it names every flag it needs and sends nothing", async () => {
     const ran = await run(["ai", "set"], options);
     assert.equal(ran.code, 2);
-    assert.match(ran.stderr, /This isn't a terminal, so nothing can be asked\. Pass --gateway vercel or --provider openai\|anthropic, --key-stdin and --yes\./);
+    assert.match(ran.stderr, /This isn't a terminal, so nothing can be asked\. Pass --gateway vercel\|openrouter or --provider openai\|anthropic, --key-stdin and --yes\./);
     const json = await run(["ai", "set", "--gateway", "vercel", "--json"], { ...options, interactive: true });
     assert.equal(json.code, 2);
     const error = JSON.parse(json.stderr).error;
@@ -242,7 +243,7 @@ describe("ai set", () => {
   });
 
   test("refuses an unknown service and both flags at once", async () => {
-    assert.match((await run(["ai", "set", "--gateway", "openrouter", "--key-stdin", "--yes"], options)).stderr, /--gateway takes vercel, not "openrouter"/);
+    assert.match((await run(["ai", "set", "--gateway", "example", "--key-stdin", "--yes"], options)).stderr, /--gateway takes vercel or openrouter, not "example"/);
     assert.match((await run(["ai", "set", "--provider", "mistral", "--key-stdin", "--yes"], options)).stderr, /--provider takes openai or anthropic/);
     assert.match((await run(["ai", "set", "--gateway", "vercel", "--provider", "openai", "--key-stdin", "--yes"], options)).stderr, /not both/);
     assert.equal(patches().length, 0);

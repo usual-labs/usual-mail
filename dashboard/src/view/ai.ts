@@ -1,20 +1,26 @@
 // The server's AI in words (docs/contract-ai.md): its services, its states, and what leaves the server when a person
 // saves a key, which an interface must show before the key is saved, with the service and its terms.
-import { aiServiceName, type AiConnection, type AiDisclosure, type AiJob, type AiSettings, type AiState, type AiStatus, type FirstSyncWindow } from "@usualmail/core";
+import { AI_SERVICE_CHOICES, aiServiceName, type AiConnection, type AiDisclosure, type AiJob, type AiSettings, type AiState, type AiStatus, type FirstSyncWindow } from "@usualmail/core";
 import { html, type Html } from "../html.ts";
 import { count } from "./words.ts";
 
 
-/** The choices for the key form: a gateway's key or one provider's own. The value names the connection. */
-export const SERVICE_CHOICES: Array<[value: string, label: string, connection: AiConnection]> = [
-  ["gateway:vercel", "Vercel's AI Gateway: one key reaches several companies' models", { kind: "gateway", gateway: "vercel" }],
-  ["direct:openai", "OpenAI: OpenAI's own key", { kind: "direct", provider: "openai" }],
-  ["direct:anthropic", "Anthropic: Anthropic's own key", { kind: "direct", provider: "anthropic" }],
-];
-
 /** "gateway:vercel", as the key form and the inbox's AI form name a connection. */
 export const serviceKey = (connection: AiConnection | undefined): string =>
   connection ? (connection.kind === "gateway" ? `gateway:${connection.gateway}` : `direct:${connection.provider}`) : "";
+
+/**
+ * The choices for the key form, from core's list (the command and the apps offer the same): a gateway's key or one
+ * provider's own. The value names the connection; the label is "OpenRouter: one key reaches several companies' models".
+ */
+export const SERVICE_CHOICES: Array<[value: string, label: string, connection: AiConnection]> = AI_SERVICE_CHOICES.map(
+  (choice) => [serviceKey(choice.connection), `${choice.name}: ${choice.about}`, choice.connection],
+);
+
+/** Where a person makes a key for a service: the service's own page, from core's list. */
+export function keyPage(connection: AiConnection): string | undefined {
+  return AI_SERVICE_CHOICES.find((choice) => serviceKey(choice.connection) === serviceKey(connection))?.keyUrl;
+}
 
 /** "Vercel's AI Gateway", "OpenAI", "Anthropic": core's names. */
 export function serviceName(connection: AiConnection | undefined): string {
@@ -94,5 +100,6 @@ export function disclosure(words: AiDisclosure): Html {
 ${words.sent.map((item) => html`<li><b>${item.label}:</b> ${item.words}</li>`)}
 </ul>
 <p>${words.history}</p>
+${words.cost ? html`<p>${words.cost}</p>` : ""}
 </div>`;
 }

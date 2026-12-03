@@ -133,7 +133,7 @@ export const ROUTES = {
   aiSettings: { method: "GET", path: "/v1/ai", auth: "person", calls: "aiSettings" },
   updateAiSettings: { method: "PATCH", path: "/v1/ai", auth: "person", calls: "updateAiSettings" },
   aiStatus: { method: "GET", path: "/v1/ai/status", auth: "any", calls: "aiStatus" },
-  /** `?gateway=vercel`, `?provider=openai` or `?provider=anthropic`: the words to show before saving a key for it. */
+  /** `?gateway=vercel`, `?gateway=openrouter`, `?provider=openai` or `?provider=anthropic`: the words to show before saving a key for it. */
   aiDisclosure: { method: "GET", path: "/v1/ai/disclosure", auth: "person", calls: "aiDisclosure" },
   testAi: { method: "POST", path: "/v1/ai/test", auth: "person", calls: "testAi" },
   aiUsage: { method: "GET", path: "/v1/ai/usage", auth: "person", calls: "aiUsage" },

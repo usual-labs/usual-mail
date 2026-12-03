@@ -46,6 +46,7 @@ import {
   type PairResult,
   type PairingCode,
   type PairingCodeInput,
+  type ProviderKind,
   type Rule,
   type RuleDraft,
   type RuleSource,
@@ -548,12 +549,14 @@ export class FakeService implements MailService {
 
   /** Google sign-in as `info` says it; available unless a test says otherwise. */
   googleInfo: GoogleSignInInfo = { available: true, redirectUri: "http://127.0.0.1:8484/v1/google/callback" };
+  /** The kinds of mailbox the fake server connects (`ServerInfo.providers`); a test sets Gmail only, as on Cloudflare. */
+  providerKinds: ProviderKind[] = ["imap", "gmail"];
   /** Google's address the next sign-in answers with. */
   googleUrl = "https://accounts.google.com/o/oauth2/v2/auth?client_id=owner.apps.example&state=s";
 
   async info(): Promise<ServerInfo> {
     this.#call("info", []);
-    return { name: "usual-mail", version: "0.0.0", apiVersion: 1, googleSignIn: structuredClone(this.googleInfo), owner: this.ownerFake.info() };
+    return { name: "usual-mail", version: "0.0.0", apiVersion: 1, googleSignIn: structuredClone(this.googleInfo), owner: this.ownerFake.info(), providers: [...this.providerKinds] };
   }
 
   /** As the server does: a person's, only when set up, a reconnect only for a Gmail inbox. */

@@ -24,13 +24,80 @@ export const ADDRESS_STAND_IN = "[address]";
 /** Each gateway's and provider's name, as a person reads it. */
 export const AI_SERVICE_NAMES: Record<AiGateway | AiProvider, string> = {
   vercel: "Vercel's AI Gateway",
+  openrouter: "OpenRouter",
   openai: "OpenAI",
   anthropic: "Anthropic",
 };
 
-/** "Vercel's AI Gateway", "OpenAI", "Anthropic". */
+/** "Vercel's AI Gateway", "OpenRouter", "OpenAI", "Anthropic". */
 export function aiServiceName(connection: AiConnection): string {
   return AI_SERVICE_NAMES[connection.kind === "gateway" ? connection.gateway : connection.provider];
+}
+
+/** One service a person can give the server a key for, as an interface offers it before any key is set. */
+export interface AiServiceChoice {
+  connection: AiConnection;
+  /** "OpenRouter". */
+  name: string;
+  /** What the key reaches, in a few words: "one key reaches several companies' models". */
+  about: string;
+  /** Where a person makes a key: an https page at the service itself. */
+  keyUrl: string;
+}
+
+/**
+ * The services a key can be for, in the order every interface offers them (`GET /v1/ai/services`): the command, the
+ * dashboard and the apps show this list, so a service added here reaches all of them. Vercel's AI Gateway comes first:
+ * its default models are the ones the project's audits were made with. The key pages are the ones each service's own
+ * documentation names (read 2026-11-17 for Vercel, 2026-12-03 for the others).
+ */
+export const AI_SERVICE_CHOICES: readonly AiServiceChoice[] = [
+  {
+    connection: { kind: "gateway", gateway: "vercel" },
+    name: AI_SERVICE_NAMES.vercel,
+    about: "one key reaches several companies' models",
+    keyUrl: "https://vercel.com/d?to=%2F%5Bteam%5D%2F%7E%2Fai-gateway%2Fapi-keys&title=AI+Gateway+API+Keys",
+  },
+  {
+    connection: { kind: "gateway", gateway: "openrouter" },
+    name: AI_SERVICE_NAMES.openrouter,
+    about: "one key reaches several companies' models",
+    keyUrl: "https://openrouter.ai/keys",
+  },
+  {
+    connection: { kind: "direct", provider: "openai" },
+    name: AI_SERVICE_NAMES.openai,
+    about: "OpenAI's own key",
+    keyUrl: "https://platform.openai.com/api-keys",
+  },
+  {
+    connection: { kind: "direct", provider: "anthropic" },
+    name: AI_SERVICE_NAMES.anthropic,
+    about: "Anthropic's own key",
+    keyUrl: "https://platform.claude.com/settings/keys",
+  },
+];
+
+/**
+ * A rough cost of the AI with the server's default models, in US cents for every 1,000 messages, low to high. An
+ * estimate, never a promise: a categorize request carries about 500 tokens of the server's words and up to 1,000 of
+ * the message, a summarize request about 700 and up to 2,000, and both answers are short. At the default models'
+ * list prices of 2026-12-03 (US$0.10 a million tokens in and US$0.50 out for Claude Haiku 5.5 and GPT-6 Luna;
+ * US$0.02 in for Vercel's decision model) that is 15 to 35 cents on Vercel's AI Gateway and 25 to 50 cents elsewhere
+ * for mail of ordinary to full length. One range is shown for every service, so the words needn't change with each
+ * price list. A thread whose mail keeps arriving is summarized again, and a model a person chooses costs what the
+ * service charges for it.
+ */
+export const AI_COST_ESTIMATE_CENTS = { low: 20, high: 50, per: 1_000, pricedOn: "December 2026" } as const;
+
+/** The estimate as a sentence, for the service a key is for. */
+export function aiCostWords(connection: AiConnection): string {
+  const service = aiServiceName(connection);
+  const { low, high, per, pricedOn } = AI_COST_ESTIMATE_CENTS;
+  return (
+    `With the models the server chooses, sorting and summarizing ${thousands(per)} messages costs roughly ${low} to ${high} US cents ` +
+    `on your ${service} account, at the prices of ${pricedOn}. Your account there shows what it really costs.`
+  );
 }
 
 /** 4000 as "4,000". */
@@ -113,6 +180,11 @@ export interface AiDisclosure {
   destination: string;
   /** "Vercel's AI Gateway's own terms then apply to what it receives." */
   terms: string;
+  /**
+   * What it costs, roughly, on the person's own account at the service (`aiCostWords`): an estimate for the server's
+   * default models. Since 0.2.0; a server older than that sends none, and an interface then shows nothing for it.
+   */
+  cost?: string;
   /** "For each thread the AI processes, the server sends:" */
   lead: string;
   /** To categorize it, to summarize it, to search by a sentence, and never, in that order. */
@@ -134,12 +206,18 @@ export function aiDisclosure(input: { connection: AiConnection; jobs?: readonly 
   };
   const models = input.jobs ? ` (categorize: ${model("categorize")}; summarize: ${model("summarize")})` : "";
   const gateway = input.connection.kind === "gateway";
+  // OpenRouter passes a request to one of several companies that run a model; the server asks for those that don't
+  // keep what they receive (`data_collection: "deny"`, docs/contract-ai.md, "What leaves the server").
+  const careful = input.connection.kind === "gateway" && input.connection.gateway === "openrouter"
+    ? ` The server asks ${service} to use only companies that don't store what they receive or train on it, as ${service} lists them.`
+    : "";
   return {
     service,
     destination:
       `Saving this key sends the mail of every inbox connected to this server, now and later, out of your server to ${service}` +
-      (gateway ? `, which passes it on to the company that runs each model${models}.` : `${models}.`),
+      (gateway ? `, which passes it on to the company that runs each model${models}.${careful}` : `${models}.`),
     terms: `${service}'s own terms then apply to what it receives.`,
+    cost: aiCostWords(input.connection),
     lead: "For each thread the AI processes, the server sends:",
     sent: [
       { label: "To categorize it", words: AI_SENT_WORDS.categorize },

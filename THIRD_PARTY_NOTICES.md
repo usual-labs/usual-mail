@@ -97,6 +97,7 @@ on no copy of it.
 | `@neon-rs/load` | 0.0.4 | MIT | `server/` |
 | `nodemailer` | 10.6.0 | MIT-0 | `mail/` |
 | `on-exit-leak-free` | 2.1.2 | MIT | `mail/` |
+| `@openrouter/ai-sdk-provider` | 3.1.0 | Apache-2.0 | `server/` |
 | `parse-srcset` | 1.0.2 | MIT | `mail/` |
 | `path-key` | 3.1.1 | MIT | `mcp/` |
 | `picocolors` | 1.1.1 | ISC | `mail/` |

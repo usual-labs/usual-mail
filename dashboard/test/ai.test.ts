@@ -81,12 +81,26 @@ describe("the AI page", () => {
     assert.match(textOf(after.body), /Service Anthropic, key set/);
   });
 
+  test("OpenRouter is offered beside the others, with its key page, the estimate and the server's own words for it", async () => {
+    const app = setup();
+    Object.assign(app.fake.ai, { credentialsSet: false, connection: undefined });
+    const page = await app.page("/ai?service=gateway:openrouter");
+    const text = textOf(page.body);
+    for (const name of ["Vercel's AI Gateway", "OpenRouter", "OpenAI", "Anthropic"]) assert.match(text, new RegExp(name.replace(/'/g, ".")));
+    assert.match(page.body, /href="https:\/\/openrouter\.ai\/keys"/);
+    assert.match(text, /Get a key from OpenRouter/);
+    assert.deepEqual(app.fake.callsTo("aiDisclosure").at(-1)?.[1], { kind: "gateway", gateway: "openrouter" });
+    const res = await app.post("/ai/key", { service: "gateway:openrouter", apiKey: KEY });
+    assert.equal(res.headers.get("location"), "/ai?done=ai-key-saved");
+    assert.deepEqual(app.fake.callsTo("updateAiSettings").map((args) => args[1]), [{ credentials: { kind: "gateway", gateway: "openrouter", apiKey: KEY } }]);
+  });
+
   test("an empty key, an unknown service, or a refusal that repeats the key", async () => {
     const app = setup();
     const empty = await app.post("/ai/key", { service: "gateway:vercel", apiKey: "   " });
     assert.equal(empty.status, 400);
     assert.match(await empty.text(), /Type the key\./);
-    const unknown = await app.post("/ai/key", { service: "gateway:openrouter", apiKey: KEY });
+    const unknown = await app.post("/ai/key", { service: "gateway:example", apiKey: KEY });
     assert.equal(unknown.status, 400);
     assert.match(await unknown.text(), /Choose which service the key is for\./);
     assert.deepEqual(app.fake.callsTo("updateAiSettings"), []);

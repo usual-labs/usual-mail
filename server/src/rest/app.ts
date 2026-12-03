@@ -39,6 +39,7 @@ import {
 import { Hono, type Context, type MiddlewareHandler } from "hono";
 import { bodyLimit } from "hono/body-limit";
 import type { ContentfulStatusCode } from "hono/utils/http-status";
+import { serviceQueryWords } from "../ai/settings.ts";
 import { signInPage } from "../google/page.ts";
 import { clientWords } from "../google/words.ts";
 import type { Log, Scheduler } from "../host.ts";
@@ -255,12 +256,12 @@ function replaceQuery(c: Ctx): { replace?: boolean } {
   return { replace: value === "true" };
 }
 
-/** `?gateway=vercel`, `?provider=openai` or `?provider=anthropic`: exactly one. The service checks the names. */
+/** `?gateway=vercel`, `?gateway=openrouter`, `?provider=openai` or `?provider=anthropic`: exactly one. The service checks the names. */
 function serviceQuery(c: Ctx): AiConnection {
   const gateway = c.req.query("gateway");
   const provider = c.req.query("provider");
   if ((gateway === undefined) === (provider === undefined)) {
-    throw new ServiceError("invalid", "Name the service: gateway=vercel, provider=openai or provider=anthropic");
+    throw new ServiceError("invalid", `Name the service: ${serviceQueryWords()}`);
   }
   return (gateway !== undefined ? { kind: "gateway", gateway } : { kind: "direct", provider }) as AiConnection;
 }

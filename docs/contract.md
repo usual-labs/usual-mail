@@ -832,6 +832,9 @@ version rises.**
 Decided by the owner on 2026-11-24. One owner per server, with a password (and an email, optional). Signing in with
 it pairs the device as a person's: a browser or an app signed in that way is listed, kept and removed like any paired
 device. Pairing codes stay: for agents, for the owner's other devices, and as the way back in.
+- **`GET /v1/info`** also answers `providers` (since 0.2.0): the kinds of mailbox this server connects, `imap` and
+  `gmail` on Node, `gmail` alone on Cloudflare. An interface offers only those; a server that leaves it out is older
+  and takes both.
 - **`GET /v1/info`** answers `owner: OwnerInfo`: `password` (one is set), `claimable` (nobody has used the server yet:
   no password, no device ever paired, revoked ones included, and no inbox), and while claimable `claim`: `"password"`
   or `"google"`. A server without it has no password.

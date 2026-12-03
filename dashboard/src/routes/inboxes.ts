@@ -84,11 +84,18 @@ export function inboxRoutes(app: Hono<Env>, deps: Deps): void {
     return render(c, inboxPage(viewOf(c), inbox, { agents, total: inboxes.length, google }, o), status);
   }
 
-  /** The Gmail connect page, with the Google choice when the server has it. */
+  /** The kinds of mailbox the server connects: both, unless it says otherwise (on Cloudflare, Gmail only). */
+  const kindsOf = async (): Promise<ConnectProvider[]> => {
+    const listed = (await service.info()).providers;
+    return Array.isArray(listed) && listed.length ? listed : ["imap", "gmail"];
+  };
+
+  /** The connect page for one kind of mailbox, with the Google choice for Gmail when the server has it. */
   async function showConnect(c: Ctx, provider: ConnectProvider, o: Parameters<typeof connectPage>[2], status: Parameters<typeof render>[2] = 200) {
-    const google = provider === "gmail" && (await googleReady());
+    const [ready, kinds] = await Promise.all([googleReady(), kindsOf()]);
+    const google = provider === "gmail" && ready;
     const { google: typed, ...rest } = o ?? {};
-    return render(c, connectPage(viewOf(c), provider, { ...rest, ...(google ? { google: typed ?? {} } : {}) }), status);
+    return render(c, connectPage(viewOf(c), provider, { ...rest, kinds, ...(google ? { google: typed ?? {} } : {}) }), status);
   }
 
   googleRoutes(app, deps, {
@@ -120,7 +127,10 @@ export function inboxRoutes(app: Hono<Env>, deps: Deps): void {
   });
 
   app.get("/inboxes/new", async (c) => {
-    const provider: ConnectProvider = c.req.query("provider") === "gmail" ? "gmail" : "imap";
+    const kinds = await kindsOf();
+    const asked: ConnectProvider = c.req.query("provider") === "imap" ? "imap" : c.req.query("provider") === "gmail" ? "gmail" : kinds[0]!;
+    // A kind the server can't connect isn't offered: the first it can takes its place.
+    const provider = kinds.includes(asked) ? asked : kinds[0]!;
     const inboxes = await service.listInboxes(callerOf(c));
     const color = freeHat(inboxes);
     return showConnect(c, provider, { values: { ...DEFAULT_CONNECT_VALUES, color }, google: { color } });

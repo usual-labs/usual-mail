@@ -3,7 +3,7 @@
 
 import { aiServiceName, type AiConnection, type AiDisclosure, type AiJob, type AiSettings, type AiState, type AiStatus, type FirstSyncWindow } from "@usualmail/core";
 
-/** "Vercel's AI Gateway", "OpenAI", "Anthropic": core's names. */
+/** "Vercel's AI Gateway", "OpenRouter", "OpenAI", "Anthropic": core's names. */
 export function serviceName(connection: AiConnection | undefined): string {
   return connection ? aiServiceName(connection) : "no service";
 }
@@ -140,5 +140,6 @@ export function disclosureLines(words: AiDisclosure): string[] {
     ...words.sent.flatMap((item) => wrap(`  ${item.label}: ${item.words}`, 112, "    ")),
     "",
     words.history,
+    ...(words.cost ? ["", ...wrap(words.cost, 112)] : []),
   ];
 }

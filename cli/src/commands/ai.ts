@@ -159,8 +159,8 @@ Without flags, shows each job's model and the server's default for it.
 
 --categorize MODEL   the model that sets each thread's category
 --summarize MODEL    the model that writes each thread's summary
-                     MODEL is the service's own id: provider/model through Vercel's AI Gateway, or the provider's
-                     own id with its own key. "default" goes back to the server's default.
+                     MODEL is the service's own id: provider/model through Vercel's AI Gateway or OpenRouter, or
+                     the provider's own id with its own key. "default" goes back to the server's default.
 --json               print { settings, status }
 
 The server tests a new model at once; the status afterwards says whether the service knows it.`,

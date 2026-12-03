@@ -2,7 +2,7 @@
 // fix, proposals waiting for a yes or no, changes that went wrong or carry a note from the provider, drafts that
 // didn't send, and rules agents suggested. Each part links to where it is handled in full. Silent records are never
 // part of it (docs/contract.md, "Trust" and "Lists").
-import type { AiSettings, AiStatus, Draft, HandledItem, Inbox, Rule } from "@usualmail/core";
+import type { AiSettings, AiStatus, Draft, HandledItem, Inbox, ProviderKind, Rule } from "@usualmail/core";
 import type { ServerAddress } from "../http/address.ts";
 import { html, type Child, type Html } from "../html.ts";
 import { addressCard } from "../view/address.ts";
@@ -34,7 +34,7 @@ export interface HomeData {
   /** The server's AI, only when it stopped for something a person must fix. */
   ai?: { status: AiStatus; settings: AiSettings };
   /** Getting set up, beside the inboxes: whether an AI key is set, and an app (not this browser) is paired. */
-  setup: { aiKey: boolean; appPaired: boolean };
+  setup: { aiKey: boolean; appPaired: boolean; kinds?: readonly ProviderKind[] };
   /** The address to type into the apps. */
   address: ServerAddress;
 }
@@ -70,10 +70,16 @@ function setupStep(view: View, n: number, done: boolean, title: string, words: C
   return html`<li class="setup-step${done ? " done" : ""}"><span class="step-n" aria-hidden="true">${done ? icon(view, "done") : n}</span><div><b>${title}${done ? html`<span class="visually-hidden"> (done)</span>` : ""}</b>${done ? "" : html`<span class="meta">${words}</span>${action}`}</div></li>`;
 }
 
+/** What the server can connect, as the first step names it. */
+function inboxKindWords(kinds: readonly ProviderKind[] = ["imap", "gmail"]): string {
+  if (kinds.includes("gmail") && kinds.includes("imap")) return "Gmail, or any mailbox with IMAP and SMTP.";
+  return kinds.includes("gmail") ? "Gmail." : "Any mailbox with IMAP and SMTP.";
+}
+
 /** The three steps from a new server to the mail on a phone, until all are done. */
 function setupCard(view: View, data: HomeData): Html | "" {
   const steps: Array<[boolean, string, Child, Child]> = [
-    [data.inboxes.length > 0, "Connect an inbox", "IMAP with SMTP, or Gmail.", html`<a class="button" href="${href(view, "/inboxes/new")}">${icon(view, "compose")}Connect an inbox</a>`],
+    [data.inboxes.length > 0, "Connect an inbox", inboxKindWords(data.setup.kinds), html`<a class="button" href="${href(view, "/inboxes/new")}">${icon(view, "compose")}Connect an inbox</a>`],
     [data.setup.aiKey, "Add your AI key", "The server sorts and summarizes every inbox's mail with it.", html`<a class="button" href="${href(view, "/ai")}">${icon(view, "settings")}Open AI</a>`],
     [
       data.setup.appPaired,

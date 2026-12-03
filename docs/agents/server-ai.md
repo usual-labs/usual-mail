@@ -22,6 +22,21 @@ checks every answer; an implementation only carries them.
   test fails with `model_not_found` and `unfitWords` ("On Vercel's AI Gateway, categorizing needs a decision model;
   anthropic/claude-haiku-5.5 is a language model. …") before anything is sent to it. A model the list doesn't name,
   or a list that can't be read, is left to the request.
+- **OpenRouter** (`gateway: "openrouter"`, since 0.2.0, the owner's addition of 2026-12-03): OpenRouter's own AI SDK
+  provider (`@openrouter/ai-sdk-provider` 3.1.0, Apache-2.0, read 2026-12-03), `createOpenRouter({ apiKey,
+  compatibility: "strict" })`, its chat API. Both jobs through language models, as with a provider's own key:
+  categorizing with `Output.choice` (a JSON schema in `response_format`), summaries as plain text, payment details and
+  events as objects. Every request carries `provider: { data_collection: "deny", require_parameters: true }` (only
+  companies that don't store or train on what they receive, as OpenRouter lists them, and only ones that take the
+  whole request) and `usage: { include: true }`, so each answer carries its cost (`usage.cost`, US dollars), which is
+  counted with the request (no lookup). No `HTTP-Referer` or title header: nothing names the project or the server.
+  `fitFor` reads OpenRouter's public model list (`https://openrouter.ai/api/v1/models`, no key, once per opening): a
+  model without `structured_outputs` there gets `unstructuredWords`, one it doesn't list `unlistedWords`, and a list
+  that can't be read says nothing. Its own errors (`describeOpenRouter`, from its "Errors and debugging" page): a 403
+  naming a budget or key limit is `out_of_credit`; a 403 for a request it blocked (moderation, a guardrail) is no
+  answer for that one mail, like a refusal; another 403 is `key_refused`; a 404 or 503 saying no company meets the
+  routing (the data policy) is `model_not_found` with words that say so; a 400 "not a valid model" is
+  `model_not_found`. Never run against OpenRouter with a real key: the tests stub `fetch` with its documented shapes.
 - **OpenAI** (`provider: "openai"`): `createOpenAI({ apiKey })`, the Responses API. Both jobs through `generateText`,
   categorizing with `Output.choice` limited to the six values (OpenAI's strict JSON schema), `store: false`.
 - **Anthropic** (`provider: "anthropic"`): `createAnthropic({ apiKey })`, the Messages API. Categorizing with
@@ -43,6 +58,15 @@ pages and Anthropic's model list; the gateway's categorize default changed on 20
 | Vercel AI Gateway | `liquid/d1.2` (the owner's choice of 2026-11-18, replacing `typesafe-ai/jev`; set first on the owner's server, where the server's own test of it passed against the real gateway: the test sends the categorize question through the Decisions API, so the gateway took the model there, though an unusable answer would also pass and the test says nothing about accuracy; its price isn't recorded here) | `anthropic/claude-haiku-5.5` ($0.10 / $0.50 per million tokens) |
 | OpenAI's own key | `gpt-6-luna` (OpenAI's smallest current model; $0.10 / $0.50 on the gateway's list) | `gpt-6-luna` |
 | Anthropic's own key | `claude-haiku-5-5` ($0.10 / $0.50) | `claude-haiku-5-5` |
+| OpenRouter (since 0.2.0) | `anthropic/claude-haiku-5.5` (on OpenRouter's list with structured output, $0.10 / $0.50 a million tokens on 2026-12-03) | `anthropic/claude-haiku-5.5` |
+
+**The rough cost** an interface shows before a key is saved (`AiDisclosure.cost`, core's `aiCostWords`, since 0.2.0):
+20 to 50 US cents for every 1,000 messages with the default models. Worked out on 2026-12-03 from the requests' size
+(a categorize request about 500 tokens of instructions and options plus up to 1,000 of the message; a summarize
+request about 700 plus up to 2,000; short answers) and the list prices of that day (Haiku 5.5 and GPT-6 Luna $0.10
+in, $0.50 out a million tokens; Vercel's `liquid/d1.2` $0.02 in): about 15 to 35 cents on Vercel's gateway and 25 to
+50 elsewhere, shown as one range for every service. Not measured on real mail; payment details and events add a
+request for receipts, invoices and notifications, and a thread whose mail keeps arriving is summarized again.
 
 ## Settings (`src/ai/settings.ts`)
 

@@ -415,6 +415,21 @@ describe("an inbox's connection and trust (contract revisions 3 and 4)", () => {
     assert.match(text, /A change applies from now on\. What was done before stays as it was recorded\./);
   });
 
+  test("a server that connects Gmail only (as on Cloudflare) offers no IMAP: no tabs, the Gmail form, and the set-up card says Gmail", async () => {
+    const app = setup();
+    app.fake.providerKinds = ["gmail"];
+    for (const path of ["/inboxes/new", "/inboxes/new?provider=imap"]) {
+      const body = (await app.page(path)).body;
+      assert.doesNotMatch(body, /aria-label="Kind of mailbox"/, path);
+      assert.doesNotMatch(body, /name="imapHost"/, path);
+      assert.match(body, /name="clientId"|action="\/inboxes\/google"/, path);
+    }
+    app.fake.inboxes = [];
+    assert.match(textOf((await app.page("/")).body), /Connect an inbox Gmail\./);
+    app.fake.providerKinds = ["imap", "gmail"];
+    assert.match(textOf((await app.page("/")).body), /Connect an inbox Gmail, or any mailbox with IMAP and SMTP\./);
+  });
+
   test("Outlook is not a provider: only IMAP and Gmail are offered", async () => {
     const app = setup();
     assert.match(textOf((await app.page("/inboxes/new")).body), /IMAP and SMTP Gmail/);
