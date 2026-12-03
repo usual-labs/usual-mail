@@ -1,0 +1,103 @@
+# Every TypeScript part's own checks, and the Docker quick start from nothing, on each pull request and each push to
+# main (since 0.2.0). Nothing is published and no secret is used: the image is built here and thrown away. The Swift
+# apps are checked on the maintainer's Mac (apps/scripts/check.sh), not here.
+
+name: Checks
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  parts:
+    name: ${{ matrix.part }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [core, mail, server, dashboard, mcp, cli, design, cloudflare]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.23"
+      # Each part is its own package; the server and the Worker bundle their siblings, so those are installed too.
+      - name: Install
+        env:
+          PART: ${{ matrix.part }}
+        run: |
+          set -eu
+          case "$PART" in
+            server|cloudflare) parts="core mail dashboard mcp server" ;;
+            dashboard|mcp|cli) parts="core $PART" ;;
+            *) parts="$PART" ;;
+          esac
+          for part in $parts; do (cd "$part" && npm ci --no-audit --no-fund); done
+          if [ "$PART" = cloudflare ]; then npm ci --no-audit --no-fund; fi
+      # The mail servers in Docker (GreenMail, Dovecot) run in their own job below.
+      - name: Check
+        env:
+          PART: ${{ matrix.part }}
+          USUAL_MAIL_SKIP_DOCKER: "1"
+        run: |
+          set -eu
+          case "$PART" in
+            cloudflare) npm run check:cloudflare ;;
+            design) cd design && npm run build && npm run check ;;
+            *) cd "$PART" && npm run check ;;
+          esac
+
+  mail-servers:
+    name: mail against real IMAP servers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22.23"
+      - name: Install
+        run: cd mail && npm ci --no-audit --no-fund
+      - name: Check with GreenMail and Dovecot in Docker
+        run: cd mail && npm run check
+
+  quick-start:
+    name: Docker quick start from nothing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The README's two commands, with the image built from this checkout instead of pulled.
+      - name: Start
+        run: docker compose up -d --build --wait --wait-timeout 300
+      - name: Answers, unclaimed, and the first visitor on this machine may set it up
+        run: |
+          set -eu
+          curl -fsS http://127.0.0.1:8484/healthz
+          info="$(curl -fsS http://127.0.0.1:8484/v1/info)"
+          echo "$info"
+          echo "$info" | grep -q '"claimable":true'
+          echo "$info" | grep -q '"claim":"password"'
+          curl -fsS -o /dev/null -w '%{http_code}\n' http://127.0.0.1:8484/claim | grep -q 200
+          docker compose logs usual-mail | grep -q 'Pair your first device with the code'
+      - name: The server's log
+        if: always()
+        run: docker compose logs usual-mail
+      - name: Stop
+        if: always()
+        run: docker compose down -v
