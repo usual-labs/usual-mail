@@ -122,6 +122,11 @@ export class UsualMailServer extends DurableObject<Env> {
     // claiming closed (no Google account matches it), and says so.
     const owner = ownerEmailSetting(this.env.USUAL_MAIL_OWNER_EMAIL);
     if (owner.invalid) consoleLog.info("USUAL_MAIL_OWNER_EMAIL isn't an email address, so no one can claim this server until it is fixed; the owner's code still pairs.");
+    // USUAL_MAIL_SETUP_CODE: besides the owner's code in Data Studio, it claims an unclaimed server. One that isn't
+    // 20 to 200 printable characters is ignored, and the log says so.
+    const setupCode = this.env.USUAL_MAIL_SETUP_CODE?.trim() || null;
+    const setupCodeFits = setupCode !== null && setupCode.length >= 20 && setupCode.length <= 200 && /^[\x21-\x7e]+$/.test(setupCode);
+    if (setupCode !== null && !setupCodeFits) consoleLog.info("USUAL_MAIL_SETUP_CODE isn't 20 to 200 printable characters, so it is ignored; the owner's code in Data Studio still claims the server.");
     const google = cloudflareGoogle({ kv: storage.kv, secrets: host.secrets, env: this.env, log: consoleLog, redirectUri: requestRedirectUri });
     const server = await MailServer.create(host, {
       providers: providerRegistry(parts),
@@ -132,6 +137,7 @@ export class UsualMailServer extends DurableObject<Env> {
       saveSyncWindowDays: async (days) => saveFirstSyncDays(storage.kv, days),
       version: SERVER_VERSION,
       ownerEmail: owner.email,
+      setupCode: setupCodeFits ? setupCode : null,
     });
     await server.start();
     const app = createApp(server, { scheduler: plainTimers, log: consoleLog, interfaces: parts.interfaces });

@@ -29,8 +29,10 @@ export class FakeOwner {
   /** The owner's password, or null; tests set it. */
   password: string | null = null;
   email: string | null = null;
-  /** "google" when the host named an owner email. */
-  claim: "password" | "google" = "password";
+  /** "google" when the host named an owner email; "code" for a visit from another computer. */
+  claim: "password" | "code" | "google" = "password";
+  /** The set-up code a claim from another computer takes. */
+  setupCode = "SETUP-CODE";
   googleUrl = "https://accounts.google.com/o/oauth2/v2/auth?scope=openid+email&state=claim";
   recovery: RecoveryCodeAnswer = { kind: "recovery", expiresAt: "2026-11-16T10:00:00Z" };
   readonly #host: OwnerHost;
@@ -53,6 +55,10 @@ export class FakeOwner {
     this.#host.call("claimOwner", [input]);
     if (!this.info().claimable) throw new ServiceError("conflict", "This server already has an owner.");
     const password = this.#checked(input.password);
+    if (this.claim === "code") {
+      if (!input.code) throw new ServiceError("forbidden", "This server is set up from another computer with its set-up code.");
+      if (input.code !== this.setupCode) throw new ServiceError("unauthorized", "That set-up code is wrong, used or expired.");
+    }
     if (this.claim === "google") {
       if (!input.proof) throw new ServiceError("forbidden", "Sign in with Google as the owner first.");
       if (input.proof !== GOOD_PROOF) throw new ServiceError("unauthorized", "That sign-in with Google is used, expired or unknown.");

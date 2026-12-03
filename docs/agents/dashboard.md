@@ -91,7 +91,9 @@ app.all("*", (c) => dashboard(c.req.raw));        // last
     `?with=code`); one without shows the code form as before, which links back to the password when there is one.
     `POST /sign-in` takes `password` (`signInOwner`) or `code` (`pair`), with the same form token and refusals ("That
     password is wrong."; "Too many wrong codes or passwords. Wait …").
-  - `/claim`: an unclaimed server's setup: email (optional), the password twice, the browser's name; with the host's
+  - `/claim`: an unclaimed server's setup: email (optional), the password twice, the browser's name; since 0.2.0, for
+    a visit from another computer (`claim: "code"`), the set-up code first, with where the owner's code waits in the
+    host's words and filled in by a set-up link (`/claim?code=…`); a code the server refused isn't typed back; with the host's
     owner email, "Sign in with Google" (`POST /claim/google` answers a "Continue to Google" link, as Gmail's does)
     and, back with `?proof=`, the password form carrying the proof (`no-store`, `no-referrer`). The claim signs the
     browser in and goes to `/?done=claimed`; a server claimed meanwhile goes to `/sign-in`.

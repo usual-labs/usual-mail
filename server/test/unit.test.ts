@@ -10,11 +10,32 @@ import { readConfig } from "../src/node/config.ts";
 import { openDatabase } from "../src/node/db.ts";
 import { loadSecretKey } from "../src/node/host.ts";
 import { firstSyncDays, firstSyncWords, SETTINGS_FILE } from "../src/node/settings.ts";
+import { isLocalRequest, isLoopbackHost } from "../src/node/client.ts";
 import { ownerCodeLines, ownerCodePath, readOwnerCode, removeOwnerCode, writeOwnerCode } from "../src/node/owner-code.ts";
 import { ManualClock } from "../src/testing/index.ts";
 import { normalizeListId, ruleMatches, subjectFor } from "../src/service/match.ts";
 import { allowState, applyAction, withGroups, type ThreadState } from "../src/service/state.ts";
 import { decodeCursor, encodeCursor, iso, makePairingCode, normalizePairingCode, orderedId } from "../src/util.ts";
+
+describe("a request on the server's own machine (node/client.ts)", () => {
+  test("its Host is this machine's and its client is this machine or a private network's", () => {
+    assert.equal(isLocalRequest("127.0.0.1:8484", "127.0.0.1"), true);
+    assert.equal(isLocalRequest("localhost:8484", "::1"), true);
+    // Docker's published port: the browser opened 127.0.0.1, the container sees the bridge's gateway.
+    assert.equal(isLocalRequest("127.0.0.1:8484", "172.17.0.1"), true);
+    assert.equal(isLocalRequest("[::1]:8484", "192.168.65.1"), true);
+  });
+
+  test("not when the Host names another address, or the client is public, or nothing is known", () => {
+    assert.equal(isLocalRequest("mail.example.org", "127.0.0.1"), false, "a proxy on this machine for a public name");
+    assert.equal(isLocalRequest("192.168.1.20:8484", "192.168.1.30"), false, "another computer on the network");
+    assert.equal(isLocalRequest("127.0.0.1:8484", "203.0.113.7"), false, "a forged Host from the internet");
+    assert.equal(isLocalRequest(null, "127.0.0.1"), false);
+    assert.equal(isLocalRequest("127.0.0.1", null), false);
+    assert.equal(isLoopbackHost("localhost.example.org"), false);
+    assert.equal(isLoopbackHost("app.localhost:8484"), true);
+  });
+});
 
 describe("rule matching", () => {
   const message = subjectFor({
@@ -179,6 +200,9 @@ describe("the owner's pairing code", () => {
       assert.deepEqual(ownerCodeLines(null, false, ownerCodePath(dir)), []);
       // Demo mode writes no file, and its fresh store makes a new code at every start.
       assert.match(ownerCodeLines(code, true, null).join("\n"), /ABCD-EFGH/);
+      // A new code is also the set-up code: with the public address, a set-up link fills it in (since 0.2.0).
+      assert.match(ownerCodeLines(code, true, null, "owner", "https://mail.example.org").join("\n"), /To set up a new server from another computer, open https:\/\/mail\.example\.org\/claim\?code=ABCD-EFGH$/m);
+      assert.match(made, /open \/claim on its address and type it as the set-up code/);
     } finally {
       await rm(dir, { recursive: true });
     }

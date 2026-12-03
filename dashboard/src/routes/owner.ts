@@ -40,10 +40,12 @@ export function ownerOpenRoutes(app: Hono<Env>, deps: Deps, bareView: () => View
     const owner = await ownerInfoOf(deps);
     if (!owner.claimable) return c.redirect(`${base}/sign-in`, 303);
     const proof = c.req.query("proof") ?? undefined;
+    // A set-up link (`/claim?code=…`, from the server's log or a deploy script) fills the code in.
+    const setupCode = c.req.query("code")?.slice(0, 200) ?? undefined;
     const formToken = signInToken(c, cookieScope(c.req.raw, base));
     c.header("cache-control", "no-store");
     c.header("referrer-policy", "no-referrer");
-    return render(c as Ctx, claimPage(bareView(), { formToken, claim: owner.claim ?? "password", ...(proof && { proof }) }));
+    return render(c as Ctx, claimPage(bareView(), { formToken, claim: owner.claim ?? "password", ...(proof && { proof }), ...(setupCode && { code: setupCode }) }));
   });
 
   app.post("/claim", async (c) => {
@@ -53,21 +55,37 @@ export function ownerOpenRoutes(app: Hono<Env>, deps: Deps, bareView: () => View
     const owner = await ownerInfoOf(deps);
     if (!owner.claimable) return c.redirect(`${base}/sign-in`, 303);
     const proof = text(form!, "proof") || undefined;
+    const setupCode = text(form!, "code").trim().slice(0, 200) || undefined;
     const email = text(form!, "email").trim();
     const name = text(form!, "name").trim().slice(0, 80) || "Web dashboard";
-    const again = (status: Parameters<typeof render>[2], error: string) =>
-      render(c as Ctx, claimPage(bareView(), { formToken: signInToken(c, scope), claim: owner.claim ?? "password", email, name, error, ...(proof && { proof }) }), status);
+    // A refused code isn't typed back in: it was wrong, or it is spent.
+    const again = (status: Parameters<typeof render>[2], error: string, keepCode = true) =>
+      render(c as Ctx, claimPage(bareView(), {
+        formToken: signInToken(c, scope),
+        claim: owner.claim ?? "password",
+        email,
+        name,
+        error,
+        ...(proof && { proof }),
+        ...(keepCode && setupCode && { code: setupCode }),
+      }), status);
     if (!tokenOk(c as Ctx, form!)) return again(403, "This form had expired. Type the password again.");
     const differ = passwordsDiffer(form!);
     if (differ) return again(400, differ);
     let claimed;
     try {
-      claimed = await service.claimOwner({ password: text(form!, "password"), name, ...(email && { email }), ...(proof && { proof }) });
+      claimed = await service.claimOwner({
+        password: text(form!, "password"),
+        name,
+        ...(email && { email }),
+        ...(proof && { proof }),
+        ...(setupCode && { code: setupCode }),
+      });
     } catch (error) {
       const serviceError = asServiceError(error);
       if (!serviceError) throw error;
       if (serviceError.code === "conflict") return c.redirect(`${base}/sign-in`, 303);
-      return again(statusOf(serviceError), messageOf(serviceError));
+      return again(statusOf(serviceError), messageOf(serviceError), serviceError.code !== "unauthorized");
     }
     writeSession(c, scope, claimed.token);
     clearSignInToken(c, scope);

@@ -43,7 +43,8 @@ describe("without an owner email", () => {
   });
 
   test("a server whose only device was revoked before the upgrade can't be claimed", async () => {
-    assert.deepEqual(await claimable(server), { password: false, claimable: true, claim: "password" });
+    // On Cloudflare nobody opens the server on its own machine: a claim takes the set-up code (since 0.2.0).
+    assert.deepEqual(await claimable(server), { password: false, claimable: true, claim: "code" });
     const now = Date.now();
     await server.sql("INSERT INTO devices (id, name, kind, inbox_ids, token_hash, created_at, last_seen_at, revoked_at) VALUES ('dev_old', 'Old Mac', 'person', NULL, 'hash-old', ?, NULL, ?)", now, now);
     assert.deepEqual(await claimable(server), { password: false, claimable: false });
@@ -55,7 +56,7 @@ describe("without an owner email", () => {
 
   test("a claim ends the owner's code that waited", async () => {
     const waiting = await ownerCode(server);
-    const claimed = await post(server, "/v1/owner/claim", { password: PASSWORD, name: "Browser" }, "203.0.113.2");
+    const claimed = await post(server, "/v1/owner/claim", { password: PASSWORD, name: "Browser", code: await ownerCode(server) }, "203.0.113.2");
     assert.equal(claimed.status, 200, JSON.stringify(claimed.body));
     await until("the owner's code's row to go", async () => (await server.sql("SELECT code FROM owner_pairing_code")).length === 0);
     const late = await post(server, "/v1/pair", { code: waiting, name: "Late" }, "198.51.100.3");
@@ -111,7 +112,7 @@ describe("the ceiling for everyone", () => {
   });
 
   test("a hundred from twenty addresses no longer lock everyone; a thousand do", async () => {
-    assert.equal((await post(server, "/v1/owner/claim", { password: PASSWORD, name: "Browser" }, "192.0.2.1")).status, 200);
+    assert.equal((await post(server, "/v1/owner/claim", { password: PASSWORD, name: "Browser", code: await ownerCode(server) }, "192.0.2.1")).status, 200);
     const fail = async (n: number) => {
       const address = `198.${18 + Math.floor(n / 250)}.${n % 250}.1`;
       for (let i = 0; i < 5; i++) assert.equal((await post(server, "/v1/pair", { code: "WRONG-CODE", name: "Guess" }, address)).status, 401, address);

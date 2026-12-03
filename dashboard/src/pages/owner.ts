@@ -54,8 +54,13 @@ function browserName(name?: string): Html {
 
 export interface ClaimOptions {
   formToken: string;
-  /** "password": anyone who comes first; "google": the host named the owner's email. */
-  claim: "password" | "google";
+  /**
+   * "password": anyone who comes first, on the server's own machine; "code": from another computer, with the set-up
+   * code (since 0.2.0); "google": the host named the owner's email.
+   */
+  claim: "password" | "code" | "google";
+  /** The set-up code a set-up link carried (`/claim?code=…`), to fill in. */
+  code?: string;
   /** Google's one-time proof, once the owner's email was proven. */
   proof?: string;
   email?: string;
@@ -66,14 +71,30 @@ export interface ClaimOptions {
 /** An unclaimed server's first page: set its password (after Google's proof, when the host named the owner's email). */
 export function claimPage(view: View, o: ClaimOptions): Html {
   const google = o.claim === "google";
+  const withCode = o.claim === "code";
   const lede = google
     ? o.proof
       ? "Google confirmed you are the owner this server's host named. Set the password you'll sign in with."
       : "This server's host named its owner's email. Sign in with Google as that address to set up the server."
-    : "Nobody owns this server yet. Set a password, and you're its owner: you'll sign in with it here and in the apps.";
+    : withCode
+      ? "Nobody owns this server yet. Type its set-up code and set a password, and you're its owner: you'll sign in with it here and in the apps."
+      : "Nobody owns this server yet. Set a password, and you're its owner: you'll sign in with it here and in the apps.";
   const form = google && !o.proof
     ? openForm(view, "/claim/google", o.formToken, html`<div class="actions"><button class="button primary large" type="submit">Sign in with Google</button></div>`)
     : openForm(view, "/claim", o.formToken, html`${o.proof ? hidden("proof", o.proof) : ""}
+${withCode
+  ? textField({
+      id: "setup-code",
+      name: "code",
+      label: "Set-up code",
+      hint: html`The owner's code. The server ${ownerCodeWhere(view)}. A set-up link fills it in.`,
+      value: o.code ?? "",
+      required: true,
+      autocomplete: "one-time-code",
+      maxlength: 200,
+      invalid: Boolean(o.error) && !o.code,
+    })
+  : ""}
 ${google
   ? ""
   : textField({

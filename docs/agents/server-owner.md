@@ -17,6 +17,16 @@ account.
   files ask for the email (Render's `sync: false`, Coolify's and Caddy's compose variables), and the docs say to set it
   first. Cloudflare's Deploy form can't ask for it without making it required (server-cloudflare.md, check (c)), so
   there it is a Worker variable set by hand.
+- **Narrowed on 2026-12-03 (0.2.0, the owner's "implement whatever you recommend"):** the first visitor claims only on
+  the server's own machine. From any other computer the claim takes the set-up code: the owner's code (the log prints
+  it with a set-up link `<public address>/claim?code=…` when the address is known; `owner-pairing-code`; Data Studio on
+  Cloudflare) or the host's `USUAL_MAIL_SETUP_CODE` (20 to 200 printable characters, both hosts). `OwnerInfo.claim`
+  says `"code"` there, per request: `ownerInfo` asks `Host.requestLocal` (Node: `node/client.ts`'s
+  `isLocalRequest`, the Host header loopback and the client, after trusted proxies, loopback or private; Cloudflare:
+  never). A wrong code counts with wrong pairing codes (`claimOwner` takes the client). With the owner email, Google's
+  proof claims it from anywhere, as before. Tests: `test/owner-claim-code.test.ts`, `test/unit.test.ts` (the
+  locality and the log line), the workerd owner tests (claims with the owner's code from Data Studio's table), the
+  dashboard's `test/owner.test.ts` (the code field, a set-up link filling it in, a refused code not typed back).
 - No Better Auth: the owner's sessions are paired devices, as before.
 - Apps sign in with the address and the password too.
 

@@ -102,24 +102,33 @@ back to `node`. Reading (`cat /data/owner-pairing-code`) is fine; run anything t
 
 ## Claiming your server
 
-On a local install, open the loopback address and set your password. On a **public server**, set
-`USUAL_MAIL_OWNER_EMAIL` before the first start. With the Cloudflare button, set it in the Worker's settings
-immediately after deployment. Until it is set, the first visitor can set a password and take ownership.
+**On the server's own machine** (the Docker quick start, or `usual-mail start`), open its loopback address
+(`http://127.0.0.1:8484`) and set your password: the first visitor there owns it.
 
-- **With a Google client configured**, sign in with Google to set the password. Use the exact owner address
-  your Google account shows, including any dots or `+` suffix. Matching ignores letter case.
-- **With access to the host**, read the owner's pairing code, choose **Sign in with a pairing code**, then
-  set your password under **Account**. On Docker the code is in `/data/owner-pairing-code` inside the server
-  container. On Cloudflare it is in [Data Studio](self-hosting.md#the-first-pairing-code).
+**From any other computer** (a VPS, Render, Railway, Coolify, Cloudflare, a home server opened from your laptop),
+the server asks for its **set-up code** with the password, so nobody who finds the new address first can take it
+(since 0.2.0). The set-up code is the owner's pairing code:
 
-Then sign in to the dashboard and the apps with that password. Claiming ends the owner's code that waited (each
-host's steps below say where it is): before anyone claims the server, that code gets you in without a password; after,
-the server makes a new one only when no device is paired, once the last one signs out or is removed. To pair the
-`usual-mail` command after claiming, make a pairing code on the dashboard's **Devices and agents** page and run
+- **On Docker and Node** the server prints it in its log at the first start, with a **set-up link** when it knows its
+  public address: `To set up a new server from another computer, open https://<your server>/claim?code=…`. Read the
+  log in your host's log view, or `docker compose logs usual-mail`. It is also in `/data/owner-pairing-code` inside
+  the container (`docker compose exec usual-mail cat /data/owner-pairing-code`).
+- **On Cloudflare** it is in [Data Studio](self-hosting.md#the-first-pairing-code), or set one of your own as the
+  Worker's secret `USUAL_MAIL_SETUP_CODE` before the first request, as the set-up script does.
+- **A code of your own:** `USUAL_MAIL_SETUP_CODE`, 20 to 200 letters, digits or signs (`openssl rand -hex 16`), set
+  before the first start, claims it too.
+
+**With `USUAL_MAIL_OWNER_EMAIL` set**, the server is claimed only by signing in with Google as that address, from
+anywhere (it needs the server's Google client). Use the exact address your Google account shows, including any dots
+or `+` suffix; matching ignores letter case.
+
+Then sign in to the dashboard and the apps with that password. Claiming ends the owner's code that waited: the server
+makes a new one only when no device is paired, once the last one signs out or is removed. To pair the `usual-mail`
+command after claiming, make a pairing code on the dashboard's **Devices and agents** page and run
 `usual-mail init --server <the address> --code <that code>`. A server once used (a password set, a device paired, even
 one since signed out, or an inbox) can never be claimed again.
 
-**If someone else got there first,** the dashboard's sign-in says the server already has an owner. Whoever claimed it
+**If someone else got there first** (on a server from before 0.2.0, or someone on your own network), the dashboard's sign-in says the server already has an owner. Whoever claimed it
 could have set things up for later: their own AI key (the server would then send your mail's text to their AI
 account), their own Google client (your Gmail sign-in would go through a client they control), agents or rules. So
 **wipe the server's data and deploy it again** (the safe default): delete its volume or disk, and its secret key if the

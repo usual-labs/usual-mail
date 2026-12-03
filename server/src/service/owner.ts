@@ -1,7 +1,9 @@
 // The server's owner and their password (docs/contract.md, "The owner's password"; the owner's decisions of
-// 2026-11-24). One owner per server, one row. A server nobody has used yet (no password, no device ever paired, no
-// inbox) can be claimed: by whoever comes first, or, when the host names the owner's email, by whoever Google proves has
-// it (google/owner-claim.ts). Once used it never can be again, even after every device is revoked. A claim, and every sign-in with the password, pairs the caller's device as a person's, so
+// 2026-11-24, and of 2026-12-03 for a server opened from elsewhere). One owner per server, one row. A server nobody has
+// used yet (no password, no device ever paired, no inbox) can be claimed: by whoever comes first on the server's own
+// machine; from anywhere else with its set-up code (the owner's code, or the host's USUAL_MAIL_SETUP_CODE), so a
+// scanner that finds a new public address first can't take it; or, when the host names the owner's email, by whoever
+// Google proves has it (google/owner-claim.ts). Once used it never can be again, even after every device is revoked. A claim, and every sign-in with the password, pairs the caller's device as a person's, so
 // a browser or an app signed in that way is listed, kept and removed like any paired device. Wrong passwords count
 // with wrong pairing codes (devices.ts). Forgetting it: a signed-in device sets a new one; otherwise a recovery code,
 // made where the host keeps the owner's code (devices.ts, `requestRecoveryCode`).
@@ -16,11 +18,11 @@ import {
   type OwnerSignInInput,
   type PairResult,
 } from "@usualmail/core";
-import { eq } from "drizzle-orm";
+import { and, eq, gt, isNull } from "drizzle-orm";
 import * as v from "valibot";
-import { inboxes, owner, type OwnerRow } from "../db/index.ts";
+import { inboxes, owner, pairingCodes, type OwnerRow } from "../db/index.ts";
 import { claimProof } from "../google/owner-claim.ts";
-import { iso } from "../util.ts";
+import { iso, normalizePairingCode, sha256 } from "../util.ts";
 import { requirePerson } from "./access.ts";
 import type { Counted } from "./attempts.ts";
 import type { Ctx } from "./context.ts";
@@ -37,6 +39,7 @@ const ClaimSchema = v.strictObject({
   name: line(100),
   email: v.optional(v.union([v.literal(""), EMAIL])),
   proof: v.optional(v.pipe(v.string(), v.maxLength(200))),
+  code: v.optional(v.pipe(v.string(), v.maxLength(200))),
 });
 const SignInSchema = v.strictObject({ password: PASSWORD_FIELD, name: line(100) });
 const PasswordSchema = v.strictObject({ password: PASSWORD_FIELD });
@@ -47,6 +50,8 @@ const words = {
   proofGone: "That sign-in with Google is used, expired or unknown. Sign in with Google again.",
   noPassword: "This server has no password yet. Sign in with a pairing code, then set one.",
   wrong: "That password is wrong.",
+  needsCode: "This server is set up from another computer with its set-up code: the owner's code, which waits where its host keeps it.",
+  wrongCode: "That set-up code is wrong, used or expired.",
 };
 
 /**
@@ -76,17 +81,54 @@ async function unused(ctx: Ctx): Promise<boolean> {
   return (await ctx.db.select({ id: inboxes.id }).from(inboxes).limit(1).get()) === undefined;
 }
 
-/** `ServerInfo.owner`: whether there is a password, and whether and how the server can be claimed. */
+/** Whether the request being answered was opened on the server's own machine (`Host.requestLocal`). */
+function onThisMachine(ctx: Ctx): boolean {
+  return ctx.host.requestLocal?.() === true;
+}
+
+/**
+ * `ServerInfo.owner`: whether there is a password, and whether and how the server can be claimed, as the request
+ * asking sees it: on the server's own machine its first visitor claims it, from anywhere else its set-up code does.
+ */
 export async function ownerInfo(ctx: Ctx): Promise<OwnerInfo> {
   const password = Boolean((await ownerRow(ctx))?.passwordHash);
   const claimable = !password && (await unused(ctx));
-  return { password, claimable, ...(claimable && { claim: ctx.options.ownerEmail ? "google" : "password" }) };
+  const claim = ctx.options.ownerEmail ? "google" : onThisMachine(ctx) ? "password" : "code";
+  return { password, claimable, ...(claimable && { claim }) };
 }
 
-/** Makes the caller the owner of an unclaimed server and pairs its device. Under the lock. */
-export async function claimOwner(ctx: Ctx, input: OwnerClaimInput): Promise<PairResult> {
+/**
+ * Whether `code` is the server's set-up code: the owner's code waiting now (while nobody is paired, every unused
+ * person code is an owner's code), or the host's own (`USUAL_MAIL_SETUP_CODE`), compared in full.
+ */
+async function isSetupCode(ctx: Ctx, code: string): Promise<boolean> {
+  const own = ctx.options.setupCode;
+  if (own && (await sha256(code.trim())) === (await sha256(own))) return true;
+  const waiting = await ctx.db.select({ hash: pairingCodes.codeHash }).from(pairingCodes).where(and(
+    eq(pairingCodes.codeHash, await sha256(normalizePairingCode(code))),
+    eq(pairingCodes.kind, "person"),
+    isNull(pairingCodes.usedAt),
+    gt(pairingCodes.expiresAt, ctx.now()),
+  )).get();
+  return waiting !== undefined;
+}
+
+/**
+ * Makes the caller the owner of an unclaimed server and pairs its device. From anywhere but the server's own machine it
+ * takes the set-up code; a wrong one counts against `client` as a wrong pairing code does. Under the lock.
+ */
+export async function claimOwner(ctx: Ctx, input: OwnerClaimInput, client?: Counted): Promise<PairResult> {
   const data = check(ClaimSchema, input, "Claiming the server");
-  if (!(await ownerInfo(ctx)).claimable) throw new ServiceError("conflict", words.claimed);
+  const info = await ownerInfo(ctx);
+  if (!info.claimable) throw new ServiceError("conflict", words.claimed);
+  if (info.claim === "code") {
+    if (client) checkPairingLimit(ctx, client, "set-up codes or passwords");
+    if (!data.code?.trim()) throw new ServiceError("forbidden", words.needsCode);
+    if (!(await isSetupCode(ctx, data.code))) {
+      if (client) countPairingFailure(ctx, client);
+      throw new ServiceError("unauthorized", words.wrongCode);
+    }
+  }
   const password = checkedPassword(data.password);
   let email = data.email || null;
   if (ctx.options.ownerEmail) {

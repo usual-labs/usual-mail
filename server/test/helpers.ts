@@ -89,6 +89,8 @@ export async function makeServer(options: MakeOptions = {}): Promise<TestServer>
     events: new MemoryEventBus(),
     secrets: await aesGcmSecrets(webRandom.bytes(32), webRandom),
     log,
+    // Every call comes from the server's own machine, unless a test says otherwise (owner-helpers.ts).
+    requestLocal: () => true,
     ...(options.pictures && { pictures: options.pictures }),
     ...(options.siteIcons && { siteIcons: options.siteIcons }),
     ...(options.limits && { limits: options.limits }),

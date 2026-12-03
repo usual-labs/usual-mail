@@ -39,6 +39,11 @@ export interface ServiceOptions {
    */
   ownerEmail?: string | null;
   /**
+   * A set-up code the host chose (`USUAL_MAIL_SETUP_CODE`, since 0.2.0): besides the owner's code, it claims an
+   * unclaimed server from another machine. Useless once the server is claimed. Absent or null: only the owner's code.
+   */
+  setupCode?: string | null;
+  /**
    * Whether the AI processes history in the background. Default true. Demo mode turns it off, so the sample's
    * waiting thread stays as the sample has it; new mail is still processed as it arrives.
    */
@@ -170,6 +175,7 @@ export class Ctx {
       ownerCodeTtlMs: options.ownerCodeTtlMs ?? 24 * 60 * 60_000,
       version: options.version ?? "0.0.0",
       ownerEmail: options.ownerEmail?.trim().toLowerCase() || null,
+      setupCode: options.setupCode || null,
       aiHistory: options.aiHistory ?? true,
       syncRounds: options.syncRounds ?? 10_000,
     };

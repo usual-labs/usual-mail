@@ -833,26 +833,39 @@ version rises.**
   scheme and host, check the address as they check one typed, fill in the address and the code, and wait for the
   person to connect: a link never pairs, signs out or disconnects by itself. The code in it is the same one-time code,
   with the same expiry; an agent's code is never shown as a link.
-
-### The owner's password
-
-Decided by the owner on 2026-11-24. One owner per server, with a password (and an email, optional). Signing in with
-it pairs the device as a person's: a browser or an app signed in that way is listed, kept and removed like any paired
-device. Pairing codes stay: for agents, for the owner's other devices, and as the way back in.
 - **`GET /v1/info`** also answers `providers` (since 0.2.0): the kinds of mailbox this server connects, `imap` and
   `gmail` on Node, `gmail` alone on Cloudflare. An interface offers only those; a server that leaves it out is older
   and takes both.
+
+### The owner's password
+
+Decided by the owner on 2026-11-24; who may claim a new server from another computer, on 2026-12-03 (0.2.0). One
+owner per server, with a password (and an email, optional). Signing in with
+it pairs the device as a person's: a browser or an app signed in that way is listed, kept and removed like any paired
+device. Pairing codes stay: for agents, for the owner's other devices, and as the way back in.
 - **`GET /v1/info`** answers `owner: OwnerInfo`: `password` (one is set), `claimable` (nobody has used the server yet:
-  no password, no device ever paired, revoked ones included, and no inbox), and while claimable `claim`: `"password"`
-  or `"google"`. A server without it has no password.
+  no password, no device ever paired, revoked ones included, and no inbox), and while claimable `claim`, as the request
+  asking sees it: `"password"` on the server's own machine, `"code"` from anywhere else (since 0.2.0), `"google"`
+  with an owner email. A server without it has no password.
 - **Claiming** (`POST /v1/owner/claim`, no token): an unclaimed server's first claim makes its caller the owner and
   answers `PairResult`, like pairing. Claimable is one-way: once the server has a password, an inbox, or any device
   (even one since revoked, by a browser's "Sign out" or an app's "Disconnect"), it answers `conflict` for good. The
   owner's code is then the way back in, and a server paired before passwords existed gets its password from a
   signed-in device. A claim ends the owner's code that waited (every unused person code, in the same write), and so
   does the first sign-in with the password while no person's device is paired.
-  - **First visitor:** without an owner email, whoever claims first owns the server. The server's log says that it
-    was claimed and from which device's name.
+  - **On the server's own machine, the first visitor:** without an owner email, a claim from a page opened on the
+    server's own machine needs nothing more: whoever claims first owns the server. "Its own machine" is the host's
+    to say (`Host.requestLocal`): on Node, a request whose Host is this machine's (`localhost`, `*.localhost`,
+    127.0.0.0/8, `::1`) and whose client, after any trusted proxy, is loopback or a private network's (as a
+    container's published port delivers it). Cloudflare has none. The server's log says that it was claimed and from
+    which device's name.
+  - **From anywhere else, the set-up code** (since 0.2.0, the owner's decision of 2026-12-03, so a scanner that reaches
+    a new public address first can't own it): the claim also takes `code`, the server's set-up code. That is the
+    owner's code waiting now (below; on Node printed in the log with a set-up link, `<public address>/claim?code=…`,
+    and in `owner-pairing-code`; on Cloudflare in Data Studio), or a code the host set in `USUAL_MAIL_SETUP_CODE` (20
+    to 200 printable characters; a deploy script sets it and prints the set-up link). Without it `forbidden`; a wrong,
+    used or expired one `unauthorized`, counted with wrong pairing codes per client address. The owner's code is spent
+    by the claim, as every claim spends it.
   - **The host's owner email** (`USUAL_MAIL_OWNER_EMAIL`, optional, every host): claiming then needs `proof`, which
     only Sign in with Google gives (`POST /v1/owner/claim/google`, no token: the identity scope `openid email`
     through the host's Google client and its usual redirect address, without a login hint, so the answer never holds

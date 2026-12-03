@@ -1,7 +1,8 @@
 /**
- * The server's owner and their password (docs/contract.md, "The owner's password"). One owner per server. The first
- * to claim an unclaimed server owns it, unless the host named the owner's email, which Sign in with Google must then
- * prove. A password lets any device of the owner's sign in; a person's paired device may set a new one.
+ * The server's owner and their password (docs/contract.md, "The owner's password"). One owner per server. An unclaimed
+ * server is claimed by the first visitor on its own machine; from anywhere else (since 0.2.0) with its set-up code;
+ * and when the host named the owner's email, only by whoever Sign in with Google proves has it. A password lets any
+ * device of the owner's sign in; a person's paired device may set a new one.
  */
 import type { IsoTime } from "./domain.ts";
 
@@ -11,10 +12,14 @@ export const OWNER_PASSWORD_MIN = 12;
 export const OWNER_PASSWORD_MAX = 256;
 
 /**
- * How an unclaimed server is claimed: "password", by whoever comes first; "google", when the host named the owner's
- * email (`USUAL_MAIL_OWNER_EMAIL`), by signing in with Google as that address first.
+ * How an unclaimed server is claimed, as the request asking sees it: "password", by whoever comes first, for a page
+ * opened on the server's own machine (at localhost); "code" (since 0.2.0), from anywhere else, with the server's
+ * set-up code: the owner's code, which waits where its host keeps it (the log and the data folder's
+ * `owner-pairing-code` on Node, Data Studio on Cloudflare), or the code its host set in `USUAL_MAIL_SETUP_CODE`;
+ * "google", when the host named the owner's email (`USUAL_MAIL_OWNER_EMAIL`), by signing in with Google as that address
+ * first, from anywhere.
  */
-export type OwnerClaim = "password" | "google";
+export type OwnerClaim = "password" | "code" | "google";
 
 /** What `GET /v1/info` says of the owner. A server from before the owner's password sends none: treat it as `NO_OWNER_INFO`. */
 export interface OwnerInfo {
@@ -42,6 +47,11 @@ export interface OwnerClaimInput {
   email?: string;
   /** With `claim: "google"`: the one-time proof the Google sign-in left (`startOwnerClaim`), for ten minutes. */
   proof?: string;
+  /**
+   * With `claim: "code"`: the server's set-up code. Wrong ones count with wrong pairing codes and passwords. Since
+   * 0.2.0.
+   */
+  code?: string;
 }
 
 /** `POST /v1/owner/sign-in`, no token: pairs the caller's device as a person's with the owner's password. */

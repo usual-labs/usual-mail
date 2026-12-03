@@ -25,7 +25,7 @@ import { readConfig, USAGE } from "./config.ts";
 import { firstSyncDays, firstSyncWords, saveFirstSyncDays } from "./settings.ts";
 import { fakeAuthorizationUrl, fakeGoogleFetch, googleClientSource, redirectUriFor, saveGoogleClientFile, savedGoogleClient } from "./google.ts";
 import { openDatabase } from "./db.ts";
-import { requestClient, withRequestClient } from "./client.ts";
+import { requestClient, requestLocal, withRequestClient } from "./client.ts";
 import { loadSecretKey, nodeScheduler } from "./host.ts";
 import { ownerCodeLines, ownerCodePath, readOwnerCode, removeOwnerCode, writeOwnerCode } from "./owner-code.ts";
 import { nodeParts } from "./parts.ts";
@@ -103,6 +103,8 @@ const host: Host = {
   // A sender's one-click unsubscribe, under the same rules. Demo mode sends none: its senders are made up.
   ...(!config.demo && { oneClick: (url: string) => postOneClick(url) }),
   clientAddress: requestClient,
+  // Whether a request was opened on this machine: only such a visit claims a new server as its first visitor.
+  requestLocal,
 };
 
 const demo = config.demo ? demoProviders(() => host.clock.now()) : null;
@@ -152,6 +154,8 @@ const server = await MailServer.create(host, {
   version: SERVER_VERSION,
   // USUAL_MAIL_OWNER_EMAIL: only Google's proof of it claims an unclaimed server.
   ownerEmail: config.ownerEmail,
+  // USUAL_MAIL_SETUP_CODE: besides the owner's code, it claims an unclaimed server from another computer.
+  setupCode: config.setupCode,
   // Demo mode keeps the sample as it is: only new mail goes to the (fake) AI.
   aiHistory: !config.demo,
   // Nor does it reach a browser agent: its senders are made up.
@@ -209,7 +213,7 @@ let files: Promise<void> = Promise.resolve();
 const ownerFile = config.demo ? null : ownerCodePath(config.dataDir);
 const kept = config.demo ? null : await readOwnerCode(config.dataDir);
 await server.keepOwnerCode((code, made, kind) => {
-  for (const line of ownerCodeLines(code, made, ownerFile, kind)) console.log(line);
+  for (const line of ownerCodeLines(code, made, ownerFile, kind, config.publicUrl)) console.log(line);
   if (config.demo || (code && !made)) return;
   const dataDir = config.dataDir;
   files = files

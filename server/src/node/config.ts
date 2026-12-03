@@ -37,8 +37,13 @@ export interface Config {
    * nothing reaches Google. Refused like --dev-fake-ai.
    */
   devFakeGoogle: string | null;
-  /** USUAL_MAIL_OWNER_EMAIL: only Google's proof of this address claims an unclaimed server. Null: the first visitor does. */
+  /**
+   * USUAL_MAIL_OWNER_EMAIL: only Google's proof of this address claims an unclaimed server. Null: the first visitor on
+   * this machine does, and from another computer the set-up code.
+   */
   ownerEmail: string | null;
+  /** USUAL_MAIL_SETUP_CODE: a set-up code of the host's own, besides the owner's code. Null: only the owner's code. */
+  setupCode: string | null;
   /**
    * USUAL_MAIL_TRUSTED_PROXIES: the reverse proxies in front of the server, whose X-Forwarded-For says who the client
    * is (node/client.ts). Empty: X-Forwarded-For is ignored and the connection's own address is the client's. A /0 range
@@ -69,7 +74,11 @@ Environment only:
   USUAL_MAIL_SYNC_DAYS       How many days of mail a new inbox's first sync takes. Wins over syncDays in
                              <data-dir>/settings.json, which \`usual-mail init\` and \`sync-days\` write (default 30)
   USUAL_MAIL_OWNER_EMAIL     The owner's email: an unclaimed server is then claimed only by signing in with Google as
-                             that address (needs the Google client below). Without it, the first visitor claims it
+                             that address (needs the Google client below). Without it, the first visitor on this
+                             machine claims it, and from another computer the set-up code does: the owner's code,
+                             which the log prints and <data-dir>/owner-pairing-code holds
+  USUAL_MAIL_SETUP_CODE      A set-up code of your own, at least 20 characters: it also claims an unclaimed server
+                             from another computer (a deploy script sets it and prints the set-up link)
   USUAL_MAIL_TRUSTED_PROXIES The reverse proxies in front of the server, as addresses and ranges separated by commas
                              (172.16.0.0/12, fd00::/8), "private" for loopback and private networks, and "cloudflare"
                              for Cloudflare's published ranges (behind its proxy: "private,cloudflare"). Only from them
@@ -124,9 +133,20 @@ export function readConfig(argv: string[], env: NodeJS.ProcessEnv): Config {
     googleClient: googleClient(env),
     devFakeGoogle: devFakeGoogle === null ? null : new URL(devFakeGoogle).origin,
     ownerEmail: ownerEmail(env.USUAL_MAIL_OWNER_EMAIL),
+    setupCode: setupCode(env.USUAL_MAIL_SETUP_CODE),
     trustedProxies: parseRanges(env.USUAL_MAIL_TRUSTED_PROXIES),
     help: values.help ?? false,
   };
+}
+
+/** USUAL_MAIL_SETUP_CODE: one word of printable characters, 20 to 200 of them, or null when unset or blank. */
+export function setupCode(text: string | undefined): string | null {
+  const trimmed = text?.trim() ?? "";
+  if (!trimmed) return null;
+  if (trimmed.length < 20 || trimmed.length > 200 || !/^[\x21-\x7e]+$/.test(trimmed)) {
+    throw new Error("USUAL_MAIL_SETUP_CODE is one word of 20 to 200 letters, digits or signs, like the output of: openssl rand -hex 16");
+  }
+  return trimmed;
 }
 
 function ownerEmail(text: string | undefined): string | null {

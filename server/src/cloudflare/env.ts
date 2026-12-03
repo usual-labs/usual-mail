@@ -18,7 +18,14 @@ export interface Env extends GoogleEnv, SettingsEnv {
   USUAL_MAIL_PUBLIC_URL?: string;
   /**
    * Optional, a variable or a secret: the owner's email. An unclaimed server is then claimed only by signing in with
-   * Google as that address (docs/contract.md, "The owner's password"); without it, the first visitor claims it.
+   * Google as that address (docs/contract.md, "The owner's password"); without it, with its set-up code (since 0.2.0:
+   * a server on Cloudflare is never opened on its own machine, so no first visitor claims it).
    */
   USUAL_MAIL_OWNER_EMAIL?: string;
+  /**
+   * Optional, a secret (since 0.2.0): a set-up code of the host's own, 20 to 200 printable characters, which claims an
+   * unclaimed server besides the owner's code in Data Studio. The set-up script sets it before the first request and
+   * prints the set-up link. Useless once the server is claimed.
+   */
+  USUAL_MAIL_SETUP_CODE?: string;
 }

@@ -581,7 +581,8 @@ export class MailServer implements MailService {
   // --- The owner's password (owner.ts) ---------------------------------------------------------------------
 
   claimOwner(input: OwnerClaimInput): Promise<PairResult> {
-    return this.#ctx.lock.run(() => owner.claimOwner(this.#ctx, input));
+    const client = this.#client();
+    return this.#ctx.lock.run(() => owner.claimOwner(this.#ctx, input, client));
   }
 
   startOwnerClaim(): Promise<OwnerClaimStart> {

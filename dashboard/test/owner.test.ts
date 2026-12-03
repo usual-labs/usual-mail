@@ -22,7 +22,7 @@ async function postOpen(app: App, path: string, from: string, fields: Record<str
 }
 
 /** A server nobody has paired with or claimed. */
-function unclaimed(claim: "password" | "google" = "password"): App {
+function unclaimed(claim: "password" | "code" | "google" = "password"): App {
   const app = setup();
   app.fake.devices = [];
   app.fake.ownerFake.claim = claim;
@@ -56,6 +56,32 @@ describe("setting up an unclaimed server", () => {
 
     // Claimed: the claim page goes to signing in, which now asks for the password.
     assert.equal((await app.get("/claim", { token: null })).headers.get("location"), "/sign-in");
+  });
+
+  test("from another computer: the set-up code with the password, filled in by a set-up link; a wrong code isn't typed back", async () => {
+    const app = unclaimed("code");
+    const form = await openForm(app, "/claim");
+    assert.match(form.body, /Type its set-up code and set a password/);
+    assert.match(form.body, /<input[^>]*id="setup-code" name="code"[^>]*required/);
+    assert.match(form.body, /The owner's code\. The server prints it in its log and writes it to owner-pairing-code in its data folder\./);
+
+    const linked = await openForm(app, "/claim?code=SETUP-CODE");
+    assert.match(linked.body, /id="setup-code" name="code" value="SETUP-CODE"/);
+    assert.equal(linked.status, 200);
+
+    const fields = { password: "correct horse battery", passwordAgain: "correct horse battery", name: "Browser" };
+    const missing = await postOpen(app, "/claim", "/claim", fields);
+    assert.equal(missing.status, 403);
+    assert.match(await missing.text(), /set up from another computer with its set-up code/);
+    const wrong = await postOpen(app, "/claim", "/claim", { ...fields, code: "GUESSED-CODE" });
+    assert.equal(wrong.status, 401);
+    const wrongBody = await wrong.text();
+    assert.match(wrongBody, /That set-up code is wrong, used or expired\./);
+    assert.doesNotMatch(wrongBody, /value="GUESSED-CODE"/);
+    const done = await postOpen(app, "/claim", "/claim", { ...fields, code: "SETUP-CODE" });
+    assert.equal(done.status, 303);
+    assert.equal(done.headers.get("location"), "/?done=claimed");
+    assert.deepEqual(app.fake.callsTo("claimOwner").at(-1)?.[0], { password: "correct horse battery", name: "Browser", code: "SETUP-CODE" });
   });
 
   test("with the host's owner email: Google first, then the password, with the proof", async () => {

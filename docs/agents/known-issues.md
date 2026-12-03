@@ -257,18 +257,16 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   per-test users (`u<random>@mail.example`) are refused, so 23 of its 32 tests fail with "refused the user name or
   password". Not the code under test: the same failures with 0.1.2's change undone. Likely the image's default passdb
   or its auth penalty; not looked into. `USUAL_MAIL_SKIP_DOCKER=1` skips the Docker suites.
-- **Whoever opens a new server first owns it, unless `USUAL_MAIL_OWNER_EMAIL` is set** (by design, the owner's choice
-  of 2026-11-24; [server-owner.md](server-owner.md)). Scanners read Certificate Transparency logs and reach new
-  hostnames (a custom domain, `onrender.com`, Coolify's `sslip.io`, `workers.dev`) within minutes. The deploy files ask
-  for the email (Render, Coolify, Caddy); Cloudflare's Deploy form can't ask for an optional value, so there it is set
-  by hand, and the window runs from the deploy until it is set, whoever opens the address (the default `usual-mail`
-  name on the account's `workers.dev` subdomain is easy to guess); the docs say to set it first or claim at once. A
-  hostile claimer can leave its own AI key, Google client, agents or rules behind, so the docs' safe default is to wipe
-  the data and deploy again; otherwise "Forgot your password?" writes a recovery code where only the host can read it:
-  sign in with it, remove the other devices, check the AI settings and the Google client, set a password. The server
-  logs each claim with the claiming device's name (quoted). Only a server nobody has used can be claimed: since the
-  review's fix (2026-11-24) a server with any device row (revoked ones count), an inbox or a password never can be
-  again ([server-owner.md](server-owner.md)).
+- **On its own machine, whoever opens a new server first owns it** (by design; the owner's choice of 2026-11-24,
+  narrowed on 2026-12-03 for 0.2.0; [server-owner.md](server-owner.md)). From any other computer a claim takes the
+  set-up code (the owner's code, or the host's `USUAL_MAIL_SETUP_CODE`), so a scanner that reads Certificate
+  Transparency logs and reaches a new hostname (a custom domain, `onrender.com`, Coolify's `sslip.io`, `workers.dev`)
+  within minutes can't take it. What is left: "its own machine" is a request whose Host is this machine's and whose
+  client is loopback or a private network's, so someone on the same private network who forges the Host header still
+  claims as a first visitor would, and on Cloudflare nobody is local. A server set up before 0.2.0 is unaffected (it
+  is claimed already). Only a server nobody has used can be claimed: since the review's fix (2026-11-24) a server with
+  any device row (revoked ones count), an inbox or a password never can be again. The server logs each claim with the
+  claiming device's name (quoted).
 - **The owner's password is PBKDF2-SHA256 at 100,000 iterations** (2026-11-24), below OWASP's 600,000, because Workers
   refuse more. Online guessing is capped by the pairing limit (ten wrong passwords or codes in ten minutes per client
   address, five at Cloudflare's door, thirty per IPv6 /48, and a thousand from everyone: at most 144,000 tries a day);

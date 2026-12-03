@@ -156,6 +156,13 @@ export interface Host {
    * sign-ins, are counted per address (service/attempts.ts). Absent, or null outside a request: all share one count.
    */
   clientAddress?: () => string | null;
+  /**
+   * Whether the request being answered was opened on the server's own machine (since 0.2.0): its Host is this machine's
+   * (localhost, 127.0.0.1, ::1) and it came from this machine or a private network (a container's bridge), not
+   * through a trusted proxy from elsewhere. Only such a visit claims an unclaimed server as its first visitor; any other
+   * needs the set-up code (service/owner.ts). Absent, or false: never on this machine (Cloudflare's).
+   */
+  requestLocal?: () => boolean;
 }
 
 // --- Implementations that run on any host ----------------------------------------------------------------

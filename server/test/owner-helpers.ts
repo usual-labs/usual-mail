@@ -30,16 +30,19 @@ export interface Fresh {
   infos: string[];
   /** The address the next calls come from; null: none known, as outside a request. */
   client: { address: string | null };
+  /** Whether the next calls come from the server's own machine (`Host.requestLocal`). Default true. */
+  local: { here: boolean };
   db: Host["db"];
   close: () => void;
 }
 
 /** A server nobody has paired with or claimed, keeping its owner's code as a host does. */
-export async function fresh(options: { ownerEmail?: string; googleFetch?: GoogleFetch } = {}): Promise<Fresh> {
+export async function fresh(options: { ownerEmail?: string; googleFetch?: GoogleFetch; setupCode?: string } = {}): Promise<Fresh> {
   const store = await openDatabase(":memory:");
   const clock = new ManualClock(START);
   const infos: string[] = [];
   const client = { address: null as string | null };
+  const local = { here: true };
   const host: Host = {
     db: store.db,
     clock,
@@ -49,11 +52,13 @@ export async function fresh(options: { ownerEmail?: string; googleFetch?: Google
     secrets: await aesGcmSecrets(webRandom.bytes(32), webRandom),
     log: { info: (message) => infos.push(message), error: (message) => infos.push(`ERROR ${message}`) },
     clientAddress: () => client.address,
+    requestLocal: () => local.here,
   };
   const server = await MailServer.create(host, {
     providers: new ProviderRegistry(),
     models: new FakeModels(),
     ...(options.ownerEmail !== undefined && { ownerEmail: options.ownerEmail }),
+    ...(options.setupCode !== undefined && { setupCode: options.setupCode }),
     ...(options.googleFetch && {
       google: { client: async () => CLIENT, redirectUri: () => REDIRECT, fetch: options.googleFetch, authorizationUrl: "https://accounts.google.example/o/oauth2/v2/auth" },
     }),
@@ -61,7 +66,7 @@ export async function fresh(options: { ownerEmail?: string; googleFetch?: Google
   await server.start();
   const heard: Heard[] = [];
   await server.keepOwnerCode((code, made, kind) => heard.push({ code, made, kind }));
-  return { server, clock, heard, infos, client, db: store.db, close: () => { void server.stop().finally(() => store.close()); } };
+  return { server, clock, heard, infos, client, local, db: store.db, close: () => { void server.stop().finally(() => store.close()); } };
 }
 
 let open: Fresh[] = [];

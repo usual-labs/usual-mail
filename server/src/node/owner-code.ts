@@ -42,7 +42,13 @@ export async function readOwnerCode(dataDir: string): Promise<string | null> {
  * isn't printed again: the log says one waits, until when, and where its file is. `file` is null in demo mode, which
  * writes none.
  */
-export function ownerCodeLines(code: PairingCode | null, made: boolean, file: string | null, kind: OwnerCodeKind = "owner"): string[] {
+export function ownerCodeLines(
+  code: PairingCode | null,
+  made: boolean,
+  file: string | null,
+  kind: OwnerCodeKind = "owner",
+  publicUrl: string | null = null,
+): string[] {
   if (!code) return [];
   if (kind === "recovery") {
     // Asked for on the dashboard ("Forgot your password?"); written where the owner's code goes, and printed once.
@@ -52,8 +58,13 @@ export function ownerCodeLines(code: PairingCode | null, made: boolean, file: st
     ];
   }
   if (made) {
+    // It is also the set-up code that claims a new server from another computer (since 0.2.0): with the public
+    // address known, as a set-up link that fills it in.
     return [
       `Pair your first device with the code ${code.code} (works once, until ${code.expiresAt}).`,
+      publicUrl
+        ? `  To set up a new server from another computer, open ${publicUrl}/claim?code=${encodeURIComponent(code.code)}`
+        : "  To set up a new server from another computer, open /claim on its address and type it as the set-up code.",
       `  POST /v1/pair {"code": "${code.code}", "name": "My Mac"} returns the token.`,
     ];
   }
