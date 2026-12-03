@@ -44,6 +44,8 @@ import type { Owner, OwnerClaimInput, OwnerClaimStart, OwnerPasswordInput, Owner
 import type { MailEvent } from "./events.ts";
 import type { FirstSyncWindow, FirstSyncWindowPatch } from "./first-sync.ts";
 import type { GoogleSignIn, GoogleSignInInput, GoogleSignInStart } from "./google.ts";
+import type { GoogleClientInput, GoogleClientSaved } from "./google-client.ts";
+import type { GoogleSetup } from "./google-setup.ts";
 import type { RemoteSearchResult, SearchAskInput, SearchAskResult, SearchQuery, SearchResult } from "./search.ts";
 
 /** Who is calling. Built by the server from the caller's token. */
@@ -265,6 +267,18 @@ export interface MailService {
   startGoogleSignIn(caller: Caller, input: GoogleSignInInput): Promise<GoogleSignInStart>;
   /** How a sign-in the caller's own device started stands. Any other device's answers `not_found`. */
   googleSignIn(caller: Caller, id: Id): Promise<GoogleSignIn>;
+  /**
+   * Setting up the host's Google client (`GET /v1/google/setup`): the browser agent's prompt with the redirect address
+   * filled in, the steps by hand, what is missing, and whether a device may give the client. Person only. A method
+   * since 0.2.0, so the dashboard can show it; the route is unchanged.
+   */
+  googleSetup(caller: Caller): Promise<GoogleSetup>;
+  /**
+   * Gives the server its Google client (`PUT /v1/google/client`): the JSON file Google's console downloads, as it is.
+   * `conflict` while a client is saved or inboxes are signed in under another one, unless `replace`. Person only. A
+   * method since 0.2.0, so the dashboard can take the file; the route is unchanged.
+   */
+  setGoogleClient(caller: Caller, input: GoogleClientInput): Promise<GoogleClientSaved>;
 
   // Views. The contract's "Lists" table defines each.
   /** Conversation and unknown threads that are let in, not done, on no stack and not waiting. */

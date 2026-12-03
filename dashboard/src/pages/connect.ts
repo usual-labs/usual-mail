@@ -3,9 +3,10 @@
 // are shared with the form that changes a connected inbox's credentials (pages/inboxes.ts).
 import type { ProviderKind, TrustLevel } from "@usualmail/core";
 import { html, type Html } from "../html.ts";
-import { alert, href, page, pageHead, postForm, type View } from "../view/layout.ts";
+import { alert, href, notice, page, pageHead, postForm, type View } from "../view/layout.ts";
 import { checkbox, colourPicker, hidden, textField, trustChoices } from "../view/parts.ts";
 import { googleConnectCard } from "./google.ts";
+import { googleSetupCard, type GoogleSetupCardOptions } from "./google-setup.ts";
 
 export type ConnectProvider = ProviderKind;
 
@@ -98,12 +99,6 @@ ${textField({ id: id("refresh-token"), name: "refreshToken", label: "Refresh tok
 </fieldset>`;
 }
 
-const googleSetupHelp = html`<section class="card"><h2>Set up Sign in with Google</h2>
-<p>Your server uses one OAuth client from your own Google Cloud project for all your Gmail inboxes.</p>
-<p><a href="https://github.com/usual-labs/usual-mail/blob/main/docs/google-setup-agent.md">Set it up with my browser agent</a>
- · <a href="https://github.com/usual-labs/usual-mail/blob/main/docs/google-setup.md">Set it up by hand</a></p>
-<p>Check the server’s redirect address in the guide. Once the server has its public address and Google client, reload this page to sign in.</p></section>`;
-
 export function connectPage(
   view: View,
   provider: ConnectProvider,
@@ -115,9 +110,13 @@ export function connectPage(
     google?: { name?: string; color?: string; error?: string };
     /** The kinds of mailbox the server connects (`ServerInfo.providers`). Default: both. */
     kinds?: readonly ConnectProvider[];
+    /** Gmail on a server without its Google client: the guided set-up (`GET /v1/google/setup`). */
+    setup?: GoogleSetupCardOptions;
+    /** A notice's key, after a change (the client file given). */
+    done?: string;
   } = {},
 ): Html {
-  const google = o.google ? googleConnectCard(view, o.google) : googleSetupHelp;
+  const google = o.google ? googleConnectCard(view, o.google) : googleSetupCard(view, o.setup ?? { setup: null });
   const v = o.values ?? DEFAULT_CONNECT_VALUES;
   const errors = o.errors ?? {};
   const heading = provider === "imap" ? "IMAP and SMTP" : o.google ? "Or give your own client id, secret and refresh token" : "Gmail";
@@ -140,12 +139,15 @@ ${trustChoices(view, "trust", v.trust)}
     section: "inboxes",
     signedIn: true,
     width: "list",
+    // The set-up's addresses and prompt have Copy buttons.
+    copy: provider === "gmail" && !o.google,
     body: html`${pageHead(view, {
       title: "Connect an inbox",
       back: { path: "/inboxes", label: "Inboxes" },
       lede: "Usual Mail works with the mailbox you already have. The server checks the connection before it keeps anything.",
     })}
 ${providerTabs(view, provider, o.kinds ?? ["imap", "gmail"])}
+${notice(view, o.done)}
 ${o.error ? alert(view, "error", o.error) : ""}
 ${provider === "gmail" ? html`<div class="two">${google}${form}</div>` : form}`,
   });

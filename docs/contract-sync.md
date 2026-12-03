@@ -432,9 +432,14 @@ worked); the tests use a fake of Google's endpoints built from that documentatio
   [google-setup-agent.md](google-setup-agent.md) with that address on its redirect line, the Gmail addresses and the user
   type left `[FILL IN: …]`), `promptNote` (what to do with it) and `steps` (section 1 of
   [google-setup.md](google-setup.md) as seven `GoogleSetupStep`s: `id`, `title`, one or two `lines`, the console `url`,
-  and values to `copy`: the project and app names, the scope, the redirect address, the client's name). Without an
+  and values to `copy`: the project and app names, the scope, the redirect address, the client's name; since 0.2.0 an
+  eighth, optional, `publish`, only for an https redirect address: leaving Testing, with the three pages the server
+  serves for Google's Branding page, `/about`, `/privacy` and `/terms` at its own address, and its host name to copy;
+  an app that doesn't know a step's id shows it as it shows the others). Without an
   address there is no prompt and no steps, and `noAddress` says the host must set `USUAL_MAIL_PUBLIC_URL`; no app can.
-  The words are core's (`googleSetup`); core's check fails when the prompt and the guide's code block differ.
+  The words are core's (`googleSetup`); core's check fails when the prompt and the guide's code block differ. Since
+  0.2.0 both routes are `MailService` methods too (`googleSetup`, `setGoogleClient`), so the dashboard shows the
+  set-up and takes the file on its Gmail page.
 - **Giving the client** (`PUT /v1/google/client`, person only; an agent gets `needs_person`). The token is checked
   before any of the body is read. The body is the JSON file Google's console downloads for a Web application client, as
   it is, at most `GOOGLE_CLIENT_FILE_MAX_BYTES` (16,384 bytes: refused at once when Content-Length says more, and

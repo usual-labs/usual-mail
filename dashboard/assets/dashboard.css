@@ -425,6 +425,30 @@ fieldset > legend { padding: 0; margin-bottom: var(--space-8); }
   flex: none;
 }
 
+/* The Google client's guided set-up (pages/google-setup.ts): two disclosures, the prompt, the steps, the file */
+.guide { border-top: var(--size-line) solid var(--color-line); padding-top: var(--space-12); }
+.guide > summary { font: var(--type-label); color: var(--color-ink); cursor: pointer; }
+.guide-body { display: grid; gap: var(--space-12); margin-top: var(--space-12); }
+.prompt {
+  margin: 0;
+  max-height: calc(var(--size-measure) * 0.5);
+  overflow: auto;
+  padding: var(--space-12);
+  background: var(--color-sunken);
+  border: var(--size-line) solid var(--color-line);
+  border-radius: var(--radius-md);
+  font: var(--type-caption);
+  font-family: var(--font-family-mono);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.guide-steps { list-style: none; margin: var(--space-12) 0 0; padding: 0; display: grid; gap: var(--space-16); }
+.guide-step { display: flex; gap: var(--space-12); align-items: flex-start; }
+.guide-step-body { display: grid; gap: var(--space-6); min-width: 0; }
+.guide-copy { display: grid; gap: var(--space-4); justify-items: start; min-width: 0; }
+.guide-file { border-top: var(--size-line) solid var(--color-line); padding-top: var(--space-12); }
+input[type="file"] { font: var(--type-body); color: var(--color-body); max-width: 100%; }
+
 /* Piece: the server's address, with its copy button (view/address.ts) */
 .copy-row { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-8); max-width: 100%; }
 .address {

@@ -55,6 +55,9 @@ import {
   type TriageDecision,
   type AiConnection,
   type AiDisclosure,
+  type GoogleClientInput,
+  type GoogleClientSaved,
+  type GoogleSetup,
   type GoogleSignIn,
   type GoogleSignInInput,
   type GoogleSignInStart,
@@ -170,6 +173,18 @@ export class FakeMailService implements MailService {
     this.enter("googleSignIn", caller, []);
     this.personOnly(caller, "ask about a Google sign-in");
     throw new Error("The connector never asks about a Google sign-in");
+  }
+
+  async googleSetup(caller: Caller): Promise<GoogleSetup> {
+    this.enter("googleSetup", caller, []);
+    this.personOnly(caller, "set up Google sign-in");
+    throw new Error("The connector never sets up the Google client");
+  }
+
+  async setGoogleClient(caller: Caller, _input: GoogleClientInput): Promise<GoogleClientSaved> {
+    this.enter("setGoogleClient", caller, []);
+    this.personOnly(caller, "give the server its Google client");
+    throw new Error("The connector never gives the server a Google client");
   }
 
   async listInboxes(caller: Caller) {

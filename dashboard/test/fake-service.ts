@@ -9,6 +9,8 @@
 import {
   AI_JOBS,
   aiDisclosure,
+  googleSetup,
+  readGoogleClientFile,
   INBOX_ICONS,
   ServiceError,
   type ActResult,
@@ -30,6 +32,9 @@ import {
   type Device,
   type Draft,
   type GmailCredentials,
+  type GoogleClientInput,
+  type GoogleClientSaved,
+  type GoogleSetup,
   type GoogleSignInInfo,
   type GoogleSignInInput,
   type GoogleSignInStart,
@@ -551,12 +556,45 @@ export class FakeService implements MailService {
   googleInfo: GoogleSignInInfo = { available: true, redirectUri: "http://127.0.0.1:8484/v1/google/callback" };
   /** The kinds of mailbox the fake server connects (`ServerInfo.providers`); a test sets Gmail only, as on Cloudflare. */
   providerKinds: ProviderKind[] = ["imap", "gmail"];
+  /** The Google client file a person's device gave the fake server, as it was sent, or null. */
+  googleClientFile: string | null = null;
+  /** Whether a device may give the fake server a client (false: as when the host's environment gives it). */
+  googleClientChangeable = true;
   /** Google's address the next sign-in answers with. */
   googleUrl = "https://accounts.google.com/o/oauth2/v2/auth?client_id=owner.apps.example&state=s";
 
   async info(): Promise<ServerInfo> {
     this.#call("info", []);
     return { name: "usual-mail", version: "0.0.0", apiVersion: 1, googleSignIn: structuredClone(this.googleInfo), owner: this.ownerFake.info(), providers: [...this.providerKinds] };
+  }
+
+  /** As the server does: core's set-up for the fake's sign-in info and client. */
+  async googleSetup(caller: Caller): Promise<GoogleSetup> {
+    this.#call("googleSetup", [caller]);
+    this.#person(caller, "set up Google sign-in");
+    const client = this.googleClientFile ? readGoogleClientFile(this.googleClientFile) : null;
+    return googleSetup(structuredClone(this.googleInfo), {
+      source: client && "client" in client ? "saved" : "none",
+      ...(client && "client" in client && { clientId: client.client.clientId }),
+      changeable: this.googleClientChangeable,
+      ...(!this.googleClientChangeable && { reason: "The server's host gives it its Google client in its environment." }),
+    });
+  }
+
+  /** As the server does: the file read as Google downloads it; another client only with `replace`. The file isn't recorded. */
+  async setGoogleClient(caller: Caller, input: GoogleClientInput): Promise<GoogleClientSaved> {
+    this.#call("setGoogleClient", [caller, { replace: input.replace ?? null }]);
+    this.#person(caller, "give the server its Google client");
+    if (!this.googleClientChangeable) throw new ServiceError("conflict", "The server's host gives it its Google client in its environment. Nothing was saved.");
+    const read = readGoogleClientFile(typeof input.file === "string" ? input.file : "");
+    if ("problem" in read) throw new ServiceError("invalid", "That isn't the JSON file of a Web application client. Nothing was saved.");
+    if (this.googleClientFile && input.replace !== true) {
+      throw new ServiceError("conflict", "The server already has a Google client file. Replacing it stops the inboxes signed in with the old one until each signs in again.");
+    }
+    const replaced = this.googleClientFile !== null;
+    this.googleClientFile = input.file;
+    this.googleInfo = { available: true, redirectUri: this.googleInfo.redirectUri ?? "http://127.0.0.1:8484/v1/google/callback" };
+    return { clientId: read.client.clientId, replaced, googleSignIn: structuredClone(this.googleInfo) };
   }
 
   /** As the server does: a person's, only when set up, a reconnect only for a Gmail inbox. */

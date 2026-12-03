@@ -1,0 +1,65 @@
+// The three public pages Google's Branding page asks for before a Google client leaves Testing (since 0.2.0;
+// docs/google-setup.md, "Leaving Testing"): a home page for the app, a privacy policy and terms, served by the
+// server itself at its own address, so a person's server can name its own domain. Anyone may read them, signed in or
+// not; they say what this one server does with mail, in plain words, and name no person.
+import { html, type Html } from "../html.ts";
+import { href, page, pageHead, type View } from "../view/layout.ts";
+
+const SOURCE = "https://github.com/usual-labs/usual-mail";
+const GOOGLE_POLICY = "https://developers.google.com/terms/api-services-user-data-policy";
+
+/** The three pages' paths, as the guide and the set-up's step give them. */
+export const LEGAL_PATHS = { about: "/about", privacy: "/privacy", terms: "/terms" } as const;
+
+function links(view: View, here: keyof typeof LEGAL_PATHS): Html {
+  const link = (key: keyof typeof LEGAL_PATHS, label: string) =>
+    key === here ? html`<span aria-current="page">${label}</span>` : html`<a href="${href(view, LEGAL_PATHS[key])}">${label}</a>`;
+  return html`<p class="note">${link("about", "About this server")} · ${link("privacy", "Privacy policy")} · ${link("terms", "Terms")} · <a href="${SOURCE}">Source code</a></p>`;
+}
+
+function legalPage(view: View, here: keyof typeof LEGAL_PATHS, title: string, lede: string, body: Html): Html {
+  return page(view, {
+    title,
+    signedIn: false,
+    narrow: true,
+    body: html`${pageHead(view, { title, lede })}
+<div class="card prose">
+${body}
+</div>
+${links(view, here)}`,
+  });
+}
+
+/** The application home page. */
+export function aboutPage(view: View): Html {
+  return legalPage(view, "about", "Usual Mail", "A mail app that one person runs for their own mailboxes.", html`
+<p>This is a Usual Mail server. Its owner runs it for their own mail: it keeps a copy of each mailbox they connect, sorts and summarizes the mail with the AI service they chose, and shows it in the Usual Mail apps on their Mac and iPhone and on this server's dashboard.</p>
+<p>It isn't a service for the public. Only its owner signs in, with their own password or a code from their own devices.</p>
+<p>Usual Mail is free software under the GNU Affero General Public License, version 3, made by Usual Labs. Usual Labs don't run this server and receive nothing from it: its owner does.</p>
+<p><a href="${href(view, LEGAL_PATHS.privacy)}">How this server handles mail</a> · <a href="${href(view, "/sign-in")}">Sign in</a></p>`);
+}
+
+/** The privacy policy. */
+export function privacyPage(view: View): Html {
+  return legalPage(view, "privacy", "Privacy policy", "What this Usual Mail server does with the mail it reads.", html`
+<h2>Who runs it</h2>
+<p>This server is run by its owner, for their own mail. Usual Labs, who make the software, don't run it and receive nothing from it.</p>
+<h2>What it reads</h2>
+<p>For each mailbox its owner connects, the server reads the mail and its labels or folders. For Gmail it uses Google's Gmail API with the one permission <code>https://www.googleapis.com/auth/gmail.modify</code>: to read mail, to add and remove the labels that sort it, to move mail to the trash when its owner asks, and to send mail its owner writes. It never deletes mail for good.</p>
+<h2>Where it keeps it</h2>
+<p>On this server only, in its own database. Passwords, keys and Google's access are stored encrypted. Removing a mailbox from the server deletes its copy there and, for Gmail, ends the server's access at Google. Anyone can also end that access in their Google Account's security settings.</p>
+<h2>Who else receives it</h2>
+<p>To sort and summarize mail, the server sends parts of each message (its subject, its sender, and some of its text, with links cut to their site) to the AI service its owner chose and pays for. Never attachments, never passwords. That service's own terms apply to what it receives. Nothing is sold, shown to advertisers, or used by this server to train AI models.</p>
+<h2>Google user data</h2>
+<p>This server's use and transfer to any other app of information received from Google APIs adheres to the <a href="${GOOGLE_POLICY}">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+<h2>Questions</h2>
+<p>Ask the owner of this server.</p>`);
+}
+
+/** The terms. */
+export function termsPage(view: View): Html {
+  return legalPage(view, "terms", "Terms", "The terms of this Usual Mail server.", html`
+<p>This server is private. Its owner runs it for their own use, and only its owner may sign in.</p>
+<p>It runs Usual Mail, free software under the <a href="${SOURCE}/blob/main/LICENSE">GNU Affero General Public License, version 3</a>, which comes with no warranty. Its owner may change it or stop it at any time.</p>
+<p>Using Gmail through it is also subject to Google's terms, and its AI features to the terms of the AI service its owner chose.</p>`);
+}

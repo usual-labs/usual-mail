@@ -190,6 +190,23 @@ describe("GET /v1/google/setup", () => {
     assert.ok(copied.includes(REDIRECT) && copied.includes(GOOGLE_GMAIL_SCOPE) && copied.includes("Usual Mail (mine)") && copied.includes("Usual Mail server"));
   });
 
+  test("on an https address an eighth, optional step leaves Testing, with the three pages the server serves; never on http", async () => {
+    redirect = "https://mail.example.com/v1/google/callback";
+    const setup: Json = await w.ok("GET", "/v1/google/setup");
+    const publish = setup.steps.at(-1);
+    assert.equal(publish.id, "publish");
+    assert.equal(publish.title, "Leave Testing (optional)");
+    assert.match(publish.url, /^https:\/\/console\.cloud\.google\.com\/auth\/branding$/);
+    assert.deepEqual(publish.copy.map((value: Json) => value.value), [
+      "https://mail.example.com/about",
+      "https://mail.example.com/privacy",
+      "https://mail.example.com/terms",
+      "mail.example.com",
+    ]);
+    redirect = "http://127.0.0.1:8484/v1/google/callback";
+    assert.ok(!(await w.ok("GET", "/v1/google/setup")).steps.some((step: Json) => step.id === "publish"));
+  });
+
   test("once a client is saved it names its id, never the secret", async () => {
     await w.ok("PUT", "/v1/google/client", { text: downloaded() });
     const setup = await w.ok("GET", "/v1/google/setup");

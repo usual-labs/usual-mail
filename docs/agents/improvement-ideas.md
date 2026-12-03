@@ -124,10 +124,6 @@ and the notes:
   [server-cloudflare.md](server-cloudflare.md)): the planned Cloudflare server has Gmail only, but the apps would still
   offer IMAP and fail with the server's words. `ServerInfo` could list the provider kinds the server registered, so
   the apps hide what it can't connect. A core and contract change; accepted as it is for the first Cloudflare build.
-- **The dashboard's Gmail page doesn't offer the upload yet** (2026-11-21): while the server has no client it shows
-  only the form for a client id, secret and refresh token, with no way to give the server its Google client. It could
-  take the downloaded file and show the prompt and steps from `GET /v1/google/setup`; both routes would then go onto
-  `MailService` (today they are the server's own, `calls: "-"`) and into its test double.
 - **The server's own Google words still name the command on Cloudflare** (2026-11-21, step 6 of the Cloudflare host,
   [server-cloudflare-access.md](server-cloudflare-access.md)): `src/google/words.ts`'s `notAvailable` (a sign-in
   started without a client), `clientRefused` and the inbox attention words (`clientRefused`, `clientMissing`) say

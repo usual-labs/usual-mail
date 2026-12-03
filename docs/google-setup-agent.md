@@ -120,8 +120,9 @@ Rules:
 
 When you're done, report: the project's name; what you created or changed; the redirect address exactly as
 registered; the test users added; the downloaded file's name; anything that differed from this description or that
-you skipped; and my next step: give that file to my Usual Mail server in the Usual Mail app's Google set-up, or, on
-the machine the server runs on, with usual-mail google set --file ~/Downloads/<that file's name>
+you skipped; and my next step: give that file to my Usual Mail server on its dashboard's Gmail page (Inboxes, Connect
+an inbox, Gmail) or in the Usual Mail app's Google set-up, or, on the machine the server runs on, with
+usual-mail google set --file ~/Downloads/<that file's name>
 ```
 
 An agent that controls your browser sees what is on the page, the client's secret included while Google shows it.

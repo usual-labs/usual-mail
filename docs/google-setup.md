@@ -118,7 +118,30 @@ attention: "Google no longer accepts this inbox's sign-in … Sign in with Googl
 password.
 
 Moving the app to In production ends the weekly sign-in. Unverified, it keeps showing the warning, and at most 100
-people can ever sign in to it.
+people can ever sign in to it. [Leaving Testing](#leaving-testing) says how.
+
+## Leaving Testing
+
+For a server on its own https address (a domain you own, or your Cloudflare Worker's address). Since 0.2.0 the server
+serves the three pages Google's Branding page asks for, at its own address: `/about` (the application home page),
+`/privacy` (the privacy policy) and `/terms`. The dashboard's Gmail set-up and the apps' list them, filled in with
+your server's address, as the last, optional step.
+
+1. In Google Auth Platform, **Branding**: under App domain, give `https://<your server>/about` as the application
+   home page, `https://<your server>/privacy` as the privacy policy link and `https://<your server>/terms` as the
+   terms of service link. Under **Authorized domains**, add your server's domain (for `mail.example.com`,
+   `example.com`). Save.
+2. **Audience**: **Publish app**, and confirm "Push to production?".
+3. Each inbox's sign-in from before still ends at its seven days; the sign-in after that doesn't. **Sign in with
+   Google again** on each inbox now, and none of them stops.
+
+Google then says the app "requires verification". You don't need it for your own mail: past Google's warning that the
+app isn't verified, any of your accounts can sign in, up to 100 accounts in all, ever. **Back to testing** on the
+Audience page undoes it.
+
+Not tried yet with these pages: whether Google takes a Cloudflare `workers.dev` address or a Tailscale `ts.net`
+address as an authorized domain, and whether it asks to verify the domain's ownership first (in Google Search
+Console) before it lets the app publish.
 
 ## "Access blocked … Error 403: access_denied"
 

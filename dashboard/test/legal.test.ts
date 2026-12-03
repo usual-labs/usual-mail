@@ -1,0 +1,41 @@
+// The three public pages Google's Branding page asks for before a Google client leaves Testing (pages/legal.ts): open
+// to anyone without signing in, at the server's own address, saying what this server does with mail.
+import assert from "node:assert/strict";
+import { describe, test } from "node:test";
+import { setup, withoutCopyScript } from "./helpers.ts";
+
+const textOf = (body: string) => body.replace(/<[^>]+>/g, " ").replace(/&#39;/g, "'").replace(/&amp;/g, "&").replace(/\s+/g, " ");
+
+describe("the home page, privacy policy and terms", () => {
+  test("anyone can read them, without a session, and none asks to sign in first", async () => {
+    const app = setup();
+    for (const path of ["/about", "/privacy", "/terms"]) {
+      const { status, body } = await app.page(path, { token: "" });
+      assert.equal(status, 200, path);
+      assert.doesNotMatch(body, /<form/, `${path} holds no form`);
+      assert.equal(withoutCopyScript(body).includes("<script"), false, `${path} runs no script`);
+    }
+  });
+
+  test("the home page says what the app is and who runs it, and links the privacy policy", async () => {
+    const text = textOf((await setup().page("/about", { token: "" })).body);
+    assert.match(text, /This is a Usual Mail server\. Its owner runs it for their own mail/);
+    assert.match(text, /It isn't a service for the public\./);
+    assert.match((await setup().page("/about", { token: "" })).body, /href="\/privacy"/);
+  });
+
+  test("the privacy policy names the one Gmail permission, where mail is kept, who else gets parts of it, and Google's Limited Use", async () => {
+    const text = textOf((await setup().page("/privacy", { token: "" })).body);
+    assert.match(text, /https:\/\/www\.googleapis\.com\/auth\/gmail\.modify/);
+    assert.match(text, /On this server only, in its own database\./);
+    assert.match(text, /to the AI service its owner chose and pays for\. Never attachments, never passwords\./);
+    assert.match(text, /adheres to the Google API Services User Data Policy , including the Limited Use requirements\./);
+    assert.match(text, /Removing a mailbox from the server deletes its copy there and, for Gmail, ends the server's access at Google\./);
+  });
+
+  test("every page's footer links them and the source code", async () => {
+    const { body } = await setup().page("/inboxes");
+    for (const path of ["/about", "/privacy", "/terms"]) assert.match(body, new RegExp(`<a href="${path}">`), path);
+    assert.match(body, /<a href="https:\/\/github\.com\/usual-labs\/usual-mail">Source code<\/a> \(AGPL-3\.0\)/);
+  });
+});

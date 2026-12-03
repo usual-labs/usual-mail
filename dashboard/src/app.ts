@@ -21,6 +21,7 @@ import {
   writeSession,
 } from "./http/session.ts";
 import { errorPage, formRefusedPage, notFoundPage } from "./pages/errors.ts";
+import { aboutPage, LEGAL_PATHS, privacyPage, termsPage } from "./pages/legal.ts";
 import { passwordSignInPage } from "./pages/owner.ts";
 import { agentRefusedPage, signInPage } from "./pages/sign-in.ts";
 import { aiRoutes } from "./routes/ai.ts";
@@ -165,6 +166,11 @@ export function createDashboard(interfaceDeps: InterfaceDeps, options: Dashboard
   });
 
   ownerOpenRoutes(app, deps, () => bareView());
+
+  // The three pages Google's Branding page asks for (pages/legal.ts): open to anyone, signed in or not.
+  app.get(LEGAL_PATHS.about, (c) => render(c, aboutPage(bareView())));
+  app.get(LEGAL_PATHS.privacy, (c) => render(c, privacyPage(bareView())));
+  app.get(LEGAL_PATHS.terms, (c) => render(c, termsPage(bareView())));
 
   // --- Everything below needs a person's session ---------------------------------------------------
 

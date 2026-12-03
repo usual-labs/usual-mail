@@ -53,16 +53,15 @@ export const ROUTES = {
   googleCallback: { method: "GET", path: "/v1/google/callback", auth: "none", calls: "-" },
   /**
    * Person only: setting up the host's Google client (`GoogleSetup`): the browser agent's prompt with the redirect
-   * address filled in, the manual steps, what is missing, and whether a device may give the client. Served by the
-   * server itself, not a `MailService` method.
+   * address filled in, the manual steps, what is missing, and whether a device may give the client.
    */
-  googleSetup: { method: "GET", path: "/v1/google/setup", auth: "person", calls: "-" },
+  googleSetup: { method: "GET", path: "/v1/google/setup", auth: "person", calls: "googleSetup" },
   /**
    * Person only: gives the server its Google client. The body is the JSON file Google Cloud's console downloads for a
    * Web application client, as it is (at most `GOOGLE_CLIENT_FILE_MAX_BYTES`); `?replace=true` replaces a client the
-   * server has. Answers `GoogleClientSaved`, never the secret. Served by the server itself, not a `MailService` method.
+   * server has. Answers `GoogleClientSaved`, never the secret.
    */
-  setGoogleClient: { method: "PUT", path: "/v1/google/client", auth: "person", calls: "-" },
+  setGoogleClient: { method: "PUT", path: "/v1/google/client", auth: "person", calls: "setGoogleClient" },
 
   home: { method: "GET", path: "/v1/home", auth: "any", calls: "home" },
   category: { method: "GET", path: "/v1/categories/:category", auth: "any", calls: "category" },

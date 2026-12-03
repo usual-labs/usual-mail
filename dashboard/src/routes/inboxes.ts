@@ -14,6 +14,7 @@ import { HATS, hatByKey, hatFor } from "../hats.ts";
 import { messageOf, statusOf, text, texts, type Deps, type Env, type Form } from "../http/context.ts";
 import { notFoundPage } from "../pages/errors.ts";
 import { connectPage, DEFAULT_CONNECT_VALUES, type ConnectProvider, type ConnectValues, type FieldErrors } from "../pages/connect.ts";
+import type { GoogleSetupCardOptions } from "../pages/google-setup.ts";
 import { readCredentials, scrub } from "./credentials.ts";
 import { googleRoutes } from "./google.ts";
 import { inboxListPage, inboxPage, removeInboxPage, type InboxPageOptions } from "../pages/inboxes.ts";
@@ -90,12 +91,26 @@ export function inboxRoutes(app: Hono<Env>, deps: Deps): void {
     return Array.isArray(listed) && listed.length ? listed : ["imap", "gmail"];
   };
 
-  /** The connect page for one kind of mailbox, with the Google choice for Gmail when the server has it. */
-  async function showConnect(c: Ctx, provider: ConnectProvider, o: Parameters<typeof connectPage>[2], status: Parameters<typeof render>[2] = 200) {
+  /**
+   * The connect page for one kind of mailbox: for Gmail, the Google choice when the server has its client, else the
+   * guided set-up of the client (`setup` carries a refusal of a file or the question before replacing one).
+   */
+  async function showConnect(
+    c: Ctx,
+    provider: ConnectProvider,
+    o: Parameters<typeof connectPage>[2],
+    status: Parameters<typeof render>[2] = 200,
+    setup: { error?: string; replace?: string } = {},
+  ) {
     const [ready, kinds] = await Promise.all([googleReady(), kindsOf()]);
     const google = provider === "gmail" && ready;
     const { google: typed, ...rest } = o ?? {};
-    return render(c, connectPage(viewOf(c), provider, { ...rest, kinds, ...(google ? { google: typed ?? {} } : {}) }), status);
+    let guide: GoogleSetupCardOptions | undefined;
+    if (provider === "gmail" && !ready) {
+      const outcome = await attempt(() => service.googleSetup(callerOf(c)));
+      guide = outcome.ok ? { setup: outcome.value, ...setup } : { setup: null, problem: messageOf(outcome.error) };
+    }
+    return render(c, connectPage(viewOf(c), provider, { ...rest, kinds, ...(google ? { google: typed ?? {} } : {}), ...(guide && { setup: guide }) }), status);
   }
 
   googleRoutes(app, deps, {
@@ -103,6 +118,10 @@ export function inboxRoutes(app: Hono<Env>, deps: Deps): void {
       const inboxes = await service.listInboxes(callerOf(c));
       const values = { ...DEFAULT_CONNECT_VALUES, color: freeHat(inboxes) };
       return showConnect(c, "gmail", { values, google: { name: o.name, color: o.color, error: o.error } }, status);
+    },
+    setup: async (c, o, status) => {
+      const inboxes = await service.listInboxes(callerOf(c));
+      return showConnect(c, "gmail", { values: { ...DEFAULT_CONNECT_VALUES, color: freeHat(inboxes) } }, status, o);
     },
     inbox: (c, id, error, status) => showInbox(c, id, { error }, status),
   });
@@ -133,7 +152,8 @@ export function inboxRoutes(app: Hono<Env>, deps: Deps): void {
     const provider = kinds.includes(asked) ? asked : kinds[0]!;
     const inboxes = await service.listInboxes(callerOf(c));
     const color = freeHat(inboxes);
-    return showConnect(c, provider, { values: { ...DEFAULT_CONNECT_VALUES, color }, google: { color } });
+    const done = doneOf(c);
+    return showConnect(c, provider, { values: { ...DEFAULT_CONNECT_VALUES, color }, google: { color }, ...(done && { done }) });
   });
 
   app.post("/inboxes", async (c) => {

@@ -118,6 +118,7 @@ ${body}
 <footer class="foot">
 <div class="foot-inner">
 <span>Usual Mail</span>
+<span><a href="${href(view, "/about")}">About</a> · <a href="${href(view, "/privacy")}">Privacy</a> · <a href="${href(view, "/terms")}">Terms</a> · <a href="https://github.com/usual-labs/usual-mail">Source code</a> (AGPL-3.0)</span>
 <span>Times are in UTC.</span>
 <span>Fonts: <a href="${asset(view, "licences/Geist-OFL.txt")}">Geist</a> and <a href="${asset(view, "licences/Prociono-OFL.txt")}">Prociono</a> (SIL Open Font License). Icons: <a href="${asset(view, "licences/icons-LICENSE.md")}">Hugeicons</a> (MIT).</span>
 </div>
@@ -172,6 +173,7 @@ export const NOTICES: Record<string, string> = {
   "not-taught": "No rule added.",
   "revoked": "Removed. Its token no longer works.",
   "ai-key-saved": "The key is saved, and the server tested it at once: the status below says how that went. From now on every inbox's mail goes to the AI, newest first.",
+  "google-client-saved": "Your server has its Google client. Sign in with Google below to connect Gmail.",
   "ai-models-saved": "Saved. The server tested the models at once: the status below says how that went.",
   "ai-paused": "Paused. Nothing is sent for any inbox until you resume.",
   "ai-resumed": "Resumed. The AI carries on with new mail first, then history.",

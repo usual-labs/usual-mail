@@ -68,7 +68,22 @@ export function setup(options: { base?: string; origin?: string; ownerCodeWhere?
     );
   }
 
-  return { fake, handler, base, origin, get, page, post, sessionCookie };
+  /** POST a form with files (multipart), as this site's own page would, with the session's form token. */
+  async function postFiles(path: string, fields: Record<string, string | File>, o: RequestOptions = {}): Promise<Response> {
+    const token = o.token === undefined ? PERSON_TOKEN : o.token;
+    const body = new FormData();
+    if (!("_csrf" in fields) && token) body.append("_csrf", await formToken(token));
+    for (const [name, value] of Object.entries(fields)) body.append(name, value);
+    return handler(
+      new Request(`${o.origin ?? origin}${base}${path}`, {
+        method: "POST",
+        headers: { "sec-fetch-site": "same-origin", origin: o.origin ?? origin, ...headersFor({ ...o, token }) },
+        body,
+      }),
+    );
+  }
+
+  return { fake, handler, base, origin, get, page, post, postFiles, sessionCookie };
 }
 
 /** The Set-Cookie headers of a response, by cookie name. */

@@ -38,7 +38,8 @@ export interface GoogleSetupHostWords {
   addressFix?: string;
 }
 
-export type GoogleSetupStepId = "project" | "gmail_api" | "branding" | "audience" | "scope" | "client" | "download";
+/** `publish` (since 0.2.0) is optional and offered only for a server on an https address. */
+export type GoogleSetupStepId = "project" | "gmail_api" | "branding" | "audience" | "scope" | "client" | "download" | "publish";
 
 /** One step at Google Cloud's console. */
 export interface GoogleSetupStep {
@@ -138,14 +139,45 @@ Rules:
 
 When you're done, report: the project's name; what you created or changed; the redirect address exactly as
 registered; the test users added; the downloaded file's name; anything that differed from this description or that
-you skipped; and my next step: give that file to my Usual Mail server in the Usual Mail app's Google set-up, or, on
-the machine the server runs on, with usual-mail google set --file ~/Downloads/<that file's name>`;
+you skipped; and my next step: give that file to my Usual Mail server on its dashboard's Gmail page (Inboxes, Connect
+an inbox, Gmail) or in the Usual Mail app's Google set-up, or, on the machine the server runs on, with
+usual-mail google set --file ~/Downloads/<that file's name>`;
 }
 
 const CONSOLE = "https://console.cloud.google.com";
 
+/** The callback's path, which every redirect address ends with. */
+const CALLBACK_PATH = "/v1/google/callback";
+
+/**
+ * The optional last step (since 0.2.0; docs/google-setup.md, "Leaving Testing"): the three pages the server serves
+ * for Google's Branding page, at the server's own https address, and publishing. Null for a server on plain http,
+ * which can only be this machine's, where Google takes no authorized domain.
+ */
+function publishStep(redirectUri: string): GoogleSetupStep | null {
+  if (!redirectUri.startsWith("https://") || !redirectUri.endsWith(CALLBACK_PATH)) return null;
+  const base = redirectUri.slice(0, -CALLBACK_PATH.length);
+  const host = new URL(redirectUri).hostname;
+  return {
+    id: "publish",
+    title: "Leave Testing (optional)",
+    lines: [
+      "While the app is in Testing, Google asks each inbox to sign in again every seven days. To end that: in Branding, give these three pages of your server, and add your server's domain under Authorized domains (for mail.example.com, example.com). Then in Audience, choose Publish app.",
+      "Google still warns that the app isn't verified, and at most 100 accounts can ever sign in to it: enough for your own mail.",
+    ],
+    url: `${CONSOLE}/auth/branding`,
+    copy: [
+      { label: "Application home page", value: `${base}/about` },
+      { label: "Privacy policy", value: `${base}/privacy` },
+      { label: "Terms of service", value: `${base}/terms` },
+      { label: "Your server's address", value: host },
+    ],
+  };
+}
+
 /** Section 1 of docs/google-setup.md as steps, with this server's redirect address to copy. */
 export function googleSetupSteps(redirectUri: string): GoogleSetupStep[] {
+  const publish = publishStep(redirectUri);
   return [
     {
       id: "project",
@@ -211,6 +243,7 @@ export function googleSetupSteps(redirectUri: string): GoogleSetupStep[] {
       ],
       url: `${CONSOLE}/auth/clients`,
     },
+    ...(publish ? [publish] : []),
   ];
 }
 

@@ -11,7 +11,7 @@ export const viewOf = (c: Ctx): View => c.get("view");
 export const callerOf = (c: Ctx): Caller => c.get("caller");
 export const formOf = (c: Ctx): Form => c.get("form");
 
-export function render(c: Ctx, body: Html, status: 200 | 400 | 401 | 403 | 404 | 409 | 429 | 500 | 502 = 200): Response {
+export function render(c: Ctx, body: Html, status: 200 | 400 | 401 | 403 | 404 | 409 | 413 | 429 | 500 | 502 = 200): Response {
   return c.html(body.value, status);
 }
 
