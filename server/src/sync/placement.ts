@@ -53,7 +53,7 @@ export async function takeProviderState(
   existing: MessageRow,
   reported: { seen: boolean; placement: ProviderPlacement },
   listed: number | null,
-  content: Partial<Pick<MessageRow, "ref" | "subject" | "text" | "html">> = {},
+  content: Partial<Pick<MessageRow, "ref" | "subject" | "text" | "html" | "sourceHash" | "fingerprint">> = {},
 ): Promise<boolean> {
   const patch: Partial<MessageRow> = { ...content };
   if (listed !== null && existing.listed !== listed) patch.listed = listed;
@@ -74,7 +74,8 @@ export async function takeProviderState(
   if ("subject" in content || "text" in content || "html" in content) forgetFoundCode(ctx, existing.id);
   if (seenChanged && !existing.outgoing) await retireUndo(ctx, [existing.threadId], ["unread"]);
   if (moved && !existing.outgoing) await movedAtProvider(ctx, existing.threadId, existing.placement, reported.placement, existing.id);
-  return Object.keys(patch).some((key) => key !== "listed" && key !== "placement") || moved;
+  // How copies of it are known (`sourceHash`, `fingerprint`) shows nowhere: that alone needs no recomputing.
+  return Object.keys(patch).some((key) => !["listed", "placement", "sourceHash", "fingerprint"].includes(key)) || moved;
 }
 
 /** Applies a move made in the provider's own app to the thread. */

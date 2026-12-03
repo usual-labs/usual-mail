@@ -29,6 +29,10 @@ export interface SyncContext {
   since?: string;
   /** Messages this provider moved itself: sent as changes, since the server already holds their new refs. */
   own?: OwnMoves;
+  /** The Sent folder named by hand (`ImapCredentials.sentFolder`): the only one read as Sent. */
+  sentFolder?: string;
+  /** At most this many bytes of sources held at once (`FETCH_BYTES` unless a test says otherwise). */
+  fetchBytes?: number;
 }
 
 export const DEFAULT_LIMIT = 100;
@@ -49,7 +53,7 @@ export async function syncImap(connection: ImapConnection, cursorText: string | 
   const since = cursor.since ? new Date(cursor.since) : undefined;
   const firstSince = narrowedWindow(cursor, context.since);
 
-  const map = await connection.run((client) => discoverFolders(client, context.names));
+  const map = await connection.run((client) => discoverFolders(client, context.names, context.sentFolder));
   const targets = SYNC_ORDER.flatMap((role) => (map.byRole[role] ? [{ role, path: map.byRole[role]! }] : []));
   const oldByPath = new Map(cursor.f.map((state) => [state.p, state]));
   const gone: GoneFolder[] = [...(cursor.g ?? [])];
@@ -89,6 +93,7 @@ export async function syncImap(connection: ImapConnection, cursorText: string | 
     const whole = picked.filter((uid) => !own.includes(uid));
     const folder: FolderContext = {
       path: scan.path, role: scan.role, uidValidity: scan.uidValidity, names: context.names, ownAddresses: context.ownAddresses, keywordsAllowed: scan.keywordsAllowed,
+      ...(context.fetchBytes !== undefined && { fetchBytes: context.fetchBytes }),
     };
     const flags = new Map<number, Set<string>>();
     await connection.withMailbox(scan.path, async (client) => {
@@ -136,13 +141,19 @@ export async function syncImap(connection: ImapConnection, cursorText: string | 
   if (reportRemovals) {
     for (const folder of gone) {
       for (const uid of decodeUids(folder.u)) removed.push(encodeRef({ path: folder.p, uidValidity: folder.v, uid }));
+      // Refs this provider's own moves gave in a folder that vanished or changed UIDVALIDITY before a sync saw them:
+      // no scan will ever report them, and the server holds them.
+      const lost = context.own?.in(folder.p, folder.v) ?? [];
+      removed.push(...lost.filter((ref) => !removed.includes(ref)));
+      context.own?.reported(lost);
     }
   } else if (gone.length) {
     next.g = gone;
   }
   upserted.sort((a, b) => b.date.localeCompare(a.date));
   context.own?.reported(ownReported);
-  const batch: SyncBatch = { upserted, changed, removed, cursor: encodeCursor(next), more: pendingWork > 0 || raced };
+  // Which folder was read as Sent, so the server can say when there is none (docs/contract-sync.md, "The Sent folder").
+  const batch: SyncBatch = { upserted, changed, removed, cursor: encodeCursor(next), more: pendingWork > 0 || raced, sentFolder: map.byRole.sent ?? null };
   if (progress) batch.progress = progress;
   return batch;
 }

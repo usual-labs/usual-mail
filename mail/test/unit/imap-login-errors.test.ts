@@ -17,6 +17,16 @@ describe("a refused IMAP login", () => {
     assert.equal(error.message, "The IMAP server at imap.acme.example refused the user name or password.");
   });
 
+  it("says a server that takes no password on this connection doesn't, rather than that the password is wrong", () => {
+    // imapflow throws this itself when the server advertises LOGINDISABLED (a password in the clear, say).
+    const here = readableError({ authenticationFailed: true, message: "Login is disabled" }, "127.0.0.1");
+    assert.equal(here.name, SIGN_IN_REFUSED, "new details are what it needs");
+    assert.match(here.message, /^The IMAP server at 127\.0\.0\.1 won't take a password sent without encryption \("Login is disabled"\)\. .*TLS from the start.*993/);
+    const there = readableError({ authenticationFailed: true, message: "Login is disabled" }, "imap.acme.example");
+    assert.equal(there.name, SIGN_IN_REFUSED);
+    assert.match(there.message, /^The IMAP server at imap\.acme\.example takes no password sign-in \("Login is disabled"\)\./);
+  });
+
   it("may pass when the server says it can't sign anyone in just now", () => {
     for (const code of ["UNAVAILABLE", "INUSE", "LIMIT", "SERVERBUG", "unavailable"]) {
       const error = readableError({ authenticationFailed: true, serverResponseCode: code }, "imap.acme.example");

@@ -12,8 +12,9 @@ import { blockedSenders, emitThread, getThread, markKnown, skippedWhileUnknown }
 import { settleThreadAvatars } from "../avatars/settle.ts";
 import { takeProviderState } from "./placement.ts";
 import { fitMessage } from "./fit.ts";
-import { becameOwn, changeHeldCopy, dropHeldCopy, holdCopy, sameMessage, sentKey, takeHeldCopy } from "./identity.ts";
+import { becameOwn, changeHeldCopy, contentFingerprint, dropHeldCopy, holdCopy, sameMessage, sentKey, takeHeldCopy } from "./identity.ts";
 import { createThread, dateOf, deleteMessage, findByRef, insertMessage, refreshThread } from "./rows.ts";
+import { sentFolderFound } from "./sent-folder.ts";
 import { letInOwnSender, serverAddresses } from "./let-in.ts";
 import { classify, newMailInThread } from "./sorting.ts";
 import { emitRules } from "../service/rules.ts";
@@ -71,7 +72,6 @@ export async function ingest(
 
   // Oldest first, whatever order the provider sent them in, so a thread starts with its oldest message; of two copies
   // at once, the one the provider says was sent first, so a copy of it in the inbox joins it (same Message-ID).
-  const removedNow = new Set(batch.removed);
   const upserted = [...batch.upserted].sort((a, b) => dateOf(a, 0) - dateOf(b, 0) || Number(b.outgoing) - Number(a.outgoing));
   for (const original of upserted) {
     // The inbox's own mail only by evidence: the provider's (Sent), or a copy of exactly what the server itself sent,
@@ -82,10 +82,12 @@ export async function ingest(
     // Then made to fit what the host stores (`HostLimits.storedMessageBytes`; Node: as it came), so no row is too large.
     const reported = fitMessage(original, ctx.limits.storedMessageBytes);
     const incoming = sentHere ? { ...reported, outgoing: true } : reported;
-    const known = await sameMessage(ctx, inbox, incoming, removedNow);
+    // What it says, as stored (IMAP; Gmail matches by ref alone): compared with stored mail of its Message-ID, and kept.
+    const fingerprint = inbox.provider === "gmail" ? null : await contentFingerprint({ ...incoming, date: dateOf(incoming, ctx.now()) });
+    const known = await sameMessage(ctx, inbox, incoming, fingerprint);
     if (known?.by === "held") {
-      // Another copy while the stored one is still where it was: held, changing nothing, until that one's removal
-      // shows it was a move.
+      // Another copy of the same kind: held, changing nothing while the stored one is still where it was. When this
+      // batch or a later one reports the stored copy's ref removed, the best held copy takes its place (a move).
       await holdCopy(ctx, known.row, incoming);
       continue;
     }
@@ -99,12 +101,11 @@ export async function ingest(
           ...((existing.text ?? undefined) !== incoming.text && { text: incoming.text ?? null }),
           ...((existing.html ?? undefined) !== incoming.html && { html: incoming.html ?? null }),
         };
-        if (await takeProviderState(ctx, existing, incoming, listed, content)) refresh.add(existing.threadId);
-      } else if (incoming.outgoing === existing.outgoing) {
-        // The same message under a new ref, its old one gone (moved by another app, or a new UIDVALIDITY): it lives
-        // there now.
-        await dropHeldCopy(ctx, inbox.id, incoming.ref);
-        if (await takeProviderState(ctx, existing, incoming, listed, { ref: incoming.ref })) refresh.add(existing.threadId);
+        const bytes = {
+          ...(fingerprint !== null && existing.fingerprint !== fingerprint && { fingerprint }),
+          ...(incoming.sourceHash !== undefined && existing.sourceHash !== incoming.sourceHash && { sourceHash: incoming.sourceHash }),
+        };
+        if (await takeProviderState(ctx, existing, incoming, listed, { ...content, ...bytes })) refresh.add(existing.threadId);
       } else if (incoming.outgoing) {
         // Its Sent copy, for a message first stored from another copy: it is the inbox's own. The stored copy stays
         // the one placed; the Sent copy is held, so the message stays when the stored copy goes.
@@ -127,7 +128,7 @@ export async function ingest(
       created.add(thread.id);
       before.set(thread.id, { version: 0, lastMessageAt: 0 });
     }
-    await insertMessage(ctx, inbox, thread, incoming, listed);
+    await insertMessage(ctx, inbox, thread, incoming, listed, fingerprint);
     refresh.add(thread.id);
     if (!incoming.outgoing) {
       arrived.add(thread.id);
@@ -173,8 +174,9 @@ export async function ingest(
     }
     await touch(row.threadId);
     const held = await takeHeldCopy(ctx, row);
-    // A copy held for it is the other half of a move whose new copy came in an earlier batch: it lives there now.
-    if (held) await takeProviderState(ctx, row, held, listed, { ref: held.ref });
+    // A copy held for it is the other half of a move whose new copy came in this batch or an earlier one: it lives
+    // there now, with that copy's bytes.
+    if (held) await takeProviderState(ctx, row, held, listed, { ref: held.ref, sourceHash: held.sourceHash });
     else await deleteMessage(ctx, row.id);
     refresh.add(row.threadId);
   }
@@ -207,6 +209,8 @@ export async function ingest(
     await ctx.db.update(inboxes)
       .set({ syncCursor: batch.cursor, ...(listingDone && { resetListing: null }) })
       .where(eq(inboxes.id, inbox.id));
+    // Which Sent folder the provider read, or that it found none (IMAP): shown on the inbox when it changes.
+    await sentFolderFound(ctx, inbox.id, batch.sentFolder);
   }
 
   // Sender pictures follow what the batch changed; new mail may want its domain's picture (looked at again).

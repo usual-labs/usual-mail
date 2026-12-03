@@ -15,6 +15,13 @@ export interface ImapCredentials {
   address?: string;
   /** Save a copy of sent mail to the Sent folder. Default true; turn off where the server does it itself. */
   saveSent?: boolean;
+  /**
+   * The Sent folder's path as the mailbox lists it (for example "Sent Items" or "INBOX.Gesendet"), for a mailbox whose
+   * Sent folder the provider can't find or finds the wrong one (since 0.2.0). Left out, the provider looks for it: the
+   * folder marked `\Sent`, else one named as a Sent folder. A name the mailbox doesn't list is refused when the
+   * credentials are checked.
+   */
+  sentFolder?: string;
 }
 
 export interface GmailCredentials {
@@ -100,6 +107,14 @@ export interface ProviderMessage {
   /** Already sanitized: no scripts, no forms, no event handlers. Remote images are left as they are. */
   html?: string;
   attachments: ProviderAttachment[];
+  /**
+   * The message's own bytes as the mailbox keeps them, hashed (IMAP: SHA-256 of its whole source, in hex; since 0.2.0),
+   * where a provider gives a message a new ref when it moves. Another app moving or copying the message keeps it; a
+   * copy delivered again, even of the same content, has its own, since delivery writes its own headers. The server
+   * knows a moved message by it (docs/contract-sync.md, "Which stored message new mail is"). Gmail leaves it out: its
+   * ids never change.
+   */
+  sourceHash?: string;
   seen: boolean;
   /**
    * True when the provider itself says the mailbox sent it: Gmail's SENT label, IMAP's Sent folder. Never because
@@ -187,6 +202,12 @@ export interface SyncBatch {
    * shows no count).
    */
   progress?: SyncProgress;
+  /**
+   * IMAP (since 0.2.0): the Sent folder this sync read, its path, or `null` when the mailbox has none the provider could
+   * find (none named, none marked `\Sent`, none named as one) or the one named isn't there. Mail the person sent from
+   * other apps comes only from it (`outgoing`). Left out by a provider that has no such folder to find (Gmail).
+   */
+  sentFolder?: string | null;
 }
 
 /**

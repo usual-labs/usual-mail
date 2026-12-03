@@ -1,6 +1,7 @@
 // The database schema. After changing it, run `npm run db:generate` to write the next migration.
 // Times are Unix milliseconds. JSON columns hold core's own shapes.
 
+import { sql } from "drizzle-orm";
 import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 import type {
   ActionInput,
@@ -283,11 +284,26 @@ export const messages = sqliteTable("messages", {
    * sync/ingest.ts) for a message of an old conversation opened from a search of the mailbox, which no listing drops.
    */
   listed: integer("listed"),
+  /**
+   * The provider's hash of the message's own bytes where it sits now (`ProviderMessage.sourceHash`, IMAP; migration
+   * 0025): another app's move or copy keeps it, a delivery doesn't, so a copy with the same is this message moved
+   * (sync/identity.ts). Null where the provider gives none (Gmail) and for mail stored before 0.2.0.
+   */
+  sourceHash: text("source_hash"),
+  /**
+   * What the message says, as a hash (`contentFingerprint` in sync/identity.ts), for IMAP's matching of copies by
+   * Message-ID and content: written when it is stored or its words change, filled at start for IMAP mail stored before
+   * 0.2.0 (db/upgrade.ts). Null for Gmail, which matches by ref only.
+   */
+  fingerprint: text("fingerprint"),
   createdAt: integer("created_at").notNull(),
 }, (t) => [
   uniqueIndex("messages_ref").on(t.inboxId, t.ref),
   index("messages_message_id").on(t.inboxId, t.messageId),
   index("messages_thread").on(t.threadId, t.date),
+  // Partial: Gmail's rows have neither, and cost these indexes nothing.
+  index("messages_source_hash").on(t.inboxId, t.sourceHash).where(sql`source_hash IS NOT NULL`),
+  index("messages_fingerprint").on(t.inboxId, t.fingerprint).where(sql`fingerprint IS NOT NULL`),
 ]);
 
 /**
@@ -369,12 +385,14 @@ export const sentMessageIds = sqliteTable("sent_message_ids", {
 }, (t) => [primaryKey({ columns: [t.inboxId, t.messageId] })]);
 
 /**
- * Copies of a stored message (IMAP): the same Message-ID, kind (Sent or not) and content under another ref, reported
- * while the stored copy is still where it was. Anyone who received a message could send such a copy, so it changes
- * nothing then. When the stored copy's ref is reported removed later, the message moved (another app's move, or a new
- * UIDVALIDITY, its halves in different batches): it takes the copy's ref, seen flag and placement. Also the other copy
- * of the inbox's own mail (Sent and INBOX), so the message stays when the stored copy goes. A held copy goes when its
- * own ref is reported removed, or with its message or inbox.
+ * Copies of a stored message (IMAP) under another ref, reported while the stored copy is still where it was: the same
+ * bytes (`sourceHash`: another app moved or copied it), or the same Message-ID, kind (Sent or not) and content. Such a
+ * copy changes nothing then, since anyone who received a message could send its content again. When the stored copy's
+ * ref is reported removed, in the same batch or later, the best held copy takes its place (its ref, seen flag and
+ * placement; sync/identity.ts, `takeHeldCopy`): the same bytes first, outside the trash and spam first, the newest
+ * first. Also the other copy of the inbox's own mail (Sent and INBOX), so the message stays when the stored copy goes.
+ * At most `HELD_OTHERS` copies per message without the same bytes. A held copy goes when its own ref is reported
+ * removed, or with its message or inbox.
  */
 export const heldCopies = sqliteTable("held_copies", {
   inboxId: text("inbox_id").notNull().references(() => inboxes.id, { onDelete: "cascade" }),
@@ -383,6 +401,8 @@ export const heldCopies = sqliteTable("held_copies", {
   seen: bool("seen").notNull(),
   placement: json<ProviderPlacement>("placement").notNull(),
   heldAt: integer("held_at").notNull(),
+  /** The copy's `ProviderMessage.sourceHash` (migration 0025); null where the provider gave none, and before 0.2.0. */
+  sourceHash: text("source_hash"),
 }, (t) => [primaryKey({ columns: [t.inboxId, t.ref] }), index("held_copies_message").on(t.messageId)]);
 
 /** The action history. Ids are time-ordered, so lists order ties by id. */

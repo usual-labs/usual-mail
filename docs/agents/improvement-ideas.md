@@ -21,21 +21,15 @@ and the notes:
   use" rules, while the AGPL lets anyone run, change and share the software without further restrictions. A sentence
   that the software's source is under the AGPL-3.0 and that the terms don't limit that licence would keep the two
   apart; the footers could link the source once it is public.
-- **Notices in what is distributed as a program:** the apps carry the fonts' OFL texts and Hugeicons' MIT licence in
-  their resources, but not GRDB.swift's MIT notice or the AGPL, and Settings → About shows no licence list. Add an
-  acknowledgements list (or ship `THIRD_PARTY_NOTICES.md`) before the App Store or external TestFlight. The Docker
-  image carries `LICENSE` and `THIRD_PARTY_NOTICES.md` in `/app` (since 2026-11-23), but not the licence texts the
-  notices name beside each file or in `node_modules/` (not checked whether it must). The dashboard and the apps'
-  About could also show the licence and the source link (the AGPL's "Appropriate Legal Notices") once the
-  repository is public.
+- **Notices in what is distributed as a program:** the apps' part was done on 2026-12-03: Settings → About shows the
+  AGPL and every licence the apps ship, each text bundled ([apps.md](apps.md)). Left: the Docker image carries
+  `LICENSE` and `THIRD_PARTY_NOTICES.md` in `/app` (since 2026-11-23), but not the licence texts the notices name
+  beside each file or in `node_modules/` (not checked whether it must); and nothing shows a copyright line for Usual
+  Mail itself, its holder not settled. (The dashboard's footer links the source and names the AGPL since 0.2.0.)
 - **Carry the tracker list's upstream notices in the generated files:** `server/scripts/update-trackers.mjs` writes
   only MailTrackerBlocker's notice into `trackers.LICENSE` and `trackers.json`'s `licenseText`; it should add DHH's
   gist (MIT, by its author's comment of 2020-07-01) and Simplify Gmail's list (BSD-3-Clause), whose texts are in
   `THIRD_PARTY_NOTICES.md`. The list itself is kept (no switch to Trocker's).
-- Turn on the Mac app's links: `ProjectLinks.isPublished` in UsualMailKit (`Store/ProjectLinks.swift`) is false, so
-  Settings → About hides the source link (`ProjectLinks.repository`, github.com/usual-labs/usual-mail) and
-  `Onboarding.publishedDocs` (`sourceCode` + `blob/main/docs`) stays nil, hiding the "Set one up" and Google guide
-  links. Setting it true (one line) shows all three; check the docs path matches the published layout.
 - Keep `THIRD_PARTY_NOTICES.md` current: anything taken from elsewhere, and the npm table when a part's production
   packages change (it was written from the lockfiles of 2026-11-23).
 - Now that the image is published and public (since 2026-11-24): make the Railway template and put its address in
@@ -303,12 +297,12 @@ and the notes:
   - **The connector could show `Thread.sender`** (the address `allow_sender` and `block_sender` reach) and
     `categorizedByActor`; it shows neither yet.
   - **The AI setting `need`** (reply, decide, pay, read) as part of categorizing.
-- **Land a Gmail first sync's mail sooner** (2026-11-23, found while building how far a first sync has got, the
-  proposal of 2026-11-17 that stood here until the owner decided it: [decisions](decisions.md)). On Node a sync batch is 200 messages and
-  Gmail's quota fetches about one a second, so a first sync's newest mail reaches the apps only after about two and a
-  half minutes, when the first batch is stored; the count shows meanwhile. A smaller first batch (or smaller batches
-  for a first sync on Gmail only, say 25, as Cloudflare's) would store the newest mail within seconds, at the cost of
-  more cursor writes (a Gmail first sync's cursor carries every id still to fetch). A `server/` change, or `mail/`'s.
+- **Store each batch of a first sync as its messages arrive** (2026-12-03, what is left of "land a Gmail first sync's
+  mail sooner", built for 0.2.0 as smaller first batches: 10, 20, 40, 80, 160, then 200, `server/src/sync/batch-size.ts`).
+  Past the first batches a Gmail batch of 200 still takes about two and a half minutes to fetch before any of it is
+  stored. A provider could hand over what it has fetched every few seconds (a deadline in `SyncOptions`), so mail lands
+  steadily, at the cost of a cursor written for each part (a Gmail first sync's cursor carries every id still to
+  fetch). A contract change; not needed while the count shows meanwhile.
 - **Done threads get due flags they never use** (2026-11-18). The first sync's `setDue` (`server/src/sync/sorting.ts`)
   sets `category_due` and `summary_due` on every thread, done (archived) ones too; `work()` leaves done threads out,
   so nothing is sent, but the flags read as work waiting. Harmless; setting them only on threads that aren't done (and
@@ -319,10 +313,11 @@ and the notes:
 - **`usual-mail sync-days` could use `PATCH /v1/first-sync`** (2026-11-18). It writes settings.json and restarts a
   server `init` set up; with a person's token the route does the same at once, with no restart, and for a server on
   another machine too. The file stays the fallback when the server doesn't answer.
-- **Name an IMAP inbox's Sent folder by hand** (2026-11-18, from the pictures' third review). Without a Sent folder
-  the server can find, mail the person sent from other apps is never theirs (known-issues.md). Proposed: a
-  `sentFolder` kept with the IMAP connection and passed to the provider, set by `usual-mail inbox sent-folder <inbox>
-  <folder>` and offered in the apps when an IMAP inbox has none. Small: the provider already takes folder names.
+- **Offer the Sent folder's name in the apps** (2026-12-03, what is left of "name an IMAP inbox's Sent folder by
+  hand", built for 0.2.0 in the server, the dashboard and the command: [contract](../contract-sync.md#the-sent-folder)).
+  The apps don't connect IMAP inboxes yet; where they show an IMAP inbox, `connection.sentFound` null asks for
+  `NO_SENT_FOLDER_WORDS` and a field for `sentFolder`. Choosing from the mailbox's folders (a route listing them)
+  would spare typing the path.
 - **Let in by a thread only people the person addressed in it** (2026-11-18, from the third and fourth reviews).
   Someone writing into a thread that isn't screened is let in; anyone who knows one of its Message-IDs can
   (known-issues.md). Letting in only addresses the person's own messages in the thread named (To, Cc) would keep

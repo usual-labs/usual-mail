@@ -6,17 +6,23 @@ import type { ImapCredentials, MailProvider, ProviderOptions } from "@usualmail/
 import { applyImap } from "./apply.ts";
 import { DEFAULT_TIMEOUTS, ImapConnection, type ConnectionTimeouts } from "./connection.ts";
 import { decodeRef } from "./cursor.ts";
+import { discoverFolders, folderPaths, serverPath } from "./folders.ts";
 import { OwnMoves } from "./own-moves.ts";
 import { sendImap, smtpTransport } from "./send.ts";
 import { DEFAULT_LIMIT, syncImap } from "./sync.ts";
 import { watchInbox } from "./watch.ts";
 import { attachmentContent } from "../message/parse.ts";
-import { resolveNames } from "../names.ts";
+import { resolveNames, type Names } from "../names.ts";
 import { checkLimit, checkSince } from "../options.ts";
 
 export interface ImapProviderOptions extends ProviderOptions {
   timeouts?: Partial<ConnectionTimeouts>;
+  /** At most this many bytes of message sources held at once while syncing (`FETCH_BYTES`); for tests. */
+  fetchBytes?: number;
 }
+
+/** The longest Sent folder path taken; IMAP servers keep theirs far shorter. */
+const SENT_FOLDER_MAX = 1000;
 
 export function createImapProvider(credentials: unknown, options: ImapProviderOptions = {}): MailProvider {
   const creds = checkImapCredentials(credentials);
@@ -34,11 +40,16 @@ export function createImapProvider(credentials: unknown, options: ImapProviderOp
 
     connection() {
       const login = (server: ImapCredentials["imap"]) => ({ host: server.host, port: server.port, secure: server.secure, user: server.user });
-      return { kind: "imap", imap: login(creds.imap), smtp: login(creds.smtp), saveSent: creds.saveSent ?? true };
+      return {
+        kind: "imap", imap: login(creds.imap), smtp: login(creds.smtp), saveSent: creds.saveSent ?? true,
+        ...(creds.sentFolder !== undefined && { sentFolder: creds.sentFolder }),
+      };
     },
 
     async verify() {
       await connection.client();
+      // A Sent folder named by hand must be one the mailbox lists: otherwise its own sent mail would never be read.
+      if (creds.sentFolder !== undefined) await checkSentFolder(connection, names, creds.sentFolder);
       const transport = smtpTransport(creds.smtp, timeouts);
       try {
         await transport.verify();
@@ -52,7 +63,11 @@ export function createImapProvider(credentials: unknown, options: ImapProviderOp
     },
 
     sync(cursor, syncOptions) {
-      return syncImap(connection, cursor, checkLimit(syncOptions?.limit, DEFAULT_LIMIT), { names, ownAddresses, since: options.since, own });
+      return syncImap(connection, cursor, checkLimit(syncOptions?.limit, DEFAULT_LIMIT), {
+        names, ownAddresses, since: options.since, own,
+        ...(creds.sentFolder !== undefined && { sentFolder: creds.sentFolder }),
+        ...(options.fetchBytes !== undefined && { fetchBytes: options.fetchBytes }),
+      });
     },
 
     async fetchAttachment(ref, attachmentId) {
@@ -70,11 +85,13 @@ export function createImapProvider(credentials: unknown, options: ImapProviderOp
     },
 
     apply(ops) {
-      return applyImap(connection, ops, names, own);
+      return applyImap(connection, ops, names, own, creds.sentFolder);
     },
 
     send(message) {
-      return sendImap(connection, creds.smtp, message, names, { saveSent: creds.saveSent ?? true, timeouts });
+      return sendImap(connection, creds.smtp, message, names, {
+        saveSent: creds.saveSent ?? true, timeouts, ...(creds.sentFolder !== undefined && { sentFolder: creds.sentFolder }),
+      });
     },
 
     async watch(onChange) {
@@ -109,5 +126,33 @@ function checkImapCredentials(value: unknown): ImapCredentials {
     throw new Error("The mailbox address must be an email address.");
   }
   if (creds!.saveSent !== undefined && typeof creds!.saveSent !== "boolean") throw new Error("IMAP credentials' saveSent must be true or false.");
+  if (creds!.sentFolder !== undefined) {
+    const name = creds!.sentFolder;
+    // No control characters: a path is sent to the server inside a command.
+    if (typeof name !== "string" || !name.trim() || name.length > SENT_FOLDER_MAX || /[\u0000-\u001f\u007f]/.test(name)) {
+      throw new Error("The Sent folder must be a folder's name as your mail server lists it, for example \"Sent Items\".");
+    }
+    if (name.trim().toUpperCase() === "INBOX") throw new Error("The Sent folder can't be the inbox.");
+  }
   return creds as ImapCredentials;
+}
+
+/**
+ * Refuses a Sent folder the mailbox doesn't list, naming the folders it has so a person can pick, and one of Usual
+ * Mail's own folders.
+ */
+async function checkSentFolder(connection: ImapConnection, names: Names, sentFolder: string): Promise<void> {
+  const { found, own, paths } = await connection.run(async (client) => {
+    const map = await discoverFolders(client, names, sentFolder);
+    const written = [sentFolder, serverPath(client, sentFolder)].map((path) => path.toLowerCase());
+    return {
+      found: map.byRole.sent,
+      own: Object.values(map.filingPaths).some((path) => written.includes(path.toLowerCase())),
+      paths: await folderPaths(client),
+    };
+  });
+  if (found) return;
+  if (own) throw new Error(`"${sentFolder}" is one of Usual Mail's own folders, so it can't be the Sent folder.`);
+  const shown = paths.filter((path) => path.toUpperCase() !== "INBOX").slice(0, 30);
+  throw new Error(`The IMAP server has no folder named "${sentFolder}". Its folders: ${shown.map((path) => `"${path}"`).join(", ") || "none but the inbox"}.`);
 }

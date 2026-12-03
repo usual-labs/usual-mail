@@ -176,6 +176,10 @@ export class MemoryMailbox {
     for (const key of ["inReplyTo", "replyTo", "text", "html", "listId", "listUnsubscribe", "listUnsubscribePost", "fromCheck", "signedRecipients", "signedUnsubscribe"] as const) {
       if (input[key] !== undefined) (message as unknown as Record<string, unknown>)[key] = input[key];
     }
+    // A mailbox of folders hashes each message's bytes, as the IMAP provider does: a delivery makes its own (given, a
+    // copy or move of a message keeps that one's), so a test delivering `{ ...message }` copies it and one leaving
+    // `sourceHash` out delivers it again. Gmail gives none.
+    if (this.kind !== "gmail") message.sourceHash = input.sourceHash ?? this.#id("bytes");
     const files = new Map<string, Uint8Array>();
     for (const file of input.attachments ?? []) files.set(file.id, file.data ?? new Uint8Array());
     const seq = ++this.#seq;

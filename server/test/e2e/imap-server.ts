@@ -54,7 +54,12 @@ export interface MailHost {
   close(): Promise<void>;
 }
 
-export async function startMailHost(): Promise<MailHost> {
+/**
+ * `hiddenSent` names the folder the mailbox keeps sent mail in instead of "Sent" marked `\\Sent`: neither marked nor
+ * named as a Sent folder, so no rule finds it.
+ */
+export async function startMailHost(options: { hiddenSent?: string } = {}): Promise<MailHost> {
+  const sent = options.hiddenSent ? { [options.hiddenSent]: {} } : { Sent: { "special-use": "\\Sent" } };
   const imap = hoodiecrow({
     plugins: ["ENABLE", "CONDSTORE", "IDLE", "SPECIAL-USE", "NAMESPACE", "UIDPLUS", "MOVE", "ID", "UNSELECT", "LITERALPLUS"],
     storage: {
@@ -63,7 +68,7 @@ export async function startMailHost(): Promise<MailHost> {
         separator: "/",
         folders: {
           Archive: { "special-use": "\\Archive" },
-          Sent: { "special-use": "\\Sent" },
+          ...sent,
           Trash: { "special-use": "\\Trash" },
           Junk: { "special-use": "\\Junk" },
         },

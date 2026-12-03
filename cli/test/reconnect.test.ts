@@ -83,6 +83,33 @@ test("flags change stored details: servers, a login for both, and saving sent ma
   assert.match(both.stderr, /Pass --save-sent or --no-save-sent, not both\./);
 });
 
+test("a Sent folder: named with --sent-folder, kept from what was stored, forgotten with --find-sent-folder", async () => {
+  Object.assign(server.inboxes[0]!, {
+    connection: {
+      kind: "imap",
+      imap: { host: "mail.acme.example", port: 993, secure: true, user: "ana@acme.example" },
+      smtp: { host: "smtp.acme.example", port: 465, secure: true, user: "ana@acme.example" },
+      saveSent: true,
+      sentFound: null,
+    },
+  });
+  const listed = await run(["inbox", "list"], options);
+  assert.match(listed.stdout, /Acme: Usual Mail can't find this mailbox's Sent folder/);
+  assert.match(listed.stdout, /usual-mail inbox reconnect "Acme" --sent-folder NAME/);
+  const named = await run(["inbox", "reconnect", "Acme", "--secrets-stdin", "--sent-folder", " Sent Items "], { ...options, stdin: `${PASSWORD}\n` });
+  assert.equal(named.code, 0, named.stderr);
+  const sent = (call: number) => (server.calls("updateInbox")[call]!.body as { credentials: { sentFolder?: string } }).credentials.sentFolder;
+  assert.equal(sent(0), "Sent Items");
+  (server.inboxes[0]!.connection as { sentFolder?: string }).sentFolder = "Sent Items";
+  assert.equal((await run(["inbox", "reconnect", "Acme", "--secrets-stdin"], { ...options, stdin: `${PASSWORD}\n` })).code, 0);
+  assert.equal(sent(1), "Sent Items", "the stored one is kept: new credentials replace the old whole");
+  assert.equal((await run(["inbox", "reconnect", "Acme", "--secrets-stdin", "--find-sent-folder"], { ...options, stdin: `${PASSWORD}\n` })).code, 0);
+  assert.equal(sent(2), undefined);
+  const both = await run(["inbox", "reconnect", "Acme", "--secrets-stdin", "--sent-folder", "Sent", "--find-sent-folder"], { ...options, stdin: `${PASSWORD}\n` });
+  assert.equal(both.code, 2);
+  assert.match(both.stderr, /Pass --sent-folder or --find-sent-folder, not both\./);
+});
+
 test("a login other than the address sends the address too; --json prints the inbox", async () => {
   const ran = await run([...flags, "--user", "ana-login", "--imap-starttls", "--no-save-sent", "--json"], { ...options, stdin: `${PASSWORD}\nsmtp-only-pw\n` });
   assert.equal(ran.code, 0, ran.stderr);

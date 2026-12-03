@@ -621,7 +621,8 @@ mail is passed to a model, and how its decisions are recorded and corrected are 
 - An inbox's provider is `gmail` or `imap`. Its credentials are `GmailCredentials` or `ImapCredentials`.
 - **Its `connection`** is what the server stored of its credentials that isn't secret, so a form can show it
   again: for IMAP each server's host, port, TLS (`secure`) and user name, for IMAP and SMTP, and whether a copy
-  of sent mail is saved; for Gmail the client id, and `signIn: "google"` when it was connected by signing in with
+  of sent mail is saved; since 0.2.0 the Sent folder named by hand (`sentFolder`) and the one its last sync read
+  (`sentFound`, `null` when none was found: [the Sent folder](contract-sync.md#the-sent-folder)); for Gmail the client id, and `signIn: "google"` when it was connected by signing in with
   Google. Never a password, a client secret or a token. The provider
   supplies it (`MailProvider.connection()`). An inbox whose stored credentials no provider could describe (a store
   from before the fourth revision) lists with an empty host and user (IMAP, with ports 993 and 465) or an empty

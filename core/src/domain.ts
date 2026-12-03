@@ -179,6 +179,17 @@ export type InboxConnection =
     smtp: ServerLogin;
     /** Whether a copy of sent mail is saved to the Sent folder. */
     saveSent: boolean;
+    /**
+     * The Sent folder named by hand (`ImapCredentials.sentFolder`, since 0.2.0), its path as the mailbox lists it.
+     * Absent: the server looks for it (docs/contract-sync.md, "The Sent folder").
+     */
+    sentFolder?: string;
+    /**
+     * The Sent folder the server read at its last sync (since 0.2.0): its path, or `null` when it found none, so mail
+     * the person sends from other apps isn't on the server (`NO_SENT_FOLDER_WORDS` say so to the person). Absent until a
+     * sync has looked, after new credentials until the next sync, and from a server before 0.2.0.
+     */
+    sentFound?: string | null;
   }
   | {
     kind: "gmail";
@@ -191,6 +202,13 @@ export type InboxConnection =
      */
     signIn?: "google";
   };
+
+/**
+ * What every interface says on an IMAP inbox whose Sent folder the server can't find (`InboxConnection`'s `sentFound`
+ * is `null`; docs/contract-sync.md, "The Sent folder"), beside the place a person names it.
+ */
+export const NO_SENT_FOLDER_WORDS =
+  "Usual Mail can't find this mailbox's Sent folder, so mail you send from your other apps doesn't show here, and the people you write to from them land in Screening. Name your Sent folder in this inbox's connection details.";
 
 /** One connected mailbox. In the apps it is a profile with an icon, and a company's colour. */
 export interface Inbox {

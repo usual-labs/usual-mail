@@ -13,6 +13,8 @@ export interface BatchLog {
   reset: boolean;
   /** How far a first sync had got, when the batch said. */
   progress?: SyncProgress;
+  /** The Sent folder the batch says it read, or null for none (IMAP); absent when it said nothing. */
+  sentFolder?: string | null;
 }
 
 export interface SyncResult {
@@ -74,6 +76,7 @@ export async function syncAll(
       removed: [...batch.removed],
       reset: batch.reset === true,
       ...(batch.progress && { progress: { ...batch.progress } }),
+      ...(batch.sentFolder !== undefined && { sentFolder: batch.sentFolder }),
     });
     if (batch.reset) {
       result.resets++;

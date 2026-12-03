@@ -49,6 +49,20 @@ describe("connecting an inbox", () => {
     assert.doesNotMatch(page.body, /correct horse battery/);
   });
 
+  test("IMAP sends a Sent folder named by hand, and refuses one with control characters or the inbox", async () => {
+    const app = setup();
+    const res = await app.post("/inboxes", { ...IMAP_FORM, sentFolder: "  Sent Items  " });
+    assert.equal(res.status, 303);
+    const [, input] = app.fake.callsTo("connectInbox")[0]! as [unknown, { credentials: { sentFolder?: string } }];
+    assert.equal(input.credentials.sentFolder, "Sent Items");
+    for (const sentFolder of ["Sent\u0007", "INBOX"]) {
+      const refused = await app.post("/inboxes", { ...IMAP_FORM, sentFolder });
+      assert.equal(refused.status, 400, sentFolder);
+      assert.match(await refused.text(), /Type the Sent folder&#39;s name as your mail server lists it/);
+    }
+    assert.equal(app.fake.callsTo("connectInbox").length, 1, "nothing sent for a name refused");
+  });
+
   test("Gmail sends the client id, secret and refresh token", async () => {
     const app = setup();
     const res = await app.post("/inboxes", {
@@ -406,6 +420,22 @@ describe("changing a connected inbox's credentials", () => {
     assert.match(page.body, /id="new-imap-host" name="imapHost" value="imap\.home\.example"/);
     assert.doesNotMatch(page.body, /a brand new password/);
     assert.doesNotMatch(page.body, /refused the user name or password/, "it no longer needs attention");
+  });
+
+  test("an IMAP inbox's Sent folder: what the server found or that it found none, open to name it, and kept when the password changes", async () => {
+    const app = setup();
+    const inbox = app.fake.inboxes.find((item) => item.id === "inb_personal")!;
+    assert.equal(inbox.connection.kind, "imap");
+    if (inbox.connection.kind !== "imap") return;
+    inbox.connection.sentFound = null;
+    const none = await app.page("/inboxes/inb_personal");
+    assert.match(none.body, /<dt>Sent folder<\/dt><dd>Usual Mail can&#39;t find this mailbox&#39;s Sent folder/);
+    assert.match(none.body, /<details class="reconnect" open>/, "open where the folder is named");
+    inbox.connection.sentFound = "Sent Items";
+    inbox.connection.sentFolder = "Sent Items";
+    const named = await app.page("/inboxes/inb_personal");
+    assert.match(named.body, /<dt>Sent folder<\/dt><dd>Sent Items<\/dd>/);
+    assert.match(named.body, /id="new-sent-folder" name="sentFolder" value="Sent Items"/, "sent again with a new password unless changed");
   });
 
   test("Gmail sends a new client id, secret and refresh token", async () => {

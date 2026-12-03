@@ -2,7 +2,9 @@
 
 Part of [mail.md](mail.md), split out on 2026-11-21: how the IMAP provider (with SMTP for sending) places, syncs,
 sends, watches and connects. Using it, the libraries, reading messages, the contract suite and the known limits shared
-with Gmail stay in mail.md. The owner's inbox is Gmail; IMAP isn't used with real mail yet (known-issues.md).
+with Gmail stay in mail.md. The owner's inbox is Gmail. The items known-issues.md held before any IMAP inbox meets real
+mail were fixed in 0.2.0 (2026-12-03); the provider has run against hoodiecrow, GreenMail and Dovecot, never against a
+real provider's server.
 
 ## Folders, keywords and placement
 
@@ -16,9 +18,18 @@ with Gmail stay in mail.md. The owner's inbox is Gmail; IMAP isn't used with rea
 | Seen | `\Seen` |
 | Trash | The trash folder (`\Trash`, else Trash, Deleted Items, Deleted Messages or Deleted; "Trash" is created) |
 | Spam (read only; `place` moves out of it) | The junk folder (`\Junk`, else Junk, Spam, Junk E-mail, Junk Email, Bulk Mail). Its messages report `spam: true`; the server treats them as trashed and ignores new mail there. A message moved out of it, by another app or by `place`, is always sent whole |
-| Sent (read only) | `\Sent`, else Sent, Sent Items, Sent Messages, Sent Mail; "Sent" is created on first send |
+| Sent (read only) | The folder named by hand (`sentFolder`, 0.2.0) alone, else `\Sent`, else Sent, Sent Items, Sent Messages, Sent Mail (and ImapFlow's names in other languages); the named one, else "Sent", is created on first send |
 
 - Folders are found by special-use flags (RFC 6154), then by name. `\All` is never used. INBOX is always used.
+- **A Sent folder named by hand** (`ImapCredentials.sentFolder`, 0.2.0; [contract](../contract-sync.md#the-sent-folder)):
+  that folder alone is Sent and no other role takes it (`discoverFolders`' third argument). It is matched as written,
+  then with the server's namespace prefix and delimiter (`serverPath`: "Sent Items" finds "INBOX.Sent Items"), each
+  exactly and then in any case; never INBOX, and never one of Usual Mail's own folders (it would hold two roles).
+  `verify` refuses a name the mailbox doesn't list, naming up to 30 of its folders (`folderPaths`), and one of Usual
+  Mail's folders; the credentials refuse an empty name, one with control characters (it goes into a command), INBOX,
+  or one over 1,000 characters. `connection()` says it. Every sync batch says which folder it read as Sent, or `null`
+  (`SyncBatch.sentFolder`: none found, or the named one gone), which the server shows on the inbox. Tests:
+  `test/imap/sent-folder.test.ts` (6).
 - The server keeps a thread in INBOX exactly when it shows in Home: done, stacked and waiting conversations come as
   `place` with `category: null`, `screened: false`, `inInbox: false` and maybe a stack, so they sit in the archive
   folder, a stacked one with its keyword.
@@ -51,7 +62,9 @@ with Gmail stay in mail.md. The owner's inbox is Gmail; IMAP isn't used with rea
   A remembered ref whose message is gone before a sync saw it (another app moved it on: above the folder's last
   scanned UID, below UIDNEXT, not there) is reported removed with the other removals, then forgotten (`ownGone` in
   `imap/sync.ts`, since 2026-11-18): the server holds it and needs that removal to take the copy where it went. After
-  a restart that ref isn't known, so it is never reported removed (a known limit, known-issues.md).
+  a restart that ref isn't known, so it is never reported removed (a known limit, known-issues.md). A remembered ref
+  in a folder that vanished or changed UIDVALIDITY before a sync saw it is reported removed with that folder's
+  removals (0.2.0; before, never: it wasn't among the UIDs the cursor reported), once (`copies.test.ts`).
 - Each op checks UIDVALIDITY and that the message is still there; if not, that op fails with "Sync again" and
   the others go on.
 
@@ -86,14 +99,22 @@ of a first sync; typically a few kilobytes.
 - New mail and the backlog are downloaded whole, except a message this provider moved there itself, which is only
   its flags, sent as `changed`. A flag change on a reported message is only its flags, sent as `changed`: an IMAP
   message's content never changes.
+- **Sources are fetched within a budget** (0.2.0): the picked UIDs' RFC822.SIZE first, then their sources in groups
+  of at most `FETCH_BYTES` (32 MB; a larger message alone), each group read before the next is fetched (`bySize` in
+  `imap/convert.ts`). Before, a batch's sources were all held at once: 200 newest messages with photos could take
+  gigabytes. `fetchBytes` in the provider's options changes the budget (tests).
+- **Each message sent whole carries `sourceHash`** (0.2.0): SHA-256 of its whole source in hex. Another app's move or
+  copy keeps the bytes, so the hash; a copy delivered again gets the receiving server's own headers, so another. The
+  server knows a moved message by it ([contract](../contract-sync.md), "Which stored message new mail is"). Tests:
+  `test/imap/copies.test.ts`.
 - **The first sync goes newest first.** Each folder's backlog is everything below the UIDNEXT it had when the
   first sync began, inside the `since` window. Mail that arrives meanwhile is new mail and goes first.
 - Mail that arrives later is taken whatever its date. A folder first seen later is taken whole.
 - **Removals and moves.** A move made in another app shows as new mail in one folder and a removal in another.
-  The new copy has a new ref; the server matches it to the stored message by Message-ID **and** content, never by
-  Message-ID alone, and takes it as a move only once the old ref is reported removed, since anyone who received the
-  message knows both (the server's `sync/identity.ts`, [contract-sync.md](../contract-sync.md) "Which stored message
-  new mail is"). So a ref is a message's identity, providers must never give one message's ref to another, and every
+  The new copy has a new ref; the server matches it to the stored message by its bytes (`sourceHash`), or by
+  Message-ID **and** content, never by Message-ID alone, and takes it as a move only once the old ref is reported
+  removed, the copy with the message's bytes first, since anyone who received the message knows its content (the
+  server's `sync/identity.ts`, [contract-sync.md](../contract-sync.md) "Which stored message new mail is"). So a ref is a message's identity, providers must never give one message's ref to another, and every
   ref the server holds must be reported removed when it goes.
   Removals are held back while new mail, or the backlog of a `reset` or `new` folder, is still waiting. The
   first sync's backlog doesn't hold them: a message moved after it was sent always comes back as new mail. So

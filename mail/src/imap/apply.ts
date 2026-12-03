@@ -21,10 +21,10 @@ export const NO_KEYWORDS_NOTE = "This IMAP folder can't keep custom keywords, so
  * except a move out of the junk folder: a message that leaves spam is always sent whole, since the server ignored it
  * while it was there (docs/contract.md, "Providers").
  */
-export async function applyImap(connection: ImapConnection, ops: ProviderOp[], names: Names, own?: OwnMoves): Promise<ProviderOpResult[]> {
+export async function applyImap(connection: ImapConnection, ops: ProviderOp[], names: Names, own?: OwnMoves, sentFolder?: string): Promise<ProviderOpResult[]> {
   const results: ProviderOpResult[] = [];
   let folders: FolderMap | undefined;
-  const folderMap = async () => (folders ??= await connection.run((client) => discoverFolders(client, names)));
+  const folderMap = async () => (folders ??= await connection.run((client) => discoverFolders(client, names, sentFolder)));
   for (const op of ops) {
     let result: ProviderOpResult;
     try {

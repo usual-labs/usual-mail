@@ -1,15 +1,22 @@
-// What migration 0004 can't rewrite in SQL alone: the thread states records keep for undo, and rules' and teach
-// prompts' actions, from a store of the fourth revision (piles). Runs at every start and touches only rows that still
-// hold the old shapes (docs/contract-sync.md, "Earlier revisions' piles"): a pile becomes its category (people
-// conversation, reads newsletter, receipts receipt; screening is screened in unknown), the triage state becomes who
-// decided the category, a `move` becomes a `categorize`, and a move into screening, which has none, leaves its rule;
-// a rule left with no action is switched off.
+// What migrations can't do in SQL alone. Runs at every start and touches only rows that still need it.
+//
+// - Migration 0004: the thread states records keep for undo, and rules' and teach prompts' actions, from a store of the
+//   fourth revision (piles; docs/contract-sync.md, "Earlier revisions' piles"): a pile becomes its category (people
+//   conversation, reads newsletter, receipts receipt; screening is screened in unknown), the triage state becomes who
+//   decided the category, a `move` becomes a `categorize`, and a move into screening, which has none, leaves its rule;
+//   a rule left with no action is switched off.
+// - Migration 0025: IMAP mail stored before 0.2.0 gets its `fingerprint` (sync/identity.ts), worked out from what each
+//   row stores, since SQL can't hash. Gmail's rows keep none: Gmail matches by ref alone.
 
 import type { ActionInput, Category, CategorySource } from "@usualmail/core";
-import { eq, like, sql } from "drizzle-orm";
-import { actions, rules, teachPrompts } from "./index.ts";
+import { and, eq, isNull, like, ne, sql } from "drizzle-orm";
+import { actions, inboxes, messages, rules, teachPrompts } from "./index.ts";
 import type { Ctx } from "../service/context.ts";
 import type { Before, ThreadState } from "../service/state.ts";
+import { fillFingerprints } from "../sync/identity.ts";
+
+/** Rows given their fingerprint at once at a start. */
+const FILL_CHUNK = 500;
 
 const PILE_CATEGORY: Record<string, Category> = { people: "conversation", reads: "newsletter", receipts: "receipt", screening: "unknown" };
 const TRIAGE_SOURCE: Record<string, CategorySource | null> = { by_rule: "rule", by_agent: "agent", by_person: "person", pending: null };
@@ -41,7 +48,21 @@ export function upgradeActions(list: LegacyAction[]): ActionInput[] {
   });
 }
 
+/** IMAP mail without a stored fingerprint (stored before migration 0025): each worked out once, a chunk at a time. */
+export async function fillStoredFingerprints(ctx: Ctx): Promise<void> {
+  const imap = await ctx.db.select({ id: inboxes.id }).from(inboxes).where(ne(inboxes.provider, "gmail"));
+  for (const inbox of imap) {
+    for (;;) {
+      const rows = await ctx.db.select().from(messages)
+        .where(and(eq(messages.inboxId, inbox.id), isNull(messages.fingerprint))).limit(FILL_CHUNK);
+      if (rows.length === 0) break;
+      await fillFingerprints(ctx, rows);
+    }
+  }
+}
+
 export async function upgradeStore(ctx: Ctx): Promise<void> {
+  await fillStoredFingerprints(ctx);
   const old = await ctx.db.select({ id: actions.id, before: actions.before }).from(actions).where(like(sql`${actions.before}`, '%"pile"%'));
   for (const row of old) {
     const before: Before = {

@@ -9,7 +9,7 @@ import { PROVIDER_WORDS, statusLine, table, utc } from "../format.ts";
 import { nearestHat, swatch } from "../hats.ts";
 import { findInbox } from "../lookup.ts";
 import { confirm } from "../prompt.ts";
-import { connectionShort } from "./credentials.ts";
+import { connectionShort, noSentFolderWords } from "./credentials.ts";
 
 const json = { json: { type: "boolean" } } as const;
 const INBOX_SCENE = { listCommand: "usual-mail inbox list" };
@@ -24,7 +24,8 @@ export const inboxList: Command = {
 Each inbox shows its place in the apps' profile switch (# counts from 1; \`inbox move\` changes it), its icon
 (\`inbox icon\`), its hat (the nearest of the twelve colours), its address, its provider, how it is connected (the
 details the server keeps that aren't secret; \`inbox reconnect\` starts from them), its status (while its first sync
-runs, how far it has got: "fetching your mail · 120 of 340") and when it last synced.`,
+runs, how far it has got: "fetching your mail · 120 of 340") and when it last synced. Below the table, an IMAP inbox
+whose Sent folder the server can't find says so, and how to name it.`,
   options: json,
   maxPositionals: 0,
   async run(ctx, { values }) {
@@ -44,6 +45,10 @@ runs, how far it has got: "fetching your mail · 120 of 340") and when it last s
       inbox.id,
     ]);
     ctx.stdout.write(table(["#", "NAME", "ICON", "HAT", "ADDRESS", "PROVIDER", "CONNECTION", "STATUS", "LAST SYNC", "ID"], rows));
+    for (const inbox of inboxes) {
+      const words = noSentFolderWords(inbox.connection, inbox.name);
+      if (words) say(ctx, `\n${words}`);
+    }
   },
 };
 

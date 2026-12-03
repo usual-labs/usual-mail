@@ -8,9 +8,10 @@ store, the cursor and every decision. Read [the contract](../contract.md) first,
 State on 2026-11-17: both providers match the contract's fifth revision as amended the same day (categories and the
 Screening gate in place of piles): everything below is built and covered by tests that pass, except where a section
 says otherwise, and both are joined into the server (`server/src/node/parts.ts`). Nothing has touched a real
-mailbox. The Docker-backed tests first ran on 2026-11-25 (Docker answered): GreenMail's pass; Dovecot's fail, its
-logins refused ([mail-checks.md](mail-checks.md), [known-issues.md](known-issues.md)). Before, Docker on the build
-machine didn't answer, and for the fifth revision it wasn't tried (`USUAL_MAIL_SKIP_DOCKER=1`). Gmail push notifications are not
+mailbox. The Docker-backed tests first ran on 2026-11-25 (Docker answered): GreenMail's passed, Dovecot's failed, its
+logins refused; since 2026-12-03 both pass, the harness signing in to Dovecot over implicit TLS
+([mail-checks.md](mail-checks.md)). Before 2026-11-25, Docker on the build machine didn't answer, and for the fifth
+revision it wasn't tried (`USUAL_MAIL_SKIP_DOCKER=1`). Gmail push notifications are not
 built. Since 2026-11-21 the Gmail provider has its own entry (`@usualmail/mail/gmail`, no IMAP code), converts
 messages a few at a time, and, with a size limit set, reads messages over it without their attachments' bytes and
 serves their attachments through `messages.attachments.get`: [mail-gmail-large.md](mail-gmail-large.md), tested
@@ -44,9 +45,16 @@ npm run test:gmail     # fake Gmail API
 
 - What each pass ran and saw, newest first: [mail-checks.md](mail-checks.md).
 - **Docker tests** (`test/imap/docker.test.ts`) start `greenmail/standalone:2.1.15` (IMAP 3143, SMTP 3025) and
-  `dovecot/dovecot:2.4.5` (IMAP 31143, `USER_PASSWORD` set; sending goes to an in-process SMTP sink), bound to
-  127.0.0.1 on random ports. They pull an image only when it is missing, run the contract suite and the IMAP
-  scenarios, and remove the containers afterwards. Each test gets a fresh user, so a fresh mailbox.
+  `dovecot/dovecot:2.4.5` (IMAP 31143 with STARTTLS and 31993 with implicit TLS, `USER_PASSWORD` set; sending goes to
+  an in-process SMTP sink), bound to 127.0.0.1 on random ports. They pull an image only when it is missing, run the
+  contract suite and the IMAP scenarios (with `reopen`, so the `since` scenarios run there too), and remove the
+  containers afterwards. Each test gets a fresh user, so a fresh mailbox. **Dovecot refuses a login sent in the
+  clear** ("Login is disabled") unless the connection comes from its own machine, and through Docker's port mapping
+  it comes from Docker's gateway; the provider skips STARTTLS on this machine (for bridges), so its harness signs in
+  on 31993, whose self-signed certificate the provider accepts on this machine, and the test's other clients
+  (`withOtherApp`, `deleteByMessageId`) take STARTTLS without checking the certificate. That was the cause of the 23
+  refused logins of 2026-11-25 (seen with a probe: STARTTLS logged in, the same user in the clear got "Login is
+  disabled").
 - On 2026-11-16 and 2026-11-17, `docker version` didn't answer within 10, 20, 30 or 60 seconds, although Docker
   Desktop's processes were running; checked once more on 2026-11-17 for each of the third and fourth revisions, it
   hung again (no output within 60 seconds). In the final review that day it printed nothing for over 18 minutes (a
@@ -54,8 +62,6 @@ npm run test:gmail     # fake Gmail API
   daemon's. The file reports one skipped test with the reason. `docker version` gets 10 seconds
   (`USUAL_MAIL_DOCKER_TIMEOUT_MS`); `USUAL_MAIL_SKIP_DOCKER=1` skips on purpose.
 - Unverified about Docker: how GreenMail reports keywords and special-use folders (the harness probes keywords).
-  Dovecot's default image let the harness's probe log in on 31143 on 2026-11-25, but refused most per-test users
-  after it, so its suite fails (open, [known-issues.md](known-issues.md)).
 
 ## The first sync's window
 
@@ -98,7 +104,9 @@ batch's `progress`.
 ## Using it
 
 - `createImapProvider(credentials, options)`: `ImapCredentials`, including `saveSent` (default true; false for
-  servers that file sent mail themselves). Options are core's `since` and `names`, plus `timeouts`.
+  servers that file sent mail themselves) and `sentFolder` (0.2.0: the Sent folder named by hand,
+  [mail-imap.md](mail-imap.md)). Options are core's `since` and `names`, plus `timeouts` and `fetchBytes` (the budget
+  of sources held at once, `FETCH_BYTES`, 32 MB; for tests).
 - `createGmailProvider(credentials, options)`: `GmailCredentials`. The refresh token needs the scope
   `https://www.googleapis.com/auth/gmail.modify`. Options: `since`, `names`, and `fetch` (tests pass the fake),
   `clock`, `quotaPerSecond` (80), `concurrency` (4 requests in flight), `maxRetries` (6), `timeoutMs` (60 s),
@@ -454,8 +462,8 @@ inbox, and what the Cloudflare host passes: [mail-gmail-large.md](mail-gmail-lar
 
 ## Known limits
 
-- IMAP downloads whole messages to sync them, attachments included; `fetchAttachment` downloads the message
-  again. Gmail does the same in the raw form unless `largeMessageBytes` is set, and then only for messages at or
+- IMAP downloads whole messages to sync them, attachments included, a group at a time within 32 MB of sources (0.2.0;
+  one larger message alone, whole); `fetchAttachment` downloads the message again. Gmail does the same in the raw form unless `largeMessageBytes` is set, and then only for messages at or
   under it; the limits of the full form's way are in [mail-gmail-large.md](mail-gmail-large.md).
 - IMAP: a move made in another app is downloaded again under its new ref; so is one Usual Mail made before the
   provider was made again (a restart, a pause, new credentials).
@@ -495,8 +503,8 @@ inbox, and what the Cloudflare host passes: [mail-gmail-large.md](mail-gmail-lar
   149 inputs, 906 KiB, against 343 and 2,901 KiB for the main entry). It runs in local workerd in the server's
   Cloudflare tests (`server/test/cloudflare/`, 2026-11-21: a 30 MB message within `GMAIL_SMALL_MEMORY`, two inboxes on
   one shared gate); never on Cloudflare itself.
-- Not run against GreenMail or Dovecot (Docker didn't answer), nor against any real account. Real Gmail's
-  history records are assumed to carry `labelIds`, as the existing code already assumed for `messageAdded`;
+- Run against GreenMail and Dovecot in Docker (both pass since 2026-12-03), never against any real account. Real
+  Gmail's history records are assumed to carry `labelIds`, as the existing code already assumed for `messageAdded`;
   without them the provider asks for the labels.
 
 ## Contract points this part relies on

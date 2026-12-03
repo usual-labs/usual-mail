@@ -2,11 +2,17 @@
  * Real mail servers in Docker for the IMAP tests: GreenMail (IMAP and SMTP in one, users made on first
  * login) and Dovecot (IMAP; sending goes to the in-process SMTP sink). Images are pinned. Containers bind
  * to 127.0.0.1 on random ports and are removed afterwards.
+ *
+ * Dovecot refuses a login sent in the clear ("Login is disabled") unless the connection comes from its own machine,
+ * and through Docker's port mapping it comes from Docker's gateway. The provider skips STARTTLS on this machine (for
+ * bridges such as Proton Mail Bridge), so it signs in to Dovecot over implicit TLS (31993), whose self-signed
+ * certificate it accepts on this machine; the other test clients use STARTTLS on 31143.
  */
 import { execFile } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { promisify } from "node:util";
 import { ImapFlow } from "imapflow";
+import type { ImapCredentials } from "@usualmail/core";
 import { createImapProvider } from "../../src/index.ts";
 import { deleteByMessageId, startSmtpSink } from "./servers.ts";
 import type { ImapTestHarness } from "./scenarios.ts";
@@ -15,7 +21,7 @@ const exec = promisify(execFile);
 
 export const GREENMAIL_IMAGE = "greenmail/standalone:2.1.15";
 export const DOVECOT_IMAGE = "dovecot/dovecot:2.4.5";
-const DOVECOT_PASSWORD = "test-password";
+export const DOVECOT_PASSWORD = "test-password";
 
 /** Why Docker can't be used, or undefined when it answers. */
 export async function dockerProblem(): Promise<string | undefined> {
@@ -131,10 +137,11 @@ export const GREENMAIL: DockerServer = {
     // GreenMail makes a fresh mailbox for every new user, so each test gets its own.
     const user = `u${randomUUID().slice(0, 8)}@mail.example`;
     const login = { host: "127.0.0.1", port: container.port(3143), user, password: "pw" };
-    const provider = createImapProvider(
-      { imap: { ...login, secure: false }, smtp: { host: "127.0.0.1", port: container.port(3025), secure: false, user, password: "pw" } },
-      options,
-    );
+    const credentials: ImapCredentials = {
+      imap: { ...login, secure: false },
+      smtp: { host: "127.0.0.1", port: container.port(3025), secure: false, user, password: "pw" },
+    };
+    const provider = createImapProvider(credentials, options);
     return {
       provider,
       address: user,
@@ -142,6 +149,7 @@ export const GREENMAIL: DockerServer = {
       supports: { keywords: await keywordsAllowed(login) },
       deliver: (raw) => appendAs(login, raw),
       appendAt: (raw, at) => appendAs(login, raw, at),
+      reopen: (more) => createImapProvider(credentials, { ...options, ...more }),
       removeExternally: (messageId) => deleteByMessageId(login, messageId),
       close: () => provider.close(),
     };
@@ -151,7 +159,7 @@ export const GREENMAIL: DockerServer = {
 export const DOVECOT: DockerServer = {
   name: `IMAP on Dovecot (${DOVECOT_IMAGE})`,
   async start() {
-    const container = await runContainer(DOVECOT_IMAGE, [31143], { USER_PASSWORD: DOVECOT_PASSWORD });
+    const container = await runContainer(DOVECOT_IMAGE, [31143, 31993], { USER_PASSWORD: DOVECOT_PASSWORD });
     await waitForImap(container.port(31143), "probe@mail.example", DOVECOT_PASSWORD);
     return container;
   },
@@ -160,10 +168,12 @@ export const DOVECOT: DockerServer = {
     const user = `u${randomUUID().slice(0, 8)}@mail.example`;
     const login = { host: "127.0.0.1", port: container.port(31143), user, password: DOVECOT_PASSWORD };
     const smtp = await startSmtpSink();
-    const provider = createImapProvider(
-      { imap: { ...login, secure: false }, smtp: { host: "127.0.0.1", port: smtp.port, secure: false, user, password: DOVECOT_PASSWORD } },
-      options,
-    );
+    const credentials: ImapCredentials = {
+      // Implicit TLS: Dovecot refuses a login in the clear from Docker's gateway (above).
+      imap: { ...login, port: container.port(31993), secure: true },
+      smtp: { host: "127.0.0.1", port: smtp.port, secure: false, user, password: DOVECOT_PASSWORD },
+    };
+    const provider = createImapProvider(credentials, options);
     return {
       provider,
       address: user,
@@ -171,6 +181,7 @@ export const DOVECOT: DockerServer = {
       supports: { keywords: await keywordsAllowed(login) },
       deliver: (raw) => appendAs(login, raw),
       appendAt: (raw, at) => appendAs(login, raw, at),
+      reopen: (more) => createImapProvider(credentials, { ...options, ...more }),
       removeExternally: (messageId) => deleteByMessageId(login, messageId),
       close: async () => {
         await provider.close();

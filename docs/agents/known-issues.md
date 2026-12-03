@@ -4,6 +4,12 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
 
 ## Open
 
+- **The sample's counts and Blocked list don't follow its actions** (apps, 2026-12-03; open, small). In the sample a
+  person looks around in, actions stay (`MailStore.sample(keepsActions:)`), but the counts are the sample's server
+  counts kept in the copy, which nothing recomputes: the badges and Screening's "16 New Items" stay as the sample has
+  them; a sender blocked there doesn't join Settings' Blocked list (it comes from the server only); snoozed mail never
+  comes back, as the sample's moment doesn't move. Left so: the sample is for looking.
+
 - **Gmail's label-only placement reaches the owner only when their server is updated** (server, 2026-12-01, the owner's
   "label only"). Until then their server keeps moving sorted mail out of Gmail's inbox. After it: new sorted mail stays
   in the inbox with its `Usual Mail/` labels (and `Usual Mail/Snoozed` while snoozed); mail the old server moved out
@@ -252,11 +258,6 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
     finishes would never warn. Not seen; `lastAttemptAt` is stored, should it be needed.
   - **The command's Docker mode passes no `TZ`** (`cli/src/launch/docker.ts`): a server it starts in Docker works in
     UTC, so its words say times in UTC. Compose files have the line; the guides say so.
-- **The Dovecot suite's logins are refused** (`mail/test/imap/docker.ts`, found 2026-11-25, the first run with Docker
-  answering; open). The harness starts `dovecot/dovecot:2.4.5` with `USER_PASSWORD`, its probe user logs in, then most
-  per-test users (`u<random>@mail.example`) are refused, so 23 of its 32 tests fail with "refused the user name or
-  password". Not the code under test: the same failures with 0.1.2's change undone. Likely the image's default passdb
-  or its auth penalty; not looked into. `USUAL_MAIL_SKIP_DOCKER=1` skips the Docker suites.
 - **On its own machine, whoever opens a new server first owns it** (by design; the owner's choice of 2026-11-24,
   narrowed on 2026-12-03 for 0.2.0; [server-owner.md](server-owner.md)). From any other computer a claim takes the
   set-up code (the owner's code, or the host's `USUAL_MAIL_SETUP_CODE`), so a scanner that reads Certificate
@@ -580,28 +581,18 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   Deleting blocked mail at the provider lowers the count without a `sender.changed`.
 - **`server/src/service/server.ts` is at 512 lines** (2026-11-19, sender pictures added nine): split it by
   responsibility when it is next changed.
-**Must be fixed before any IMAP inbox is used with real mail** (the pictures' fourth review, 2026-11-18; the owner's
-inbox is Gmail, IMAP comes later; `docs/self-hosting.md` says so). Each with the reviewer's evidence (probes run
-against the test server with memory mailboxes) and the proposed fix; none is built:
+**Left of the IMAP items held before real mail** (the pictures' fourth review, 2026-11-18; (a), (b), (c), (e) and (f)
+were fixed in 0.2.0, 2026-12-03, under "Fixed"):
 
-- **(a) A forged exact copy can take over the real message on a later split or large move.** When a stored copy's
-  ref is reported removed, the oldest held copy takes its place (`takeHeldCopy` in `server/src/sync/identity.ts`).
-  Evidence: an exact copy, from someone copied on the message, filed as spam is held; another app copies the real
-  message to Archive (held too) and expunges it from INBOX later; the stored message then takes the spam copy's ref,
-  and the thread is trashed. Fix: on IMAP, identity includes INTERNALDATE (a delivered copy gets its own; a move or
-  copy keeps it), and a copy in Junk or Trash never wins over another.
-- **(b) Content drift across builds.** The fingerprint is worked out from the stored, sanitized HTML; a message stored
-  by an earlier build whose sanitizer wrote it differently no longer matches its own moved copy, so a move by
-  another app shows as a separate message. Evidence: a CSS comment the round-2 sanitizer kept and today's drops.
-  Fix: store the fingerprint when the message is stored, or fingerprint the raw message.
-- **(c) Matching on a shared Message-ID is quadratic.** Every candidate's fingerprint is worked out again from its
-  row and attachments: 2.4 s for 200 copies, 73 s for 1,400. Fix: an indexed fingerprint column.
-- **(d) Legitimate duplicates show twice:** a mailing list's copy with its footer and the direct copy have the same
-  Message-ID and different content, so both show (before the third review they merged).
-- **(e) Untested parts:** no test notices removing any one of the five fingerprint parts (From, To/Cc, date, HTML,
-  attachments), which held copy wins (oldest or newest), or `OwnMoves.in()` ignoring UIDVALIDITY.
-- **(f) Held copies grow by one per exact copy delivered** (500 copies, 500 rows); they go only when each copy's own
-  ref goes. Fix with (a): a bound per message, or keeping only copies that could be a move.
+- **(d) Legitimate duplicates show twice** (open): a mailing list's copy with its footer and the direct copy have the
+  same Message-ID and different content (and different bytes), so both are stored and shown (before the third review
+  they merged, which was the hole). Not a sync matter: either copy is a real message in the mailbox, and folding them
+  into one stored message would let a Message-ID change what is stored. What would fix it is showing one message per
+  Message-ID in a thread, the earliest to arrive (an outgoing one first), the others hidden and changing nothing a person
+  sees, as a blocked sender's mail in someone else's thread is: a column marking hidden copies kept by sync, and
+  `shownIn` (service/store.ts) with its callers (views, search, the code pill, the AI's reading) honouring it. Left for
+  the owner to decide: those parts aren't sync's, and an earliest-arrival rule needs each message's arrival time,
+  which no provider reports yet.
 - **Thread injection through References** (the reviewer's view): anyone who knows one of a thread's Message-IDs can
   write into it and be let in while it isn't screened (below). Minor for Gmail, in the reviewer's view; the idea is
   to let in by a thread only people the person addressed in it.
@@ -614,15 +605,6 @@ against the test server with memory mailboxes) and the proposed fix; none is bui
   that could be done safely was: migration 0009 forgets each inbox's own address where it was let in (at most one row
   per inbox), so new forgeries are screened. Nothing records who let it in, so **an `allow_sender` a person gave
   their own address went too**; giving it again lets it in again, forgeries of it with it. A block of it stayed.
-- **An IMAP inbox whose Sent folder the server can't find has no own mail from other apps** (by design of the
-  evidence rule, 2026-11-18). The Sent folder is the one marked `\Sent`, or else one whose name ImapFlow knows as a
-  Sent folder in many languages ("Sent", "Sent Items", "Gesendet", "Enviados", "Envoyés" and more). Without one: mail
-  the person sent from other apps isn't on the server at all; a copy in INBOX (a note to self, a Cc to self) shows
-  as from their own address and lands in Screening, its thread's sender their own address; in the first sync's
-  history it lands in Home, from their own address; and the people they wrote to from other apps aren't let in, so
-  their replies are screened. Mail sent from Usual Mail is unaffected (the server's own record). Proposed, not built:
-  a per-inbox setting naming the Sent folder (`usual-mail inbox sent-folder <inbox> <folder>`, kept with the IMAP
-  connection and passed to the provider), shown when an IMAP inbox has none. Open.
 - **A move whose old ref is never reported removed stays held** (IMAP, by design of the third review's rule,
   2026-11-18). The server takes a copy with a known Message-ID and content as a move only once the old ref goes. The
   IMAP provider reports that for every ref it knows, and for refs its own moves gave until it restarts; a server
@@ -893,6 +875,57 @@ against the test server with memory mailboxes) and the proposed fix; none is bui
   run). So that test runs only with `USUAL_MAIL_ONSCREEN_TESTS=1` (apps-tests.md); borderless windows stay offscreen.
 
 ## Fixed
+
+- **The IMAP items held before any inbox meets real mail: (a), (b), (c), (e), (f)** (server and mail, found by the
+  pictures' fourth review, 2026-11-18; fixed 2026-12-03 for 0.2.0, the onboarding release; [contract](../contract-sync.md),
+  "Which stored message new mail is"). Each with the test that failed on the code before (the old `identity.ts`,
+  `ingest.ts` and `upgrade.ts` put back: 10 of the 21 new tests in `server/test/message-identity-copies.test.ts` failed):
+  - **(a) A forged exact copy took over the real message on a later split or large move.** The fix proposed, IMAP
+    identity by INTERNALDATE, was replaced by a stronger one: the IMAP provider hashes each message's own bytes
+    (`ProviderMessage.sourceHash`, SHA-256 of the source). A move or copy by any app keeps them, also by a client that
+    moves by fetching and appending (which may set a new INTERNALDATE); a copy delivered again gets the receiving
+    server's own headers, so no one else can make them; and unlike INTERNALDATE they settle (b) too. Matching by
+    Message-ID and content stays, so a move is still known on a
+    server that would change the bytes, but every copy of the same kind is held until the stored copy's ref goes, also
+    within one batch, and then the best held copy takes its place: the stored message's bytes first, outside the trash
+    and spam first, the newest first (`takeHeldCopy`). Tests: the reviewer's case (a forged copy in spam held first,
+    another app's copy to the archive, the original expunged later: archived, not trashed), the same in one batch, a
+    deletion to the trash with a forged copy in the inbox (trashed), a copy in the trash against an older one outside
+    it, the newest of two alike; and a copy delivered again taking the place when no copy of the bytes is left (as
+    before).
+  - **(b) Content drift across builds.** A copy with the stored message's bytes is that message whatever this build's
+    parser makes of its words (tests: its HTML as an older sanitizer wrote it; mail stored before 0.2.0, known by
+    content, its fingerprint worked out once). Mail stored before 0.2.0 has no bytes kept, so it still drifts until it
+    is gone: no provider can hash it again without fetching it.
+  - **(c) Quadratic matching on a shared Message-ID.** The fingerprint is stored (`messages.fingerprint`, migration
+    0025, filled at the next start for IMAP mail stored before, `fillStoredFingerprints`) and looked up through a
+    partial index, as is `source_hash`. Tests: a corrupted stored fingerprint is what a copy is compared with; 700
+    messages with one Message-ID take no longer than 700 with their own (1,400: 5.7 s against 5.8 s, both in one
+    thread; the review measured 73 s).
+  - **(e) Untested parts.** Each of the fingerprint's parts (From, To, Cc, subject, date, text, HTML, attachments) has a
+    test; dropping any one from `contentParts` failed its test (checked one at a time). Which held copy wins: above.
+    `OwnMoves.in()` and UIDVALIDITY: `mail/test/imap/copies.test.ts`, which also found that a ref the provider's own
+    move gave in a folder whose UIDVALIDITY changed before a sync saw it was never reported removed; it now is, with
+    that folder's removals (the test failed without it).
+  - **(f) Held copies grew by one per exact copy delivered.** At most `HELD_OTHERS` (4) copies without the message's
+    bytes are held per message; further ones are neither held nor shown. Copies with its bytes are all held: only the
+    person's apps make them. Test: ten copies delivered again hold four, six copies with the bytes all six.
+  (d), legitimate duplicates shown twice, is still open (above).
+- **An IMAP inbox whose Sent folder the server couldn't find had no own mail from other apps** (by design of the
+  evidence rule, 2026-11-18; fixed 2026-12-03 for 0.2.0, [contract](../contract-sync.md#the-sent-folder)). The Sent
+  folder can be named by hand (`ImapCredentials.sentFolder`: the dashboard's IMAP fields, `usual-mail inbox add` and
+  `inbox reconnect --sent-folder`, `--find-sent-folder` to forget it), checked against the folders the mailbox lists,
+  and every IMAP batch says which folder it read: the inbox's `connection.sentFound` is `null` while there is none, and
+  interfaces say so in core's words (`NO_SENT_FOLDER_WORDS`). Tests: `mail/test/imap/sent-folder.test.ts`,
+  `server/test/e2e-imap-sent-folder.test.ts` (none found said on the inbox; named, the phone's copy is the person's own
+  and the person written to is let in). Still: a mailbox whose sent mail is in no folder at all (a server that keeps
+  none) has none of it, as before.
+- **The Dovecot suite's logins were refused** (`mail/test/imap/docker.ts`, found 2026-11-25; fixed 2026-12-03). Dovecot
+  refuses a login sent in the clear ("Login is disabled") unless it comes from its own machine; through Docker's port
+  mapping it comes from Docker's gateway, and the provider skips STARTTLS on this machine (for bridges). Its probe used
+  STARTTLS, so it logged in. The harness now signs the provider in over implicit TLS (31993) and the test's other
+  clients take STARTTLS without checking the self-signed certificate. Both Docker suites pass
+  ([mail-checks.md](mail-checks.md)).
 
 - **A wide newsletter's sideways scroll in the Feed swiped its post** (Mac app, the review of `7f6ce0f`, 2026-12-01;
   fixed before release). Each Feed post's body is a swipe row and its HTML view keeps sideways scrolling for a mail

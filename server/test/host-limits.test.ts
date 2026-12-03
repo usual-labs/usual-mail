@@ -50,11 +50,13 @@ describe("Node's limits, when a host sets none", () => {
       const asked = recordLimits(t);
       const html = `<p>${"word ".repeat(200_000)}</p>`;
       const { inbox } = await t.connect({ address: ME, history: [{ from: { email: "big@people.example" }, subject: "Big", text: "Short.", html }] });
-      assert.ok(asked.length > 0 && asked.every((limit) => limit === 200), `asked ${asked.join(", ")}`);
+      // A first sync from its start asks for 10 first (sync/batch-size.ts); every later sync for the host's 200.
+      await t.sync(inbox);
+      assert.equal(asked[0], 10, `asked ${asked.join(", ")}`);
+      assert.ok(asked.length > 1 && asked.slice(1).every((limit) => limit === 200), `asked ${asked.join(", ")}`);
       const row = await stored(t, "Big");
       assert.equal(row.html, html, "stored as it came");
       assert.equal(row.text, "Short.");
-      assert.ok(inbox);
     } finally {
       await t.close();
     }

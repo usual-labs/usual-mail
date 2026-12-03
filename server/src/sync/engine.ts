@@ -16,6 +16,7 @@ import { noteRecord } from "../service/records.ts";
 import { toInbox } from "../service/rows.ts";
 import { getInbox } from "../service/store.ts";
 import { errorMessage, Mutex, WorkQueues } from "../util.ts";
+import { batchLimits } from "./batch-size.ts";
 import { announceComeBacks, nextComeBack } from "./comeback.ts";
 import { ingest } from "./ingest.ts";
 import { afterFailure, afterSuccess, classifyFailure, settled } from "./health.ts";
@@ -203,12 +204,14 @@ export class SyncEngine {
           firstSync.heard(inboxId, progress);
         }
         : undefined;
+      // The host bounds the batch (`HostLimits.syncBatch`): it is held converted until stored. A first sync from its
+      // start asks for a few first, so its newest mail shows within seconds (batch-size.ts).
+      const limits = batchLimits(history && cursor === null, ctx.limits.syncBatch);
       // At most `syncRounds` batches (10,000 unless set), so one inbox's long first sync lets the other work in.
       for (let round = 0; round < ctx.options.syncRounds; round++) {
         // Being closed since the sync began (while its provider opened, say), or the engine stopping: no batch starts.
         if (!this.#started || this.#closing.has(inboxId)) return;
-        // The host bounds the batch (`HostLimits.syncBatch`): it is held converted until stored.
-        const batch = await provider.sync(cursor, { limit: ctx.limits.syncBatch, ...(onProgress && { onProgress }) });
+        const batch = await provider.sync(cursor, { limit: limits.next().value, ...(onProgress && { onProgress }) });
         const result = await ctx.lock.run(async () => {
           const fresh = await getInbox(ctx, inboxId);
           if (!fresh) return null;

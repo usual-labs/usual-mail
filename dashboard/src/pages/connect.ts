@@ -22,6 +22,8 @@ export interface CredentialValues {
   smtpUser: string;
   address: string;
   saveSent: boolean;
+  /** The Sent folder named by hand, or empty to let the server find it. */
+  sentFolder: string;
   clientId: string;
 }
 
@@ -43,6 +45,7 @@ export const DEFAULT_CREDENTIAL_VALUES: CredentialValues = {
   smtpUser: "",
   address: "",
   saveSent: true,
+  sentFolder: "",
   clientId: "",
 };
 
@@ -86,6 +89,7 @@ ${textField({ id: id("smtp-password"), name: "smtpPassword", label: "Password", 
 ${textField({ id: id("address"), name: "address", label: "Mailbox address", type: "email", value: v.address, autocomplete: "off", hint: o.addressHint ?? "Only when it differs from the IMAP user name.", error: errors.address })}
 ${checkbox({ id: id("save-sent"), name: "saveSent", label: "Save a copy of sent mail in the Sent folder", checked: v.saveSent })}
 <p class="hint">Turn this off if your mail server saves sent mail itself, or each message is kept twice.</p>
+${textField({ id: id("sent-folder"), name: "sentFolder", label: "Sent folder", value: v.sentFolder, autocomplete: "off", hint: "Only when Usual Mail can't find your Sent folder, or finds the wrong one: its name as your mail server lists it, for example \"Sent Items\". Mail you send from your other apps is read from it.", error: errors.sentFolder })}
 </fieldset>`;
 }
 

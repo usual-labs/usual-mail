@@ -75,6 +75,7 @@ export async function insertMessage(
   thread: ThreadRow,
   m: ProviderMessage,
   listed: number | null,
+  fingerprint: string | null = null,
 ): Promise<void> {
   const id = ctx.id("msg");
   await runBatch(ctx, [
@@ -112,6 +113,9 @@ export async function insertMessage(
       placement: m.placement,
       seen: m.seen,
       listed,
+      // How a copy of it is known on IMAP (sync/identity.ts): its bytes, and what it says.
+      sourceHash: m.sourceHash ?? null,
+      fingerprint,
       createdAt: ctx.now(),
     }),
     ...m.attachments.map((file, position) => ctx.db.insert(attachments).values({

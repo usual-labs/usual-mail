@@ -3,6 +3,27 @@
 What each pass ran and saw, newest first, split out of [mail.md](mail.md). Commands and the Docker notes are in
 mail.md, "Run and check".
 
+- **IMAP for real mail, the onboarding release (2026-12-03, `onboarding`, 0.2.0):** mail `npm run check` with Docker
+  answering (29.9.3), no skip switch: tsc clean; 720 tests in 106 suites, 692 passed, 28 skipped, 0 failed. The skips,
+  none new: the search part on the five IMAP setups (15: three hoodiecrow profiles, GreenMail, Dovecot), "never loses its
+  place" (5), and harnesses that can't deliver to spam or file on arrival (8). **Both Docker suites pass**, Dovecot's for
+  the first time: 65 tests (GreenMail 32, Dovecot 33), 51 passed, 14 skipped. The Dovecot suite's 23 refused logins of
+  2026-11-25 were the harness's provider signing in in the clear (the provider skips STARTTLS on this machine), which
+  Dovecot refuses from Docker's gateway: a probe logged in with STARTTLS and got "Login is disabled" in the clear. Its
+  provider now signs in over implicit TLS (31993), the test's other clients take STARTTLS without checking the
+  self-signed certificate, and both Docker harnesses have `reopen`, so the `since` scenarios run there too. New:
+  `test/imap/copies.test.ts` (5: `sourceHash` the same for another app's copy and another for a copy delivered again
+  with a Received line above it; the same however sources are grouped; `bySize`; `OwnMoves.in()` by UIDVALIDITY; a ref
+  the provider's own move gave in a folder made again before a sync reported removed once, which failed without the
+  fix), `test/imap/sent-folder.test.ts` (6: none found said in every batch, the named folder read and its mail
+  outgoing, the folder marked `\Sent` then not read, a name without the namespace found and sent mail saved there,
+  `verify` refusing an unlisted name with the folders it has, never one of Usual Mail's folders, bad names refused),
+  `imap-login-errors` (+1: "Login is disabled" isn't a wrong password), and in the Docker file Dovecot's clear login
+  refused in those words (1). Against the changed `mail/`, the server: both tsc configs clean, `npm test` 1,584
+  tests in 356 suites, 1,578 passed, 6 skipped (the provider contract's search part on the IMAP-shaped memory
+  mailboxes), 0 failed; the root's `npm run check:cloudflare`: 26 migrations bundled, both tsc configs clean, 94 workerd
+  tests passed.
+
 - **Unsubscribing (2026-11-27, `swipe-back`):** mail `npm run check`: tsc clean; 699 tests, 647 passed, 29 skipped, 23
   failed, every failure in "IMAP on Dovecot", as before. New: the newsletter fixture's List-Unsubscribe-Post read.
 - **The narrow check's fixes (2026-11-26, `screening-pass`):** mail `npm test`: tsc clean; 699 tests, 647 passed, 29

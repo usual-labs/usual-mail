@@ -35,6 +35,7 @@ export function readCredentials(form: Form, provider: ProviderKind): ReadCredent
     smtpUser: text(form, "smtpUser").trim(),
     address: text(form, "address").trim(),
     saveSent: checked(form, "saveSent"),
+    sentFolder: text(form, "sentFolder").trim(),
     clientId: text(form, "clientId").trim(),
   };
   const imapPassword = text(form, "imapPassword");
@@ -59,6 +60,12 @@ export function readCredentials(form: Form, provider: ProviderKind): ReadCredent
     need(values.smtpHost.length > 0, "smtpHost", "Type the SMTP server's name.");
     need(smtpPort !== null, "smtpPort", "The port is a number from 1 to 65535.");
     need(!values.address || /^[^\s@]+@[^\s@]+$/.test(values.address), "address", "This doesn't look like an email address.");
+    // A folder's name goes to the mail server inside a command: no control characters, and never the inbox itself.
+    need(
+      !values.sentFolder || (values.sentFolder.length <= 1000 && !/[\u0000-\u001f\u007f]/.test(values.sentFolder) && values.sentFolder.toUpperCase() !== "INBOX"),
+      "sentFolder",
+      "Type the Sent folder's name as your mail server lists it, for example \"Sent Items\", or leave it empty.",
+    );
     if (imapPort !== null && smtpPort !== null) {
       credentials = {
         imap: { host: values.imapHost, port: imapPort, secure: values.imapSecure, user: values.imapUser, password: imapPassword },
@@ -71,6 +78,7 @@ export function readCredentials(form: Form, provider: ProviderKind): ReadCredent
         },
         ...(values.address ? { address: values.address } : {}),
         saveSent: values.saveSent,
+        ...(values.sentFolder ? { sentFolder: values.sentFolder } : {}),
       };
     }
   } else {

@@ -31,7 +31,7 @@ export async function sendImap(
   smtp: ImapCredentials["smtp"],
   message: OutgoingMessage,
   names: Names,
-  options: { saveSent: boolean; timeouts: ConnectionTimeouts },
+  options: { saveSent: boolean; timeouts: ConnectionTimeouts; sentFolder?: string },
 ): Promise<SendResult> {
   const composed = await composeMessage(message);
   const transport = smtpTransport(smtp, options.timeouts);
@@ -46,8 +46,11 @@ export async function sendImap(
     try {
       // No retry: an APPEND cut off by a dropped connection may already have landed.
       await connection.run(async (client) => {
-        const map = await discoverFolders(client, names);
-        const sent = map.byRole.sent ?? (await createFolder(client, CREATE_NAMES.sent!));
+        const map = await discoverFolders(client, names, options.sentFolder);
+        // A Sent folder named by hand that isn't there yet is made under that name, so the copy lands where sync reads.
+        const sent = map.byRole.sent ?? (options.sentFolder !== undefined
+          ? (await client.mailboxCreate(options.sentFolder)).path
+          : await createFolder(client, CREATE_NAMES.sent!));
         await client.append(sent, composed.rawWithBcc, ["\\Seen"]);
       }, false);
     } catch (error) {

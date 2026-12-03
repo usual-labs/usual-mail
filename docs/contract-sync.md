@@ -1,8 +1,8 @@
 # The contract: sync and providers
 
 Part of [the contract](contract.md) (fifth revision, 2026-11-17, as amended the same day, again after its review,
-and after the owner's first run against Gmail: the first sync's days; and on 2026-11-23: how far a first sync has
-got). Shapes are in `core/src/provider.ts` and `core/src/first-sync.ts`; the words, lists, actions and the sorting of
+and after the owner's first run against Gmail: the first sync's days; on 2026-11-23: how far a first sync has got;
+and in 0.2.0, 2026-12-03: IMAP copies known by their bytes, the Sent folder, a first sync's smaller first batches). Shapes are in `core/src/provider.ts` and `core/src/first-sync.ts`; the words, lists, actions and the sorting of
 new mail are on the contract's main page.
 
 ## Sync
@@ -17,26 +17,35 @@ new mail are on the contract's main page.
   with the topic at least every 7 days (Google recommends daily) and treat each notification (the mailbox's address
   and a history id, at most one a second per mailbox) as a reason to sync at once. Google may delay or drop
   notifications, so the timer stays. (From Google's Gmail and Pub/Sub documentation, read 2026-11-17.)
-- **Which stored message new mail is** (decided 2026-11-18, after the pictures' third security review). A
-  Message-ID is written by the sender, and everyone the person writes to learns it, so **a Message-ID alone never lets
-  new mail change a stored message**: its content, sender, `outgoing` or placement. The same message at the provider
-  is its ref (a Gmail message id; an IMAP folder and UID). On IMAP, where a move by another app or a new UIDVALIDITY
-  gives a message a new ref, and the same message can sit in INBOX and Sent at once, a reported message with the same
-  Message-ID **and the same content** (addresses but Bcc, subject, date, text, HTML, attachments) is the same message.
-  Everyone who received a message knows its content too, so such a copy changes the stored message only when no one
-  else could have sent it:
-  - With the same evidence (both Sent or neither), it is the message moved there **once the stored copy's ref is
-    reported removed**: in the same batch it takes the new ref and placement at once; otherwise the server holds the
-    copy (`held_copies`, its later changes kept with it, forgotten when its own ref goes) and the move
-    completes when that removal comes. Until then nothing changes.
+- **Which stored message new mail is** (decided 2026-11-18, after the pictures' third security review; on IMAP by the
+  message's bytes too since 0.2.0, the onboarding release). A Message-ID is written by the sender, and everyone the
+  person writes to learns it, so **a Message-ID alone never lets new mail change a stored message**: its content,
+  sender, `outgoing` or placement. The same message at the provider is its ref (a Gmail message id; an IMAP folder and
+  UID). On IMAP, where a move by another app or a new UIDVALIDITY gives a message a new ref, and the same message can
+  sit in INBOX and Sent at once, a reported copy is the stored message when it has **the same bytes**
+  (`ProviderMessage.sourceHash`: another app's move or copy keeps them, while a delivery writes its own headers, so no
+  one else can make them), or **the same Message-ID and the same content** (addresses but Bcc, subject, date, text,
+  HTML, attachments, kept as `messages.fingerprint`). Everyone who received a message knows its content too, so such a
+  copy changes the stored message only when no one else could have sent it:
+  - A copy of the same kind (both Sent or neither) is held (`held_copies`, its later changes kept with it, forgotten
+    when its own ref goes) and changes nothing **until the stored copy's ref is reported removed**, in the same batch
+    or later. Then the best held copy takes its place (its ref, seen flag, placement and bytes): one with the stored
+    message's bytes first, so a copy delivered again, however exact, never wins over the message moved; then one
+    outside the trash and spam, so a copy there never wins over another; then the one held last, the other half of
+    the move just made. With none held, the message is gone.
   - A copy with Sent evidence of a message stored from another copy makes it the inbox's own (its thread's sender and
     screening are worked out again as if it had arrived that way; the stored copy stays the one placed).
   - A copy without evidence of a message stored as the inbox's own changes nothing.
   - In both, the other copy is held too, so the message stays, under the other copy's ref, when the stored copy goes.
+  - **At most four copies without the message's bytes are held for it** (`HELD_OTHERS`): more copies delivered again
+    are neither held nor shown, so a stranger can't grow the store by sending copies. Copies with its bytes are all
+    held: only the person's own apps make them.
 
-  Gmail ids never change, so on Gmail only the ref counts. Anything else is a separate message from whoever it says
-  it is from; one filed as spam or trashed on arrival isn't taken at all. Within one sync, of two copies at the same
-  time, the one with Sent evidence is taken first.
+  A message stored before 0.2.0 has no bytes kept (none can be worked out again without fetching it), so it is known by
+  its Message-ID and content alone, and its fingerprint is worked out once from what its row stores. Gmail ids never
+  change, so on Gmail only the ref counts. Anything else is a separate message from whoever it says it is from; one
+  filed as spam or trashed on arrival isn't taken at all. Within one sync, of two copies at the same time, the one with
+  Sent evidence is taken first.
 - **The first sync is history.** The server takes mail from the last 30 days, or as many as the first sync's window
   says (`FirstSyncWindow.days`; the AI works through all synced mail that isn't done, so this window is the one setting
   that decides how much older mail it processes), as the provider has it: a filed category's label or folder is that category
@@ -101,6 +110,14 @@ new mail are on the contract's main page.
   - A provider that can't count sends none; the inbox then says `connecting` without a count, as before. So does a
     first sync begun by a build from before 2026-11-23 until its next batch, which counts from where the new build
     took over.
+- **A first sync's newest mail shows within seconds** (0.2.0, the onboarding release). A batch is stored only once
+  all of it is fetched, and Gmail fetches about one message a second within its quota after a first burst of about
+  ten, so a first sync that asked for the host's whole batch (200 on Node) showed nothing for two and a half minutes.
+  From its start (no cursor yet), a first sync asks the provider for its 10 newest messages, then twice as many each
+  batch up to the host's batch: on Node 10, 20, 40, 80, 160, then 200; on Cloudflare 10, 20, then 25. A sync that goes
+  on from a cursor (a later round, after a pause, a restart or new credentials) asks for the host's batch at once.
+  It costs a few more batches, each a cursor write and a store transaction (five more on Node, two on Cloudflare),
+  and nothing in the provider's quota.
 - **After that,** new mail starts a thread or joins one by its `threadKey`. A new thread is sorted or keeps its filing
   as [Rules and learning](contract.md#rules-and-learning) says. New mail in a done thread brings it back, unless the
   new message's sender is blocked or the thread is trashed; mail older than the thread's newest message (a provider
@@ -177,7 +194,8 @@ new mail are on the contract's main page.
 - **A paused inbox isn't synced or written back.** The pause answers at once, with the inbox `paused` and
   `inbox.changed` sent. A sync running then (a first sync's included) stops once the batch being fetched is stored,
   in the background: that batch isn't cut short (up to 200 messages on Node, which a Gmail first sync takes about two
-  and a half minutes to fetch, and 25 on Cloudflare), and nothing more is fetched. New credentials likewise answer at
+  and a half minutes to fetch once its first, smaller batches are in, and 25 on Cloudflare), and nothing more is
+  fetched. New credentials likewise answer at
   once; the running sync stops after its batch, and the inbox syncs again with the new credentials, from where it
   was. Removing an inbox answers at once too: it is gone from lists and sends `inbox.removed` before the answer, its
   address may be connected again straight away (a new inbox), and the batch a running sync was fetching for it is
@@ -186,8 +204,8 @@ new mail are on the contract's main page.
   threads the server holds. What they change is written back when the inbox is resumed, after its first good sync,
   where a change made at the provider meanwhile wins as usual. A refusal then fails the records as any write-back
   does.
-- A message with a ref the server doesn't know is matched by its Message-ID and content before it counts as new,
-  because a move gives a message a new ref (see "Which stored message new mail is" above).
+- A message with a ref the server doesn't know is matched by its bytes, or its Message-ID and content, before it counts
+  as new, because a move gives a message a new ref (see "Which stored message new mail is" above).
 - A thread whose messages are all gone at the provider is removed, with `thread.removed`.
 - A failed sync may set the inbox to `needs_attention`, with words in `statusDetail` and why in `statusReason`
   (below).
@@ -394,6 +412,11 @@ filed category does, out of the inbox in its folder, so making it done changes n
     `SignInRefused` (core's `SIGN_IN_REFUSED`), so the inbox needs attention at once with `needs_sign_in` rather than
     after the grace for failures that may pass. IMAP does for a refused login; Gmail's token errors are told apart by
     the server itself.
+  - **Hash a message's own bytes where a move gives it a new ref** (0.2.0): `sourceHash` on every message sent whole,
+    the same for a copy another app moved or copied, another for a copy delivered again (IMAP: SHA-256 of the whole
+    source). Gmail leaves it out.
+  - **Say which Sent folder it read** (0.2.0), where the mailbox has folders: `SyncBatch.sentFolder`, the folder's path,
+    or `null` when it found none (below). Gmail leaves it out.
 - **Optionally, search the mailbox itself** (`search` and `fetchThread`, both or neither; 2026-11-20,
   [search](contract-search.md#older-mail-in-the-mailbox)): find conversations by the words, phrases, exclusions and
   filters the server gives (`ProviderSearchQuery`), translated into its own query language, newest first, a page at a
@@ -407,6 +430,28 @@ filed category does, out of the inbox in its folder, so making it done changes n
 - Stacks, come-back times and categories move messages at the provider often, so a provider should avoid fetching a
   message again after a move it made itself, where it can.
 - Batches may arrive in any order. The server orders mail by its date.
+
+### The Sent folder
+
+(0.2.0, the onboarding release; before, a known issue.) An IMAP mailbox's own mail comes only from its Sent folder
+(the evidence rule above), so a mailbox whose Sent folder the provider can't find has no mail the person sent from
+other apps on the server, and the people they wrote to from those apps aren't let in.
+
+- **Found by itself:** the folder marked `\Sent` (RFC 6154), else one named as a Sent folder ("Sent", "Sent Items",
+  "Sent Messages", "Sent Mail", and the names ImapFlow knows in many languages).
+- **Named by hand:** `ImapCredentials.sentFolder`, the folder's path as the mailbox lists it, given when connecting and
+  when changing an inbox's credentials (the dashboard's IMAP fields, `usual-mail inbox add` and `inbox reconnect`
+  with `--sent-folder`; `--find-sent-folder` forgets it). Then that folder alone is Sent, and no other role takes it; a
+  name written without the server's namespace ("Sent Items" for "INBOX.Sent Items") is found. A name the mailbox
+  doesn't list is refused when the credentials are checked, naming the folders it has, and so are INBOX and Usual
+  Mail's own folders; one that goes away later reads as none found. Sent mail Usual Mail saves goes there, the folder made when missing. The name is kept with the
+  credentials and shown as `InboxConnection.sentFolder`; new credentials replace the old whole, so an interface sends
+  it again with them.
+- **Said on the inbox:** each IMAP batch says which folder it read (`SyncBatch.sentFolder`), and the server keeps it as
+  `InboxConnection.sentFound`: the path, or `null` for none. A change raises the inbox's version and sends
+  `inbox.changed`. While it is `null`, every interface says so in core's words (`NO_SENT_FOLDER_WORDS`) beside the place
+  to name the folder. Absent until a sync has looked, after new credentials until the next sync, and from a server
+  before 0.2.0.
 
 ## Connecting Gmail by signing in with Google
 

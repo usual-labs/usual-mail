@@ -208,6 +208,16 @@ export function readableError(error: unknown, host: string): Error {
     const said = answer || e?.serverResponseCode || "no reason given";
     return new Error(`The IMAP server at ${host} can't sign in just now: ${said}`);
   }
+  if (e?.authenticationFailed && /login is disabled/i.test(e?.message ?? "")) {
+    // The server takes no password on this connection (LOGINDISABLED, which imapflow reports as a refused login): the
+    // password may be right, and it won't pass by itself. On this machine the provider skips STARTTLS (for bridges),
+    // so a mail server in a container here, reached through Docker's port mapping, sees a password sent in the clear.
+    const refused = new Error(isLoopback(host)
+      ? `The IMAP server at ${host} won't take a password sent without encryption ("Login is disabled"). Connections to this machine are encrypted only with "TLS from the start": use the server's TLS port (usually 993) with it.`
+      : `The IMAP server at ${host} takes no password sign-in ("Login is disabled"). Usual Mail signs in with a password (an app password where the provider offers them).`);
+    refused.name = SIGN_IN_REFUSED;
+    return refused;
+  }
   if (e?.authenticationFailed || e?.code === "AUTHENTICATIONFAILED") {
     // Named so the server tells a refused sign-in from a failure that may pass (core's SIGN_IN_REFUSED).
     const refused = new Error(`The IMAP server at ${host} refused the user name or password.`);

@@ -370,8 +370,8 @@ write-backs, the owner's code and the pairing limit all passed; its findings wer
   and real error bodies); the gateway's real error bodies, and whether the cost it reports is right (its cost lookup
   answered for both jobs on the owner's server, [apps-runs.md](apps-runs.md)); Gmail beyond the owner's mailbox
   (every test uses `FakeGmail`; the full form for large messages has never met real Gmail); the server on Cloudflare
-  itself (deployed once on 2026-11-23 and answering over HTTPS, but no sign-in, sync or AI there yet); a real IMAP server beyond hoodiecrow (GreenMail and Dovecot need
-  Docker, which answers again since 2026-11-23 but they weren't run); the image on any host but this Mac's Docker
+  itself (deployed once on 2026-11-23 and answering over HTTPS, but no sign-in, sync or AI there yet); a real IMAP provider's server (the provider passes against hoodiecrow, and since
+  2026-12-03 against GreenMail and Dovecot in Docker); the image on any host but this Mac's Docker
   Desktop; any page in a browser; a real agent or chat app. **In the apps, these have not been
   tried by hand in a recorded run** (tests and captures only; the owner's recorded use is clicking through the rebuilt
   app on 2026-11-17 and scrolling a mail on 2026-11-18, [apps.md](apps.md)): dragging onto the rail,

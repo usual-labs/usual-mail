@@ -104,7 +104,8 @@ record of what it sent let in any copy with a known Message-ID. The coordinator'
 - **A Message-ID alone never lets new mail change a stored message:** not its content, sender, `outgoing` or
   placement. The Message-ID match exists for IMAP only: another app moving a message (new UID), a UIDVALIDITY reset,
   and one message in INBOX and Sent at once. So the same message is its ref, or on IMAP the same Message-ID **and the
-  same content** (From, To, Cc, subject, date, text, HTML, attachments; worked out from stored fields, so no column).
+  same content** (From, To, Cc, subject, date, text, HTML, attachments; worked out from stored fields, so no column;
+  since 0.2.0 also the same bytes, `sourceHash`, and the fingerprint is stored).
   Gmail ids never change, so on Gmail only the ref counts. Anything else is a separate message from its own From.
 - **A copy recognised by content is a move only once the stored copy's ref is reported removed**, since anyone who
   received a message knows its content: in the same batch it takes the new ref and placement; otherwise it is held
@@ -123,4 +124,4 @@ record of what it sent let in any copy with a known Message-ID. The coordinator'
 - **The kept served HTML counts its plans** and is bounded at 24,000,000 characters (twenty messages of the largest
   HTML shown fit, so viewing them in turn doesn't rewrite each).
 - **No Sent folder on IMAP:** the person's mail from other apps stays a stranger's; a per-inbox Sent-folder setting
-  is proposed, not built (known-issues.md).
+  is built in 0.2.0 (`sentFolder`), and the inbox says when the server found none (known-issues.md).

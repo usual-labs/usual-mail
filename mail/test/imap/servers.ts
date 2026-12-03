@@ -123,7 +123,8 @@ export async function startSmtpSink(): Promise<SmtpSink> {
 
 /** Another mail app: finds the message by Message-ID in any folder and deletes it for good. */
 export async function deleteByMessageId(imap: { host: string; port: number; user: string; password: string }, messageId: string): Promise<void> {
-  const client = new ImapFlow({ host: imap.host, port: imap.port, secure: false, auth: { user: imap.user, pass: imap.password }, logger: false, disableAutoIdle: true });
+  // A test server on this machine: its certificate (Dovecot's for STARTTLS) is self-signed.
+  const client = new ImapFlow({ host: imap.host, port: imap.port, secure: false, auth: { user: imap.user, pass: imap.password }, logger: false, disableAutoIdle: true, tls: { rejectUnauthorized: false } });
   client.on("error", () => {});
   await client.connect();
   try {
@@ -151,7 +152,7 @@ export async function deleteByMessageId(imap: { host: string; port: number; user
 export async function hoodiecrowHarness(
   profile: ServerProfile,
   options: ImapProviderOptions = {},
-  extra: Pick<ImapCredentials, "saveSent"> = {},
+  extra: Pick<ImapCredentials, "saveSent" | "sentFolder"> = {},
 ): Promise<ImapTestHarness & { imapPort: number; server: HoodiecrowServer; smtp: SmtpSink }> {
   const imap = await startHoodiecrow(profile);
   const smtp = await startSmtpSink();

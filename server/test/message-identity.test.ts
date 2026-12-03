@@ -63,9 +63,10 @@ describe("a known Message-ID never rewrites or hides a stored message", () => {
 
   test("a copy with every header the same and other words is a separate message, not a move", async () => {
     // Someone copied on it knows the Message-ID, addresses, subject and date; only the words show it isn't the same.
+    // Delivered again, so with bytes of its own (`sourceHash` left out).
     const thread = await t.receive(inbox, { from: KNOWN, cc: [PEER], subject: "Plans", text: "the real plan", messageId: "plan-3@lumen.example", date: at(-3 * HOUR) });
     const first = mailbox.messages().find((m) => m.subject === "Plans")!;
-    mailbox.deliver({ ...first, ref: "forged", text: "a rewritten plan" });
+    mailbox.deliver({ ...first, sourceHash: undefined, ref: "forged", text: "a rewritten plan" });
     await t.sync(inbox);
     assert.deepEqual(await lines(thread.id), ["dana@lumen.example: the real plan", "dana@lumen.example: a rewritten plan"]);
   });
@@ -73,7 +74,7 @@ describe("a known Message-ID never rewrites or hides a stored message", () => {
   test("an exact copy, as anyone who received it could send, filed as spam: nothing moves while the stored copy is there", async () => {
     const thread = await t.receive(inbox, { from: KNOWN, cc: [PEER], subject: "Plans", text: "the real plan", messageId: "plan-4@lumen.example", date: at(-3 * HOUR) });
     const first = mailbox.messages().find((m) => m.subject === "Plans")!;
-    mailbox.deliver({ ...first, ref: "replayed", placement: { inInbox: false, spam: true } });
+    mailbox.deliver({ ...first, sourceHash: undefined, ref: "replayed", placement: { inInbox: false, spam: true } });
     await t.sync(inbox);
     const detail = await t.server.thread(t.person, thread.id);
     assert.equal(detail.thread.trashed, false);
@@ -88,7 +89,7 @@ describe("a known Message-ID never rewrites or hides a stored message", () => {
     await t.server.act(t.person, { threadIds: [thread.id], action: { kind: "done" } });
     await t.server.whenIdle();
     const first = mailbox.messages().find((m) => m.subject === "Plans")!;
-    mailbox.deliver({ ...first, ref: "replayed", placement: { inInbox: true } });
+    mailbox.deliver({ ...first, sourceHash: undefined, ref: "replayed", placement: { inInbox: true } });
     await t.sync(inbox);
     assert.equal((await t.server.thread(t.person, thread.id)).thread.done, true);
   });

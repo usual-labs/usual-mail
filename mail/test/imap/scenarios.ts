@@ -21,7 +21,8 @@ export interface ImapTestHarness extends ContractHarness {
 }
 
 export async function withOtherApp<T>(login: ImapTestHarness["login"], fn: (client: ImapFlow) => Promise<T>): Promise<T> {
-  const client = new ImapFlow({ host: login.host, port: login.port, secure: false, auth: { user: login.user, pass: login.password }, logger: false, disableAutoIdle: true });
+  // A test server on this machine: its certificate (Dovecot's for STARTTLS) is self-signed.
+  const client = new ImapFlow({ host: login.host, port: login.port, secure: false, auth: { user: login.user, pass: login.password }, logger: false, disableAutoIdle: true, tls: { rejectUnauthorized: false } });
   client.on("error", () => {});
   await client.connect();
   try {

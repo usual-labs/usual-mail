@@ -4,7 +4,7 @@
 // only the secrets are asked again. Secrets are read unseen in a terminal, or from standard input with
 // --secrets-stdin, never from flags.
 
-import type { GmailCredentials, ImapCredentials, InboxConnection, ServerLogin } from "@usualmail/core";
+import { NO_SENT_FOLDER_WORDS, type GmailCredentials, type ImapCredentials, type InboxConnection, type ServerLogin } from "@usualmail/core";
 import { flag, noQuestions, portFrom, text, type Values } from "../command.ts";
 import type { Context } from "../context.ts";
 import { Failure } from "../errors.ts";
@@ -21,6 +21,8 @@ export const CONNECTION_OPTIONS = {
   "smtp-starttls": { type: "boolean" },
   "no-save-sent": { type: "boolean" },
   "save-sent": { type: "boolean" },
+  "sent-folder": { type: "string" },
+  "find-sent-folder": { type: "boolean" },
   "client-id": { type: "string" },
   "secrets-stdin": { type: "boolean" },
 } as const;
@@ -31,6 +33,9 @@ export const CONNECTION_HELP = `IMAP and SMTP:
 --smtp-host HOST        --smtp-port N (default 465, TLS)   --smtp-starttls (STARTTLS instead; default port 587)
 --no-save-sent          don't save a copy of sent mail to the Sent folder (for servers that do it themselves)
 --save-sent             save one again (the default for a new inbox)
+--sent-folder NAME      the Sent folder as the mail server lists it ("Sent Items"), when Usual Mail can't find it
+                        or finds the wrong one: mail you send from other apps is read from it
+--find-sent-folder      forget a Sent folder named before: the server looks for one again
 
 Gmail by hand (your own Google OAuth client, with the scope https://www.googleapis.com/auth/gmail.modify),
 instead of signing in with Google:
@@ -64,6 +69,19 @@ function saveSentFrom(values: Values, stored: boolean | undefined): boolean | un
   return stored;
 }
 
+/**
+ * The Sent folder named by hand: from the flags, else as stored; `--find-sent-folder` forgets it. The server checks the
+ * name with the mailbox and refuses one it doesn't list.
+ */
+function sentFolderFrom(values: Values, stored: string | undefined): string | undefined {
+  const named = text(values, "sent-folder");
+  if (named !== undefined && flag(values, "find-sent-folder")) throw new Failure("Pass --sent-folder or --find-sent-folder, not both.", "usage");
+  if (flag(values, "find-sent-folder")) return undefined;
+  if (named === undefined) return stored;
+  if (!named.trim()) throw new Failure("--sent-folder needs the folder's name as your mail server lists it, for example \"Sent Items\".", "usage");
+  return named.trim();
+}
+
 /** One server's details in words, as `inbox list` and `inbox reconnect` show them. */
 export function loginWords(login: ServerLogin): string {
   return login.host ? `${login.host}:${login.port} (${login.secure ? "TLS" : "STARTTLS"}) as ${login.user}` : "not known";
@@ -74,7 +92,15 @@ export function connectionWords(connection: InboxConnection): string {
   if (connection.kind === "gmail") {
     return connection.signIn === "google" ? `signed in with Google (client ${connection.clientId})` : `Google client ${connection.clientId || "not known"}`;
   }
-  return `IMAP ${loginWords(connection.imap)}, SMTP ${loginWords(connection.smtp)}${connection.saveSent ? "" : ", sent mail not saved"}`;
+  const sent = connection.sentFolder !== undefined ? `, Sent folder "${connection.sentFolder}"` : "";
+  const missing = connection.sentFound === null ? ", no Sent folder found" : "";
+  return `IMAP ${loginWords(connection.imap)}, SMTP ${loginWords(connection.smtp)}${connection.saveSent ? "" : ", sent mail not saved"}${sent}${missing}`;
+}
+
+/** What to tell a person about an IMAP inbox whose Sent folder the server can't find, or nothing. */
+export function noSentFolderWords(connection: InboxConnection | undefined, inboxName: string): string | undefined {
+  if (connection?.kind !== "imap" || connection.sentFound !== null) return undefined;
+  return `${inboxName}: ${NO_SENT_FOLDER_WORDS} With this command: usual-mail inbox reconnect "${inboxName}" --sent-folder NAME`;
 }
 
 /** The same in a table's few words: the IMAP server and login, or the Google client. */
@@ -107,7 +133,8 @@ export async function imapDetails(
   const domain = address.includes("@") ? address.split("@").pop()! : "";
   let keep = Boolean(stored?.imap.host && stored.smtp.host);
   if (keep && p) {
-    ctx.stdout.write(`Stored details: IMAP ${loginWords(stored!.imap)}; SMTP ${loginWords(stored!.smtp)}; ${stored!.saveSent ? "a copy of sent mail is saved" : "sent mail isn't saved"}.\n`);
+    const sent = stored!.sentFolder !== undefined ? `; Sent folder "${stored!.sentFolder}"` : "";
+    ctx.stdout.write(`Stored details: IMAP ${loginWords(stored!.imap)}; SMTP ${loginWords(stored!.smtp)}; ${stored!.saveSent ? "a copy of sent mail is saved" : "sent mail isn't saved"}${sent}.\n`);
     keep = await confirm(p, "Keep these details and give only the password?", true);
   }
   const kept = keep ? stored : undefined;
@@ -122,11 +149,18 @@ export async function imapDetails(
     return [first, same ? first : await askSecret(prompter, "SMTP password")];
   });
   const saveSent = saveSentFrom(values, stored?.saveSent);
+  let sentFolder = sentFolderFrom(values, stored?.sentFolder);
+  // The server found no Sent folder at the last sync: a terminal asks for its name once.
+  if (p && stored?.sentFound === null && text(values, "sent-folder") === undefined && !flag(values, "find-sent-folder")) {
+    ctx.stdout.write(`${NO_SENT_FOLDER_WORDS}\n`);
+    sentFolder = (await askText(p, "Sent folder, as your mail server lists it (empty to let the server look)", sentFolder ?? "")).trim() || undefined;
+  }
   const credentials: ImapCredentials = {
     imap: { ...imap, user, password: password! },
     smtp: { ...smtp, user: smtpUser, password: smtpPassword || password! },
     ...(address !== user ? { address } : {}),
     ...(saveSent !== undefined ? { saveSent } : {}),
+    ...(sentFolder !== undefined ? { sentFolder } : {}),
   };
   return { credentials, secrets: [password!, smtpPassword].filter((secret): secret is string => Boolean(secret)) };
 }

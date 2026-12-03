@@ -1,5 +1,5 @@
 // The Inboxes section: every inbox with its hat and state, one inbox's settings, and removing one.
-import type { Device, Inbox } from "@usualmail/core";
+import { NO_SENT_FOLDER_WORDS, type Device, type Inbox } from "@usualmail/core";
 import { html, type Html } from "../html.ts";
 import { alert, href, icon, notice, page, pageHead, postForm, type View } from "../view/layout.ts";
 import { checkbox, colourPicker, hatLabel, textArea, textField, trustChoices } from "../view/parts.ts";
@@ -111,6 +111,8 @@ export function connectionValues(inbox: Inbox): CredentialValues {
     smtpUser: c.smtp.user && c.smtp.user !== c.imap.user ? c.smtp.user : "",
     address: c.imap.user && c.imap.user.toLowerCase() !== inbox.address ? inbox.address : "",
     saveSent: c.saveSent,
+    // New details replace the stored ones whole: a Sent folder named by hand is sent again unless changed.
+    sentFolder: c.sentFolder ?? "",
   };
 }
 
@@ -127,6 +129,7 @@ function connectionFacts(inbox: Inbox): Html {
 <div><dt>Incoming (IMAP)</dt><dd>${server(c.imap)}</dd></div>
 <div><dt>Outgoing (SMTP)</dt><dd>${server(c.smtp)}</dd></div>
 <div><dt>Sent mail</dt><dd>${c.saveSent ? "A copy is saved in Sent" : "No copy is saved (the server does it)"}</dd></div>
+<div><dt>Sent folder</dt><dd>${c.sentFound === null ? NO_SENT_FOLDER_WORDS : (c.sentFound ?? c.sentFolder ?? "Looked for at the next sync")}</dd></div>
 </dl>`;
 }
 
@@ -139,7 +142,9 @@ function connectionFacts(inbox: Inbox): Html {
 function connectionSection(view: View, inbox: Inbox, o: InboxPageOptions["reconnect"], google: boolean): Html {
   const values: CredentialValues = o?.values ?? connectionValues(inbox);
   const errors = o?.errors ?? {};
-  const open = Boolean(o) || needsNewDetails(inbox);
+  // Open too when the server found no Sent folder, where it is named.
+  const noSent = inbox.connection.kind === "imap" && inbox.connection.sentFound === null;
+  const open = Boolean(o) || needsNewDetails(inbox) || noSent;
   const fields =
     inbox.provider === "imap"
       ? imapFields(values, errors, {

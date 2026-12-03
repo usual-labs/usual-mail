@@ -1,7 +1,8 @@
 /**
  * Finding the folders that matter: the inbox, archive, sent, trash, junk (special-use flags from RFC 6154,
  * else ImapFlow's match on common and localised names, else plain names), and the folders under "Usual Mail/" for
- * the filed categories and Screening. "All Mail" style folders are never used: they hold copies of everything.
+ * the filed categories and Screening. "All Mail" style folders are never used: they hold copies of everything. A Sent
+ * folder named by hand (`ImapCredentials.sentFolder`) is the only one taken for Sent, and no other role takes it.
  */
 import type { ImapFlow, ListResponse } from "imapflow";
 import type { FolderRole } from "./cursor.ts";
@@ -33,7 +34,7 @@ const FALLBACK_NAMES: Partial<Record<FolderRole, string[]>> = {
 /** Names for folders this provider creates when the server has none. */
 export const CREATE_NAMES: Partial<Record<FolderRole, string>> = { archive: "Archive", sent: "Sent", trash: "Trash" };
 
-export async function discoverFolders(client: ImapFlow, names: Names): Promise<FolderMap> {
+export async function discoverFolders(client: ImapFlow, names: Names, sentFolder?: string): Promise<FolderMap> {
   const listed = await client.list();
   const selectable = listed.filter((entry) => !hasFlag(entry, "\\Noselect") && !hasFlag(entry, "\\NonExistent"));
   const paths = new Set(selectable.map((entry) => entry.path));
@@ -53,7 +54,16 @@ export async function discoverFolders(client: ImapFlow, names: Names): Promise<F
     }
   }
 
+  // Named by hand: that folder is Sent, or none is when the mailbox doesn't list it or it is one of Usual Mail's own;
+  // nothing is guessed.
+  const named = sentFolder === undefined ? undefined : findNamed(client, selectable, sentFolder);
+  if (named && !taken.has(named)) {
+    byRole.sent = named;
+    taken.add(named);
+  }
+
   for (const role of ["archive", "sent", "trash", "junk"] as const) {
+    if (role === "sent" && sentFolder !== undefined) continue;
     const candidates = selectable.filter((entry) => !taken.has(entry.path));
     const flag = SPECIAL_USE[role]!;
     const bySource = (source: ListResponse["specialUseSource"]) =>
@@ -66,6 +76,27 @@ export async function discoverFolders(client: ImapFlow, names: Names): Promise<F
     }
   }
   return { byRole, paths, filingPaths };
+}
+
+/**
+ * The listed path a Sent folder named by hand stands for: as written, else with the server's namespace prefix and
+ * delimiter ("Sent Items" on a server whose folders sit under "INBOX."), each exactly and then in any case. Not INBOX.
+ */
+function findNamed(client: ImapFlow, selectable: ListResponse[], name: string): string | undefined {
+  const wanted = [...new Set([name, serverPath(client, name)])].filter((path) => path.toUpperCase() !== "INBOX");
+  for (const exact of [true, false]) {
+    for (const path of wanted) {
+      const found = selectable.find((entry) => (exact ? entry.path === path : entry.path.toLowerCase() === path.toLowerCase()));
+      if (found) return found.path;
+    }
+  }
+  return undefined;
+}
+
+/** The selectable folders' paths, for saying which a name could have meant. */
+export async function folderPaths(client: ImapFlow): Promise<string[]> {
+  const listed = await client.list();
+  return listed.filter((entry) => !hasFlag(entry, "\\Noselect") && !hasFlag(entry, "\\NonExistent")).map((entry) => entry.path).sort();
 }
 
 function shallowFirst(a: ListResponse, b: ListResponse): number {
