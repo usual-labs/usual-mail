@@ -8,6 +8,7 @@ import type { AiCredentials } from "@usualmail/core";
 import { detailsRequest, eventRequest } from "../src/ai/prompt.ts";
 import { askRequest } from "../src/search/ask-words.ts";
 import { AiServiceError, CATEGORY, DEFAULT_MODELS, sdkModelAccess, type ChoiceRequest, type TextRequest } from "./sdk-fixtures.ts";
+import { retryAfterMs } from "../src/ai/models.ts";
 
 interface Sent {
   url: string;
@@ -399,6 +400,37 @@ const anthropicResponse = (output: string) => json(200, {
   stop_reason: "end_turn",
   stop_sequence: null,
   usage: { input_tokens: 10, output_tokens: 5 },
+});
+
+describe("a rate limit is a request to slow down, not a failure", () => {
+  test("a 429 says so, with the Retry-After the service gave; a quota that is used up is still out of credit", async () => {
+    const { fetch } = fakeFetch(() => new Response(JSON.stringify({ error: { message: "Rate limit reached.", type: "requests", code: "rate_limit_exceeded" } }), {
+      status: 429,
+      headers: { "content-type": "application/json", "retry-after": "12" },
+    }));
+    const models = sdkModelAccess({ fetch, ...OPTIONS }).open(KEYS.openai);
+    await assert.rejects(models.write({ ...text, model: "gpt-6-luna" }), (error: unknown) => {
+      assert.ok(error instanceof AiServiceError);
+      assert.equal(error.rateLimited, true);
+      assert.equal(error.retryAfterMs, 12_000);
+      return true;
+    });
+    const quota = fakeFetch(() => json(429, { error: { message: "You exceeded your current quota.", type: "insufficient_quota", code: "insufficient_quota" } }));
+    await assert.rejects(sdkModelAccess({ fetch: quota.fetch, ...OPTIONS }).open(KEYS.openai).write({ ...text, model: "gpt-6-luna" }), (error: unknown) => {
+      assert.ok(error instanceof AiServiceError);
+      assert.equal(error.failure, "out_of_credit");
+      assert.equal(error.rateLimited, false);
+      return true;
+    });
+  });
+
+  test("Retry-After as seconds or a date, bounded to an hour; anything else is no answer", () => {
+    assert.equal(retryAfterMs("30"), 30_000);
+    assert.equal(retryAfterMs("999999"), 60 * 60_000);
+    assert.equal(retryAfterMs(new Date(Date.UTC(2026, 11, 3, 12, 0, 45)).toUTCString(), Date.UTC(2026, 11, 3, 12, 0, 0)), 45_000);
+    assert.equal(retryAfterMs("soon"), null);
+    assert.equal(retryAfterMs(undefined), null);
+  });
 });
 
 describe("Anthropic with the person's own key", () => {

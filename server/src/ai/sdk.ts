@@ -36,7 +36,7 @@ import {
   TypeValidationError,
   type LanguageModel,
 } from "ai";
-import { AiServiceError, NO_USAGE, scrubKey, unfitWords, unlistedWords, unstructuredWords, type AiAnswer, type AiModelAccess, type AiModels, type AiObjectAnswer, type AiUsageReport, type ChoiceRequest, type ObjectRequest, type TextRequest } from "./models.ts";
+import { AiServiceError, NO_USAGE, retryAfterMs, scrubKey, unfitWords, unlistedWords, unstructuredWords, type AiAnswer, type AiModelAccess, type AiModels, type AiObjectAnswer, type AiUsageReport, type ChoiceRequest, type ObjectRequest, type TextRequest } from "./models.ts";
 
 // The SDK logs warnings to the console by default; this server logs nothing about AI requests.
 globalThis.AI_SDK_LOG_WARNINGS = false;
@@ -299,7 +299,7 @@ export function describeFailure(thrown: unknown, key: string, service?: AiGatewa
     if (GatewayModelNotFoundError.isInstance(error)) return new AiServiceError("model_not_found", said("The gateway doesn't know this model."));
     if (error.statusCode === 402 || mentionsCredit(error.message)) return new AiServiceError("out_of_credit", said("The gateway account has no credit left."));
     if (GatewayForbiddenError.isInstance(error)) return keyRefused();
-    if (GatewayRateLimitError.isInstance(error)) return new AiServiceError("unavailable", said("The gateway asked to slow down."));
+    if (GatewayRateLimitError.isInstance(error)) return slowDown(said("The gateway asked to slow down."), null);
     if (error.statusCode === 404) return new AiServiceError("model_not_found", said("The gateway doesn't know this model."));
     return new AiServiceError("unavailable", said("The gateway couldn't answer."));
   }
@@ -316,6 +316,7 @@ export function describeFailure(thrown: unknown, key: string, service?: AiGatewa
       return new AiServiceError("model_not_found", said("The service doesn't know this model."));
     }
     if (status === 403) return keyRefused();
+    if (status === 429) return slowDown(said("The service asked to slow down."), retryAfterMs(error.responseHeaders?.["retry-after"]));
     return new AiServiceError("unavailable", said(`The service answered with an error${status ? ` (${status})` : ""}.`));
   }
   if (LoadAPIKeyError.isInstance(error)) return keyRefused();
@@ -361,6 +362,11 @@ function describeOpenRouter(status: number | undefined, body: string, said: (fal
     return new AiServiceError("model_not_found", said("OpenRouter doesn't know this model."));
   }
   return undefined;
+}
+
+/** A rate limit: the queue slows down and goes on (runner.ts); only one that keeps coming is a failure. */
+function slowDown(words: string, after: number | null): AiServiceError {
+  return new AiServiceError("unavailable", words, { rateLimited: true, retryAfterMs: after });
 }
 
 function keyRefused(): AiServiceError {

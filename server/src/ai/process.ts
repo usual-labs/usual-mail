@@ -25,7 +25,11 @@ import { effectiveModels, loadState } from "./state.ts";
 import { recordAnswer, recordFailure } from "./status.ts";
 import { recordUsage } from "./usage.ts";
 
-export type Outcome = "done" | "failed";
+/**
+ * How processing a thread went: done, failed (the status says why and the queue waits), or slowed (since 0.2.0: the
+ * service asked to slow down; nothing was recorded as a failure and the thread is tried again after the pause).
+ */
+export type Outcome = "done" | "failed" | { slowed: AiServiceError };
 
 /** What the queue opens models with. */
 export type OpenModels = () => Promise<AiModels | null>;
@@ -167,6 +171,9 @@ export async function processThread(ctx: Ctx, threadId: string, open: OpenModels
 }
 
 async function failed(ctx: Ctx, threadId: string, error: unknown, job: AiJob): Promise<Outcome> {
+  // A rate limit is a pause, not a failure: the queue decides (runner.ts). A thread held at the screening gate stays
+  // held for the retry, which comes within minutes; the queue lets it go if the limits keep coming.
+  if (error instanceof AiServiceError && error.rateLimited) return { slowed: error };
   // Only a service error's own message is kept: never the error object, which may hold what was sent.
   const known = error instanceof AiServiceError ? error : new AiServiceError("unavailable", "The AI request failed in an unexpected way.");
   await ctx.lock.run(async () => {

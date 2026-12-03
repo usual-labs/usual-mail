@@ -6,6 +6,7 @@
 import { ownerEmailSetting } from "../service/owner.ts";
 import { DurableObject } from "cloudflare:workers";
 import type { GmailProviderOptions } from "@usualmail/mail/gmail";
+import { HISTORY_PAUSE_MS } from "../ai/runner.ts";
 import { sdkModelAccess } from "../ai/sdk.ts";
 import { consoleLog, MemoryEventBus, systemClock, webRandom, type Host, type HostLimits } from "../host.ts";
 import { SERVER_VERSION } from "../version.ts";
@@ -138,6 +139,8 @@ export class UsualMailServer extends DurableObject<Env> {
       version: SERVER_VERSION,
       ownerEmail: owner.email,
       setupCode: setupCodeFits ? setupCode : null,
+      // History at an even pace, slower after the AI service asks to slow down (ai/runner.ts).
+      aiHistoryPaceMs: HISTORY_PAUSE_MS.least,
     });
     await server.start();
     const app = createApp(server, { scheduler: plainTimers, log: consoleLog, interfaces: parts.interfaces });

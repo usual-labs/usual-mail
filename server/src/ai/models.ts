@@ -159,12 +159,38 @@ export class AiServiceError extends Error {
   readonly failure: AiFailure;
   /** True when the server refused the model before sending anything (it can't do its job): no request was made. */
   readonly unfit: boolean;
-  constructor(failure: AiFailure, message: string, options: { unfit?: boolean } = {}) {
+  /**
+   * True when the service asked to slow down (a rate limit, 429), not that it failed (since 0.2.0): the queue pauses
+   * and goes on, the status stays as it is, and only rate limits that keep coming make it `unavailable`.
+   */
+  readonly rateLimited: boolean;
+  /** How long the service asked to wait (its Retry-After), when it said; null otherwise. */
+  readonly retryAfterMs: number | null;
+  constructor(failure: AiFailure, message: string, options: { unfit?: boolean; rateLimited?: boolean; retryAfterMs?: number | null } = {}) {
     super(message);
     this.name = "AiServiceError";
     this.failure = failure;
     this.unfit = options.unfit ?? false;
+    this.rateLimited = options.rateLimited ?? false;
+    this.retryAfterMs = options.retryAfterMs ?? null;
   }
+}
+
+/**
+ * A Retry-After header as milliseconds: whole seconds, or an HTTP date from now; null when absent or unreadable.
+ * Bounded to an hour, so a service can't park the queue for days.
+ */
+export function retryAfterMs(value: string | undefined | null, now = Date.now()): number | null {
+  if (!value) return null;
+  const text = value.trim();
+  let ms: number | null = null;
+  if (/^\d{1,7}$/.test(text)) ms = Number(text) * 1000;
+  else {
+    const at = Date.parse(text);
+    if (Number.isFinite(at)) ms = at - now;
+  }
+  if (ms === null || !Number.isFinite(ms)) return null;
+  return Math.min(Math.max(ms, 0), 60 * 60_000);
 }
 
 /** Whether two connections reach the same gateway or provider. */

@@ -3,17 +3,30 @@
 // may send anything (credentials set, not paused, not waiting after a failure); a failure stops it until the wait
 // ends, and the threads that were new then become history. While it can't run, a stranger's thread held at the
 // screening gate is let go: screened in `unknown` and written back.
+//
+// Since 0.2.0 history is paced and a rate limit slows the queue down instead of failing it: a short pause between
+// history threads (new mail never waits for it), longer after the service asked to slow down; a rate limit pauses
+// the queue for what the service asked (its Retry-After) or a growing wait, and tries the same thread again, while
+// the status stays as it was. Only rate limits that keep coming (`RATE_LIMIT_STRIKES` in a row) count as the service
+// being unavailable.
 
 import { eq } from "drizzle-orm";
 import { inboxes, threads } from "../db/index.ts";
 import type { AiQueue, Ctx } from "../service/context.ts";
-import type { AiModels } from "./models.ts";
+import type { AiModels, AiServiceError } from "./models.ts";
 import { processableNow, processThread, releaseGate } from "./process.ts";
 import { loadState, mayRun, openCredentials } from "./state.ts";
+import { recordFailure } from "./status.ts";
 import { historyBatch } from "./work.ts";
 
 /** Timers longer than this are re-armed, so a sleeping laptop can't drift too far. */
 const MAX_TIMER_MS = 6 * 60 * 60_000;
+/** The pause between two history threads, at least and at most: it grows after a rate limit and shrinks back. */
+export const HISTORY_PAUSE_MS = { least: 500, most: 15_000 } as const;
+/** The waits after rate limits in a row, when the service didn't say how long. */
+export const RATE_LIMIT_WAITS_MS = [15_000, 30_000, 60_000, 120_000, 300_000] as const;
+/** Rate limits in a row after which the service counts as unavailable, as any failure does. */
+export const RATE_LIMIT_STRIKES = 6;
 
 export class AiRunner implements AiQueue {
   readonly #ctx: Ctx;
@@ -24,10 +37,17 @@ export class AiRunner implements AiQueue {
   #again = false;
   #timer: (() => void) | null = null;
   #models: { version: number; models: AiModels } | null = null;
+  /** The pause between history threads now: the host's pace, longer after a rate limit. */
+  #historyPause: number;
+  /** Rate limits in a row; any answer ends the run. */
+  #strikes = 0;
+  /** Until when the service asked the queue to wait, or 0. New mail waits too: the limit is the service's. */
+  #slowUntil = 0;
 
   constructor(ctx: Ctx, track: (work: Promise<unknown>) => void) {
     this.#ctx = ctx;
     this.#track = track;
+    this.#historyPause = ctx.options.aiHistoryPaceMs;
   }
 
   /** Starts, first with any stranger's thread still held at the screening gate (a stop left it waiting). */
@@ -85,22 +105,59 @@ export class AiRunner implements AiQueue {
         this.#arm(gate.retryAt);
         return;
       }
+      // The service asked to slow down: everything waits until then, held threads included.
+      if (this.#slowUntil > ctx.now()) return this.#arm(this.#slowUntil);
       await ctx.lock.run(() => this.#releaseGates(false));
       const next = await this.#next(tried);
       if (!next) return;
-      tried.add(next);
-      await processThread(ctx, next, () => this.#open());
+      tried.add(next.id);
+      const outcome = await processThread(ctx, next.id, () => this.#open());
+      if (typeof outcome === "object") return this.#slowDown(next, outcome.slowed);
+      this.#answered();
+      // History goes at an even pace; new mail that arrives meanwhile wakes the queue at once.
+      if (!next.urgent && this.#urgent.length === 0 && this.#historyPause > 0) return this.#arm(ctx.now() + this.#historyPause);
     }
   }
 
-  async #next(tried: Set<string>): Promise<string | null> {
+  async #next(tried: Set<string>): Promise<{ id: string; urgent: boolean } | null> {
     while (this.#urgent.length) {
       const id = this.#urgent.shift()!;
-      if (!tried.has(id)) return id;
+      if (!tried.has(id)) return { id, urgent: true };
     }
     if (!this.#ctx.options.aiHistory) return null;
-    for (const { id } of await historyBatch(this.#ctx)) if (!tried.has(id)) return id;
+    for (const { id } of await historyBatch(this.#ctx)) if (!tried.has(id)) return { id, urgent: false };
     return null;
+  }
+
+  /** A request was answered (or the thread needed none): rate limits in a row end, history's pause shrinks back. */
+  #answered(): void {
+    this.#strikes = 0;
+    this.#historyPause = Math.max(this.#ctx.options.aiHistoryPaceMs, Math.floor(this.#historyPause * 0.9));
+  }
+
+  /**
+   * The service asked to slow down: wait what it asked (bounded), or a growing wait, then try the same thread first;
+   * history's pause doubles. Rate limits that keep coming count as the service being unavailable, which records the
+   * failure and stops the queue as any failure does.
+   */
+  async #slowDown(next: { id: string; urgent: boolean }, error: AiServiceError): Promise<void> {
+    const ctx = this.#ctx;
+    this.#strikes += 1;
+    this.#historyPause = Math.min(HISTORY_PAUSE_MS.most, Math.max(this.#historyPause * 2, 2_000));
+    if (this.#strikes >= RATE_LIMIT_STRIKES) {
+      this.#strikes = 0;
+      this.#slowUntil = 0;
+      await ctx.lock.run(() => recordFailure(ctx, error, "categorize"));
+      ctx.host.log.info(`AI: the service kept asking to slow down (${RATE_LIMIT_STRIKES} times in a row); it counts as unavailable for now`);
+      this.#again = true;
+      return;
+    }
+    const waited = RATE_LIMIT_WAITS_MS[Math.min(this.#strikes, RATE_LIMIT_WAITS_MS.length) - 1]!;
+    const wait = Math.min(Math.max(error.retryAfterMs ?? waited, 1_000), 15 * 60_000);
+    this.#slowUntil = ctx.now() + wait;
+    if (next.urgent) this.#urgent.unshift(next.id);
+    ctx.host.log.info(`AI: the service asked to slow down; the queue waits ${Math.round(wait / 1000)} s`);
+    this.#arm(this.#slowUntil);
   }
 
   /** Models for the stored credentials, opened once per version of the settings. */

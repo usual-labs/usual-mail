@@ -114,6 +114,15 @@ request for receipts, invoices and notifications, and a thread whose mail keeps 
   each thread's newest message, a few at a time from the store (`historyBatch`, 20 per read); new mail that arrives
   meanwhile is taken before the next history thread. One thread at a time; each thread at most once per round. Demo mode turns history
   off (`aiHistory: false`) so the sample stays as it is.
+- **Pace and rate limits** (since 0.2.0, `runner.ts`): the hosts set `aiHistoryPaceMs` (`HISTORY_PAUSE_MS.least`, 500
+  ms; the tests' hosts none) and the queue arms a timer between two history threads instead of going straight on; a
+  thread from new mail goes at once, and the history thread due next straight after it. A rate limit
+  (`AiServiceError.rateLimited`: the gateway's `GatewayRateLimitError`, any 429 without credit words, with
+  `retryAfterMs` from `Retry-After`) comes back from `processThread` as `{ slowed }`: nothing is recorded as a failure,
+  a thread held at the screening gate stays held, the queue waits `retryAfterMs` (1 second to 15 minutes) or
+  `RATE_LIMIT_WAITS_MS` (15 s to 5 min), puts a new-mail thread back first, and doubles the history pause (at least 2
+  s, at most 15 s), which shrinks by a tenth with each answer. `RATE_LIMIT_STRIKES` (6) in a row record the last as
+  `unavailable` (with its words), and the usual waits take over. The waits are in memory: a restart forgets them.
 - Per thread: categorize (if needed), then summarize (if needed and not `otp`). Each request is built under the lock,
   sent outside it, and applied under the lock against the thread as it is then; a thread someone decided meanwhile
   keeps their decision. A due flag is cleared only if no incoming mail joined since the request was built.

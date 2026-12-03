@@ -69,6 +69,8 @@ export interface MakeOptions {
   limits?: HostLimits;
   /** Batches one sync takes before it queues the next; absent, the service's 10,000. */
   syncRounds?: number;
+  /** The AI's pause between history threads; absent, none (the hosts set one). */
+  aiHistoryPaceMs?: number;
   /** Sends a sender's one-click unsubscribe; absent, none is sent (as in demo mode). */
   oneClick?: (url: string) => Promise<number>;
   /** The browser agent's service: a fake fetch in place of Browser Use's, or `off` as in demo mode. */
@@ -111,6 +113,7 @@ export async function makeServer(options: MakeOptions = {}): Promise<TestServer>
     ...(options.saveSyncWindowDays !== undefined && { saveSyncWindowDays: options.saveSyncWindowDays }),
     ...(options.avatars && { avatars: options.avatars }),
     ...(options.syncRounds !== undefined && { syncRounds: options.syncRounds }),
+    ...(options.aiHistoryPaceMs !== undefined && { aiHistoryPaceMs: options.aiHistoryPaceMs }),
     ...(options.browserAgent && { browserAgent: options.browserAgent }),
   });
   await server.start();

@@ -50,6 +50,11 @@ export interface ServiceOptions {
   aiHistory?: boolean;
   /** Batches one sync of an inbox takes before it queues the next to go on. Default 10,000; tests lower it. */
   syncRounds?: number;
+  /**
+   * The AI's pause between two history threads, in milliseconds (since 0.2.0; ai/runner.ts): the hosts set
+   * `HISTORY_PAUSE_MS.least`, and it grows after a rate limit. Default 0: no pause, as the tests' hosts want.
+   */
+  aiHistoryPaceMs?: number;
 }
 
 /** What the rest of the service asks of the AI's queue. */
@@ -178,6 +183,7 @@ export class Ctx {
       setupCode: options.setupCode || null,
       aiHistory: options.aiHistory ?? true,
       syncRounds: options.syncRounds ?? 10_000,
+      aiHistoryPaceMs: options.aiHistoryPaceMs ?? 0,
     };
     const { keptPictureChars, ...limits } = host.limits ?? {};
     this.limits = { ...NODE_LIMITS, ...Object.fromEntries(Object.entries(limits).filter(([, value]) => value !== undefined)) };

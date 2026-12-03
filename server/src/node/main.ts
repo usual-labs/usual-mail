@@ -13,6 +13,7 @@ import type { ProviderOptions } from "@usualmail/core";
 import { FakeModels } from "../ai/fake.ts";
 import type { GoogleOptions } from "../google/config.ts";
 import type { AiModelAccess } from "../ai/models.ts";
+import { HISTORY_PAUSE_MS } from "../ai/runner.ts";
 import { sdkModelAccess } from "../ai/sdk.ts";
 import { DEMO_SUFFIXES, demoModels, demoProviders, seedSample, seedSamplePictures } from "../demo/seed.ts";
 import { consoleLog, MemoryEventBus, systemClock, webRandom, type Host } from "../host.ts";
@@ -158,6 +159,8 @@ const server = await MailServer.create(host, {
   setupCode: config.setupCode,
   // Demo mode keeps the sample as it is: only new mail goes to the (fake) AI.
   aiHistory: !config.demo,
+  // History at an even pace, slower after the AI service asks to slow down (ai/runner.ts).
+  aiHistoryPaceMs: HISTORY_PAUSE_MS.least,
   // Nor does it reach a browser agent: its senders are made up.
   ...(config.demo && { browserAgent: { off: true } }),
   // Demo mode's made-up mail is all at .example domains: its own list, so its sample pictures show.

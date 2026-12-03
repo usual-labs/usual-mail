@@ -95,6 +95,12 @@ in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail
   settings or tests, or an hour has passed, when the server tries one request again. `unavailable` is tried again
   with growing pauses, from a minute up to 15 minutes. Any answer makes the AI `working` again and processing carries
   on.
+- **A rate limit isn't a failure** (since 0.2.0): when the service asks to slow down (a 429 that doesn't say the
+  account is out of credit), the server waits what the service asked (its `Retry-After`, at most 15 minutes) or 15,
+  30, 60, 120, then 300 seconds, then sends the same thread again; the state stays as it was, and new mail waits
+  too, since the limit is the service's. Only six in a row count as `unavailable`, with the service's words.
+- **History goes at a pace** (since 0.2.0): the hosts pause half a second between two history threads, longer (up to
+  15 seconds) after a rate limit, shrinking back as answers come; new mail never waits for that pause.
 - `pending` counts the threads that need a category or a summary and that the AI would process if it worked now:
   while credentials are set, every synced thread that isn't done or trashed, however old (0 without credentials). It
   is counted whatever the state, so an interface can say how much is held up.

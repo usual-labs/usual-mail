@@ -5,9 +5,9 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import type { AiStatus, Inbox, MailEvent } from "@usualmail/core";
 import { serverState } from "../src/db/index.ts";
-import { failure } from "../src/index.ts";
+import { AiServiceError, failure } from "../src/index.ts";
 import { createApp } from "../src/rest/app.ts";
-import { HOUR, historyFromKnown, KNOWN, listen, makeServer, TEST_KEY, type TestServer } from "./helpers.ts";
+import { at, HOUR, historyFromKnown, KNOWN, listen, makeServer, TEST_KEY, type TestServer } from "./helpers.ts";
 
 let t: TestServer;
 let inbox: Inbox;
@@ -86,6 +86,71 @@ describe("states and waits", () => {
     await t.tick(15 * MINUTE);
     assert.equal((await status()).state, "working");
     assert.equal((await status()).pending, 0);
+  });
+
+  test("a rate limit slows the queue down instead of failing it: the status stays working, the thread waits and goes", async () => {
+    await setKey();
+    // What the service asked: thirty seconds.
+    t.models.failures.push(new AiServiceError("unavailable", "The service asked to slow down.", { rateLimited: true, retryAfterMs: 30_000 }));
+    const sent = t.models.requests.length;
+    await t.receive(inbox, { from: KNOWN, subject: "Slow down" });
+    assert.equal((await status()).state, "working", "a rate limit isn't a failure");
+    assert.equal(t.models.requests.length, sent + 1, "one request, answered with a rate limit");
+    await t.tick(29_000);
+    assert.equal(t.models.requests.length, sent + 1, "nothing before the wait the service asked for");
+    await t.tick(1_000);
+    assert.ok(t.models.requests.length > sent + 1, "then the same thread goes");
+    assert.equal((await status()).state, "working");
+    assert.equal((await status()).pending, 0);
+    assert.ok(t.infos.some((line) => /the service asked to slow down; the queue waits 30 s/.test(line)));
+  });
+
+  test("rate limits that keep coming count as the service being unavailable, as any failure does", async () => {
+    await setKey();
+    t.models.failAll = new AiServiceError("unavailable", "The service asked to slow down.", { rateLimited: true });
+    await t.receive(inbox, { from: KNOWN, subject: "Keeps slowing" });
+    for (let i = 0; i < 5; i++) {
+      assert.equal((await status()).state, "working", `still working after ${i + 1} rate limits`);
+      await t.tick(5 * MINUTE);
+    }
+    assert.equal((await status()).state, "unavailable");
+    assert.match((await status()).detail ?? "", /asked to slow down/);
+    t.models.failAll = null;
+    await t.tick(MINUTE);
+    assert.equal((await status()).state, "working");
+  });
+
+  test("history goes at the host's pace, one thread a pause; new mail never waits for it", async () => {
+    const paced = await makeServer({ aiHistoryPaceMs: 500 });
+    try {
+      // In the inbox and within the first sync's days: history the AI works through (archived mail it skips).
+      const history = Array.from({ length: 4 }, (_, i) => ({
+        ...historyFromKnown,
+        subject: `Old ${i}`,
+        messageId: `<old-${i}@status.example>`,
+        date: at(-(i + 1) * HOUR),
+        placement: { inInbox: true },
+      }));
+      const { inbox: old } = await paced.connect({ address: "me@paced.example", history });
+      await paced.server.updateAiSettings(paced.person, { credentials: { kind: "gateway", gateway: "vercel", apiKey: TEST_KEY } });
+      await paced.server.whenIdle();
+      const pending = async () => (await paced.server.aiStatus(paced.person)).pending;
+      // The first went at once; the rest wait for the pace.
+      const start = await pending();
+      assert.equal(start, 3, `history waits: ${start}`);
+      await paced.tick(500);
+      assert.equal(await pending(), start - 1, "one thread a pause");
+      // New mail goes at once, whatever the pause; the history thread due next goes on straight after it.
+      const fresh = await paced.receive(old, { from: KNOWN, subject: "New now" });
+      assert.notEqual(fresh.category, "unknown");
+      assert.equal(await pending(), start - 2);
+      await paced.tick(499);
+      assert.equal(await pending(), start - 2, "the pause again before the next");
+      await paced.tick(1);
+      assert.equal(await pending(), 0);
+    } finally {
+      paced.close();
+    }
   });
 
   test("lastRunAt says when a thread was last processed; the settings' test doesn't count", async () => {

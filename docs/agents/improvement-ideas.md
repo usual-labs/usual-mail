@@ -309,12 +309,6 @@ and the notes:
   half minutes, when the first batch is stored; the count shows meanwhile. A smaller first batch (or smaller batches
   for a first sync on Gmail only, say 25, as Cloudflare's) would store the newest mail within seconds, at the cost of
   more cursor writes (a Gmail first sync's cursor carries every id still to fetch). A `server/` change, or `mail/`'s.
-- **Pace the AI's history, and wait out a rate limit instead of failing** (2026-11-18, from the summary diagnosis).
-  History now reaches all synced mail, so a new server or a new key can queue hundreds of threads (a real server did after
-  the upgrade, two requests for most). The queue sends one thread at a time with no pause; a 429,
-  after the AI SDK's two retries, makes the AI `unavailable` and stops everything, new mail too, for 1 to 15 minutes,
-  and the status says it is failing. Better: a short pause between history threads (new mail never waits for it), and
-  a rate limit treated as "slow down" (honour `Retry-After`, keep the state `working`) rather than a failure.
 - **Done threads get due flags they never use** (2026-11-18). The first sync's `setDue` (`server/src/sync/sorting.ts`)
   sets `category_due` and `summary_due` on every thread, done (archived) ones too; `work()` leaves done threads out,
   so nothing is sent, but the flags read as work waiting. Harmless; setting them only on threads that aren't done (and
