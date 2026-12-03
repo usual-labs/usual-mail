@@ -20,14 +20,7 @@
 # BUNDLE_ID_PREFIX (default labs.usual) is the reverse-DNS prefix of the bundle ID.
 set -eu
 cd "$(dirname "$0")/.."
-
-# Every Mach-O file (an executable, a library, a loadable bundle's code) under $1, one path a line, by what `file`
-# reads in it rather than by where it sits.
-machos() {
-    find "$1" -type f | while IFS= read -r file; do
-        case "$(file -b "$file")" in *Mach-O*) printf '%s\n' "$file" ;; esac
-    done
-}
+. scripts/mac-signing.sh
 
 destination=upload
 platform=iphone
@@ -80,46 +73,18 @@ xcodebuild archive -quiet -project UsualMail.xcodeproj -scheme "$scheme" -config
     DEVELOPMENT_TEAM="$team" BUNDLE_ID_PREFIX="$prefix" \
     MARKETING_VERSION="$version" CURRENT_PROJECT_VERSION="$build"
 
+# The resource bundles' development signatures come off before the export (mac-signing.sh).
 if [ "$platform" = mac ]; then
-    # Xcode signs each Swift package's resource bundle (Contents/Resources/*.bundle) with the archive's development
-    # certificate, and the App Store export re-signs only the app and code in the usual places (Frameworks, PlugIns
-    # and the like), never bundles under Resources: App Store Connect refuses those (ITMS-90284, 2026-11-25). They hold
-    # no code, so their own signatures come off and the export's signature of the app seals them as plain resources.
-    for bundle in "$archive"/Products/Applications/UsualMail.app/Contents/Resources/*.bundle; do
-        [ -d "$bundle" ] || continue
-        if [ -e "$bundle/Contents/MacOS" ] ||
-            /usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$bundle/Contents/Info.plist" >/dev/null 2>&1 ||
-            [ -n "$(machos "$bundle")" ]; then
-            echo "$bundle holds code, so its signature can't simply come off." >&2
-            exit 1
-        fi
-        rm -rf "$bundle/Contents/_CodeSignature"
-    done
+    unsign_resource_bundles "$archive/Products/Applications/UsualMail.app"
 fi
 
 xcodebuild -exportArchive -archivePath "$archive" -exportPath "$out/$platform" \
     -exportOptionsPlist "$options" -allowProvisioningUpdates
 
 if [ "$platform" = mac ] && [ "$destination" = export ]; then
-    # Every signature in the exported app must be the app's own (App Store Connect checks this only after the upload;
-    # codesign --verify --deep doesn't look into bundles under Resources).
+    # Every signature in the exported app must be the app's own (App Store Connect checks this only after the upload).
     expanded="$out/mac/expanded"
     pkgutil --expand-full "$out/mac/UsualMail.pkg" "$expanded"
-    app=$(find "$expanded" -maxdepth 3 -type d -name UsualMail.app | head -n 1)
-    codesign --verify --deep --strict "$app"
-    signer() { codesign -dvv "$1" 2>&1 | sed -n 's/^Authority=//p' | head -n 1; }
-    want=$(signer "$app")
-    echo "The app is signed by $want."
-    find "$app" -type d -name _CodeSignature | while read -r seal; do
-        item=$(dirname "$seal")
-        [ "$(basename "$item")" = Contents ] && item=$(dirname "$item")
-        got=$(signer "$item")
-        [ "$got" = "$want" ] || { echo "${item#"$app"/} is signed by ${got:-nobody}, not $want." >&2; exit 1; }
-    done
-    # Code wherever it sits, not only in sealed bundles: a Mach-O file under Resources has no _CodeSignature folder.
-    machos "$app" | while IFS= read -r binary; do
-        got=$(signer "$binary")
-        [ "$got" = "$want" ] || { echo "${binary#"$app"/} is code signed by ${got:-nobody}, not $want." >&2; exit 1; }
-    done
+    check_one_signer "$(find "$expanded" -maxdepth 3 -type d -name UsualMail.app | head -n 1)"
     rm -rf "$expanded"
 fi

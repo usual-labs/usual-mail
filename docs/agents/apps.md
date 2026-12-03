@@ -421,6 +421,13 @@ owner's own server when a capture is done.
 In zsh, pass each launch option as its own words; a variable holding `-UsualMailSample YES` arrives as one argument
 and the app then shows pairing. The app's data lives in its container, `~/Library/Containers/labs.usual.UsualMail`.
 
+**A download outside the App Store** (since 0.2.0): `scripts/mac-download.sh` archives the Mac app in Release,
+exports it signed with the team's Developer ID (the resource bundles' development signatures taken off first and
+every signature checked to be the app's own afterwards, as for TestFlight: `scripts/mac-signing.sh`, which both
+scripts source), has Apple notarize it with an App Store Connect API key (`ASC_KEY_PATH`, `ASC_KEY_ID`,
+`ASC_ISSUER_ID`), staples the ticket, asks Gatekeeper (`spctl`), and zips it as `build/Download/UsualMail-<version>.zip`
+with its SHA-256, for the GitHub release and the Homebrew cask. Not yet run (written for 0.2.0's release).
+
 Earlier check runs are in [apps-tests.md](apps-tests.md).
 
 ## Structure
@@ -433,7 +440,8 @@ apps/
   Packages/UsualMailKit/  Models/ API/ Events/ Storage/ Store/ Pairing/ Sample/ Resources/sample.json
   Packages/UsualMailUI/   Theme/ Pieces/ Shell/ Phone/ Home/ Reading/ Screening/ Lists/ Onboarding/ Settings/
                           Thread/ Resources/Assets.xcassets, Resources/Licences (the About tab's texts)
-  scripts/                check.sh, copy-sample.sh, run-mac.sh, testflight.sh (either app), make-app-icon.sh and
+  scripts/                check.sh, copy-sample.sh, run-mac.sh, testflight.sh (either app), mac-download.sh (the
+                          notarized Mac download), mac-signing.sh (what those two share), make-app-icon.sh and
                           make-tour.sh (the onboarding tour's clips, with tour/)
 ```
 
