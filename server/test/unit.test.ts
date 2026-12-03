@@ -203,6 +203,8 @@ describe("the owner's pairing code", () => {
       // A new code is also the set-up code: with the public address, a set-up link fills it in (since 0.2.0).
       assert.match(ownerCodeLines(code, true, null, "owner", "https://mail.example.org").join("\n"), /To set up a new server from another computer, open https:\/\/mail\.example\.org\/claim\?code=ABCD-EFGH$/m);
       assert.match(made, /open \/claim on its address and type it as the set-up code/);
+      // This machine's own address (the Compose file's default) would send another computer to itself.
+      assert.match(ownerCodeLines(code, true, null, "owner", "http://127.0.0.1:8484").join("\n"), /open \/claim on its address/);
     } finally {
       await rm(dir, { recursive: true });
     }

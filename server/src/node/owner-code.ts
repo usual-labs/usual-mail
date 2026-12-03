@@ -58,12 +58,14 @@ export function ownerCodeLines(
     ];
   }
   if (made) {
-    // It is also the set-up code that claims a new server from another computer (since 0.2.0): with the public
-    // address known, as a set-up link that fills it in.
+    // It is also the set-up code that claims a new server from another computer (since 0.2.0): with a public address
+    // another computer reaches, as a set-up link that fills it in. This machine's own address (the Compose file's
+    // default) would send another computer to itself, so it gets the words instead.
+    const shared = publicUrl && !onThisMachine(publicUrl) ? publicUrl : null;
     return [
       `Pair your first device with the code ${code.code} (works once, until ${code.expiresAt}).`,
-      publicUrl
-        ? `  To set up a new server from another computer, open ${publicUrl}/claim?code=${encodeURIComponent(code.code)}`
+      shared
+        ? `  To set up a new server from another computer, open ${shared}/claim?code=${encodeURIComponent(code.code)}`
         : "  To set up a new server from another computer, open /claim on its address and type it as the set-up code.",
       `  POST /v1/pair {"code": "${code.code}", "name": "My Mac"} returns the token.`,
     ];
@@ -72,4 +74,14 @@ export function ownerCodeLines(
     `An owner's pairing code made at an earlier start is waiting, until ${code.expiresAt}; it isn't printed again.`,
     `  It is in ${file ?? "the data directory"}, readable only by you. \`usual-mail init\` pairs with it.`,
   ];
+}
+
+/** Whether an origin names this machine (localhost, 127.0.0.0/8, ::1). */
+function onThisMachine(origin: string): boolean {
+  try {
+    const host = new URL(origin).hostname.toLowerCase().replace(/^\[|\]$/g, "");
+    return host === "localhost" || host.endsWith(".localhost") || /^127\./.test(host) || host === "::1";
+  } catch {
+    return true;
+  }
 }
