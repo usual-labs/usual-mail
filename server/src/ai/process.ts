@@ -171,8 +171,8 @@ export async function processThread(ctx: Ctx, threadId: string, open: OpenModels
 }
 
 async function failed(ctx: Ctx, threadId: string, error: unknown, job: AiJob): Promise<Outcome> {
-  // A rate limit is a pause, not a failure: the queue decides (runner.ts). A thread held at the screening gate stays
-  // held for the retry, which comes within minutes; the queue lets it go if the limits keep coming.
+  // A rate limit is a pause, not a failure: the queue decides (runner.ts), and lets go of every thread held at the
+  // screening gate while it waits.
   if (error instanceof AiServiceError && error.rateLimited) return { slowed: error };
   // Only a service error's own message is kept: never the error object, which may hold what was sent.
   const known = error instanceof AiServiceError ? error : new AiServiceError("unavailable", "The AI request failed in an unexpected way.");

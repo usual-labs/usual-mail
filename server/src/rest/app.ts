@@ -95,6 +95,7 @@ export function createApp(server: MailServer, options: RestOptions): Hono<Env> {
     const handler = handlers[name];
     const auth: MiddlewareHandler<Env> = async (c, next) => {
       if (route.auth !== "none") c.set("auth", await callerFor(server, c, route.auth));
+      else if (route.method === "POST") refuseCrossSite(c);
       await next();
     };
     app.on(route.method, route.path, auth, limits[name] ?? general, async (c) =>
@@ -308,6 +309,35 @@ function searchQuery(c: Ctx): SearchQuery {
 
 function listParam(value: string | undefined): string[] {
   return value ? value.split(",").map((part) => part.trim()).filter(Boolean) : [];
+}
+
+/**
+ * The routes that need no token (pairing, claiming, signing in, a recovery code) take no request a browser sends from
+ * another site (since 0.2.0, the 0.2.0 review): a page on any site could otherwise post to `http://127.0.0.1:8484` from
+ * a browser on the server's own machine, where a new server is claimed without its set-up code. A browser says where a
+ * request comes from (`Sec-Fetch-Site`, else `Origin`); a body must be JSON, which a page may send elsewhere only after
+ * a preflight this server never answers. `Origin: null` (a sandboxed frame, in a browser too old to send
+ * `Sec-Fetch-Site`) counts as another site. The apps and the command send neither header.
+ */
+function refuseCrossSite(c: Ctx): void {
+  const site = c.req.header("sec-fetch-site");
+  if (site !== undefined && site !== "same-origin" && site !== "none") {
+    throw new ServiceError("forbidden", "This route takes no request from another site");
+  }
+  const origin = c.req.header("origin");
+  if (site === undefined && origin !== undefined) {
+    let same = false;
+    try {
+      same = new URL(origin).host === new URL(c.req.url).host;
+    } catch {
+      same = false;
+    }
+    if (!same) throw new ServiceError("forbidden", "This route takes no request from another site");
+  }
+  const type = c.req.header("content-type");
+  if (type !== undefined && !/^application\/json\s*(;|$)/i.test(type)) {
+    throw new ServiceError("invalid", "This route takes a JSON body (Content-Type: application/json)");
+  }
 }
 
 async function body<T = unknown>(c: Ctx): Promise<T> {

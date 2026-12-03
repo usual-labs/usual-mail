@@ -9,6 +9,7 @@
 import {
   AI_JOBS,
   aiDisclosure,
+  googleRedirectHint,
   googleSetup,
   readGoogleClientFile,
   INBOX_ICONS,
@@ -593,8 +594,15 @@ export class FakeService implements MailService {
     }
     const replaced = this.googleClientFile !== null;
     this.googleClientFile = input.file;
-    this.googleInfo = { available: true, redirectUri: this.googleInfo.redirectUri ?? "http://127.0.0.1:8484/v1/google/callback" };
-    return { clientId: read.client.clientId, replaced, googleSignIn: structuredClone(this.googleInfo) };
+    const redirect = this.googleInfo.redirectUri ?? "http://127.0.0.1:8484/v1/google/callback";
+    this.googleInfo = { available: true, redirectUri: redirect };
+    const unlisted = read.client.redirectUris !== null && !read.client.redirectUris.includes(redirect);
+    return {
+      clientId: read.client.clientId,
+      replaced,
+      googleSignIn: structuredClone(this.googleInfo),
+      ...(unlisted && { redirectHint: googleRedirectHint("The client file", redirect) }),
+    };
   }
 
   /** As the server does: a person's, only when set up, a reconnect only for a Gmail inbox. */

@@ -73,6 +73,8 @@ export async function ingest(
   // Oldest first, whatever order the provider sent them in, so a thread starts with its oldest message; of two copies
   // at once, the one the provider says was sent first, so a copy of it in the inbox joins it (same Message-ID).
   const upserted = [...batch.upserted].sort((a, b) => dateOf(a, 0) - dateOf(b, 0) || Number(b.outgoing) - Number(a.outgoing));
+  /** The refs this batch removes: a copy of a message whose stored ref is among them is that message moved. */
+  const removedNow = new Set<string>(batch.removed);
   for (const original of upserted) {
     // The inbox's own mail only by evidence: the provider's (Sent), or a copy of exactly what the server itself sent,
     // compared as it came (what was sent was never cut). A copy known only by the server's record lets nobody in
@@ -87,8 +89,9 @@ export async function ingest(
     const known = await sameMessage(ctx, inbox, incoming, fingerprint);
     if (known?.by === "held") {
       // Another copy of the same kind: held, changing nothing while the stored one is still where it was. When this
-      // batch or a later one reports the stored copy's ref removed, the best held copy takes its place (a move).
-      await holdCopy(ctx, known.row, incoming);
+      // batch or a later one reports the stored copy's ref removed, the best held copy takes its place (a move). When
+      // this very batch removes the stored copy's ref, this copy is the move's other half (the 0.2.0 review).
+      await holdCopy(ctx, known.row, incoming, removedNow.has(known.row.ref));
       continue;
     }
     if (known) {

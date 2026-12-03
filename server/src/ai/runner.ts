@@ -156,6 +156,9 @@ export class AiRunner implements AiQueue {
     const wait = Math.min(Math.max(error.retryAfterMs ?? waited, 1_000), 15 * 60_000);
     this.#slowUntil = ctx.now() + wait;
     if (next.urgent) this.#urgent.unshift(next.id);
+    // A stranger's thread held at the screening gate doesn't wait out the pause (the 0.2.0 review): it is let go, in
+    // Screening, as while the AI can't run at all.
+    await ctx.lock.run(() => this.#releaseGates(true));
     ctx.host.log.info(`AI: the service asked to slow down; the queue waits ${Math.round(wait / 1000)} s`);
     this.#arm(this.#slowUntil);
   }

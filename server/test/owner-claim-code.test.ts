@@ -5,6 +5,7 @@
 
 import assert from "node:assert/strict";
 import { afterEach, describe, test } from "node:test";
+import { createApp } from "../src/rest/app.ts";
 import { PAIRING_LIMIT } from "../src/service/attempts.ts";
 import { closeAll, code, make, PASSWORD } from "./owner-helpers.ts";
 
@@ -61,5 +62,24 @@ describe("claiming from another computer", () => {
     assert.equal((await f.server.info()).owner.claim, "google");
     f.local.here = true;
     assert.equal((await f.server.info()).owner.claim, "google");
+  });
+});
+
+describe("the routes that need no token take no request from another site (the 0.2.0 review)", () => {
+  test("a page on another site can't claim a new server through a browser on its own machine", async () => {
+    const f = await make();
+    const app = createApp(f.server, { scheduler: f.clock, log: { info: () => undefined, error: () => undefined } });
+    const body = JSON.stringify({ password: PASSWORD, name: "A page", code: "" });
+    const post = (headers: Record<string, string>) => app.request("/v1/owner/claim", { method: "POST", headers, body });
+    // What a page can send without a preflight: text, from another site.
+    assert.equal((await post({ "content-type": "text/plain", "sec-fetch-site": "cross-site", origin: "https://attacker.example" })).status, 403);
+    assert.equal((await post({ "content-type": "text/plain" })).status, 400, "a body that isn't JSON");
+    assert.equal((await post({ "content-type": "application/json", origin: "https://attacker.example" })).status, 403, "an Origin of another site");
+    assert.equal((await post({ "content-type": "application/json", origin: "null" })).status, 403, "a sandboxed frame's");
+    assert.equal((await post({ "content-type": "application/json", "sec-fetch-site": "same-site" })).status, 403);
+    assert.deepEqual((await f.server.info()).owner, { password: false, claimable: true, claim: "password" }, "still nobody's");
+    // The apps and the command send JSON and neither header.
+    const ok = await post({ "content-type": "application/json" });
+    assert.equal(ok.status, 200);
   });
 });

@@ -803,6 +803,10 @@ version rises.**
 - Every route but `/healthz`, `/v1/info`, `/v1/pair`, `/v1/google/callback`, and the owner's `/v1/owner/claim`,
   `/v1/owner/claim/google`, `/v1/owner/sign-in` and `/v1/owner/recovery-code` needs `Authorization: Bearer <token>`. A token belongs
   to one device: a person's app or browser, or an agent. `GET /v1/me` returns the device the token belongs to.
+- **Those that take a body and no token** (pairing, claiming, signing in, a recovery code) take no request a browser
+  sends from another site (since 0.2.0): `forbidden` when `Sec-Fetch-Site` is anything but `same-origin` or `none`,
+  or, without it, when an `Origin` names another host (`null` included); `invalid` when `Content-Type` is anything but
+  `application/json`. The apps and the command send JSON and neither header.
 - A token comes from `POST /v1/pair` with a pairing code a person created. A code works once.
   - A wrong, used or expired code answers `unauthorized`.
   - **Wrong codes count per client address** (an IPv6 address by its /64), with wrong owner's passwords: after ten
@@ -858,10 +862,12 @@ device. Pairing codes stay: for agents, for the owner's other devices, and as th
   does the first sign-in with the password while no person's device is paired.
   - **On the server's own machine, the first visitor:** without an owner email, a claim from a page opened on the
     server's own machine needs nothing more: whoever claims first owns the server. "Its own machine" is the host's
-    to say (`Host.requestLocal`): on Node, a request whose Host is this machine's (`localhost`, `*.localhost`,
-    127.0.0.0/8, `::1`) and whose client, after any trusted proxy, is loopback or a private network's (as a
-    container's published port delivers it). Cloudflare has none. The server's log says that it was claimed and from
-    which device's name.
+    to say (`Host.requestLocal`): on Node, only while the server has no public address or a loopback one, a request
+    whose connection comes from this machine itself (a loopback peer, or in a container the container's gateway,
+    through which a published port delivers it), with no header a proxy adds (`Forwarded`, `X-Forwarded-*`, `Via`,
+    `X-Real-IP` and the like) and a Host that is this machine's (`localhost`, `*.localhost`, 127.0.0.0/8, `::1`). A
+    server given a public address, or reached through a proxy, asks for the set-up code. Cloudflare has none. The
+    server's log says that it was claimed and from which device's name.
   - **From anywhere else, the set-up code** (since 0.2.0, the owner's decision of 2026-12-03, so a scanner that reaches
     a new public address first can't own it): the claim also takes `code`, the server's set-up code. That is the
     owner's code waiting now (below; on Node printed in the log with a set-up link, `<public address>/claim?code=…`,

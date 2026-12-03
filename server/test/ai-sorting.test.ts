@@ -7,7 +7,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import { eq } from "drizzle-orm";
 import { serverState, threads } from "../src/db/index.ts";
-import { failure, MailServer } from "../src/index.ts";
+import { AiServiceError, failure, MailServer } from "../src/index.ts";
 import { HOUR, historyFromKnown, KNOWN, makeServer, type TestServer } from "./helpers.ts";
 
 let t: TestServer;
@@ -199,6 +199,15 @@ describe("sorting a new thread", () => {
     assert.deepEqual([thread.category, thread.screened], ["unknown", true]);
     assert.equal(mailbox.messages().find((m) => m.subject === CODE.subject)!.placement.screened, true, "let go of the gate: under Screening");
     assert.equal((await t.server.aiStatus(t.person)).state, "unavailable");
+  });
+
+  test("a stranger's one-time code while the service asks to slow down is let go at once, in Screening; the AI stays working", async () => {
+    const { inbox, mailbox } = await inboxWithAi();
+    t.models.failures.push(new AiServiceError("unavailable", "The service asked to slow down.", { rateLimited: true, retryAfterMs: 30 * 60_000 }));
+    const thread = await t.receive(inbox, CODE);
+    assert.deepEqual([thread.category, thread.screened], ["unknown", true]);
+    assert.equal(mailbox.messages().find((m) => m.subject === CODE.subject)!.placement.screened, true, "let go of the gate, not held for half an hour");
+    assert.equal((await t.server.aiStatus(t.person)).state, "working");
   });
 
   test("while the answer is awaited, a stranger's thread is screened but not written back", async () => {

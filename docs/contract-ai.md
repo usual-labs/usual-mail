@@ -199,7 +199,7 @@ in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail
 
 For each thread the AI processes, the server sends to the service the person chose (a gateway, which passes it on
 to the company that runs the model, or that provider itself). **On OpenRouter** every request also asks its routing
-to use only companies that don't store what they receive or train on it (`provider.data_collection: "deny"`, as
+to use only companies that, by OpenRouter's data policies, don't collect what they receive (`provider.data_collection: "deny"`, as
 OpenRouter lists them), only ones that take every part of the request (`require_parameters`, so the fixed form of an
 answer is kept), and the answer's cost with the answer (`usage.include`); no header names the project or the server. These words are `AI_SENT_WORDS` in
 `core/src/ai-words.ts`, built from the same numbers and field names the server builds its requests with
@@ -268,10 +268,11 @@ button. Saving the key is the yes.
 `core/src/ai-words.ts`, with the models that would do each job for that service (the person's chosen ones for the
 service already set, otherwise its defaults); `history` says it processes new mail as it arrives, then all the synced
 mail that isn't done, newest first. For OpenRouter `destination` adds that the server asks it for companies that
-don't store or train on what they receive. `cost` (since 0.2.0) is a rough estimate with the server's default models,
-`AI_COST_ESTIMATE_CENTS`: 20 to 50 US cents for every 1,000 messages at the prices of December 2026, worked out from
-the size of the server's requests and the default models' list prices (`aiCostWords`); it is never a promise, and
-the person's account at the service shows what it really costs. An interface shows it with the rest. A missing, doubled
+don't collect what they receive (not zero retention). `cost` (since 0.2.0) is what the AI costs with the server's
+default models, `AI_COST_ESTIMATE_CENTS` (`aiCostWords`): about 40 US cents for every 1,000 messages on Vercel's AI
+Gateway, measured on one person's mail (the maintainer's server) in December 2026, and an estimate of 50 to 80
+elsewhere, where one language model does both jobs; never a promise: the person's account at the service shows what
+it really costs. An interface shows it with the rest. A missing, doubled
 or unknown service is `invalid`. The command, the dashboard and the apps all
 show what it answers, so their words can't differ.
 

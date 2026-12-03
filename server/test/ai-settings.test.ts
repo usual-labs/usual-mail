@@ -147,8 +147,10 @@ describe("the settings", () => {
   test("an OpenRouter key is taken, tested at once, and its words say it asks for careful companies and roughly what it costs", async () => {
     const words = await t.server.aiDisclosure(t.person, { kind: "gateway", gateway: "openrouter" });
     assert.match(words.destination, /out of your server to OpenRouter, which passes it on to the company that runs each model/);
-    assert.match(words.destination, /The server asks OpenRouter to use only companies that don't store what they receive or train on it/);
-    assert.match(words.cost ?? "", /roughly 20 to 50 US cents on your OpenRouter account/);
+    assert.match(words.destination, /The server asks OpenRouter to use only companies that, by OpenRouter's data policies, don't collect what they receive/);
+    assert.match(words.cost ?? "", /roughly 50 to 80 US cents on your account at OpenRouter \(an estimate, at the prices of December 2026\)/);
+    const vercel = await t.server.aiDisclosure(t.person, { kind: "gateway", gateway: "vercel" });
+    assert.match(vercel.cost ?? "", /about 40 US cents on your account at Vercel's AI Gateway \(measured on one person's mail in December 2026\)/);
     const settings = await t.server.updateAiSettings(t.person, { credentials: { kind: "gateway", gateway: "openrouter", apiKey: TEST_KEY } });
     assert.deepEqual(settings.connection, { kind: "gateway", gateway: "openrouter" });
     assert.equal(settings.credentialsSet, true);

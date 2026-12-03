@@ -6,7 +6,7 @@ import type { ImapCredentials, MailProvider, ProviderOptions } from "@usualmail/
 import { applyImap } from "./apply.ts";
 import { DEFAULT_TIMEOUTS, ImapConnection, type ConnectionTimeouts } from "./connection.ts";
 import { decodeRef } from "./cursor.ts";
-import { discoverFolders, folderPaths, serverPath } from "./folders.ts";
+import { discoverFolders, folderPaths, notSentRole, serverPath } from "./folders.ts";
 import { OwnMoves } from "./own-moves.ts";
 import { sendImap, smtpTransport } from "./send.ts";
 import { DEFAULT_LIMIT, syncImap } from "./sync.ts";
@@ -142,17 +142,20 @@ function checkImapCredentials(value: unknown): ImapCredentials {
  * Mail's own folders.
  */
 async function checkSentFolder(connection: ImapConnection, names: Names, sentFolder: string): Promise<void> {
-  const { found, own, paths } = await connection.run(async (client) => {
+  const { found, own, role, paths } = await connection.run(async (client) => {
     const map = await discoverFolders(client, names, sentFolder);
     const written = [sentFolder, serverPath(client, sentFolder)].map((path) => path.toLowerCase());
+    const listed = (await client.list()).find((entry) => written.includes(entry.path.toLowerCase()));
     return {
       found: map.byRole.sent,
       own: Object.values(map.filingPaths).some((path) => written.includes(path.toLowerCase())),
+      role: listed ? notSentRole(client, listed) : null,
       paths: await folderPaths(client),
     };
   });
   if (found) return;
   if (own) throw new Error(`"${sentFolder}" is one of Usual Mail's own folders, so it can't be the Sent folder.`);
+  if (role) throw new Error(`"${sentFolder}" is your mailbox's ${role} folder, so it can't be the Sent folder.`);
   const shown = paths.filter((path) => path.toUpperCase() !== "INBOX").slice(0, 30);
   throw new Error(`The IMAP server has no folder named "${sentFolder}". Its folders: ${shown.map((path) => `"${path}"`).join(", ") || "none but the inbox"}.`);
 }

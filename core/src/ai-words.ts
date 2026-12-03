@@ -79,25 +79,32 @@ export const AI_SERVICE_CHOICES: readonly AiServiceChoice[] = [
 ];
 
 /**
- * A rough cost of the AI with the server's default models, in US cents for every 1,000 messages, low to high. An
- * estimate, never a promise: a categorize request carries about 500 tokens of the server's words and up to 1,000 of
- * the message, a summarize request about 700 and up to 2,000, and both answers are short. At the default models'
- * list prices of 2026-12-03 (US$0.10 a million tokens in and US$0.50 out for Claude Haiku 5.5 and GPT-6 Luna;
- * US$0.02 in for Vercel's decision model) that is 15 to 35 cents on Vercel's AI Gateway and 25 to 50 cents elsewhere
- * for mail of ordinary to full length. One range is shown for every service, so the words needn't change with each
- * price list. A thread whose mail keeps arriving is summarized again, and a model a person chooses costs what the
- * service charges for it.
+ * What the AI costs with the server's default models, in US cents for every 1,000 messages, as a person reads it before
+ * saving a key. Never a promise: the person's account at the service shows what it really costs.
+ * - **Vercel's AI Gateway: measured.** On the maintainer's own server in the week to 2026-12-03 (the decision model
+ *   for categorizing, Claude Haiku 5.5 for summaries, payment details and events), a summarize request averaged 2,192
+ *   tokens in and 396 out, US$0.00042, and a categorize request US$0.00002: about 44 cents for 1,000 messages, and
+ *   38 over the 30 days before.
+ * - **Elsewhere: estimated** from those summaries at the same list prices (US$0.10 a million tokens in, US$0.50 out,
+ *   for Claude Haiku 5.5 and GPT-6 Luna): the summaries' 42 cents, plus a language model categorizing (a request about
+ *   half a summary's size, 15 to 30 cents), payment details and events: 50 to 80 cents.
+ * A thread whose mail keeps arriving is processed again, and a model a person chooses costs what the service charges.
  */
-export const AI_COST_ESTIMATE_CENTS = { low: 20, high: 50, per: 1_000, pricedOn: "December 2026" } as const;
+export const AI_COST_ESTIMATE_CENTS = {
+  measured: { cents: 40, on: "one person's mail in December 2026" },
+  estimated: { low: 50, high: 80, pricedOn: "December 2026" },
+  per: 1_000,
+} as const;
 
 /** The estimate as a sentence, for the service a key is for. */
 export function aiCostWords(connection: AiConnection): string {
   const service = aiServiceName(connection);
-  const { low, high, per, pricedOn } = AI_COST_ESTIMATE_CENTS;
-  return (
-    `With the models the server chooses, sorting and summarizing ${thousands(per)} messages costs roughly ${low} to ${high} US cents ` +
-    `on your ${service} account, at the prices of ${pricedOn}. Your account there shows what it really costs.`
-  );
+  const { measured, estimated, per } = AI_COST_ESTIMATE_CENTS;
+  const vercel = connection.kind === "gateway" && connection.gateway === "vercel";
+  const amount = vercel
+    ? `about ${measured.cents} US cents on your account at ${service} (measured on ${measured.on})`
+    : `roughly ${estimated.low} to ${estimated.high} US cents on your account at ${service} (an estimate, at the prices of ${estimated.pricedOn})`;
+  return `With the models the server chooses, sorting and summarizing ${thousands(per)} messages costs ${amount}. Your account there shows what it really costs.`;
 }
 
 /** 4000 as "4,000". */
@@ -207,9 +214,10 @@ export function aiDisclosure(input: { connection: AiConnection; jobs?: readonly 
   const models = input.jobs ? ` (categorize: ${model("categorize")}; summarize: ${model("summarize")})` : "";
   const gateway = input.connection.kind === "gateway";
   // OpenRouter passes a request to one of several companies that run a model; the server asks for those that don't
-  // keep what they receive (`data_collection: "deny"`, docs/contract-ai.md, "What leaves the server").
+  // collect what they receive, by OpenRouter's account of each (`data_collection: "deny"`; docs/contract-ai.md, "What
+  // leaves the server"). That isn't zero retention: OpenRouter's own retention for abuse checks may still apply.
   const careful = input.connection.kind === "gateway" && input.connection.gateway === "openrouter"
-    ? ` The server asks ${service} to use only companies that don't store what they receive or train on it, as ${service} lists them.`
+    ? ` The server asks ${service} to use only companies that, by ${service}'s data policies, don't collect what they receive (keep it beyond answering, or train on it).`
     : "";
   return {
     service,

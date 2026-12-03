@@ -128,6 +128,24 @@ describe("IMAP's Sent folder", () => {
     }
   });
 
+  it("never takes the junk, trash or archive folder for Sent: their mail would be the inbox's own (the 0.2.0 review)", async () => {
+    const h = await hoodiecrowHarness(HIDDEN_SENT);
+    try {
+      for (const [name, role] of [["Junk", "junk"], ["Trash", "trash"], ["Archive", "archive"]] as const) {
+        const named = createImapProvider({ imap: { ...h.login, secure: false }, smtp: { ...h.login, port: h.smtp.port, secure: false }, sentFolder: name });
+        try {
+          await assert.rejects(named.verify(), new RegExp(`"${name}" is your mailbox's ${role} folder, so it can't be the Sent folder`));
+          const read = await syncAll(named, null);
+          assert.ok(read.log.every((batch) => batch.sentFolder === null), `${name}: none read as Sent`);
+        } finally {
+          await named.close();
+        }
+      }
+    } finally {
+      await h.close();
+    }
+  });
+
   it("refuses a Sent folder that is empty, has control characters, or is the inbox", () => {
     const login = { host: "127.0.0.1", port: 1, secure: false, user: USER, password: "x" };
     for (const sentFolder of ["", "  ", "Sent\r\nA1 DELETE INBOX", "inbox", 3]) {

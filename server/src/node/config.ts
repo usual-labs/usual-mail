@@ -171,7 +171,7 @@ function publicUrl(text: string | undefined): string | null {
   return url.origin;
 }
 
-function isLoopbackOrigin(text: string, allowPath: boolean): boolean {
+export function isLoopbackOrigin(text: string, allowPath = true): boolean {
   try {
     const url = new URL(text);
     return url.protocol === "http:" && ["127.0.0.1", "localhost", "[::1]"].includes(url.hostname) && (allowPath || url.pathname === "/");

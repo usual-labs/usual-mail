@@ -118,6 +118,8 @@ export function connectPage(
     setup?: GoogleSetupCardOptions;
     /** A notice's key, after a change (the client file given). */
     done?: string;
+    /** Something to know after it (the server's words): the client file lists other redirect addresses. */
+    attention?: string;
   } = {},
 ): Html {
   const google = o.google ? googleConnectCard(view, o.google) : googleSetupCard(view, o.setup ?? { setup: null });
@@ -152,6 +154,7 @@ ${trustChoices(view, "trust", v.trust)}
     })}
 ${providerTabs(view, provider, o.kinds ?? ["imap", "gmail"])}
 ${notice(view, o.done)}
+${o.attention ? alert(view, "attention", o.attention) : ""}
 ${o.error ? alert(view, "error", o.error) : ""}
 ${provider === "gmail" ? html`<div class="two">${google}${form}</div>` : form}`,
   });

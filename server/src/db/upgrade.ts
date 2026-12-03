@@ -9,7 +9,7 @@
 //   row stores, since SQL can't hash. Gmail's rows keep none: Gmail matches by ref alone.
 
 import type { ActionInput, Category, CategorySource } from "@usualmail/core";
-import { and, eq, isNull, like, ne, sql } from "drizzle-orm";
+import { and, asc, eq, gt, isNull, like, ne, sql } from "drizzle-orm";
 import { actions, inboxes, messages, rules, teachPrompts } from "./index.ts";
 import type { Ctx } from "../service/context.ts";
 import type { Before, ThreadState } from "../service/state.ts";
@@ -48,15 +48,31 @@ export function upgradeActions(list: LegacyAction[]): ActionInput[] {
   });
 }
 
-/** IMAP mail without a stored fingerprint (stored before migration 0025): each worked out once, a chunk at a time. */
+/**
+ * IMAP mail without a stored fingerprint (stored before migration 0025): each worked out once, a chunk at a time,
+ * walking the store by id (the 0.2.0 review: asking again for rows without one re-read every row already filled), with
+ * only what the fingerprint reads, and each chunk written at once.
+ */
 export async function fillStoredFingerprints(ctx: Ctx): Promise<void> {
   const imap = await ctx.db.select({ id: inboxes.id }).from(inboxes).where(ne(inboxes.provider, "gmail"));
   for (const inbox of imap) {
+    let after = "";
     for (;;) {
-      const rows = await ctx.db.select().from(messages)
-        .where(and(eq(messages.inboxId, inbox.id), isNull(messages.fingerprint))).limit(FILL_CHUNK);
+      const rows = await ctx.db.select({
+        id: messages.id,
+        from: messages.from,
+        to: messages.to,
+        cc: messages.cc,
+        subject: messages.subject,
+        date: messages.date,
+        text: messages.text,
+        html: messages.html,
+      }).from(messages)
+        .where(and(eq(messages.inboxId, inbox.id), isNull(messages.fingerprint), gt(messages.id, after)))
+        .orderBy(asc(messages.id)).limit(FILL_CHUNK);
       if (rows.length === 0) break;
       await fillFingerprints(ctx, rows);
+      after = rows.at(-1)!.id;
     }
   }
 }

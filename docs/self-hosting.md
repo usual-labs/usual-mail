@@ -249,9 +249,11 @@ done, which can take a few minutes for a busy mailbox.
 
 The server can sort each mail by what it is (a conversation, a newsletter, an invoice and so on) and sum it up in a
 line, with an AI key of your own: **Vercel's AI Gateway** or **OpenRouter** (each one key for several companies'
-models), **OpenAI** or **Anthropic**. On OpenRouter the server asks for companies that don't store or train on what
-they receive. Before you save a key, every interface shows what is sent, to whom, and a rough cost: 20 to 50 US cents
-for every 1,000 messages with the server's default models (December 2026's prices), on your own account at the service.
+models), **OpenAI** or **Anthropic**. On OpenRouter the server asks for companies that, by OpenRouter's account,
+don't collect what they receive (which isn't a promise of no retention at all). Before you save a key, every interface
+shows what is sent, to whom, and a rough cost with the server's default models, on your own account at the service:
+about 40 US cents for every 1,000 messages on Vercel's AI Gateway (measured on one person's mail in December 2026),
+and an estimated 50 to 80 on the others.
 
 In the apps, the step after connecting mail is **Add your AI key**; on the dashboard, its **AI** page. The AI sorts and
 sums up all the mail the server brings in that isn't archived, new mail first, the rest at an even pace; when the

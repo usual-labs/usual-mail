@@ -22,11 +22,11 @@ import { checkInterfaces, providerRegistry } from "../parts.ts";
 import { createApp } from "../rest/app.ts";
 import { aesGcmSecrets } from "../secrets.ts";
 import { MailServer } from "../service/server.ts";
-import { readConfig, USAGE } from "./config.ts";
+import { isLoopbackOrigin, readConfig, USAGE } from "./config.ts";
 import { firstSyncDays, firstSyncWords, saveFirstSyncDays } from "./settings.ts";
 import { fakeAuthorizationUrl, fakeGoogleFetch, googleClientSource, redirectUriFor, saveGoogleClientFile, savedGoogleClient } from "./google.ts";
 import { openDatabase } from "./db.ts";
-import { requestClient, requestLocal, withRequestClient } from "./client.ts";
+import { containerGateway, requestClient, requestLocal, withRequestClient } from "./client.ts";
 import { loadSecretKey, nodeScheduler } from "./host.ts";
 import { ownerCodeLines, ownerCodePath, readOwnerCode, removeOwnerCode, writeOwnerCode } from "./owner-code.ts";
 import { nodeParts } from "./parts.ts";
@@ -187,7 +187,12 @@ if (stopAsked.aborted) {
 const app = createApp(server, { scheduler: nodeScheduler, log: consoleLog, interfaces: parts.interfaces });
 // Each request runs with its client's address known (Host.clientAddress): the connection's, or what the proxies named in
 // USUAL_MAIL_TRUSTED_PROXIES wrote in X-Forwarded-For. Wrong codes and passwords count per client.
-const handle = withRequestClient(config.trustedProxies, app.fetch);
+// A request counts as this machine's only while the server has no public address, or a loopback one (the Compose
+// file's default), and only from this machine itself, never through a proxy (client.ts).
+const handle = withRequestClient(config.trustedProxies, app.fetch, {
+  allowed: !config.publicUrl || isLoopbackOrigin(config.publicUrl),
+  gateway: process.env.USUAL_MAIL_CONTAINER ? containerGateway() : null,
+});
 const listening = Promise.withResolvers<void>();
 const http = serve({ fetch: handle, port: config.port, hostname: config.host }, (info) => {
   listeningPort = info.port;

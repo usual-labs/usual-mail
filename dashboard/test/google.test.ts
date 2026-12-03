@@ -151,6 +151,16 @@ describe("The Google client's guided set-up", () => {
     assert.ok(!after.body.includes("made-up-secret-for-tests"));
   });
 
+  test("a file that lists other redirect addresses is kept, and the page says at once what Google will refuse", async () => {
+    const app = withoutClient();
+    const other = JSON.stringify({ web: { client_id: "1234-abc.apps.googleusercontent.com", client_secret: "made-up-secret-for-tests", redirect_uris: ["https://elsewhere.example/v1/google/callback"] } });
+    const res = await app.postFiles("/inboxes/google/client", { file: file(other) });
+    assert.equal(res.status, 200);
+    const text = textOf(await res.text());
+    assert.match(text, /Your server has its Google client\./);
+    assert.match(text, /https:\/\/mail\.example\.com\/v1\/google\/callback/, "the redirect address to add");
+  });
+
   test("a client already there is replaced only after asking, with the file chosen again", async () => {
     const app = withoutClient();
     app.fake.googleClientFile = CLIENT;

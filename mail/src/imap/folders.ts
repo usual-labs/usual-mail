@@ -31,6 +31,28 @@ const FALLBACK_NAMES: Partial<Record<FolderRole, string[]>> = {
   junk: ["junk", "spam", "junk e-mail", "junk email", "bulk mail"],
 };
 
+/**
+ * What a folder named as Sent by hand may not be (the 0.2.0 review): mail in the Sent folder is the inbox's own and
+ * lets in everyone it went to, so a junk, trash, archive, drafts, flagged or all-mail folder can't be it. Told by the
+ * server's special-use flag, or for junk and trash also by the names a server without flags gives them.
+ */
+const NOT_SENT_FLAGS: Record<string, string> = {
+  "\\Junk": "junk", "\\Trash": "trash", "\\All": "all mail", "\\Archive": "archive", "\\Drafts": "drafts", "\\Flagged": "flagged",
+};
+
+/** Why a listed folder can't be the Sent folder ("junk", "trash", …), or null when it can. */
+export function notSentRole(client: ImapFlow, entry: Pick<ListResponse, "path" | "specialUse" | "flags">): string | null {
+  const flags = [entry.specialUse, ...(entry.flags ? [...entry.flags] : [])].filter((flag): flag is string => typeof flag === "string");
+  for (const flag of flags) {
+    const role = NOT_SENT_FLAGS[flag];
+    if (role) return role;
+  }
+  const leaf = leafName(client, entry.path).toLowerCase();
+  if (FALLBACK_NAMES.junk!.includes(leaf)) return "junk";
+  if (FALLBACK_NAMES.trash!.includes(leaf)) return "trash";
+  return null;
+}
+
 /** Names for folders this provider creates when the server has none. */
 export const CREATE_NAMES: Partial<Record<FolderRole, string>> = { archive: "Archive", sent: "Sent", trash: "Trash" };
 
@@ -57,7 +79,8 @@ export async function discoverFolders(client: ImapFlow, names: Names, sentFolder
   // Named by hand: that folder is Sent, or none is when the mailbox doesn't list it or it is one of Usual Mail's own;
   // nothing is guessed.
   const named = sentFolder === undefined ? undefined : findNamed(client, selectable, sentFolder);
-  if (named && !taken.has(named)) {
+  const namedEntry = named === undefined ? undefined : selectable.find((entry) => entry.path === named);
+  if (named && !taken.has(named) && namedEntry && notSentRole(client, namedEntry) === null) {
     byRole.sent = named;
     taken.add(named);
   }

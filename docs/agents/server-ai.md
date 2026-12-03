@@ -27,7 +27,7 @@ checks every answer; an implementation only carries them.
   compatibility: "strict" })`, its chat API. Both jobs through language models, as with a provider's own key:
   categorizing with `Output.choice` (a JSON schema in `response_format`), summaries as plain text, payment details and
   events as objects. Every request carries `provider: { data_collection: "deny", require_parameters: true }` (only
-  companies that don't store or train on what they receive, as OpenRouter lists them, and only ones that take the
+  companies that don't collect what they receive, by OpenRouter's account of each (not zero retention), and only ones that take the
   whole request) and `usage: { include: true }`, so each answer carries its cost (`usage.cost`, US dollars), which is
   counted with the request (no lookup). No `HTTP-Referer` or title header: nothing names the project or the server.
   `fitFor` reads OpenRouter's public model list (`https://openrouter.ai/api/v1/models`, no key, once per opening): a
@@ -60,13 +60,18 @@ pages and Anthropic's model list; the gateway's categorize default changed on 20
 | Anthropic's own key | `claude-haiku-5-5` ($0.10 / $0.50) | `claude-haiku-5-5` |
 | OpenRouter (since 0.2.0) | `anthropic/claude-haiku-5.5` (on OpenRouter's list with structured output, $0.10 / $0.50 a million tokens on 2026-12-03) | `anthropic/claude-haiku-5.5` |
 
-**The rough cost** an interface shows before a key is saved (`AiDisclosure.cost`, core's `aiCostWords`, since 0.2.0):
-20 to 50 US cents for every 1,000 messages with the default models. Worked out on 2026-12-03 from the requests' size
-(a categorize request about 500 tokens of instructions and options plus up to 1,000 of the message; a summarize
-request about 700 plus up to 2,000; short answers) and the list prices of that day (Haiku 5.5 and GPT-6 Luna $0.10
-in, $0.50 out a million tokens; Vercel's `liquid/d1.2` $0.02 in): about 15 to 35 cents on Vercel's gateway and 25 to
-50 elsewhere, shown as one range for every service. Not measured on real mail; payment details and events add a
-request for receipts, invoices and notifications, and a thread whose mail keeps arriving is summarized again.
+**The rough cost** an interface shows before a key is saved (`AiDisclosure.cost`, core's `aiCostWords`, since 0.2.0),
+with the default models, for every 1,000 messages:
+- **Vercel's AI Gateway: about 40 US cents, measured.** The gateway's usage for the maintainer's own server on
+  2026-12-03: in the week before, a summarize request averaged 2,192 tokens in and 396 out (US$0.00042; a summary's
+  answer is longer than the request's size suggested, so the first estimate, 15 to 35 cents worked out from the
+  requests' size, was too low) and a categorize request through the Decisions API US$0.00002; about 44 cents for 1,000
+  messages that week and 38 over the 30 days before.
+- **The others: 50 to 80, estimated** from those summaries at the same list prices (Haiku 5.5 and GPT-6 Luna $0.10 in,
+  $0.50 out a million tokens): the summaries' 42 cents plus a language model categorizing (a request about half a
+  summary's size, 15 to 30 cents), with payment details and events for receipts, invoices and notifications. Not
+  measured on any of them.
+A thread whose mail keeps arriving is summarized again; a model the person chooses costs what the service charges.
 
 ## Settings (`src/ai/settings.ts`)
 

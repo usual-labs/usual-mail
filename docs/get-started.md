@@ -49,8 +49,9 @@ The dashboard's **Check the server**, on Home, says what is set up and what is l
 
 The server sorts and summarizes mail with a key of yours: **Vercel's AI Gateway**, **OpenRouter**, **OpenAI** or
 **Anthropic**. The dashboard's **AI** page and the apps' key step show exactly what is sent to the service before you
-save, and a rough cost: 20 to 50 US cents for every 1,000 messages with the server's default models, on your own
-account there. Without a key, mail still syncs, unsorted. [Your AI key](self-hosting.md#7-your-ai-key)
+save, and a rough cost with the server's default models, on your own account there: about 40 US cents for every
+1,000 messages on Vercel's AI Gateway (measured), an estimated 50 to 80 on the others. Without a key, mail still
+syncs, unsorted. [Your AI key](self-hosting.md#7-your-ai-key)
 
 ## 6. Pair the app
 

@@ -18,7 +18,7 @@ import { and, asc, eq, isNull } from "drizzle-orm";
 import { attachments, heldCopies, messages, threads, type InboxRow, type MessageRow } from "../db/index.ts";
 import { inList } from "../db/params.ts";
 import type { Ctx } from "../service/context.ts";
-import { getThread, saveThreadState, senderStatus, threadState } from "../service/store.ts";
+import { getThread, runBatch, saveThreadState, senderStatus, threadState } from "../service/store.ts";
 import { doneState } from "../service/state.ts";
 import { sha256 } from "../util.ts";
 import { findByRef } from "./rows.ts";
@@ -78,16 +78,22 @@ export async function rowFingerprint(ctx: Ctx, row: MessageRow): Promise<string>
  * Stored rows without a fingerprint (stored before 0.2.0 and not yet filled at a start, or by a path that keeps none)
  * get theirs, worked out once from what they store; `rows` at a time, their attachments read together.
  */
-export async function fillFingerprints(ctx: Ctx, rows: MessageRow[]): Promise<Map<string, string>> {
+/** What a stored row gives the fingerprint: its id and what `contentFingerprint` reads but the attachments. */
+export type FingerprintRow = Pick<MessageRow, "id" | "from" | "to" | "cc" | "subject" | "date" | "text" | "html">;
+
+export async function fillFingerprints(ctx: Ctx, rows: FingerprintRow[]): Promise<Map<string, string>> {
   const out = new Map<string, string>();
   if (rows.length === 0) return out;
   const files = await ctx.db.select().from(attachments).where(inList(attachments.messageId, rows.map((row) => row.id)))
     .orderBy(asc(attachments.position));
+  const writes = [];
   for (const row of rows) {
     const fingerprint = await contentFingerprint({ ...row, attachments: files.filter((file) => file.messageId === row.id) });
-    await ctx.db.update(messages).set({ fingerprint }).where(eq(messages.id, row.id));
+    writes.push(ctx.db.update(messages).set({ fingerprint }).where(eq(messages.id, row.id)));
     out.set(row.id, fingerprint);
   }
+  // One write for the lot (the 0.2.0 review: a write each made a large store's first start slow).
+  await runBatch(ctx, writes);
   return out;
 }
 
@@ -132,19 +138,27 @@ function sameBytes(row: Pick<MessageRow, "sourceHash">, copy: { sourceHash?: str
  * Holds a copy of a stored message while that one is still where it was (`heldCopies`), or updates it. A held copy
  * goes when its own ref is reported removed, or with its message or inbox, so what is held is what the mailbox holds.
  * A copy without the message's bytes isn't held once `HELD_OTHERS` such copies are: it then changes nothing, as before,
- * and is never taken.
+ * and is never taken. `moved` (the 0.2.0 review): the stored copy's own ref goes in the same batch, so this copy is
+ * the other half of a move. It is held whatever the cap, and ranks above every copy held before it, as 0.1 took such a
+ * copy at once; without it, four forged copies of a message stored before 0.2.0 (which has no bytes to compare) would
+ * fill the cap and one of them would take the message's place when it moves.
  */
-export async function holdCopy(ctx: Ctx, row: MessageRow, copy: ProviderChange & { sourceHash?: string }): Promise<void> {
+export async function holdCopy(ctx: Ctx, row: MessageRow, copy: ProviderChange & { sourceHash?: string }, moved = false): Promise<void> {
   const state = { messageId: row.id, seen: copy.seen, placement: copy.placement, sourceHash: copy.sourceHash ?? null };
   const where = and(eq(heldCopies.inboxId, row.inboxId), eq(heldCopies.ref, copy.ref));
-  if (!sameBytes(row, copy) && !await ctx.db.select({ ref: heldCopies.ref }).from(heldCopies).where(where).get()) {
+  if (!moved && !sameBytes(row, copy) && !await ctx.db.select({ ref: heldCopies.ref }).from(heldCopies).where(where).get()) {
     const others = (await ctx.db.select({ sourceHash: heldCopies.sourceHash }).from(heldCopies).where(eq(heldCopies.messageId, row.id)))
       .filter((held) => !sameBytes(row, held)).length;
     if (others >= HELD_OTHERS) return;
   }
-  await ctx.db.insert(heldCopies).values({ inboxId: row.inboxId, ref: copy.ref, ...state, heldAt: ctx.now() })
-    .onConflictDoUpdate({ target: [heldCopies.inboxId, heldCopies.ref], set: state });
+  // The other half of a move ranks first among copies without the message's bytes (`takeHeldCopy`: the one held last).
+  const heldAt = moved ? ctx.now() + MOVED_AHEAD_MS : ctx.now();
+  await ctx.db.insert(heldCopies).values({ inboxId: row.inboxId, ref: copy.ref, ...state, heldAt })
+    .onConflictDoUpdate({ target: [heldCopies.inboxId, heldCopies.ref], set: moved ? { ...state, heldAt } : state });
 }
+
+/** How far ahead the other half of a move is held, so it ranks above every copy held before it. */
+const MOVED_AHEAD_MS = 365 * 24 * 60 * 60_000;
 
 /** A change the provider reports for a held copy: kept with it. False when the ref isn't a held copy's. */
 export async function changeHeldCopy(ctx: Ctx, inboxId: string, change: ProviderChange): Promise<boolean> {

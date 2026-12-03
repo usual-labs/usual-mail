@@ -38,6 +38,7 @@ services:
       # Your email (strongly suggested): only Google's proof of it sets the server up. Empty: whoever opens the address
       # first owns the server (docs/deploy.md, "Claiming your server"). Needs the Google client below.
       - USUAL_MAIL_OWNER_EMAIL=${USUAL_MAIL_OWNER_EMAIL:-}
+      - USUAL_MAIL_SETUP_CODE=${USUAL_MAIL_SETUP_CODE:-}
       # Coolify's proxy, on its private Docker network, is the only way in: believe the client address it writes in
       # X-Forwarded-For, so wrong passwords count per client (docs/deploy.md, "Behind a proxy").
       - USUAL_MAIL_TRUSTED_PROXIES=private

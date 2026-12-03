@@ -53,6 +53,9 @@ services:
       USUAL_MAIL_PUBLIC_URL: ${USUAL_MAIL_PUBLIC_URL:-http://127.0.0.1:8484}
       USUAL_MAIL_TRUSTED_PROXIES: ${USUAL_MAIL_TRUSTED_PROXIES:-}
       USUAL_MAIL_OWNER_EMAIL: ${USUAL_MAIL_OWNER_EMAIL:-}
+      # A set-up code of your own (20 to 200 characters) for claiming the server from another computer; without it the
+      # owner's code in the log and in /data/owner-pairing-code is the set-up code.
+      USUAL_MAIL_SETUP_CODE: ${USUAL_MAIL_SETUP_CODE:-}
       USUAL_MAIL_GOOGLE_CLIENT_ID: ${USUAL_MAIL_GOOGLE_CLIENT_ID:-}
       USUAL_MAIL_GOOGLE_CLIENT_SECRET: ${USUAL_MAIL_GOOGLE_CLIENT_SECRET:-}
       TZ: ${TZ:-UTC}

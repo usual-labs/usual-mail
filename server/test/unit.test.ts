@@ -10,7 +10,7 @@ import { readConfig } from "../src/node/config.ts";
 import { openDatabase } from "../src/node/db.ts";
 import { loadSecretKey } from "../src/node/host.ts";
 import { firstSyncDays, firstSyncWords, SETTINGS_FILE } from "../src/node/settings.ts";
-import { isLocalRequest, isLoopbackHost } from "../src/node/client.ts";
+import { containerGateway, isLocalRequest, isLoopbackHost } from "../src/node/client.ts";
 import { ownerCodeLines, ownerCodePath, readOwnerCode, removeOwnerCode, writeOwnerCode } from "../src/node/owner-code.ts";
 import { ManualClock } from "../src/testing/index.ts";
 import { normalizeListId, ruleMatches, subjectFor } from "../src/service/match.ts";
@@ -18,22 +18,45 @@ import { allowState, applyAction, withGroups, type ThreadState } from "../src/se
 import { decodeCursor, encodeCursor, iso, makePairingCode, normalizePairingCode, orderedId } from "../src/util.ts";
 
 describe("a request on the server's own machine (node/client.ts)", () => {
-  test("its Host is this machine's and its client is this machine or a private network's", () => {
-    assert.equal(isLocalRequest("127.0.0.1:8484", "127.0.0.1"), true);
-    assert.equal(isLocalRequest("localhost:8484", "::1"), true);
-    // Docker's published port: the browser opened 127.0.0.1, the container sees the bridge's gateway.
-    assert.equal(isLocalRequest("127.0.0.1:8484", "172.17.0.1"), true);
-    assert.equal(isLocalRequest("[::1]:8484", "192.168.65.1"), true);
+  const open = { allowed: true, gateway: null };
+  const docker = { allowed: true, gateway: "172.17.0.1" };
+  const req = (host: string | null, peer: string | null, headers: Record<string, string> = {}) => ({ host, peer, headers: new Headers(headers) });
+
+  test("only from this machine itself, with this machine's Host, through no proxy", () => {
+    assert.equal(isLocalRequest(req("127.0.0.1:8484", "127.0.0.1"), open), true);
+    assert.equal(isLocalRequest(req("localhost:8484", "::1"), open), true);
+    assert.equal(isLocalRequest(req("[::1]:8484", "::ffff:127.0.0.1"), open), true);
+    // Docker's published port: the browser opened 127.0.0.1, the container sees its gateway.
+    assert.equal(isLocalRequest(req("127.0.0.1:8484", "::ffff:172.17.0.1"), docker), true);
   });
 
-  test("not when the Host names another address, or the client is public, or nothing is known", () => {
-    assert.equal(isLocalRequest("mail.example.org", "127.0.0.1"), false, "a proxy on this machine for a public name");
-    assert.equal(isLocalRequest("192.168.1.20:8484", "192.168.1.30"), false, "another computer on the network");
-    assert.equal(isLocalRequest("127.0.0.1:8484", "203.0.113.7"), false, "a forged Host from the internet");
-    assert.equal(isLocalRequest(null, "127.0.0.1"), false);
-    assert.equal(isLocalRequest("127.0.0.1", null), false);
+  test("never through a proxy, from another computer on any network, or once the server has a public address", () => {
+    // A proxy on this machine forwarding a client's forged Host (Tailscale Serve, nginx, a load balancer).
+    assert.equal(isLocalRequest(req("localhost", "127.0.0.1", { "x-forwarded-for": "198.51.100.7" }), open), false);
+    assert.equal(isLocalRequest(req("localhost", "127.0.0.1", { "tailscale-user-login": "someone@example.com" }), open), false);
+    assert.equal(isLocalRequest(req("localhost", "127.0.0.1", { forwarded: "for=198.51.100.7" }), open), false);
+    assert.equal(isLocalRequest(req("localhost", "127.0.0.1", { via: "1.1 proxy" }), open), false);
+    // Another computer, on the network or the tailnet, whatever Host it sends.
+    assert.equal(isLocalRequest(req("localhost:8484", "192.168.1.30"), open), false);
+    assert.equal(isLocalRequest(req("localhost:8484", "100.101.102.103"), open), false);
+    assert.equal(isLocalRequest(req("127.0.0.1:8484", "203.0.113.7"), open), false);
+    // Another container on the same bridge isn't its gateway.
+    assert.equal(isLocalRequest(req("127.0.0.1:8484", "172.17.0.3"), docker), false);
+    // A public name, or nothing known.
+    assert.equal(isLocalRequest(req("mail.example.org", "127.0.0.1"), open), false);
+    assert.equal(isLocalRequest(req(null, "127.0.0.1"), open), false);
+    assert.equal(isLocalRequest(req("127.0.0.1", null), open), false);
+    // A server given a public address is never claimed as a first visitor would.
+    assert.equal(isLocalRequest(req("127.0.0.1:8484", "127.0.0.1"), { allowed: false, gateway: null }), false);
     assert.equal(isLoopbackHost("localhost.example.org"), false);
     assert.equal(isLoopbackHost("app.localhost:8484"), true);
+  });
+
+  test("a container's gateway from its route table", () => {
+    const table = "Iface\tDestination\tGateway \tFlags\neth0\t00000000\t010011AC\t0003\neth0\t000011AC\t00000000\t0001\n";
+    assert.equal(containerGateway(table), "172.17.0.1");
+    assert.equal(containerGateway("Iface\tDestination\tGateway\n"), null);
+    assert.equal(containerGateway(null), null);
   });
 });
 

@@ -20,6 +20,8 @@ export function googleRoutes(app: Hono<Env>, deps: Deps, show: {
   inbox: (c: Ctx, id: string, error: string, status: 400 | 409 | 403 | 404 | 500 | 502) => Promise<Response>;
   /** The Gmail page with the guided set-up, with a refusal of the file or the question before replacing a client. */
   setup: (c: Ctx, o: { error?: string; replace?: string }, status: 400 | 409 | 403 | 404 | 413 | 500 | 502) => Promise<Response>;
+  /** The Gmail page once the client is saved, with the server's hint when the file lists other redirect addresses. */
+  saved: (c: Ctx, hint: string) => Promise<Response>;
 }): void {
   const { service } = deps;
 
@@ -55,7 +57,11 @@ export function googleRoutes(app: Hono<Env>, deps: Deps, show: {
     }
     const file = await given.text();
     const outcome = await attempt(() => service.setGoogleClient(callerOf(c), { file, ...(replace && { replace: true }) }));
-    if (outcome.ok) return go(c, deps, "/inboxes/new?provider=gmail", "google-client-saved");
+    // Saved; when the file lists redirect addresses and not this server's, Google would refuse the sign-in: say so
+    // now, in the server's words (the 0.2.0 review), rather than after Google's redirect_uri_mismatch.
+    if (outcome.ok) {
+      return outcome.value.redirectHint ? show.saved(c, outcome.value.redirectHint) : go(c, deps, "/inboxes/new?provider=gmail", "google-client-saved");
+    }
     const status = statusOf(outcome.error) as 400 | 409 | 403 | 500;
     if (status === 409 && !replace) return show.setup(c, { replace: messageOf(outcome.error) }, 409);
     return show.setup(c, { error: messageOf(outcome.error) }, status);

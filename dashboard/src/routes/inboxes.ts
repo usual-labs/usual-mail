@@ -123,6 +123,11 @@ export function inboxRoutes(app: Hono<Env>, deps: Deps): void {
       const inboxes = await service.listInboxes(callerOf(c));
       return showConnect(c, "gmail", { values: { ...DEFAULT_CONNECT_VALUES, color: freeHat(inboxes) } }, status, o);
     },
+    saved: async (c, hint) => {
+      const inboxes = await service.listInboxes(callerOf(c));
+      const color = freeHat(inboxes);
+      return showConnect(c, "gmail", { values: { ...DEFAULT_CONNECT_VALUES, color }, google: { color }, done: "google-client-saved", attention: hint });
+    },
     inbox: (c, id, error, status) => showInbox(c, id, { error }, status),
   });
 

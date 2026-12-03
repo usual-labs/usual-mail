@@ -84,7 +84,7 @@ const OPENROUTER_MODELS = "https://openrouter.ai/api/v1/models";
 
 /**
  * What every OpenRouter request asks of its routing (docs/contract-ai.md, "What leaves the server"): only companies
- * that don't store what they receive or train on it (`data_collection: "deny"`), only ones that take every part of
+ * that, by OpenRouter's account, don't collect what they receive (`data_collection: "deny"`; not zero retention), only ones that take every part of
  * the request, so a fixed form is really enforced (`require_parameters`), and the cost of the answer with the answer
  * (`usage.include`).
  */
@@ -347,9 +347,12 @@ function describeOpenRouter(status: number | undefined, body: string, said: (fal
     if (/limit_source|budget limit|key limit|limit exceeded/i.test(body)) {
       return new AiServiceError("out_of_credit", said("The OpenRouter key or account reached its spending limit."));
     }
-    // One message's request refused for what it holds: the service answered, with nothing usable for this mail.
-    if (/blocked|moderation|flagged|guardrail/i.test(body)) return null;
-    return new AiServiceError("key_refused", said("OpenRouter refused the key for this request. Check the key's permissions, or set a new one."));
+    // One message's request refused for what it holds (OpenRouter's moderation, or its check for injected
+    // instructions): the service answered, with nothing usable for this mail. Only on the error's own typed metadata
+    // (the 0.2.0 review): a guardrail on the key or the account (allowed models, providers, data policy) refuses every
+    // request, which must stop the queue and say so.
+    if (/"(flagged_input|reasons|patterns)"\s*:/.test(body)) return null;
+    return new AiServiceError("key_refused", said("OpenRouter refused the key for this request. Check the key's permissions and guardrails, or set a new one."));
   }
   const noCompany = /no endpoints|routing requirements|data policy|no (available|allowed) (model )?providers?/i.test(body);
   if (noCompany && (status === 404 || status === 503)) {

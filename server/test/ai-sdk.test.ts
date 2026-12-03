@@ -254,7 +254,7 @@ describe("OpenRouter", () => {
     assert.equal(request.url, "https://openrouter.ai/api/v1/chat/completions");
     assert.equal(request.headers.authorization, `Bearer ${KEYS.openrouter.apiKey}`);
     assert.equal(request.body.model, "anthropic/claude-haiku-5.5");
-    // Only companies that don't store what they receive, and only ones that take the whole request.
+    // Only companies that don't collect what they receive, and only ones that take the whole request.
     assert.deepEqual(request.body.provider, { data_collection: "deny", require_parameters: true });
     assert.deepEqual(request.body.usage, { include: true });
     const format = JSON.stringify(request.body.response_format);
@@ -319,6 +319,7 @@ describe("OpenRouter", () => {
     [402, { error: { code: 402, message: "Your account or API key has insufficient credits. Add more credits and retry the request." } }, "out_of_credit"],
     [403, { error: { code: 403, message: "Budget limit exceeded (weekly limit). $52.00 of $50.00 used; resets 2026-12-12T00:00:00.000Z.", metadata: { limit_source: "openrouter_key_limit" } } }, "out_of_credit"],
     [403, { error: { code: 403, message: "This key lacks the required permission." } }, "key_refused"],
+    [403, { error: { code: 403, message: "Model blocked by your guardrail's allowed models." } }, "key_refused"],
     [404, { error: { code: 404, message: "No endpoints found matching your data policy." } }, "model_not_found"],
     [503, { error: { code: 503, message: "There is no available model provider that meets your routing requirements" } }, "model_not_found"],
     [400, { error: { code: 400, message: "nobody/knows-this is not a valid model ID" } }, "model_not_found"],
@@ -343,6 +344,8 @@ describe("OpenRouter", () => {
     const models = sdkModelAccess({ fetch, ...OPTIONS }).open(KEYS.openrouter);
     assert.equal((await models.write({ ...text, model: "anthropic/claude-haiku-5.5" })).value, null);
     assert.equal((await models.choose({ ...choice, model: "anthropic/claude-haiku-5.5" })).value, null);
+    const moderated = fakeFetch(() => json(403, { error: { code: 403, message: "Your input was flagged", metadata: { reasons: ["harassment"], flagged_input: "…" } } }));
+    assert.equal((await sdkModelAccess({ fetch: moderated.fetch, ...OPTIONS }).open(KEYS.openrouter).write({ ...text, model: "anthropic/claude-haiku-5.5" })).value, null);
   });
 });
 

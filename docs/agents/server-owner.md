@@ -22,8 +22,16 @@ account.
   it with a set-up link `<public address>/claim?code=…` when the address is known; `owner-pairing-code`; Data Studio on
   Cloudflare) or the host's `USUAL_MAIL_SETUP_CODE` (20 to 200 printable characters, both hosts). `OwnerInfo.claim`
   says `"code"` there, per request: `ownerInfo` asks `Host.requestLocal` (Node: `node/client.ts`'s
-  `isLocalRequest`, the Host header loopback and the client, after trusted proxies, loopback or private; Cloudflare:
-  never). A wrong code counts with wrong pairing codes (`claimOwner` takes the client). With the owner email, Google's
+  `isLocalRequest`; Cloudflare: never). The 0.2.0 review narrowed Node's rule, since a proxy on the same machine, a
+  forged Host and a private network's client each passed the first one: a request is local only while the server has
+  no public address or a loopback one (`LocalRule.allowed`, from `USUAL_MAIL_PUBLIC_URL`), its connection's own peer
+  is loopback or, in the image (`USUAL_MAIL_CONTAINER`), the container's default gateway (`containerGateway`, read once
+  from `/proc/net/route`: Docker's published port delivers a browser on the machine from there), no header a proxy adds
+  is present (`Forwarded`, `X-Forwarded-*`, `X-Real-IP`, `Via`, `CF-Connecting-IP`, `Tailscale-*` and others), and the
+  Host header is loopback. So Tailscale Serve, Caddy or any proxy in front always means the set-up code. Another
+  container on the same Docker network reaches the server from its own address, not the gateway. The no-token POST
+  routes also refuse requests from another site (`rest/app.ts`'s `refuseCrossSite`), so a page in a browser on the
+  server's own machine can't claim it. A wrong code counts with wrong pairing codes (`claimOwner` takes the client). With the owner email, Google's
   proof claims it from anywhere, as before. Tests: `test/owner-claim-code.test.ts`, `test/unit.test.ts` (the
   locality and the log line), the workerd owner tests (claims with the owner's code from Data Studio's table), the
   dashboard's `test/owner.test.ts` (the code field, a set-up link filling it in, a refused code not typed back).

@@ -77,16 +77,17 @@ gives it an https address that only your own devices reach, wherever they are, w
    The public address is where Google sends you back after signing in to Gmail, and what the dashboard tells the apps.
    `private` lets the server see each device's own address behind Tailscale's proxy, so wrong passwords are counted
    per device.
-4. Open the `ts.net` address. From another device the server asks for its set-up code with the password. The
-   container was made again in step 3, so its log no longer shows the code; read it with
+4. Open the `ts.net` address. Now that it has a public address, the server asks for its set-up code with the
+   password, on this computer too. The container was made again in step 3, so its log no longer shows the code; read
+   it with
    `docker compose exec usual-mail cat /data/owner-pairing-code`, or open
    `https://<computer>.<tailnet>.ts.net/claim?code=<that code>`, which fills it in. Register
    `https://<computer>.<tailnet>.ts.net/v1/google/callback` at Google as the redirect address.
 
 The server is reachable only while the computer is on and Tailscale runs on both devices. Tried on 2026-12-03 on a
 Mac with Docker Desktop: the tailnet address answered over https with a valid certificate; there the server asked
-for the set-up code (and on `127.0.0.1` for none), refused a wrong one and was claimed with the right one. Not tried
-yet: an iPhone on the tailnet, and whether Google takes a `ts.net` redirect address.
+for the set-up code, refused a wrong one and was claimed with the right one. Not tried yet: an iPhone on the tailnet,
+and whether Google takes a `ts.net` redirect address.
 
 ## What any host must give it
 
@@ -146,7 +147,9 @@ back to `node`. Reading (`cat /data/owner-pairing-code`) is fine; run anything t
 ## Claiming your server
 
 **On the server's own machine** (the Docker quick start, or `usual-mail start`), open its loopback address
-(`http://127.0.0.1:8484`) and set your password: the first visitor there owns it.
+(`http://127.0.0.1:8484`) and set your password: the first visitor there owns it. That holds only while the server's
+public address is unset or a loopback one: once `USUAL_MAIL_PUBLIC_URL` names another address, or the page comes
+through a proxy (Tailscale Serve, Caddy), the set-up code below is asked for on this machine too.
 
 **From any other computer** (a VPS, Render, Railway, Coolify, Cloudflare, a home server opened from your laptop),
 the server asks for its **set-up code** with the password, so nobody who finds the new address first can take it
