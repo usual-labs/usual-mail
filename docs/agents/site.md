@@ -29,7 +29,12 @@ hold the files, preview, deploy, design and copy rules.
   OpenRouter and its routing (effective 2026-12-03). The clips play whatever the visitor's reduced-motion setting: no
   script can pause them. "Where it stands" points to the Mac app's notarized download (the latest release, or
   `brew install --cask usual-labs/tap/usual-mail`) and says the iPhone app is in testing on TestFlight.
-- **The privacy policy** (`public/privacy/`, effective 2026-11-19): who makes it, that each person runs their own
+- **The privacy policy** (`public/privacy/`, first published 2026-11-19; on the `tasks` branch, not deployed, effective
+  "6 December 2026" as a placeholder for the next release's day, the owner's "update it" of 2026-12-05: the labels as
+  `mail/src/names.ts` has them (Updates for Notifications, Snoozed, Tasks), labelling without moving mail out of the
+  inbox, archiving on done, trash only when asked, tasks read in the same AI request, and the corrections log kept on
+  the server for at most 365 days; the dashboard's own `/privacy` (`dashboard/src/pages/legal.ts`) says the same in
+  short): who makes it, that each person runs their own
   server and nothing reaches the maker; the Google data read and written with `gmail.modify`; its uses (shown,
   synced, sorted, labelled, summed up, screened, sent) and what it is never used for (ads, selling, profiles, credit,
   training generalized AI models); what is stored on the server (the refresh token sealed with AES-256-GCM); what

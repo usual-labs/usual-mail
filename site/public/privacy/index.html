@@ -43,7 +43,7 @@
     <main id="main" class="doc">
       <article class="panel glass">
         <h1>Privacy Policy</h1>
-        <p class="effective">Effective 3 December 2026 (OpenRouter added; first published 19 November 2026)</p>
+        <p class="effective">Effective 6 December 2026 (Tasks, Updates and the corrections log; first published 19 November 2026)</p>
         <p class="intro">Usual Mail is a mail app for people with many inboxes. It is in early development and not released yet. This policy explains what Usual Mail does with your information, and in particular with the Google user data it accesses when you connect a Gmail account.</p>
 
         <section class="short" aria-labelledby="short">
@@ -51,7 +51,7 @@
           <ul>
             <li>Usual Mail runs on a server you run yourself. Your mail is stored there, not with us.</li>
             <li>With your permission, it reads and changes your Gmail to show, sync, sort, label and send your mail, and for nothing else.</li>
-            <li>If you add an AI key, parts of your mail go to the AI service you chose, so it can sort your mail and sum it up. You see exactly which parts before you save the key.</li>
+            <li>If you add an AI key, parts of your mail go to the AI service you chose, so it can sort your mail, sum it up and find what it asks you to do. You see exactly which parts before you save the key.</li>
             <li>We don’t sell your data, use it for advertising or use it to train AI models, and nobody at Usual Mail reads your mail.</li>
           </ul>
         </section>
@@ -68,7 +68,7 @@
         <p>When you connect a mailbox, your server copies the mail of the last 30 days (or the number of days set for your server), then checks for changes about once a minute. With the permission, your server:</p>
         <ul>
           <li><strong>reads</strong> your messages: who they are from and to, the subject and date, the text and HTML, the names, types and sizes of attachments, and message headers, including Gmail’s own check of who sent a message; and your labels;</li>
-          <li><strong>writes</strong> to your mailbox: labels it creates under “Usual Mail/” (Newsletters, Invoices, Receipts, Notifications, One-Time Codes, Screening, Reply Later, Set Aside), moving mail into or out of your inbox, marking mail read or unread, and moving mail to the trash when you ask;</li>
+          <li><strong>writes</strong> to your mailbox: labels it creates under “Usual Mail/” (Newsletters, Invoices, Receipts, Updates, One-Time Codes, Screening, Reply Later, Set Aside, Snoozed and Tasks), which sort your mail without moving it out of your inbox; it archives mail when you mark it done (and puts it back when you undo that), marks mail read or unread, and moves mail to the trash only when you ask;</li>
           <li><strong>sends</strong> mail you write, from your Gmail account, when you choose to send it.</li>
         </ul>
 
@@ -78,6 +78,7 @@
           <li>showing your mail in the Usual Mail apps, and keeping your server’s copy in step with Gmail;</li>
           <li>sorting each thread of mail into a category (conversation, newsletter, invoice, receipt, notification or one-time code), by your rules and, if you add an AI key, by your server’s AI, and writing that category back to Gmail as a label;</li>
           <li>showing a one-line summary of a thread, the payment details of a receipt or invoice, and what happened and when for a notification such as a delivery or an appointment;</li>
+          <li>finding tasks: what a notification or a person’s mail asks you to do, or an appointment to go to, and by when, by your server’s AI if you add a key, or as you mark them yourself; a thread with an open task carries the “Usual Mail/Tasks” label in Gmail until you mark it done;</li>
           <li>screening: holding first mail from senders you haven’t let in until you decide;</li>
           <li>sending the mail you write;</li>
           <li>showing an organisation’s own website icon beside its mail (below).</li>
@@ -88,7 +89,8 @@
         <p>On your Usual Mail server, in its data folder, which only your user account on that computer can read:</p>
         <ul>
           <li>the synced copy of your mail: each message’s text, HTML and details. Attachments stay in Gmail; your server fetches one when you open it;</li>
-          <li>what your server works out: categories, summaries and other details, your rules, a record of each action so it can be undone, and your drafts;</li>
+          <li>what your server works out: categories, summaries, tasks and other details, your rules, a record of each action so it can be undone, and your drafts;</li>
+          <li>a corrections log: each time you, your agent or a label you change in Gmail overrides what your server’s AI decided (a thread’s category, or whether it is a task), the thread’s id, what the AI said, what was chosen and which model said it. No mail content. It stays on your server, for at most 365 days, and is never sent anywhere; only you can read it;</li>
           <li>your Google access: the refresh token Google issues to your server, stored encrypted (AES-256-GCM) and never shown by the server’s API, events or logs;</li>
           <li>copies of pictures from mail you opened (at most 256 MB; each is removed after 30 days unseen) and organisations’ website icons.</li>
         </ul>
@@ -102,7 +104,7 @@
         <p>You can give your server a key for Vercel’s AI Gateway or OpenRouter (each passes a request on to the company that runs the model; on OpenRouter your server asks only for companies that, by OpenRouter’s data policies, don’t collect what they receive), OpenAI or Anthropic. Before you save a key, Usual Mail shows you what will be sent and to whom; saving it is your consent, for every inbox connected now and later. For each thread of mail it processes, your server sends:</p>
         <ul>
           <li>to sort it: the subject; the newest incoming message’s sender name and address, its List-Id and whether it looks machine-sent; and that message’s text, with each link cut to its site, at most 4,000 characters;</li>
-          <li>to sum it up: the subject and the text of the thread’s messages, newest first, at most 8,000 characters in all, each with its sender’s name and the day it was sent, and every email address replaced with “[address]”. For a receipt or invoice it also asks for the payment details, and for a notification what happened and when.</li>
+          <li>to sum it up: the subject and the text of the thread’s messages, newest first, at most 8,000 characters in all, each with its sender’s name and the day it was sent, and every email address replaced with “[address]”. For a receipt or invoice it also asks for the payment details, for a notification what happened and when, and for a notification or a person’s mail whether it asks you to do something or to be somewhere, and by when. That last question goes in the same request: nothing more is sent for it.</li>
         </ul>
         <p>It never sends attachments or their names, HTML, pictures, other recipients, passwords or keys, your rules, anything from a sender you blocked, spam, or threads that are done or in the trash. One-time codes are never summed up. Pausing the AI or removing the key stops all sending. The AI service handles what it receives under its own terms and your account with it; we receive none of it.</p>
         <h3>Websites, for pictures in your mail</h3>
@@ -119,10 +121,10 @@
         <h2>Keeping and deleting</h2>
         <ul>
           <li>Your server keeps its copy while a mailbox is connected.</li>
-          <li><strong>Removing an inbox</strong> in Usual Mail deletes the server’s copy of its mail, summaries, rules, history, drafts and kept pictures, and asks Google to revoke Usual Mail’s access. The labels it created in Gmail stay; you can delete them in Gmail.</li>
+          <li><strong>Removing an inbox</strong> in Usual Mail deletes the server’s copy of its mail, summaries, tasks, rules, history, corrections, drafts and kept pictures, and asks Google to revoke Usual Mail’s access. The labels it created in Gmail stay; you can delete them in Gmail.</li>
           <li><strong>Removing the AI key</strong> stops all sending to the AI service.</li>
           <li>You can revoke Usual Mail’s access at any time in your Google Account, under <a href="https://myaccount.google.com/connections">Third-party apps and services</a>. Usual Mail then stops reading your Gmail and asks you to sign in again.</li>
-          <li>Organisations’ icons are forgotten when no mail has needed them for 180 days. The server counts its AI requests by the hour for 90 days, with nothing of your mail in the counts.</li>
+          <li>Organisations’ icons are forgotten when no mail has needed them for 180 days. The server counts its AI requests by the hour for 90 days, with nothing of your mail in the counts. Corrections are kept for at most 365 days.</li>
           <li>To remove everything, stop the server and delete its data folder.</li>
         </ul>
 
