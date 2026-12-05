@@ -4,7 +4,9 @@
 // action must be a safe plain line without relative words, and not one that names a non-task (paying, buying, viewing,
 // replying); a notification's to-do is no task when its own event says it is a delivery on its way or a security
 // notice; the due date and times are checked as an event's (event-dates.ts, event.ts), an appointment with none taking
-// its event's moment; and an appointment with no date, or already past when the mail came, is no task. A fact that
+// its event's moment, and a to-do with none its event's deadline still ahead; an appointment with no date, or already
+// past when the mail came, is no task; and a notification's to-do with no date is none when it is a service's alert
+// or an optional consent (the owner's and the coordinator's decisions after the live run of 2026-12-05). A fact that
 // fails is dropped with a reason code, never anything of the mail. Pure.
 
 import { TASK_ACTION_LIMIT, TASK_AI_KINDS, type Category, type NotificationEvent, type TaskDue, type TaskKind } from "@usualmail/core";
@@ -23,10 +25,11 @@ export interface TaskDrop {
 
 /**
  * What the server changed in a task, logged by code: a relative word taken out of the action (`relative_word`), an
- * appointment's date taken from its event (`from_event`), a time given the day its message was sent (`dated`), or a time
- * marked UTC converted to its time zone (`from_utc`).
+ * appointment's date or a to-do's deadline taken from its event (`from_event`), a time given the day its message was
+ * sent (`dated`), or a time marked UTC, or with an offset or a zone that has one, converted to its time zone
+ * (`from_utc`, `from_offset`).
  */
-export type TaskChange = "relative_word" | "from_event" | "dated" | "from_utc";
+export type TaskChange = "relative_word" | "from_event" | "dated" | "from_utc" | "from_offset";
 
 /**
  * What `checkTask` keeps: the task (null when the answer gives none, or none holds up), whether the answer could be read
@@ -84,6 +87,7 @@ const NOTIFICATION_NOT_TASKS: ReadonlyArray<[string, readonly string[]]> = [
   ["payment", ["pay", "settle", "top up", "make a payment", "make payment"]],
   ["marketing", ["buy", "shop", "order", "upgrade", "subscribe", "donate", "redeem", "claim", "save", "get", "try", "discover", "explore", "learn", "watch", "join", "sign up", "finish setting up", "finish signing up", "complete your profile", "complete your setup", "complete your account"]],
   ["view", ["view", "read", "see", "check out", "browse", "track", "download", "open"]],
+  ["optional_consent", ["confirm subscription", "confirm your subscription", "confirm newsletter", "confirm your newsletter", "confirm newsletter subscription", "confirm your newsletter subscription", "opt in", "opt-in"]],
 ];
 const CONVERSATION_NOT_TASKS: ReadonlyArray<[string, readonly string[]]> = [
   ["reply", ["reply", "respond", "answer", "write back", "get back", "let", "tell", "rsvp", "confirm"]],
@@ -101,6 +105,37 @@ const DELIVERY_STATUS = /^(?:(?:order|parcel|package|shipment)\s+)?(?:dispatched
 const DELIVERY_ACTION = /(?<![\p{L}])(?:receive|expect|wait\s+for|be\s+(?:at\s+)?home)(?![\p{L}])/iu;
 /** An action that picks something up: a delivery that waits for the reader is a task ("ready for pickup", "pick up by"). */
 const PICKUP_ACTION = /(?<![\p{L}])(?:pick\s*-?\s*up|pickup|collect|retrieve|sign\s+for|arrange\s+(?:a\s+)?(?:re)?delivery|reschedule)(?![\p{L}])/iu;
+
+/**
+ * A service's automatic alert or report, or code activity, in an event status or an action (the owner's decision after
+ * the live run of 2026-12-05: no task, it stays in Updates, unless the mail names a deadline): a failed job, build,
+ * deployment or backup; patches or updates available; sign-in or re-authentication required; a usage or limit notice;
+ * configuration needed; a pull or merge request or a review; an app asking for permissions.
+ */
+const SERVICE_ALERT = new RegExp([
+  String.raw`(?:backups?|builds?|deploy(?:ment)?s?|pipelines?|workflows?|jobs?|cron|runs?|checks?)\s+(?:has\s+|have\s+)?(?:failed|failing|failures?|errors?|issues?|problems?)`,
+  String.raw`(?:failed|failing)\s+(?:storage\s+)?(?:backups?|builds?|deploy\p{L}*|jobs?|pipelines?|workflows?|runs?|checks?)`,
+  String.raw`build\s+(?:has|with)\s+(?:one\s+or\s+more\s+)?issues?`,
+  String.raw`(?:server\s+|security\s+|system\s+)?patch(?:es)?(?:\s+available)?`,
+  String.raw`updates?\s+available`,
+  String.raw`(?:pull|merge)\s+requests?`,
+  String.raw`code\s+reviews?|review\s+requested`,
+  String.raw`permissions`,
+  String.raw`re-?authenticat\p{L}*|(?:sign|log)[- ]?in\s+(?:is\s+)?required|session\s+expired`,
+  String.raw`usage\s+(?:alerts?|limits?|notices?|warnings?|reports?)|quotas?|limits?\s+(?:reached|exceeded|warning)`,
+  String.raw`(?:needs?|requires?|required)\s+configuration|configuration\s+(?:needed|required)|configure\s+(?:the\s+|your\s+)?(?:domains?|dns|records?)|domains?\s+(?:need|needs|require)`,
+].map((part) => `(?:${part})`).join("|"), "iu");
+/** Whether a status or an action is a service's alert (`SERVICE_ALERT`), as whole words. */
+const serviceAlert = (words: string) => new RegExp(String.raw`(?<![\p{L}])(?:${SERVICE_ALERT.source})(?![\p{L}])`, "iu").test(words);
+/** An action that consents or opts in (the coordinator's decision: an optional consent is no task; a required one with a deadline is). */
+const CONSENT_ACTION = /^(?:(?:give|grant|provide|confirm|update)\s+(?:your\s+|the\s+)?)?consent(?![\p{L}])|^agree\s+to\s+(?:receive|receiving|electronic|marketing|e-?mail|paperless|digital)/iu;
+/** Words in a consent's action that make it optional. */
+const OPTIONAL_CONSENT = /(?<![\p{L}])(?:optional|voluntary|marketing|newsletters?|promotional|offers|electronic|e-?mail|paperless|digital|contact)(?![\p{L}])/iu;
+/**
+ * An event status that names a deadline the reader acts by: something that runs out or is due ("Passport expiring",
+ * "Renewal due", "Consent needed"). A to-do the model gave no date takes such an event's date when it lies ahead.
+ */
+const DEADLINE_STATUS = /(?<![\p{L}])(?:expir\p{L}*|due|deadline|needed|renewal|runs?\s+out|ends?|ending|läuft\s+ab|abläuf\p{L}*|fällig)(?![\p{L}])/iu;
 
 /** The reason an action names something else than a task, by its first words, or null. */
 function notATask(action: string, list: ReadonlyArray<[string, readonly string[]]>): string | null {
@@ -156,18 +191,34 @@ export function checkTask(value: unknown, context: TaskContext): CheckedTask {
   const eventChanges: EventChange[] = [];
   const when = checkMoment({ time: raw.dueTime, endTime: raw.dueEndTime }, null, date, context.text, context.sources, context.timeZone, eventDrops, eventChanges);
   for (const drop of eventDrops) drops.push({ field: drop.field === "time" ? "dueTime" : drop.field === "endTime" ? "dueEndTime" : "dueDate", reason: drop.reason });
-  for (const change of eventChanges) if (change === "dated" || change === "from_utc") changes.push(change);
+  for (const change of eventChanges) if (change === "dated" || change === "from_utc" || change === "from_offset") changes.push(change);
   let due: TaskDue | null = when;
+  const newest = context.sources.length > 0 ? Math.max(...context.sources.map((source) => source.at)) : null;
   // An appointment's moment is its event's: when its own date fails, the event's checked one stands.
   if (kind === "appointment" && due === null && context.event?.when) {
     due = { ...context.event.when };
     changes.push("from_event");
   }
+  // A to-do the model gave no date for takes its event's date when the event names a deadline still ahead of the mail
+  // ("Passport expiring" on 15 January): the kinds agree, and the date was checked with the event. Its time stays; a
+  // window's end doesn't. A date the model gave that failed its checks is left failed.
+  const deadline = context.event?.when;
+  if (kind === "todo" && raw.dueDate === null && due === null && deadline && DEADLINE_STATUS.test(context.event?.status ?? "")
+    && newest !== null && localDates(newest).every((day) => deadline.date > day)) {
+    due = { date: deadline.date, time: deadline.time, endTime: null };
+    changes.push("from_event");
+  }
+  // A notification's to-do with no deadline that is a service's alert, or an optional consent, is none.
+  if (kind === "todo" && context.category === "notification" && due === null) {
+    if (serviceAlert(action) || serviceAlert(context.event?.status ?? "")) return { task: null, usable: true, drops: [...drops, { field: "task", reason: "service_alert" }], changes };
+  }
+  if (kind === "todo" && CONSENT_ACTION.test(action) && (due === null || OPTIONAL_CONSENT.test(action))) {
+    return { task: null, usable: true, drops: [...drops, { field: "task", reason: "optional_consent" }], changes };
+  }
   // An appointment with no date at all could never leave Tasks by itself: precision first, it is no task.
   if (kind === "appointment" && due === null) return { task: null, usable: true, drops: [...drops, { field: "task", reason: "no_date" }], changes };
   // An appointment already past when its newest message was sent (a follow-up, a bill for it) is no task.
-  if (kind === "appointment" && due !== null && context.sources.length > 0) {
-    const newest = Math.max(...context.sources.map((source) => source.at));
+  if (kind === "appointment" && due !== null && newest !== null) {
     if (localDates(newest).every((day) => due!.date < day)) return { task: null, usable: true, drops: [...drops, { field: "task", reason: "past" }], changes };
   }
   return { task: { kind, action, due }, usable: true, drops, changes };
@@ -176,7 +227,8 @@ export function checkTask(value: unknown, context: TaskContext): CheckedTask {
 /** How a change the server made to a task is logged: its code's words, never content. */
 export const TASK_CHANGED: Record<TaskChange, string> = {
   relative_word: "took a relative word out of the action",
-  from_event: "took the appointment's date from its event",
+  from_event: "took its date from its event",
   dated: "took its date from the day its message was sent",
   from_utc: "converted a time marked UTC to the server's time zone",
+  from_offset: "converted a time marked with its offset or zone to the server's time zone",
 };

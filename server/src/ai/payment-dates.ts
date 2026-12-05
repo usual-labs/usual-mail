@@ -149,10 +149,14 @@ export function readingThatFits(iso: string, text: string, fits: (iso: string) =
   return otherFits ? { date: other!, swapped: true } : null;
 }
 
-/** The dates a message written at `at` (stored in UTC) has where it was written: from UTC−12 to UTC+14, two days. */
+/**
+ * The dates a message written at `at` (stored in UTC) has where it was written, from UTC−12 to UTC+14, earliest first:
+ * two days, or three when sent from 10:00 to 11:59 UTC, its own UTC day between them (the review of the live run of
+ * 2026-12-05: that day was left out, so "today" missed for about one mail in twelve).
+ */
 export function localDates(at: number): string[] {
   const day = (ms: number) => new Date(ms).toISOString().slice(0, 10);
-  return [...new Set([day(at - 12 * 3_600_000), day(at + 14 * 3_600_000)])];
+  return [...new Set([day(at - 12 * 3_600_000), day(at), day(at + 14 * 3_600_000)])];
 }
 
 /** The host's time zone when it names a real one, else UTC. */

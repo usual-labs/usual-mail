@@ -1,6 +1,7 @@
 /**
  * Tasks (the owner's request of 2026-12-05): a mark on a thread for what needs doing or has a date, beside its
- * category. The server's AI finds to-dos and appointments in notifications and requests in conversations; a person, an
+ * category. The server's AI finds to-dos and appointments in notifications, and requests and appointments in
+ * conversations (a person confirming a booked date still ahead: the owner's decision of 2026-12-05); a person, an
  * agent or a rule can add any thread to Tasks or say it is none, and their choice wins over the AI's. The rules for
  * which tasks are open and in which section they show run in each app with the person's own date, as notification
  * sections do: the server's lists don't change at midnight (docs/contract.md, "Tasks").
@@ -62,12 +63,14 @@ export const TASK_ACTION_LIMIT = 60;
 
 /**
  * The categories whose threads the server's AI reads a task in, with the kinds each may have: to-dos and appointments
- * in notifications, requests in conversations. Bills (`invoice`), receipts, newsletters and codes never get the AI's
+ * in notifications; requests in conversations, and appointments there since the owner's decision after the live run
+ * of 2026-12-05 (a person's mail confirming an exam, a meeting or a visit still ahead; it stays in Home, as
+ * `TASKS_TAKE_FROM` has notifications only). Bills (`invoice`), receipts, newsletters and codes never get the AI's
  * task (the owner's decision of 2026-12-05: bills stay in Receipts); a person may still add any thread.
  */
 export const TASK_AI_KINDS: Readonly<Partial<Record<Category, readonly TaskKind[]>>> = {
   notification: ["todo", "appointment"],
-  conversation: ["request"],
+  conversation: ["request", "appointment"],
 };
 
 /**

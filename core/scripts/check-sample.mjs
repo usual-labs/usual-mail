@@ -30,7 +30,7 @@ const RULE_ACTIONS = ["categorize", "done", "read", "stack", "allow_sender", "bl
 // Tasks (docs/contract.md, "Tasks"): the kinds, who decides, the AI's kinds per category, the longest action.
 const TASK_KINDS = ["todo", "appointment", "request"];
 const TASK_SOURCES = ["ai", "person", "agent", "rule"];
-const TASK_AI_KINDS = { notification: ["todo", "appointment"], conversation: ["request"] };
+const TASK_AI_KINDS = { notification: ["todo", "appointment"], conversation: ["request", "appointment"] };
 const TASK_ACTION_LIMIT = 60;
 const SECRET_KEYS = ["apiKey", "password", "clientSecret", "refreshToken", "token", "secret"];
 const DAY = 24 * 60 * 60 * 1000;

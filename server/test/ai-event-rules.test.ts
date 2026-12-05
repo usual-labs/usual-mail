@@ -93,13 +93,34 @@ describe("a time marked UTC", () => {
       { date: "2026-11-19", time: "15:00", endTime: "17:00" }, "a window's start takes its end's mark");
   });
 
-  test("a time with another offset is dropped and the date kept; an end on another day after converting is dropped", () => {
-    const offset = check({ date: "2026-11-19", time: "14:30" }, "Release on 19 November at 14:30 UTC+1.", { zone: "Europe/Berlin" });
-    assert.deepEqual([offset.event.when, offset.drops], [{ date: "2026-11-19", time: null, endTime: null }, [{ field: "time", reason: "utc_offset" }]]);
+  test("a time with a zone not read is dropped and the date kept; an end on another day after converting is dropped", () => {
+    const unread = check({ date: "2026-11-19", time: "14:30" }, "Release on 19 November at 14:30 EST.", { zone: "Europe/Berlin" });
+    assert.deepEqual([unread.event.when, unread.drops], [{ date: "2026-11-19", time: null, endTime: null }, [{ field: "time", reason: "utc_offset" }]]);
+    assert.deepEqual(check({ date: "2026-11-19", time: "14:30" }, "Call on 19 November at 14:30 IST.", { zone: "Europe/Berlin" }).drops, [{ field: "time", reason: "utc_offset" }],
+      "IST names more than one offset");
+    assert.equal(check({ date: "2026-11-19", time: "14:30" }, "Um 14:30 ist alles fertig, am 19.11.2026.", { zone: "Europe/Berlin" }).event.when?.time, "14:30",
+      "a German ist is no zone");
     const tokyo = check({ date: "2026-11-19", time: "14:00", endTime: "16:00" }, "Window on 19 November, 14:00–16:00 UTC.", { zone: "Asia/Tokyo" });
     assert.deepEqual([tokyo.event.when, tokyo.drops], [{ date: "2026-11-19", time: "23:00", endTime: null }, [{ field: "endTime", reason: "two_days" }]]);
     assert.deepEqual(check({ date: "2026-11-19", time: "15:30" }, "At 14:30 UTC (15:30 in Berlin) on 19 November.", { zone: "Europe/Berlin" }).event.when?.time, "15:30",
       "a time written without a mark stays as written");
+  });
+});
+
+describe("a time marked with an offset or a zone that has one (the live run of 2026-12-05)", () => {
+  test("is converted as a time marked UTC is: GMT+1, UTC+01:00, a bare +01:00, CET and CEST, MEZ and MESZ", () => {
+    const meetup = "Winter meetup, Thursday 3 December 2026, 6:30 PM – 9:30 PM GMT+1, Kreuzberg.";
+    const london = check({ date: "2026-12-03", time: "18:30", endTime: "21:30" }, meetup, { zone: "Europe/London" });
+    assert.deepEqual([london.event.when, london.changes], [{ date: "2026-12-03", time: "17:30", endTime: "20:30" }, ["from_offset"]], "a window's start takes its end's mark");
+    assert.deepEqual(check({ date: "2026-12-03", time: "18:30", endTime: "21:30" }, meetup, { zone: "Europe/Berlin" }).event.when, { date: "2026-12-03", time: "18:30", endTime: "21:30" });
+    assert.deepEqual(check({ date: "2026-11-19", time: "14:30" }, "Release on 19 November at 14:30 UTC+01:00.", { zone: "UTC" }).event.when, { date: "2026-11-19", time: "13:30", endTime: null });
+    assert.deepEqual(check({ date: "2026-11-19", time: "14:30" }, "Release on 19 November at 14:30 +01:00.", { zone: "UTC" }).event.when?.time, "13:30");
+    assert.deepEqual(check({ date: "2026-11-19", time: "09:00" }, "Opens 19 November at 09:00 GMT-05:00.", { zone: "Europe/Berlin" }).event.when?.time, "15:00");
+    assert.deepEqual(check({ date: "2026-07-19", time: "14:30" }, "Termin am 19.07.2026 um 14:30 Uhr MESZ.", { zone: "UTC" }).event.when?.time, "12:30");
+    assert.deepEqual(check({ date: "2026-11-19", time: "14:30" }, "Webinar on 19 November at 14:30 CET.", { zone: "America/New_York" }).event.when?.time, "08:30");
+    assert.deepEqual(check({ date: "2026-11-19", time: "23:30" }, "Maintenance on 19 November at 23:30 CEST.", { zone: "UTC" }).event.when?.time, "21:30");
+    const late = check({ date: "2026-11-19", time: "23:30" }, "Live on 19 November at 23:30 GMT-1.", { zone: "Europe/Berlin" });
+    assert.deepEqual(late.event.when, { date: "2026-11-20", time: "01:30", endTime: null }, "which may move the date");
   });
 });
 

@@ -5,6 +5,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { checkEvent, EVENT_RANGE_DAYS, relativeDates, timesIn } from "../src/ai/event.ts";
+import { localDates } from "../src/ai/payment-dates.ts";
 import { EVENT_SCHEMA, eventInstructions } from "../src/ai/prompt.ts";
 import { notificationTaskWords } from "../src/ai/task-prompt.ts";
 
@@ -64,6 +65,16 @@ describe("a date said relative to the mail's own date", () => {
       "French hier is left out: in German and Dutch it is \"here\"");
     assert.deepEqual([...relativeDates(one("Heute Morgen versandt.", "2026-11-16T12:00:00Z"))].sort(), ["2026-11-16", "2026-11-17"], "a capital Morgen is the morning, not tomorrow");
     assert.deepEqual([...relativeDates(one("Llega esta mañana.", "2026-11-16T12:00:00Z"))].sort(), [], "esta mañana is this morning: no date of its own");
+  });
+
+  test("from 10:00 to 11:59 UTC, three days: the message's own UTC day too (the live run of 2026-12-05)", () => {
+    assert.deepEqual([...relativeDates(one("Out for delivery today.", "2026-11-16T10:30:00Z"))].sort(), ["2026-11-15", "2026-11-16", "2026-11-17"]);
+    assert.deepEqual([...relativeDates(one("Pick it up within 7 days.", "2026-11-16T10:30:00Z"))].sort(), ["2026-11-22", "2026-11-23", "2026-11-24"]);
+    assert.deepEqual(localDates(Date.parse("2026-11-16T11:59:00Z")), ["2026-11-15", "2026-11-16", "2026-11-17"]);
+    assert.deepEqual(localDates(Date.parse("2026-11-16T12:00:00Z")), ["2026-11-16", "2026-11-17"]);
+    assert.deepEqual(localDates(Date.parse("2026-11-16T09:59:00Z")), ["2026-11-15", "2026-11-16"]);
+    assert.equal(check({ date: "2026-11-16", status: "Out for delivery" }, "Out for delivery today.", "2026-11-16T10:30:00Z").event.when?.date, "2026-11-16",
+      "an event's date said today, at 10:30 UTC");
   });
 
   test("a weekday is the next such day within a week of the message, that day itself included", () => {

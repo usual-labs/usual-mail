@@ -903,6 +903,257 @@
         "task": null
       },
       "hard": "reply"
+    },
+    {
+      "id": "alert-patches",
+      "category": "notification",
+      "subject": "[ACTION REQUIRED] 4 server patches available",
+      "messages": [
+        {
+          "from": "Shipyard Panel",
+          "sent": "2026-12-01T05:00:00Z",
+          "text": "4 security patches are available for server web-01. Log in to the panel to apply them."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "service_alert"
+    },
+    {
+      "id": "alert-backup",
+      "category": "notification",
+      "subject": "Storage backup FAILED for atlas-db",
+      "messages": [
+        {
+          "from": "Shipyard Panel",
+          "sent": "2026-12-02T03:10:00Z",
+          "text": "The scheduled backup of volume atlas-db failed at 03:00. Check the logs in your dashboard."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "service_alert"
+    },
+    {
+      "id": "alert-signin",
+      "category": "notification",
+      "subject": "Sign-in required for staging",
+      "messages": [
+        {
+          "from": "Previewly",
+          "sent": "2026-12-02T08:40:00Z",
+          "text": "Your session on the staging site expired. Sign in again to keep the preview running."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "service_alert"
+    },
+    {
+      "id": "alert-permissions",
+      "category": "notification",
+      "subject": "Ferry Bot is requesting updated permissions",
+      "messages": [
+        {
+          "from": "CodeHarbor",
+          "sent": "2026-12-03T09:00:00Z",
+          "text": "The app Ferry Bot is requesting read access to pull requests in your organisation. Review and accept the new permissions."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "service_alert"
+    },
+    {
+      "id": "alert-pull-request",
+      "category": "notification",
+      "subject": "[atlas] Fix date parsing (#212)",
+      "messages": [
+        {
+          "from": "CodeHarbor",
+          "sent": "2026-12-03T10:15:00Z",
+          "text": "Priya Raman opened a pull request in atlas: Fix date parsing. Your review was requested."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "service_alert"
+    },
+    {
+      "id": "alert-build",
+      "category": "notification",
+      "subject": "Your build has one or more issues",
+      "messages": [
+        {
+          "from": "App Portal",
+          "sent": "2026-12-01T14:00:00Z",
+          "text": "Build 1.4 (88) of Atlas for iPhone has one or more issues. Resolve them before you submit it for review."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "service_alert"
+    },
+    {
+      "id": "alert-domains",
+      "category": "notification",
+      "subject": "2 domains need configuration",
+      "messages": [
+        {
+          "from": "Deployly",
+          "sent": "2026-12-02T16:20:00Z",
+          "text": "atlas.example and www.atlas.example are not configured yet. Add the DNS records shown in your project settings."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "service_alert"
+    },
+    {
+      "id": "alert-deadline",
+      "category": "notification",
+      "subject": "Action needed: approve the domain transfer by 29 November",
+      "messages": [
+        {
+          "from": "Deployly",
+          "sent": "2026-11-24T09:00:00Z",
+          "text": "A transfer of atlas.example to your account was requested. Approve it in your dashboard by 29 November 2026, or the request expires."
+        }
+      ],
+      "expect": {
+        "task": "todo",
+        "actionAny": [
+          "approve"
+        ],
+        "due": {
+          "date": "2026-11-29"
+        }
+      }
+    },
+    {
+      "id": "consent-optional",
+      "category": "notification",
+      "subject": "Receive your documents by email?",
+      "messages": [
+        {
+          "from": "Harbourline Insurance",
+          "sent": "2026-12-02T11:00:00Z",
+          "text": "Would you like to receive your policy documents by email instead of by post? You can give your consent in your online account. This is optional."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "optional_consent"
+    },
+    {
+      "id": "consent-required",
+      "category": "notification",
+      "subject": "Your consent is needed by 15 December",
+      "messages": [
+        {
+          "from": "Meridian Bank",
+          "sent": "2026-12-01T08:00:00Z",
+          "text": "To keep sharing your account data with your linked budgeting app, we need your renewed consent by 15 December 2026. Without it, the link stops working."
+        }
+      ],
+      "expect": {
+        "task": "todo",
+        "actionAny": [
+          "consent"
+        ],
+        "due": {
+          "date": "2026-12-15"
+        }
+      }
+    },
+    {
+      "id": "fitting-ahead",
+      "category": "conversation",
+      "subject": "Ihre Anprobe",
+      "messages": [
+        {
+          "from": "Lena Marquardt",
+          "sent": "2026-12-01T09:12:00Z",
+          "text": "Guten Tag, hiermit bestätige ich Ihren Termin für die Anprobe am 10.12.2026 um 16:30 Uhr. Viele Grüße"
+        }
+      ],
+      "expect": {
+        "task": "appointment",
+        "actionAny": [
+          "fitting"
+        ],
+        "due": {
+          "date": "2026-12-10",
+          "time": "16:30"
+        }
+      }
+    },
+    {
+      "id": "fitting-past",
+      "category": "conversation",
+      "subject": "Ihre Anprobe",
+      "messages": [
+        {
+          "from": "Lena Marquardt",
+          "sent": "2026-12-01T09:30:00Z",
+          "text": "Guten Tag, danke für Ihren Besuch zur Anprobe am 26.11.2026. Ihr Anzug ist in drei Wochen fertig."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "past"
+    },
+    {
+      "id": "meetup-offset",
+      "category": "notification",
+      "subject": "You're registered: Winter Builders Meetup",
+      "messages": [
+        {
+          "from": "Gatherly",
+          "sent": "2026-11-27T15:00:00Z",
+          "text": "You're in! Winter Builders Meetup, Thursday 3 December 2026, 6:30 PM – 9:30 PM GMT+1, Halle 5. Add it to your calendar."
+        }
+      ],
+      "expect": {
+        "task": "appointment",
+        "actionAny": [
+          "meetup"
+        ],
+        "due": {
+          "date": "2026-12-03",
+          "time": "18:30"
+        }
+      }
+    },
+    {
+      "id": "locker-1030",
+      "category": "notification",
+      "subject": "Your parcel is at the locker",
+      "messages": [
+        {
+          "from": "Parcelway",
+          "sent": "2026-12-02T10:30:00Z",
+          "text": "Your parcel 5512 0087 3341 is in locker 14 at Elm Street station. Please pick it up within 7 days."
+        }
+      ],
+      "expect": {
+        "task": "todo",
+        "actionAny": [
+          "pick up"
+        ],
+        "due": {
+          "date": "2026-12-09"
+        }
+      }
     }
   ]
 }
