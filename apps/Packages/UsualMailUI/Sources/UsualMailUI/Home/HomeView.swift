@@ -209,10 +209,17 @@ struct HomeItem: View {
 
     /// Whether the time shows at the title's right (on the Mac under the pointer). On the iPhone a notification's row
     /// on the rail's lists leaves it out, as its title already says when ("Out for delivery · today, 15:15–18:15"; the
-    /// owner's words of 2026-11-25: "remove the duplicate date"). Updates' rows say when they arrived instead (`when`),
-    /// on both devices since the review of 2026-12-05, as the tab is sorted by it.
+    /// owner's words of 2026-11-25: "remove the duplicate date"), and so does a Tasks row, whose title says when it's
+    /// due ("Review the renewal terms · Fri", where a "16 Nov" beside it read as a second date; seen in the tour's clip
+    /// of 2026-12-05). Updates' rows say when they arrived instead (`when`), on both devices since the review of
+    /// 2026-12-05, as the tab is sorted by it.
     private var showsTime: Bool {
-        Pointer.exists || !(words is EventWords)
+        Self.showsTime(words: words, pointer: Pointer.exists)
+    }
+
+    /// `showsTime` for a row's own words, with a pointer (the Mac) or without (the iPhone).
+    static func showsTime(words: (any RowWords)?, pointer: Bool) -> Bool {
+        pointer || !(words is EventWords || words is TaskWords)
     }
 
     private var line: String {

@@ -106,11 +106,14 @@ applies only to inboxes connected after it is set.
    company ("Vercel", "OpenRouter"; `Onboarding.keyCheck(_:company:)`); model not found in the server's `detail`. A
    refusal shows the store's words (key masked) and is taken off `store.problem`. With a key already on the server for
    the chosen service that failed, an empty field offers "Test again" (`testAi`).
-7. **While your mail comes in:** nine slides (`Onboarding.slides`, title and line): Home is what needs you, A line on
-   every message, Feed, Receipts, Notifications, Reply later / pin / snooze, Screening, Your whole inbox, Your inboxes
-   (Notifications and Your whole inbox added by the owner on 2026-11-20; since 2026-12-05 "Updates.", "Deliveries,
-   bookings and alerts, newest first, as they arrive: today, yesterday, this week, earlier."; its clips, made before,
-   still show the tab as "Notifications" with Coming up until they are made again). Two lines name the iPhone's own way
+7. **While your mail comes in:** ten slides (`Onboarding.slides`, title and line), the tabs' in the tabs' order: Home is
+   what needs you, A line on every message, Tasks, Updates, Feed, Receipts, Reply later / pin / snooze, Screening, Your
+   whole inbox, Your inboxes (Notifications and Your whole inbox added by the owner on 2026-11-20; since 2026-12-05
+   "Updates.", "Deliveries, bookings and alerts, newest first, as they arrive."; "Tasks." added that day, after the
+   merge of `tasks`: "What your mail asks you to do, by when it's due. Check it off once it's done.", moving Feed and
+   Receipts after Updates as the tabs are). A server without Tasks has no Tasks tab, so its tour leaves that slide and
+   its clip out, nine slides (`Onboarding.slides(tasks:)`, `WhileWaitingStep.tour(tasks:)`, by `MailStore.hasTasks`).
+   Two lines name the iPhone's own way
    (2026-11-25, with its own clips): Your whole inbox is "one press away" on the Mac (the rail's button), "two taps
    away" on the iPhone (the switcher, then Inbox, as its clip shows; from the clip review), and the inboxes are
    switched "on the left" on the Mac (the rail), "from the menu at the top" on the iPhone (the switcher). Each slide plays its own clip (`TourClip`,
@@ -125,8 +128,12 @@ applies only to inboxes connected after it is set.
    the finger lands, and the lists and inboxes chosen from the switcher's menu, shown open. Arrows (also the left and
    right keys), a dot per slide; at the foot the progress line and "Go to Home" (always enabled, Return), which ends
    the first run on this device.
-   - **The clips** (`Resources/tour-mac-<n>-<name>.mp4`, H.264, 1280 × 832, 2.4 MB for the nine, and
-     `tour-phone-<n>-<name>.mp4`, 600 × 1304, 2.3 MB, remade on 2026-11-29 for the top row of `8f1dbc5` (the switcher
+   - **The clips** (`Resources/tour-mac-<n>-<name>.mp4`, H.264, 1280 × 832, 3.1 MB for the ten, and
+     `tour-phone-<n>-<name>.mp4`, 600 × 1304, 2.8 MB; all remade on 2026-12-05 after the merge of `tasks`, renumbered
+     to the new order with `3-tasks` new and `4-updates` for the old `5-notifications`, on the tour sample with core's
+     four tasks; the four tabs' clips' clicks and touches moved to the five tabs (the Mac's at x 520, 575, 629 and 683,
+     y 114 with Home chosen; the iPhone's at x 134, 186, 238 and 290, y 818), measured on the captures; before that
+     remade on 2026-11-29 for the top row of `8f1dbc5` (the switcher
      at the left, search at the right), the touches in `scripts/tour/clips/phone/` and the capture's tap on the
      switcher moved with it, and the Feed's new and seen posts; clips 6 (the lists) and 8 (the Inbox page) remade again
      after the review of 0.1.9, so the row at the foot shows the tabs' second set there; both sets are in the shared

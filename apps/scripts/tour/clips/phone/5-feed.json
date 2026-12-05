@@ -6,8 +6,8 @@
   "start": {"state": "home", "pointer": [201, 600]},
   "steps": [
     {"wait": 0.8},
-    {"move": [242, 818], "duration": 0.6},
-    {"click": true, "show": "notifications"},
+    {"move": [238, 818], "duration": 0.6},
+    {"click": true, "show": "reads"},
     {"wait": 2.6},
     {"back": true}
   ]

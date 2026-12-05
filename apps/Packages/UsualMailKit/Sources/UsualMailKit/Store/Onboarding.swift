@@ -199,6 +199,11 @@ public enum Onboarding {
         public var line: String
     }
 
+    /// Tasks' slide (2026-12-05), shown only on a server with Tasks (`slides(tasks:)`).
+    public static let tasksSlide = Slide(
+        title: "Tasks.", line: "What your mail asks you to do, by when it's due. Check it off once it's done.")
+
+    /// Every slide, the tabs' in the tabs' order (Home, Tasks, Updates, Feed, Receipts since Tasks came, 2026-12-05).
     public static let slides: [Slide] = [
         Slide(
             title: "Home is what needs you.",
@@ -206,12 +211,10 @@ public enum Onboarding {
         Slide(
             title: "A line on every message.",
             line: "Each one comes with what it's about, so you rarely need to open it."),
+        tasksSlide,
+        Slide(title: "Updates.", line: "Deliveries, bookings and alerts, newest first, as they arrive."),
         Slide(title: "Feed.", line: "Newsletters, gathered to read through when you have time."),
         Slide(title: "Receipts.", line: "Invoices and what you paid for, out of the way and easy to find."),
-        Slide(
-            title: "Updates.",
-            line: "Deliveries, bookings and alerts, newest first, as they arrive: today, yesterday, this week, earlier."
-        ),
         Slide(
             title: "Reply later, pin, snooze.",
             line: "Put mail aside to answer, keep it at hand, or bring it back when it matters."),
@@ -219,6 +222,11 @@ public enum Onboarding {
         Slide(title: "Your whole inbox.", line: inboxPageLine),
         Slide(title: "Your inboxes.", line: inboxesLine),
     ]
+
+    /// The slides for a server with Tasks or one without (`ServerInfo.tasks`), which has no Tasks tab to show.
+    public static func slides(tasks: Bool) -> [Slide] {
+        tasks ? slides : slides.filter { $0 != tasksSlide }
+    }
 
     /// How far the Inbox page is: the rail's one button on the Mac; on the iPhone two taps, the switcher and Inbox in
     /// its menu, as its tour's clip shows (the clip review of 2026-11-25). Where the inboxes are switched: the rail on

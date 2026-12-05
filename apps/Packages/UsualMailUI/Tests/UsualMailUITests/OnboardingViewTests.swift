@@ -38,6 +38,23 @@ struct OnboardingViewTests {
         #expect(Set(names).count == names.count)
         #expect(TourClip.mac.allSatisfy { $0.resource.hasPrefix("tour-mac-") })
         #expect(TourClip.phone.allSatisfy { $0.resource.hasPrefix("tour-phone-") })
+        // Each clip is its slide's: the name says which, in the slides' order.
+        let topics = [
+            "home", "lines", "tasks", "updates", "feed", "receipts", "lists", "screening", "inbox", "inboxes",
+        ]
+        for clips in [TourClip.mac, TourClip.phone] {
+            #expect(clips.map { $0.resource.split(separator: "-").last.map(String.init) } == topics)
+        }
+    }
+
+    @Test func aServerWithoutTasksLeavesOutTasksSlideAndItsClip() {
+        let with = WhileWaitingStep.tour(tasks: true)
+        #expect(with.map(\.slide) == Onboarding.slides && with.map(\.clip) == TourClip.all)
+        let without = WhileWaitingStep.tour(tasks: false)
+        #expect(without.map(\.slide.title) == Onboarding.slides(tasks: false).map(\.title))
+        #expect(!without.map(\.clip.resource).contains { $0.hasSuffix("-tasks") })
+        // The rest keep their own clips.
+        #expect(without.map(\.clip.resource).contains { $0.hasSuffix("-updates") } && without.count == 9)
     }
 
     @Test func theWelcomeIsManifestoD() {

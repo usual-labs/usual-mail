@@ -46,7 +46,8 @@ if [ "$platform" = mac ]; then
     capture mail -UsualMailPlace home -UsualMailThread thr_1
     capture reads -UsualMailPlace reads
     capture receipts -UsualMailPlace receipts
-    capture notifications -UsualMailPlace notifications
+    capture tasks -UsualMailPlace tasks
+capture notifications -UsualMailPlace notifications
     capture reply -UsualMailPlace reply
     capture pinned -UsualMailPlace pinned
     capture snoozed -UsualMailPlace snoozed

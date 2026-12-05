@@ -7,7 +7,7 @@
   "steps": [
     {"wait": 0.8},
     {"move": [134, 818], "duration": 0.6},
-    {"click": true, "show": "reads"},
+    {"click": true, "show": "tasks"},
     {"wait": 2.6},
     {"back": true}
   ]

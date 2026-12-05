@@ -3,9 +3,9 @@
   "start": {"state": "home", "pointer": [1120, 690]},
   "steps": [
     {"wait": 0.6},
-    {"move": [628, 114], "duration": 1.0},
+    {"move": [629, 114], "duration": 1.0},
     {"wait": 0.2},
-    {"click": true, "show": "notifications"},
+    {"click": true, "show": "reads"},
     {"move": [788, 300], "duration": 1.2},
     {"wait": 1.6},
     {"back": true}

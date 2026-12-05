@@ -156,20 +156,24 @@ struct OnboardingStepTests {
                 == "Your server didn't say how much old mail it brings in. Continue to use its own setting.")
     }
 
-    @Test func theCarouselHasTheNineSlides() {
-        #expect(Onboarding.slides.count == 9)
+    @Test func theCarouselHasTheTenSlides() {
+        // The tabs' in the tabs' order since Tasks came (2026-12-05).
         #expect(
             Onboarding.slides.map(\.title) == [
-                "Home is what needs you.", "A line on every message.", "Feed.", "Receipts.", "Updates.",
+                "Home is what needs you.", "A line on every message.", "Tasks.", "Updates.", "Feed.", "Receipts.",
                 "Reply later, pin, snooze.", "Screening.", "Your whole inbox.", "Your inboxes.",
             ])
-        #expect(Onboarding.slides[3].line == "Invoices and what you paid for, out of the way and easy to find.")
-        // The two the owner added on 2026-11-20; the tab's renamed and sorted as mail arrives since 2026-12-05.
         #expect(
-            Onboarding.slides[4].line
-                == "Deliveries, bookings and alerts, newest first, as they arrive: today, yesterday, this week, earlier."
+            Onboarding.slides[2].line == "What your mail asks you to do, by when it's due. Check it off once it's done."
         )
-        #expect(Onboarding.slides[7].line == "Everything as Gmail has it, newest first, one press away.")
+        // Updates is named and sorted as mail arrives since 2026-12-05.
+        #expect(Onboarding.slides[3].line == "Deliveries, bookings and alerts, newest first, as they arrive.")
+        #expect(Onboarding.slides[5].line == "Invoices and what you paid for, out of the way and easy to find.")
+        #expect(Onboarding.slides[8].line == "Everything as Gmail has it, newest first, one press away.")
+        // A server without Tasks has no Tasks tab, so no slide about it.
+        #expect(Onboarding.slides(tasks: true) == Onboarding.slides)
+        #expect(Onboarding.slides(tasks: false) == Onboarding.slides.filter { $0.title != "Tasks." })
+        #expect(Onboarding.slides(tasks: false).count == 9)
     }
 
     private func inboxes(_ statuses: InboxStatus...) -> [Inbox] {

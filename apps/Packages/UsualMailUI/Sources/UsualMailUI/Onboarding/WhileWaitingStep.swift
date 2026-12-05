@@ -1,7 +1,8 @@
 import SwiftUI
 import UsualMailKit
 
-/// "While your mail comes in": nine slides on what Usual Mail does (arrows, dots, and the left and right keys), each
+/// "While your mail comes in": ten slides on what Usual Mail does, nine on a server without Tasks, which has no Tasks
+/// tab (`tour(tasks:)`; arrows, dots, and the left and right keys), each
 /// with its clip of the feature (`TourClip`: this app on the tour's sample, looping; still with Reduce Motion on), and
 /// at the foot how the first sorting goes and "Go to Home", which is always there. On the Mac the clip is the window,
 /// as wide as the card; on the iPhone it is the phone's screen standing up, in the card's middle.
@@ -10,7 +11,16 @@ struct WhileWaitingStep: View {
     @Environment(MailStore.self) private var store
     @State private var index = 0
 
-    private let slides = Onboarding.slides
+    /// The slides shown with their clips: without the Tasks slide on a server without Tasks.
+    static func tour(tasks: Bool) -> [(slide: Onboarding.Slide, clip: TourClip)] {
+        zip(Onboarding.slides, TourClip.all)
+            .filter { tasks || $0.0 != Onboarding.tasksSlide }
+            .map { (slide: $0, clip: $1) }
+    }
+
+    private var tour: [(slide: Onboarding.Slide, clip: TourClip)] { Self.tour(tasks: store.hasTasks) }
+    /// The slide shown, kept within the tour as it changes (a server's word on Tasks coming in).
+    private var shown: Int { max(0, min(index, tour.count - 1)) }
     /// This app's clips' proportions: the Mac's window, or the iPhone's screen.
     private static let aspect: CGFloat = TourClip.aspect
     /// What the card takes beside the clip: its own padding, and on the iPhone its 16 from the screen's edges (it overflowed
@@ -46,8 +56,8 @@ struct WhileWaitingStep: View {
             VStack(alignment: .leading, spacing: 16) {
                 // One player a slide, crossfading as the slide changes, so a clip always starts from its beginning.
                 ZStack {
-                    TourClipView(clip: TourClip.all[min(index, TourClip.all.count - 1)])
-                        .id(index)
+                    TourClipView(clip: tour[shown].clip)
+                        .id(tour[shown].clip.resource)
                         .transition(.opacity)
                 }
                 .frame(width: width, height: width / Self.aspect)
@@ -58,18 +68,18 @@ struct WhileWaitingStep: View {
                 .accessibilityElement()
                 .accessibilityLabel("A short clip of this in Usual Mail")
                 HStack(alignment: .center, spacing: 12) {
-                    arrow("chevron.left", label: "Previous", key: .leftArrow, enabled: index > 0) { show(index - 1) }
+                    arrow("chevron.left", label: "Previous", key: .leftArrow, enabled: shown > 0) { show(shown - 1) }
                     VStack(alignment: .leading, spacing: 4) {
-                        Text(slides[index].title)
+                        Text(tour[shown].slide.title)
                             .font(Theme.sans(16, weight: .medium))
                             .foregroundStyle(Theme.ink)
-                        StepText(slides[index].line)
+                        StepText(tour[shown].slide.line)
                     }
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .id(index)
+                    .id(tour[shown].clip.resource)
                     .transition(.blurReveal)
-                    arrow("chevron.right", label: "Next", key: .rightArrow, enabled: index < slides.count - 1) {
-                        show(index + 1)
+                    arrow("chevron.right", label: "Next", key: .rightArrow, enabled: shown < tour.count - 1) {
+                        show(shown + 1)
                     }
                 }
                 .frame(minHeight: 48)
@@ -102,15 +112,15 @@ struct WhileWaitingStep: View {
 
     private var dots: some View {
         HStack(spacing: 8) {
-            ForEach(slides.indices, id: \.self) { slide in
+            ForEach(tour.indices, id: \.self) { slide in
                 Button {
                     show(slide)
                 } label: {
-                    SlideDot(current: slide == index)
+                    SlideDot(current: slide == shown)
                 }
                 .buttonStyle(PlainControlStyle())
-                .accessibilityLabel("Slide \(slide + 1) of \(slides.count)")
-                .accessibilityAddTraits(slide == index ? .isSelected : [])
+                .accessibilityLabel("Slide \(slide + 1) of \(tour.count)")
+                .accessibilityAddTraits(slide == shown ? .isSelected : [])
             }
         }
         .frame(maxWidth: .infinity)
@@ -130,7 +140,7 @@ struct WhileWaitingStep: View {
     }
 
     private func show(_ slide: Int) {
-        guard slides.indices.contains(slide) else { return }
+        guard tour.indices.contains(slide) else { return }
         withAnimation(Motion.reveal) { index = slide }
     }
 }

@@ -6,7 +6,7 @@
   "start": {"state": "home", "pointer": [201, 600]},
   "steps": [
     {"wait": 0.8},
-    {"move": [188, 818], "duration": 0.6},
+    {"move": [290, 818], "duration": 0.6},
     {"click": true, "show": "receipts"},
     {"wait": 2.6},
     {"back": true}

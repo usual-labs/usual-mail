@@ -42,6 +42,7 @@ capture home -UsualMailPlace home
 capture mail -UsualMailPlace home -UsualMailThread thr_1
 capture reads -UsualMailPlace reads
 capture receipts -UsualMailPlace receipts
+capture tasks -UsualMailPlace tasks
 capture notifications -UsualMailPlace notifications
 capture screening -UsualMailPlace screening
 capture reply -UsualMailPlace reply

@@ -5,7 +5,7 @@
     {"wait": 0.6},
     {"move": [575, 114], "duration": 1.0},
     {"wait": 0.2},
-    {"click": true, "show": "receipts"},
+    {"click": true, "show": "notifications"},
     {"move": [735, 300], "duration": 1.2},
     {"wait": 1.6},
     {"back": true}

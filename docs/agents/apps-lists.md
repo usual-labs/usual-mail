@@ -151,7 +151,9 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
   ("19 Nov"), a week ago included, whose weekday would be today's (`NotificationSections.arrivalWords`, where the
   person is). On the iPhone that is new for an event's row, which showed no time since the owner's "remove the
   duplicate date" of 2026-11-25; its title says when the event matters, these words when the mail came. Tasks' rows
-  don't take them: beside a due date ("Pay · tomorrow") a time reads as the time it's due. Until 2026-12-05 the sections
+  don't take them: beside a due date ("Pay · tomorrow") a time reads as the time it's due; for the same reason the
+  iPhone leaves the mail's own time off a Tasks row, as off an event's (`HomeItem.showsTime`; seen in the tour's clip
+  of 2026-12-05 as "Review the renewal terms · Fri … 16 Nov"), and the Mac shows it only under the pointer. Until 2026-12-05 the sections
   came from the event's date: Today (by time), Coming up (soonest date) and Earlier (no date or a past one). Headings
   like Home's "New", an empty section not shown, re-sorted each minute (`TimelineView`), so at midnight. An unread row
   is in ink and a seen one grey with its picture at half, so the new ones stand out where they arrived. A row with an

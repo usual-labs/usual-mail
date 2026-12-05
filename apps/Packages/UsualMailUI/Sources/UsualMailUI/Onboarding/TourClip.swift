@@ -28,13 +28,14 @@ struct TourClip: Equatable {
     static let mac: [TourClip] = [
         TourClip(resource: "tour-mac-1-home", still: 3.0),
         TourClip(resource: "tour-mac-2-lines", still: 2.6),
-        TourClip(resource: "tour-mac-3-feed", still: 3.2),
-        TourClip(resource: "tour-mac-4-receipts", still: 3.2),
-        TourClip(resource: "tour-mac-5-notifications", still: 3.2),
-        TourClip(resource: "tour-mac-6-lists", still: 3.0),
-        TourClip(resource: "tour-mac-7-screening", still: 3.2),
-        TourClip(resource: "tour-mac-8-inbox", still: 3.6),
-        TourClip(resource: "tour-mac-9-inboxes", still: 2.8),
+        TourClip(resource: "tour-mac-3-tasks", still: 3.2),
+        TourClip(resource: "tour-mac-4-updates", still: 3.2),
+        TourClip(resource: "tour-mac-5-feed", still: 3.2),
+        TourClip(resource: "tour-mac-6-receipts", still: 3.2),
+        TourClip(resource: "tour-mac-7-lists", still: 3.0),
+        TourClip(resource: "tour-mac-8-screening", still: 3.2),
+        TourClip(resource: "tour-mac-9-inbox", still: 3.6),
+        TourClip(resource: "tour-mac-10-inboxes", still: 2.8),
     ]
 
     /// The iPhone's, the same way. The lists and the inboxes are in the switcher's menu there, so their stills show it
@@ -42,13 +43,14 @@ struct TourClip: Equatable {
     static let phone: [TourClip] = [
         TourClip(resource: "tour-phone-1-home", still: 3.0),
         TourClip(resource: "tour-phone-2-lines", still: 0.3),
-        TourClip(resource: "tour-phone-3-feed", still: 3.0),
-        TourClip(resource: "tour-phone-4-receipts", still: 3.0),
-        TourClip(resource: "tour-phone-5-notifications", still: 3.0),
-        TourClip(resource: "tour-phone-6-lists", still: 2.3),
-        TourClip(resource: "tour-phone-7-screening", still: 3.0),
-        TourClip(resource: "tour-phone-8-inbox", still: 4.5),
-        TourClip(resource: "tour-phone-9-inboxes", still: 2.2),
+        TourClip(resource: "tour-phone-3-tasks", still: 3.0),
+        TourClip(resource: "tour-phone-4-updates", still: 3.0),
+        TourClip(resource: "tour-phone-5-feed", still: 3.0),
+        TourClip(resource: "tour-phone-6-receipts", still: 3.0),
+        TourClip(resource: "tour-phone-7-lists", still: 2.3),
+        TourClip(resource: "tour-phone-8-screening", still: 3.0),
+        TourClip(resource: "tour-phone-9-inbox", still: 4.5),
+        TourClip(resource: "tour-phone-10-inboxes", still: 2.2),
     ]
 
     /// This app's clips and their proportions.

@@ -256,6 +256,12 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
   with no date, one that came back first; on a day, ahead of an older arrival. The groups' tests take a row with
   `try #require(….first)` rather than `[0]`. Five mutations (arrival as the mail alone, the sections by the mail, the
   week back to six days, the weekday to seven, the time in GMT), all caught.
+- After the merge of `tasks` (2026-12-05): `ModelTests.modelsEncodeBackToTheSampleJSON` failed on core's new sample
+  (the task models left nulls out) and passes with `MailTask` and `TaskDue` writing them; `TasksTests` checks Updates
+  beside Tasks against the sample's own four tasks (This week, Later, No date; only the notification group taken) and
+  that the iPhone leaves the mail's time off a Tasks row (`HomeItem.showsTime`). `OnboardingTests`: the ten slides in
+  the tabs' order and nine without Tasks; `OnboardingViewTests`: each clip named for its slide, and a server without
+  Tasks leaving out its slide and clip together.
   `SeenTickTests`, `PhoneTests` ("Updates" named on every screen but the narrowest with a three-digit count),
   `TabSetTests`, `RowMenuTests`, `CategoryListTests` and the Kit's `OnboardingTests` say the new words.
 - `TasksTests` (UI) and `TasksModelTests` (Kit), 2026-12-05, Tasks against the design: each task's section on the

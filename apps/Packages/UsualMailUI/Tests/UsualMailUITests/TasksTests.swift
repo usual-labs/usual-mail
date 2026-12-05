@@ -162,6 +162,10 @@ struct TasksTests {
                 thread("Lease", task: MailTask(kind: .todo, source: .person)), inbox: inbox, today: monday,
                 twelveHour: false
             ).title == "Lease")
+        // On the iPhone the mail's time stays off a Tasks row, as off an event's: the title says when it's due. On the
+        // Mac it shows under the pointer, as on every row; Home's rows keep it on the iPhone.
+        #expect(!HomeItem.showsTime(words: row, pointer: false) && HomeItem.showsTime(words: row, pointer: true))
+        #expect(HomeItem.showsTime(words: nil, pointer: false))
     }
 
     @Test func theUndoStripAndTheMenusSayTheTasksChoices() {
