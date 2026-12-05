@@ -139,6 +139,10 @@
                 // The Feed chosen again is shown afresh, as it starts at the top.
                 feedSeen.newShowing()
             }
+            // The Tasks tab gone with the server's Tasks: off it, to Updates.
+            .onChange(of: store.hasTasks) { _, tasks in
+                if !tasks { nav.tasksGone() }
+            }
             .onChange(of: nav.profile) { old, _ in
                 scrolls.forget(scrollKey(nav.mailPlace, profile: old))
                 feedSeen.newShowing()
@@ -200,8 +204,13 @@
         /// Receipts, Notifications, the classic inbox, To reply, Pinned, Snoozed), where the undo strip says what
         /// happened.
         private func act(_ action: ActionInput, on threadID: String) {
+            act(action, on: [threadID])
+        }
+
+        /// Back to the list, then the action on every thread named, as one action with its undo strip.
+        private func act(_ action: ActionInput, on threadIDs: [String]) {
             back()
-            Task { await store.perform(action, on: [threadID]) }
+            Task { await store.perform(action, on: threadIDs) }
         }
 
         /// The server's count when the Mac has one, else what the copy holds, in the mail stack's profile.
@@ -227,7 +236,7 @@
                 openAISettings: openAISettings, fixSync: fixSync, accountsSignInStarted: { nav.accountsSignInStarted() }
             )
             // The mail page's task check acts as the bar's buttons do (`TaskLine`).
-            .environment(\.actOnOpenMail, OpenMailAction { action, threadID in act(action, on: threadID) })
+            .environment(\.actOnOpenMail, OpenMailAction { action, threadIDs in act(action, on: threadIDs) })
         }
 
         /// The sync notice's button: Settings' Accounts tab, signing a Gmail inbox in again at once.

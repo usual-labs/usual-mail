@@ -29,7 +29,7 @@ enum RowMenu {
     /// The menu for `thread`; `unread` is whether the row reads as unread, the thread's own state unless given (a
     /// group's row: any of its threads). A thread that waits to come back at `now` can be unsnoozed, and snoozed again
     /// to change its time.
-    /// On a server with Tasks (`tasks`), "Add to Tasks" for a mail without a task, "Not a task" for one with it.
+    /// On a server with Tasks (`tasks`), "Add to Tasks" or "Not a task" as `TaskRules.choice` says.
     static func items(
         for thread: MailThread, unread: Bool? = nil, now: Date, calendar: Calendar = .current, tasks: Bool = false
     ) -> [Item] {
@@ -53,8 +53,9 @@ enum RowMenu {
         last.append(.act("Move to Trash", .trash, destructive: true))
         // Archive, or for a mail already done (only search finds one), "Move to Inbox", as the mail page says it.
         let archive = BarAction.archive.button(for: thread, now: now)
+        let choice = tasks ? TaskRules.choice(for: thread, today: CalendarDay(now, in: calendar.timeZone)) : nil
         let task: [Item] =
-            tasks ? [thread.task == nil ? .act("Add to Tasks", .task()) : .act("Not a task", .notTask)] : []
+            choice.map { [$0 == .add ? .act("Add to Tasks", .task()) : .act("Not a task", .notTask)] } ?? []
         let groups: [[Item]] = [
             [.open],
             [read],

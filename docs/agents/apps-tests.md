@@ -256,6 +256,27 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
   with no date, one that came back first; on a day, ahead of an older arrival. The groups' tests take a row with
   `try #require(….first)` rather than `[0]`. Five mutations (arrival as the mail alone, the sections by the mail, the
   week back to six days, the weekday to seven, the time in GMT), all caught.
+- **Tasks against core, a fixture** (`TasksParityTests`, the final review of 2026-12-05): `apps/scripts/tasks-parity.ts`
+runs core's own `tabRows`, `taskSection`, `takenByTasks` and `threadArrival` (`core/src/tasks.ts`, imported as it is;
+nothing in core changes) on 210 seeded cases, 1,450 made-up threads (notification groups over two inboxes, codes,
+conversations and invoices, every task kind with and without a date or time, snoozed threads back before or after their
+newest mail, equal times, the days of Berlin's clock changes, a year's end and a leap day; real dates only, as the
+server takes), and writes what core answers to `Packages/UsualMailUI/Tests/UsualMailUITests/Resources/
+tasks-parity.json`, one case a line (the same seed, the same file; read by path and excluded from the target, as test
+resources would change `Bundle.module` for every test, known-issues.md). The test builds the same threads and checks the
+port's rows, sections, taken and arrival against it. **Run it again** after changing core's Tasks rules or the Swift
+port, from the repository root: `node apps/scripts/tasks-parity.ts` (Node 22.18 or newer runs the TypeScript as it is),
+then the UI tests. Three mutations of the port (the week's end, arrival as the mail alone, the time order), all caught.
+- `TasksReviewTests` (the same review): the mail page's row for either mail of the check-up group, both done by its
+check and back with Undo (with `MailStore.sample(keepsActions: true)`); a task shown only while live (done, snoozed and
+waiting, screened, a past appointment: none; the line gone once the open mail is done); the menus' choice (none on a
+screened mail or a past appointment) and the row menu following it; Home without what Tasks takes with `.conversation`
+added in the test; the Tasks tab gone moving the mail stack to Updates; the tour's slide kept by identity.
+`FeedSeenTests.aTallPostTakenDownHalfReadDoesntCount`: taken down with its end 2,900 points below the top, not counted;
+within `takenDownReach`, counted (it fails with the end condition taken out; the long feed's fast scrolls still pass).
+`ModelTests` and `TasksModelTests`: `{"task":{"due":null}}` both ways and an explicit null clearing the AI's date. Nine
+mutations of these fixes, all caught; the `TaskLine` view's own wiring (passing the row's threads to its check) has no
+test of its own.
 - After the merge of `tasks` (2026-12-05): `ModelTests.modelsEncodeBackToTheSampleJSON` failed on core's new sample
   (the task models left nulls out) and passes with `MailTask` and `TaskDue` writing them; `TasksTests` checks Updates
   beside Tasks against the sample's own tasks (since the second merge, five: Overdue, Tomorrow, This week, Later; the

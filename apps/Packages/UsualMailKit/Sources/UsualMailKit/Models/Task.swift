@@ -99,17 +99,38 @@ public struct TaskDue: Codable, Hashable, Sendable {
     }
 }
 
-/// The details a person may give with "Add to Tasks" (`ActionInput.task`), each optional: what is left out comes from
-/// the AI's reading of the thread, else a to-do with no words and no date. Only what is given is sent; a due date goes
-/// whole, a time not given as null, which the server reads as none.
+/// The details a person may give with "Add to Tasks" (`ActionInput.task`; core's `TaskInput`), each optional: what is
+/// left out comes from the AI's reading of the thread, else a to-do with no words and no date. Only what is given is
+/// sent; a due date goes whole, a time not given as null, which the server reads as none.
 public struct TaskInput: Codable, Hashable, Sendable {
     public var kind: TaskKind?
     public var action: String?
-    public var due: TaskDue?
+    /// Nil leaves the date to the AI's reading; `.some(nil)` is core's explicit `"due": null`, no date whatever the AI
+    /// read, kept as such both ways (the final review of 2026-12-05).
+    public var due: TaskDue??
 
-    public init(kind: TaskKind? = nil, action: String? = nil, due: TaskDue? = nil) {
+    public init(kind: TaskKind? = nil, action: String? = nil, due: TaskDue?? = nil) {
         self.kind = kind
         self.action = action
         self.due = due
+    }
+
+    enum CodingKeys: String, CodingKey {
+        case kind, action, due
+    }
+
+    public init(from decoder: any Decoder) throws {
+        let container = try decoder.container(keyedBy: CodingKeys.self)
+        kind = try container.decodeIfPresent(TaskKind.self, forKey: .kind)
+        action = try container.decodeIfPresent(String.self, forKey: .action)
+        due = container.contains(.due) ? .some(try container.decodeIfPresent(TaskDue.self, forKey: .due)) : nil
+    }
+
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encodeIfPresent(kind, forKey: .kind)
+        try container.encodeIfPresent(action, forKey: .action)
+        // A given due, a date or null; nothing when left to the AI.
+        if let due { try container.encode(due, forKey: .due) }
     }
 }

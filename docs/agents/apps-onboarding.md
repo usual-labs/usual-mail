@@ -113,6 +113,8 @@ applies only to inboxes connected after it is set.
    merge of `tasks`: "What your mail asks you to do, by when it's due. Check it off once it's done.", moving Feed and
    Receipts after Updates as the tabs are). A server without Tasks has no Tasks tab, so its tour leaves that slide and
    its clip out, nine slides (`Onboarding.slides(tasks:)`, `WhileWaitingStep.tour(tasks:)`, by `MailStore.hasTasks`).
+   The slide on show is kept by its clip's name, not its place, so it doesn't change when Tasks' slide comes or goes;
+   Tasks' own slide gone, the one after it shows (`WhileWaitingStep.position(of:in:)`, the final review of 2026-12-05).
    Two lines name the iPhone's own way
    (2026-11-25, with its own clips): Your whole inbox is "one press away" on the Mac (the rail's button), "two taps
    away" on the iPhone (the switcher, then Inbox, as its clip shows; from the clip review), and the inboxes are

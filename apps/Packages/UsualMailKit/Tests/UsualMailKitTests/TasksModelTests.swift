@@ -87,6 +87,10 @@ struct TasksModelTests {
         #expect(
             given.task
                 == MailTask(kind: .todo, action: "Call the dentist", due: TaskDue(date: "2026-11-23"), source: .person))
+        // An explicit null date takes the AI's date away; a date given replaces it.
+        #expect(read.applying(.task(TaskInput(due: .some(nil)))).task?.due == nil)
+        #expect(
+            read.applying(.task(TaskInput(due: TaskDue(date: "2026-11-30")))).task?.due == TaskDue(date: "2026-11-30"))
         // Not a task: none, and nothing else changes.
         let notOne = read.applying(.notTask)
         #expect(notOne.task == nil && notOne.placement.done == read.done && notOne.category == read.category)

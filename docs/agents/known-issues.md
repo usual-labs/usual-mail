@@ -1758,6 +1758,14 @@ Seen at the same time, on the Mac: a mail page whose window isn't key draws the 
 header) even with nothing scrolled under it. Pressing a control through accessibility from another app leaves the window
 inactive; bring it forward before capturing.
 
+## A test target with resources makes `Bundle.module` its own in every test (SwiftPM, 2026-12-05)
+
+`UsualMailUITests` has no resources of its own, so `Bundle.module` in its tests is UsualMailUI's (seen through
+`@testable import`), which `AcknowledgementsTests` relies on to find the app's `AGPL-3.0.txt`. Giving the test target
+`resources: [.copy("Resources")]` for the Tasks parity fixture made `Bundle.module` the test bundle in every test of the
+target, and that test failed. The fixture is read beside its test file by `#filePath` instead, and the folder is
+`exclude`d from the target.
+
 ## An update's arrival is its Date header, not when the mailbox received it (2026-12-05, not fixed)
 
 Updates sorts by arrival and says it ("14:30", "Yesterday"), but a message's time is its `Date` header whenever that

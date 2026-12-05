@@ -16,8 +16,14 @@ struct HomeList: Equatable {
         seen = threads.filter { !$0.unread }
     }
 
+    /// The copy's Home list as an older server's: everything in it.
     init(_ lists: MailLists, inbox inboxId: String?) {
         self.init(lists.home(inbox: inboxId))
+    }
+
+    /// The copy's Home list, without what Tasks takes on `today` on a server with Tasks (`TaskRules.leavingTaken`).
+    init(_ lists: MailLists, inbox inboxId: String?, today: CalendarDay, tasks: Bool) {
+        self.init(TaskRules.leavingTaken(lists.home(inbox: inboxId), today: today, tasks: tasks))
     }
 
     var isEmpty: Bool { new.isEmpty && seen.isEmpty }

@@ -287,6 +287,10 @@ struct ActionInputEncodingTests {
             .task(TaskInput(kind: .appointment, action: "Dentist", due: TaskDue(date: "2026-11-20", time: "09:30"))),
             #"{"kind":"task","task":{"action":"Dentist","due":{"date":"2026-11-20","endTime":null,"time":"09:30"},"kind":"appointment"}}"#
         ),
+        // No date whatever the AI read: an explicit null, kept both ways (the final review of 2026-12-05); a due left
+        // to the AI isn't sent at all.
+        (.task(TaskInput(due: .some(nil))), #"{"kind":"task","task":{"due":null}}"#),
+        (.task(TaskInput(kind: .todo)), #"{"kind":"task","task":{"kind":"todo"}}"#),
         (.notTask, #"{"kind":"not_task"}"#),
     ]
 

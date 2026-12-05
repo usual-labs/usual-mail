@@ -42,7 +42,7 @@ final class TabNews {
     {
         let today = CalendarDay(now, in: .current)
         switch tab {
-        case .home: return lists.home(inbox: inbox)
+        case .home: return TaskRules.leavingTaken(lists.home(inbox: inbox), today: today, tasks: tasks)
         case .tasks:
             return tasks ? TaskSections(lists, inbox: inbox, today: today, now: now).rows.flatMap(\.threads) : []
         case .notifications where tasks:

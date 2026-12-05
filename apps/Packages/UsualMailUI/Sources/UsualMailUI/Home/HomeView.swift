@@ -11,7 +11,8 @@ struct HomeView: View {
     @Environment(MailStore.self) private var store
 
     var body: some View {
-        let list = HomeList(store.lists, inbox: inboxId)
+        let list = HomeList(
+            store.lists, inbox: inboxId, today: CalendarDay(store.now, in: .current), tasks: store.hasTasks)
         let rows = TitledRows([(title: "New", rows: list.new), (title: "Seen", rows: list.seen)])
         ScrollView {
             // Lazy, so a tab with hundreds of threads builds only the rows near the screen, on choosing it and on each
@@ -191,11 +192,11 @@ struct HomeItem: View {
         seen?.look ?? (dimsWhenRead && !unread ? .seen : .normal)
     }
 
-    /// Whether the row shows the task mark: its thread has a task that is open on the person's date, and the row isn't a
-    /// Tasks row, which has its check instead.
+    /// Whether the row shows the task mark: its thread's task shows as one (`TaskRules.isLive`: open on the person's
+    /// date, the thread not done, snoozed and waiting, or screened), and the row isn't a Tasks row, which has its check
+    /// instead.
     private var showsTaskMark: Bool {
-        guard check == nil, let task = thread.task else { return false }
-        return TaskRules.isOpen(task, today: CalendarDay(store.now, in: .current))
+        check == nil && TaskRules.isLive(thread, today: CalendarDay(store.now, in: .current), now: store.now)
     }
 
     /// The row reads as unread when its thread is, or on a group's row, when any of the group's threads is.

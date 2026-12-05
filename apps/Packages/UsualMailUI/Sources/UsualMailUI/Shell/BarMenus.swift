@@ -10,6 +10,11 @@ struct MoreMenu: View {
     @Environment(MailStore.self) private var store
     @State private var paperTrail = false
 
+    /// "Add to Tasks" or "Not a task" on a server with Tasks (`TaskRules.choice`; none on a screened mail).
+    private var taskChoice: TaskRules.Choice? {
+        store.hasTasks ? TaskRules.choice(for: mail, today: CalendarDay(store.now, in: .current)) : nil
+    }
+
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
             Text(verbatim: WhyWords.line(for: mail, rules: store.lists.rules(inbox: mail.inboxId)))
@@ -33,12 +38,10 @@ struct MoreMenu: View {
                 }
             }
             Divider().padding(.vertical, 2)
-            if store.hasTasks {
-                if mail.task == nil {
-                    MenuRow(icon: .addTask, title: "Add to Tasks") { choose(.task()) }
-                } else {
-                    MenuRow(icon: .notTask, title: "Not a task") { choose(.notTask) }
-                }
+            switch taskChoice {
+            case .add: MenuRow(icon: .addTask, title: "Add to Tasks") { choose(.task()) }
+            case .notTask: MenuRow(icon: .notTask, title: "Not a task") { choose(.notTask) }
+            case nil: EmptyView()
             }
             if mail.category != .newsletter {
                 MenuRow(icon: .reads, title: "Move to feed") { choose(.categorize(.newsletter)) }
@@ -104,6 +107,11 @@ struct SnoozeMenu: View {
         let choose: (ActionInput) -> Void
         @Environment(MailStore.self) private var store
 
+        /// "Add to Tasks" or "Not a task" on a server with Tasks (`TaskRules.choice`; none on a screened mail).
+        private var taskChoice: TaskRules.Choice? {
+            store.hasTasks ? TaskRules.choice(for: mail, today: CalendarDay(now, in: .current)) : nil
+        }
+
         var body: some View {
             if action == .snooze {
                 ForEach(SnoozeChoice.choices(now: now)) { choice in
@@ -134,12 +142,10 @@ struct SnoozeMenu: View {
         /// On a server with Tasks, adding it or taking it off; moving it to the feed or the paper trail; forward and
         /// label, not yet.
         @ViewBuilder private var moves: some View {
-            if store.hasTasks {
-                if mail.task == nil {
-                    item("Add to Tasks", icon: .addTask) { choose(.task()) }
-                } else {
-                    item("Not a task", icon: .notTask) { choose(.notTask) }
-                }
+            switch taskChoice {
+            case .add: item("Add to Tasks", icon: .addTask) { choose(.task()) }
+            case .notTask: item("Not a task", icon: .notTask) { choose(.notTask) }
+            case nil: EmptyView()
             }
             if mail.category != .newsletter {
                 item("Move to feed", icon: .reads) { choose(.categorize(.newsletter)) }

@@ -20,6 +20,6 @@ let package = Package(
             // The design's icons and wallpaper (Figma, 2026-11-17).
             resources: [.process("Resources")]
         ),
-        .testTarget(name: "UsualMailUITests", dependencies: ["UsualMailUI"]),
+        .testTarget(name: "UsualMailUITests", dependencies: ["UsualMailUI"], exclude: ["Resources"]),
     ]
 )

@@ -53,10 +53,55 @@ enum TaskRules {
     }
 
     /// Whether Tasks takes `thread` out of its own list on `today`: its category is one Tasks takes from and its task
-    /// is open.
-    static func isTaken(_ thread: MailThread, today: CalendarDay) -> Bool {
+    /// is open. `takeFrom` is only ever another set in tests.
+    static func isTaken(
+        _ thread: MailThread, today: CalendarDay, takeFrom: Set<UsualMailKit.Category> = takeFrom
+    ) -> Bool {
         guard let task = thread.task else { return false }
         return takeFrom.contains(thread.category) && isOpen(task, today: today)
+    }
+
+    /// `threads` without what Tasks takes on `today`, on a server with Tasks (`tasks`); all of them on an older one.
+    /// Home's list goes through it (the final review of 2026-12-05), so adding `.conversation` to `takeFrom`, and to
+    /// core's `TASKS_TAKE_FROM`, really takes a person's mail with an open task out of Home.
+    static func leavingTaken(
+        _ threads: [MailThread], today: CalendarDay, tasks: Bool, takeFrom: Set<UsualMailKit.Category> = takeFrom
+    ) -> [MailThread] {
+        tasks ? threads.filter { !isTaken($0, today: today, takeFrom: takeFrom) } : threads
+    }
+
+    /// Whether a thread's task shows as one, as the task mark on its row: open on `today`, and the thread in a live list
+    /// at `now`, so not done (a mail search found), trashed, screened, or snoozed and waiting (the final review of
+    /// 2026-12-05).
+    static func isLive(_ thread: MailThread, today: CalendarDay, now: Date) -> Bool {
+        guard let task = thread.task, isOpen(task, today: today) else { return false }
+        return !thread.done && !thread.trashed && !thread.screened && !thread.isWaiting(at: now)
+    }
+
+    /// What a mail's menus offer about Tasks on a server with Tasks.
+    enum Choice: Equatable {
+        /// "Add to Tasks".
+        case add
+        /// "Not a task".
+        case notTask
+    }
+
+    /// "Add to Tasks" for a mail without a task, "Not a task" for one whose task is open on `today`; nothing for a
+    /// screened mail, which never has one (the line would show, then vanish), nor for a task that closed by itself, a
+    /// past appointment, where neither would change what shows (the final review of 2026-12-05).
+    static func choice(for thread: MailThread, today: CalendarDay) -> Choice? {
+        guard !thread.screened else { return nil }
+        guard let task = thread.task else { return .add }
+        return isOpen(task, today: today) ? .notTask : nil
+    }
+
+    /// The Tasks row `thread` is in on `today` at `now`, across every inbox (`TabRows`): its own, or its notification
+    /// group's. Nil when it is in none: no open task, done, snoozed and waiting, screened, or its group's latest arrival
+    /// has no open task. What the mail page's task line shows and checks (`TaskLine`).
+    static func row(of thread: MailThread, in lists: MailLists, today: CalendarDay, now: Date) -> TaskRow? {
+        let updates = CategoryList(lists, tab: .notifications, inbox: nil, now: now).threads
+        let rows = TabRows(updates: updates, tasks: lists.tasks(inbox: nil, now: now), today: today)
+        return rows.tasks.first { $0.threadIDs.contains(thread.id) }
     }
 
     /// The order within a section: by date, then time (none first, as all day), then latest arrival first, then id;

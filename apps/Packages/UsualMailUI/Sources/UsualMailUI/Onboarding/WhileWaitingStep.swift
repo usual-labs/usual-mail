@@ -9,7 +9,9 @@ import UsualMailKit
 struct WhileWaitingStep: View {
     let home: () -> Void
     @Environment(MailStore.self) private var store
-    @State private var index = 0
+    /// The slide on show, by its clip's name, so it stays the same slide when the tour gains or loses Tasks'; nil for
+    /// the first.
+    @State private var current: String?
 
     /// The slides shown with their clips: without the Tasks slide on a server without Tasks.
     static func tour(tasks: Bool) -> [(slide: Onboarding.Slide, clip: TourClip)] {
@@ -19,8 +21,20 @@ struct WhileWaitingStep: View {
     }
 
     private var tour: [(slide: Onboarding.Slide, clip: TourClip)] { Self.tour(tasks: store.hasTasks) }
-    /// The slide shown, kept within the tour as it changes (a server's word on Tasks coming in).
-    private var shown: Int { max(0, min(index, tour.count - 1)) }
+    /// The slide shown (`position(of:in:)`).
+    private var shown: Int { Self.position(of: current, in: tour) }
+
+    /// Where the slide whose clip is `resource` is in `tour`: its own place; when the tour no longer has it (Tasks'
+    /// slide, the server's word on Tasks turning false), the place of the slide after it; the first with none chosen.
+    /// By identity rather than by index, so a slide doesn't change under the person when Tasks' slide comes or goes
+    /// before it (the final review of 2026-12-05).
+    static func position(of resource: String?, in tour: [(slide: Onboarding.Slide, clip: TourClip)]) -> Int {
+        guard let resource else { return 0 }
+        if let place = tour.firstIndex(where: { $0.clip.resource == resource }) { return place }
+        let order = TourClip.all.map(\.resource)
+        guard let rank = order.firstIndex(of: resource) else { return 0 }
+        return tour.firstIndex { (order.firstIndex(of: $0.clip.resource) ?? 0) > rank } ?? max(0, tour.count - 1)
+    }
     /// This app's clips' proportions: the Mac's window, or the iPhone's screen.
     private static let aspect: CGFloat = TourClip.aspect
     /// What the card takes beside the clip: its own padding, and on the iPhone its 16 from the screen's edges (it overflowed
@@ -141,7 +155,7 @@ struct WhileWaitingStep: View {
 
     private func show(_ slide: Int) {
         guard tour.indices.contains(slide) else { return }
-        withAnimation(Motion.reveal) { index = slide }
+        withAnimation(Motion.reveal) { current = tour[slide].clip.resource }
     }
 }
 

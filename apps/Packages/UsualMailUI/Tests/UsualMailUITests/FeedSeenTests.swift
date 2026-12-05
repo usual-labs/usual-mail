@@ -148,6 +148,35 @@ struct FeedSeenTests {
         #expect(others.calls.isEmpty)
     }
 
+    @Test func aTallPostTakenDownHalfReadDoesntCount() async throws {
+        // The final review of 2026-12-05: its top above, but most of it still below the top when the list took it
+        // down (a jump past it), so its end was never near the top.
+        let store = try await MailStore.sample()
+        let marks = Marks()
+        let clock = Clock()
+        let seen = watching(feed(store), marks: marks, clock: clock)
+        seen.place("thr_8", frame(100, 4_000))
+        clock.advance(1)
+        seen.scrolling(true)
+        seen.place("thr_8", frame(-1_000, 2_900))
+        clock.advance(0.05)
+        seen.place("thr_8", nil)
+        seen.scrolling(false)
+        try await Task.sleep(for: FeedSeen.batch + .milliseconds(200))
+        #expect(marks.calls.isEmpty)
+        // Its end within reach of the top when taken down: scrolled past.
+        let near = watching(feed(store), marks: marks, clock: clock)
+        near.place("thr_8", frame(100, 4_000))
+        clock.advance(1)
+        near.scrolling(true)
+        near.place("thr_8", frame(-3_800, FeedSeen.takenDownReach - 1))
+        clock.advance(0.05)
+        near.place("thr_8", nil)
+        near.scrolling(false)
+        try await waitFor { !marks.calls.isEmpty }
+        #expect(marks.calls.flatMap { $0 } == ["thr_8"])
+    }
+
     @Test func postsTheNewOnesScrolledPastAreMarkedTogether() async throws {
         let store = try await MailStore.sample()
         let marks = Marks()
