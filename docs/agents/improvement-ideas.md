@@ -13,6 +13,9 @@ cross parts.
   owner's OK and a key), and a review of the corrections log after a month, each mistake becoming a fixture case.
 - **A Tasks label on IMAP** (a keyword, where PERMANENTFLAGS allows) and a midnight pass for past appointments.
 - **The corrections log on the dashboard** (counts for the month) and marking a correction reviewed.
+- **A conversation's appointment and a notification's for the same visit as one Tasks row** (the second live run of
+  2026-12-05: one check-up showed twice). Groups join notifications only; joining across categories needs the server
+  to say they are the same visit.
 
 ## Since the repository was published
 

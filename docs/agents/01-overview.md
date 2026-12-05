@@ -532,6 +532,18 @@ independently before release, the findings fixed. The tag is the commit the imag
 (iPhone 202612032201, Mac 202612032205, the Mac download 202612032158; [apps-phone.md](apps-phone.md),
 [apps.md](apps.md)).
 
+0.3.0 (2026-12-05, released as `v0.3.0`) bumps the same places for Tasks and Updates (the owner's requests of
+2026-12-05). A Tasks tab between Home and Updates: the server's AI reads to-dos and appointments in new notifications
+and requests and appointments in a person's mail, only in mail that arrives after the update; sections by the person's
+date; a check that archives, a group's mails together; "Add to Tasks" and "Not a task" everywhere, the person's choice
+winning ([server-tasks.md](server-tasks.md), [apps-lists.md](apps-lists.md)). Notifications became Updates, sorted by
+arrival with each row's time; in Gmail `Usual Mail/Notifications` is renamed `Usual Mail/Updates` and `Usual Mail/Tasks`
+marks open tasks (`usual-mail labels rename-back` before going back to 0.2.0). The corrections log records what people
+change of the AI's decisions (`usual-mail corrections`). The mail page shows who a message went to; the Mac's Feed keeps
+its header at the top; a removed thread forgets what came from its mail. **Migrations 0026 to 0029** (the task columns,
+the corrections log, the label's state, a marker and two triggers for settling after an older version, an index for
+forgetting and FTS5's secure-delete). Reviewed independently before release, the findings fixed.
+
 ## Layout
 
 ```

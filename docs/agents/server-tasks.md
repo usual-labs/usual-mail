@@ -5,8 +5,8 @@ Updates, notifications' Gmail label renamed to `Usual Mail/Updates` and a new `U
 people change of the AI's decisions. The contract is [contract.md, "Tasks"](../contract.md#tasks),
 [contract-ai.md, "Tasks" and "Corrections"](../contract-ai.md#tasks) and
 [contract-sync.md, "Providers"](../contract-sync.md#providers). **Built and tested with fake models and mail's fake of
-Gmail** (branch `tasks`, not released); one live run of the task words on samples and real mail (2026-12-05, by the
-coordinator; changes below), no real Gmail account has had its label renamed, and the apps don't show any of it yet.
+Gmail** (released in 0.3.0); two live runs of the task words on samples and real mail (2026-12-05; changes below), no
+real Gmail account has had its label renamed yet, and the apps show it (Tasks, Updates, the menus and the mail page).
 
 ## The task on a thread
 
@@ -214,7 +214,14 @@ coordinator; changes below), no real Gmail account has had its label renamed, an
   action words 100%, due dates 95.7% (22 of 23); the two false tasks left (`terms-update`, an invitation) are mistakes no
   word list catches, kept to show the checks' limits; the miss (`confirm-appointment-de`) is an answer with no task.
   **These measure the checks, not a model.** The live run (private record in the workspace's design note): samples
-  100%/100%, real mail about 19 of 30 right before these changes.
+  100%/100%, real mail about 19 of 30 right before these changes. The second live run (prompt "2026-12-05.2", the
+  same model and gateway, about $0.05; a private record too): the 62 synthetic samples 100% precision and recall over
+  two runs; one person's real mail over 30 days, 20 tasks with none false: the first run's 17 right tasks kept, its 13
+  wrong ones gone (12 automatic alerts or code activity, one optional consent), each by the model's own answer, and
+  the appointment it missed now caught, with two more conversation appointments; the checks dropped nothing.
+  Likely misses left: a developer-programme renewal notice, a calendar invite and an agreement. One check-up shows
+  twice (a conversation's appointment and a notification's for the same visit don't group); joining them is left
+  for later ([improvement ideas](improvement-ideas.md)).
 - `--record <service>:<model> --out recorded/<name>.json` with `USUAL_MAIL_EVAL_KEY` records a real model through
   `sdkModelAccess` (never run; needs the owner's OK); `recordAnswers` is tested with the fake models.
 

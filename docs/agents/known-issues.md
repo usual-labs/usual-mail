@@ -81,6 +81,9 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   In the corpus 177 of 279 lines drop. Google's named zones are matched by a word for time in the languages the
   contract lists; in another, they are read as plain local time, as since 0.2.0. Dates the reader doesn't know
   (Japanese "2026年7月14日") drop date and time alike.
+- **"UTC -hh:mm" with a space before the minus is read as an offset** (server, `event-times.ts`; found at the release
+  of 0.3.0; open). With nothing zone-like after it, a rare range written "09:00 UTC -10:00" reads as 09:00 at UTC−10
+  and shows a wrong time. Precision first would drop it; a candidate for the next release.
 - **A wrapped old "(GMT±hh:mm)" label is converted as the day's offset** (server, `event-times.ts`; found by the check
   of 3f7c04d; open, also wrong on 0.2.0). "When: …, 2026 9:00 AM-10:00 AM (GMT-05:00)" with "Eastern Time (US &
   Canada)." on the next line ends its line, so it reads as Luma's offset of the day: 16:00 for 15:00 in September
