@@ -47,7 +47,7 @@ export async function insertRecord(ctx: Ctx, input: NewRecord): Promise<ActionRo
   return row;
 }
 
-type RecordPatch = Partial<Pick<ActionRow, "state" | "at" | "undoneAt" | "undoable" | "error" | "before" | "silent" | "note">>;
+type RecordPatch = Partial<Pick<ActionRow, "state" | "at" | "undoneAt" | "undoable" | "error" | "before" | "silent" | "note" | "action" | "reason">>;
 
 /** Changes a record: its version goes up by one and `action.recorded` goes out. Returns it as it is now. */
 export async function updateRecord(ctx: Ctx, id: string, patch: RecordPatch): Promise<ActionRow> {

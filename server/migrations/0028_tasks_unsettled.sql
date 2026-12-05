@@ -1,0 +1,8 @@
+-- Whether tasks need settling at the next start (`settleTasksAtStart`; the narrow review of 58da52d: no longer a read of
+-- every thread with task data at every start). Two triggers set it, on what this version never writes, so in effect when
+-- an older version (0.2.0, which knows no tasks) ran on the store: a thread updated to an AI task its category doesn't
+-- allow, or marked removed while it keeps words from its mail; an inbox deleted while its corrections keep their words.
+-- Triggers fire for any version's writes. True when added, so the first start on 0028 settles once.
+ALTER TABLE `server_state` ADD `tasks_unsettled` integer DEFAULT true NOT NULL;--> statement-breakpoint
+CREATE TRIGGER `threads_tasks_unsettled` AFTER UPDATE ON `threads` WHEN (NEW.removed = 1 AND (NEW.subject <> '' OR NEW.snippet <> '' OR NEW.summary IS NOT NULL OR NEW.payment IS NOT NULL OR NEW.event IS NOT NULL OR NEW.task_ai IS NOT NULL OR NEW.task_choice IS NOT NULL OR NEW.task IS NOT NULL OR NEW.sender IS NOT NULL OR NEW.avatar IS NOT NULL OR NEW.reason IS NOT NULL)) OR (NEW.task_ai IS NOT NULL AND NOT ((NEW.category = 'notification' AND json_extract(NEW.task_ai, '$.kind') IN ('todo', 'appointment')) OR (NEW.category = 'conversation' AND json_extract(NEW.task_ai, '$.kind') IN ('request', 'appointment')))) BEGIN UPDATE `server_state` SET `tasks_unsettled` = 1; END;--> statement-breakpoint
+CREATE TRIGGER `inboxes_tasks_unsettled` AFTER DELETE ON `inboxes` WHEN EXISTS (SELECT 1 FROM `ai_corrections` WHERE `inbox_id` = OLD.id AND `cleared` = 0) BEGIN UPDATE `server_state` SET `tasks_unsettled` = 1; END;

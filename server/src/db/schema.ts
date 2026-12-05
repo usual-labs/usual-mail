@@ -675,6 +675,13 @@ export const serverState = sqliteTable("server_state", {
    * one added since included (the review of 24be613: an inbox added while 0.2.0 ran would have).
    */
   notificationsRenamedBack: bool("notifications_renamed_back").notNull().default(false),
+  /**
+   * True while something may need settling at the next start (`settleTasksAtStart`): set by the triggers migration 0028
+   * adds, which fire only on what this version never writes (an AI task its category doesn't allow, a removed thread
+   * that keeps its words, an inbox removed with corrections still worded), so in effect when an older version ran on the
+   * store. True on a store migrated to 0028, so the first start settles once. Cleared after settling.
+   */
+  tasksUnsettled: bool("tasks_unsettled").notNull().default(true),
 });
 
 /**

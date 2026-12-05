@@ -24,6 +24,7 @@ import {
   type CorrectionValue,
 } from "@usualmail/core";
 import { and, desc, eq, gte, lt, lte, sql } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 import { CATEGORY_PROMPT_VERSION } from "../ai/prompt.ts";
 import { aiCorrections, threads, type AiTask, type CorrectionRow } from "../db/index.ts";
 import { inList } from "../db/params.ts";
@@ -31,6 +32,7 @@ import { decodeCursor, encodeCursor, iso } from "../util.ts";
 import { requirePerson } from "./access.ts";
 import type { Ctx } from "./context.ts";
 import type { ThreadState } from "./state.ts";
+import { runBatch } from "./store.ts";
 import { servedTask } from "./tasks.ts";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -148,14 +150,18 @@ function withoutWords(value: CorrectionValue): CorrectionValue {
  * who, what changed, the model and the prompt version, and lose the tasks' action words and dates.
  */
 export async function clearCorrectionWords(ctx: Ctx, where: { threadId: string } | { inboxId: string }): Promise<void> {
+  await runBatch(ctx, await correctionWordsClearing(ctx, where));
+}
+
+/** The statements `clearCorrectionWords` runs, for a caller that runs them in its own batch (removing an inbox). */
+export async function correctionWordsClearing(ctx: Ctx, where: { threadId: string } | { inboxId: string }): Promise<BatchItem<"sqlite">[]> {
   const rows = await ctx.db.select().from(aiCorrections).where(and(
     "threadId" in where ? eq(aiCorrections.threadId, where.threadId) : eq(aiCorrections.inboxId, where.inboxId),
     eq(aiCorrections.cleared, false),
   ));
-  for (const row of rows) {
-    await ctx.db.update(aiCorrections).set({ aiValue: withoutWords(row.aiValue), newValue: withoutWords(row.newValue), cleared: true })
-      .where(eq(aiCorrections.id, row.id));
-  }
+  return rows.map((row) => ctx.db.update(aiCorrections)
+    .set({ aiValue: withoutWords(row.aiValue), newValue: withoutWords(row.newValue), cleared: true })
+    .where(eq(aiCorrections.id, row.id)));
 }
 
 /** Drops corrections older than `CORRECTIONS_KEPT_DAYS`, and the oldest beyond `CORRECTIONS_KEPT_MAX`. At a start and after each write. */

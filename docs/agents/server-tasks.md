@@ -17,12 +17,31 @@ coordinator; changes below), no real Gmail account has had its label renamed, an
   drops the AI's task when the category no longer allows its kind (`TASK_AI_KINDS`) and writes `task` from
   `servedTask` (`service/tasks.ts`). Every write goes through `saveThreadState`, which also writes the thread back when
   the task served changes (Gmail's label) and asks for a summary when a thread becomes a conversation.
-- **At each start** (`settleTasksAtStart`, `service/tasks-settle.ts`, under the start's lock before syncing; the review
-  of 24be613): what an older server left. Every thread with task data: a removed one loses all three; otherwise an AI
-  task its category no longer allows goes and `task` is worked out again; a Gmail thread whose task went this way has
-  its messages' placements without `task` marked `task: true`, so the repair takes the label off. Then corrections
-  whose thread is gone or removed lose their words. Logs `Tasks settled at start: N threads changed`. A thread removed
-  in sync (`refreshThread`) loses its task the same way.
+- **At a start, when marked** (`settleTasksAtStart`, `service/tasks-settle.ts`, under the start's lock before syncing;
+  the review of 24be613, gated since the narrow review of 58da52d): what an older server left. It reads
+  `server_state.tasks_unsettled` (migration 0028) and returns at once when it is false, so a start reads one row. Two
+  triggers set it, on what this build never writes: `threads_tasks_unsettled` (an update leaving a removed thread with
+  any word from its mail, `NOT_FORGOTTEN_SQL`'s columns, or an AI task its category doesn't allow, `TASK_AI_KINDS`
+  spelled out in SQL) and `inboxes_tasks_unsettled` (an inbox deleted while its corrections aren't cleared). True when
+  0028 is applied, so the first start settles once. When set: a removed thread still holding words is forgotten
+  (`forgetThread`, no event); a live thread with an AI task its category doesn't allow loses it and `task` is worked
+  out again, a Gmail one whose task went this way having its messages' placements without `task` marked `task: true`,
+  so the repair takes the label off; corrections whose thread is gone or removed lose their words; the marker is
+  cleared. Logs `Tasks settled at start: N threads changed`. This build keeps clear of the triggers by design:
+  every thread write starts from the thread's current state, which names its task, so `stateColumns` drops a
+  disallowed one (undoing a record from before Tasks included, tested), `forgetThread` blanks in the same statement
+  that marks removed, and `removeInbox` clears corrections in the batch that deletes the inbox
+  (`correctionWordsClearing`). If a new write path could leave either state, a start after it would settle once more
+  (harmless, logged).
+- **A removed thread forgets its mail** (`sync/forget.ts`, from `refreshThread` when no message is left; the narrow
+  review of 58da52d): `FORGOTTEN` blanks the subject, snippet, participants, counts, summary, payment, event and its
+  key, the three task columns, avatar, reason and sender in the statement that sets `removed`, with its `search_docs`
+  and `search_people` rows (the FTS row goes by trigger); then `clearCorrectionWords` and `forgetInRecords`: the
+  thread's own records and its sender's allow and block records (matched by `before.sender.email`) lose the summary,
+  reason and AI task of its `before` pictures and a choice's words (`choiceWithoutWords` keeps `task`, `by`, `kind`),
+  its own `task` record's action words, and its own records' `reason`, through `updateRecord` (`action.recorded`). Kept:
+  ids, `threadKey`, category and its source, done, screened, stack, come-back, timestamps. Tests:
+  `e2e-gmail-removed` (a receipt deleted in the fake Gmail, mail joining again, a stranger's allow record, the marker).
 - **Served** by `toThread` only while the thread isn't screened.
 - **Actions:** `task` and `not_task` are a part of their own (`Group` "task"; `task` also touches "done", since it clears
   it), so undo, approve, a refused write-back and retiring undo work as for any action. `applyAction` takes the actor to
@@ -57,8 +76,10 @@ coordinator; changes below), no real Gmail account has had its label renamed, an
   an appointment. `checkTask`, after the due date: an undated to-do takes its event's date when the model gave no
   `dueDate`, the event's status matches `DEADLINE_STATUS` and the date is after every `localDates` day of the newest
   message (`from_event`); a notification's undated to-do whose action or status matches `SERVICE_ALERT` (whole words,
-  `serviceAlert`) is dropped (`service_alert`); a `CONSENT_ACTION` with no date or `OPTIONAL_CONSENT` words is dropped
-  (`optional_consent`; also first words in `NOTIFICATION_NOT_TASKS`). `from_offset` joins the changes (event.ts converts
+  `serviceAlert`; each pattern names a service's noun since the narrow review of 58da52d, so "ID check failed", "Patch
+  test" and "Domain needs renewal" stay) is dropped (`service_alert`); a to-do whose `CONSENT_ACTION` or event status
+  has `OPTIONAL_CONSENT` words (optional, voluntary, marketing, newsletter, promotional, offers, paperless) is dropped
+  (`optional_consent`; also first words in `NOTIFICATION_NOT_TASKS`), dated or not, any other consent kept. `from_offset` joins the changes (event.ts converts
   offset times; `event-times.ts`).
 - **Combined:** a usable answer replaces the AI's task whole; an unusable one keeps it. A person's choice is never
   touched by the AI.
@@ -85,8 +106,8 @@ coordinator; changes below), no real Gmail account has had its label renamed, an
   categorize writes a row with no action id; `movedAtProvider` in `sync/placement.ts` (a category label changed in the
   mailbox, the Tasks label added or taken off; `followTaskLabel` runs after the done rules, so archiving with the label
   off is done only).
-- **Clearing the words** (`clearCorrectionWords`): a thread removed in sync (`sync/rows.ts`), an inbox removed
-  (`service/inboxes.ts`), or one an older server removed (at the start, `settleTasksAtStart`) nulls the tasks' `action` and `due` on both sides and sets `cleared`. `ai_corrections` has no
+- **Clearing the words** (`clearCorrectionWords`, or `correctionWordsClearing` for a caller's batch): a thread removed
+  in sync (`sync/forget.ts`), an inbox removed (`service/inboxes.ts`, in its delete batch), or one an older server removed (at the start, `settleTasksAtStart`) nulls the tasks' `action` and `due` on both sides and sets `cleared`. `ai_corrections` has no
   foreign key to `inboxes`, so rows outlive their inbox, cleared.
 - **Reading:** `readCorrections` (person only; every row, a removed inbox's too, `inboxId` filters),
   `GET /v1/corrections` (`since`, `until` both included, 30 days by default, at most 1,000 a page), the summary over the
@@ -100,7 +121,9 @@ coordinator; changes below), no real Gmail account has had its label renamed, an
 - **Which name, per inbox:** `inboxes.notification_label` (`updates`, `notifications`, or null while undecided) goes
   to the provider as `ProviderOptions.notificationLabel`; the provider reports what it decided through
   `onNotificationLabel` (`service/labels.ts`'s `notificationLabelFound` keeps it and logs it once; a refusal is logged
-  once per inbox and process, by id only; awaited, so the name is saved before the provider goes on).
+  once per inbox and process, by id only; awaited, so the name is saved before the provider goes on; a failed save
+  throws, since the narrow review of 58da52d: `LabelBook.#report` forgets its listing and fails the lookup, renaming a
+  reported rename back first, and `ensure` reports `created` before the POST).
   `LabelBook.#settle`, at an undecided book's first listing: only the old name → `PATCH /labels/{id}` (`renamed`); any
   `Updates` → the person's, never adopted, the old name kept or made (`not_ours`; since the review of 24be613 only the
   server's own state says an `Updates` is its own, so `found` is gone); neither → made when needed (`created`, from
@@ -154,6 +177,13 @@ coordinator; changes below), no real Gmail account has had its label renamed, an
 
 ## Checks (2026-12-05, this Mac, Node 22.23.2)
 
+After the narrow review of 58da52d (a removed thread forgets its mail, the checks narrowed, Central European time in
+its season, the start's settling gated by migration 0028, a failed label save fails the rename): server both type
+checks and `npm test` (1,679 tests, 1,673 pass, 6 skipped, 0 fail); mail's check (741, 713 pass, 28 skipped); dashboard 226; core's check;
+Cloudflare's two type checks (29 migrations prepared). The offline evaluation is unchanged. Each fix was checked to
+fail its test when undone; a defensive fill for states from before Tasks in `saveThreadState` was found unreachable
+(undo starts from the thread's current state) and left out, its test kept.
+
 After the review of 24be613 (returning from 0.2.0, the merge race, removed threads;
 known-issues.md): server both type checks and `npm test` (1,667 tests, 1,661 pass, 6 skipped, 0 fail); mail's check
 (738, 710 pass, 28 skipped); connector 138; dashboard 226; CLI 193; core's check; Cloudflare's two type checks. The
@@ -170,7 +200,7 @@ Cloudflare's two type checks (`check:cloudflare`'s workerd tests not run: they b
 unchanged). The going-back simulation (0.2.0's server and this one on one store
 and one fake Gmail, one process each; the reviewer's script, not kept) is described in known-issues.md. `npm run check` (the bundle and its smoke) wasn't run. Each new suite:
 `tasks-rules`, `tasks-checks`, `tasks-pipeline`, `tasks-actions`, `tasks-eval`, `corrections`, `migration-0026`,
-`e2e-gmail-tasks`, `tasks-older-build` (server), `labels-rename` (mail), `corrections` (CLI), and cases in the connector's read and write
+`e2e-gmail-tasks`, `tasks-older-build`, `e2e-gmail-removed` (server), `labels-rename` (mail), `corrections` (CLI), and cases in the connector's read and write
 tests.
 
 ## Not built

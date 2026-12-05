@@ -402,7 +402,7 @@ export function stateColumns(state: ThreadState): Partial<ThreadRow> {
 /**
  * The task's columns: the choice, the AI's task while the category allows its kind (core's `TASK_AI_KINDS`: it goes when
  * the thread leaves such a category), and the task served from both. None for a state from before Tasks, which leaves
- * the row's own.
+ * the row's own (no caller passes one: undo and the rest start from the thread's current state, which names its task).
  */
 function taskColumns(state: ThreadState): Partial<ThreadRow> {
   if (state.taskAi === undefined && state.taskChoice === undefined) return {};

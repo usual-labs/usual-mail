@@ -12,7 +12,7 @@ import { EVENT_ABOUT_LIMIT, EVENT_STATUS_LIMIT, type NotificationEvent } from "@
 import { checkDate, dateOfTime } from "./event-dates.ts";
 import { arrivingWhenLater, withoutRelativeWords, withoutSender } from "./event-lines.ts";
 import { checkReference } from "./event-reference.ts";
-import { fromUtc, markOf, offsetMinutes, readTimes, resetTimes } from "./event-times.ts";
+import { fromUtc, markOf, offsetMinutes, readTimes, resetTimes, seasonFits } from "./event-times.ts";
 import { zonedDate, type DatedText } from "./payment-dates.ts";
 import { plainLine } from "./payment.ts";
 import { acceptSummary } from "./prompt.ts";
@@ -169,10 +169,12 @@ export function checkMoment(raw: Pick<RawEvent, "time" | "endTime">, status: str
       return null;
     }
   }
-  const marks = { time: time && markOf(time, written), endTime: endTime && markOf(endTime, written) };
+  const marks = { time: time !== null ? markOf(time, written) : null, endTime: endTime !== null ? markOf(endTime, written) : null };
   for (const field of ["time", "endTime"] as const) {
-    if (marks[field] !== "offset") continue;
-    drops.push({ field, reason: "utc_offset" });
+    const mark = marks[field];
+    if (mark === null || (mark !== "offset" && seasonFits(mark, date))) continue;
+    // A zone not read, or Central European time named out of its season ("18:00 CET" in July): the time goes.
+    drops.push({ field, reason: mark === "offset" ? "utc_offset" : "zone_season" });
     if (field === "time") time = null;
     else endTime = null;
   }

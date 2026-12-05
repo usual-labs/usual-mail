@@ -110,27 +110,32 @@ const PICKUP_ACTION = /(?<![\p{L}])(?:pick\s*-?\s*up|pickup|collect|retrieve|sig
  * A service's automatic alert or report, or code activity, in an event status or an action (the owner's decision after
  * the live run of 2026-12-05: no task, it stays in Updates, unless the mail names a deadline): a failed job, build,
  * deployment or backup; patches or updates available; sign-in or re-authentication required; a usage or limit notice;
- * configuration needed; a pull or merge request or a review; an app asking for permissions.
+ * configuration needed; a pull or merge request or a review; an app asking for permissions. A narrow backstop (the
+ * narrow review of 58da52d: live, the model left these out by itself and the check never fired): each names what a
+ * service runs or builds, so a failed ID, MOT or verification check, a patch test and a domain to renew stay tasks.
  */
 const SERVICE_ALERT = new RegExp([
-  String.raw`(?:backups?|builds?|deploy(?:ment)?s?|pipelines?|workflows?|jobs?|cron|runs?|checks?)\s+(?:has\s+|have\s+)?(?:failed|failing|failures?|errors?|issues?|problems?)`,
-  String.raw`(?:failed|failing)\s+(?:storage\s+)?(?:backups?|builds?|deploy\p{L}*|jobs?|pipelines?|workflows?|runs?|checks?)`,
+  String.raw`(?:backups?|builds?|deploy(?:ment)?s?|pipelines?|workflows?|jobs?|cron(?:\s+jobs?)?|(?:ci|status)\s+checks?|(?:workflow|pipeline|ci|check)\s+runs?)\s+(?:has\s+|have\s+)?(?:failed|failing|failures?|errors?|issues?|problems?)`,
+  String.raw`(?:failed|failing)\s+(?:storage\s+)?(?:backups?|builds?|deploy\p{L}*|jobs?|pipelines?|workflows?|(?:ci|status)\s+checks?)`,
   String.raw`build\s+(?:has|with)\s+(?:one\s+or\s+more\s+)?issues?`,
-  String.raw`(?:server\s+|security\s+|system\s+)?patch(?:es)?(?:\s+available)?`,
+  String.raw`(?:server|security|system|software|os)\s+patch(?:es)?|patch(?:es)?\s+available`,
   String.raw`updates?\s+available`,
   String.raw`(?:pull|merge)\s+requests?`,
   String.raw`code\s+reviews?|review\s+requested`,
-  String.raw`permissions`,
+  String.raw`(?:app|application|integration|oauth|updated|new|requested)\s+permissions|permissions\s+(?:requested|request|updated|changed)`,
   String.raw`re-?authenticat\p{L}*|(?:sign|log)[- ]?in\s+(?:is\s+)?required|session\s+expired`,
   String.raw`usage\s+(?:alerts?|limits?|notices?|warnings?|reports?)|quotas?|limits?\s+(?:reached|exceeded|warning)`,
-  String.raw`(?:needs?|requires?|required)\s+configuration|configuration\s+(?:needed|required)|configure\s+(?:the\s+|your\s+)?(?:domains?|dns|records?)|domains?\s+(?:need|needs|require)`,
+  String.raw`(?:needs?|requires?|required)\s+configuration|configuration\s+(?:needed|required)|configure\s+(?:the\s+|your\s+)?(?:domains?|dns|records?)`,
 ].map((part) => `(?:${part})`).join("|"), "iu");
 /** Whether a status or an action is a service's alert (`SERVICE_ALERT`), as whole words. */
 const serviceAlert = (words: string) => new RegExp(String.raw`(?<![\p{L}])(?:${SERVICE_ALERT.source})(?![\p{L}])`, "iu").test(words);
 /** An action that consents or opts in (the coordinator's decision: an optional consent is no task; a required one with a deadline is). */
 const CONSENT_ACTION = /^(?:(?:give|grant|provide|confirm|update)\s+(?:your\s+|the\s+)?)?consent(?![\p{L}])|^agree\s+to\s+(?:receive|receiving|electronic|marketing|e-?mail|paperless|digital)/iu;
-/** Words in a consent's action that make it optional. */
-const OPTIONAL_CONSENT = /(?<![\p{L}])(?:optional|voluntary|marketing|newsletters?|promotional|offers|electronic|e-?mail|paperless|digital|contact)(?![\p{L}])/iu;
+/**
+ * Words in a consent's action or its event's status that make it optional. Not "digital", "electronic", "email" or
+ * "contact" (the narrow review of 58da52d): required consents use them too ("Give consent to digital banking terms").
+ */
+const OPTIONAL_CONSENT = /(?<![\p{L}])(?:optional|voluntary|marketing|newsletters?|promotional|offers|paperless)(?![\p{L}])/iu;
 /**
  * An event status that names a deadline the reader acts by: something that runs out or is due ("Passport expiring",
  * "Renewal due", "Consent needed"). A to-do the model gave no date takes such an event's date when it lies ahead.
@@ -212,7 +217,8 @@ export function checkTask(value: unknown, context: TaskContext): CheckedTask {
   if (kind === "todo" && context.category === "notification" && due === null) {
     if (serviceAlert(action) || serviceAlert(context.event?.status ?? "")) return { task: null, usable: true, drops: [...drops, { field: "task", reason: "service_alert" }], changes };
   }
-  if (kind === "todo" && CONSENT_ACTION.test(action) && (due === null || OPTIONAL_CONSENT.test(action))) {
+  // A consent is no task only when it reads as optional, dated or not: an undated one may be required (a school trip's).
+  if (kind === "todo" && CONSENT_ACTION.test(action) && (OPTIONAL_CONSENT.test(action) || OPTIONAL_CONSENT.test(context.event?.status ?? ""))) {
     return { task: null, usable: true, drops: [...drops, { field: "task", reason: "optional_consent" }], changes };
   }
   // An appointment with no date at all could never leave Tasks by itself: precision first, it is no task.

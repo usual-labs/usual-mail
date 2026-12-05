@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import { createGmailProvider } from "@usualmail/mail";
 import { FakeGmail } from "@usualmail/mail/testing";
+import { sql } from "drizzle-orm";
 import { subjectOf } from "./e2e/ai.ts";
 import { rawMail } from "./e2e/imap-server.ts";
 import { DAY, startWorld, type Json, type World } from "./e2e/world.ts";
@@ -67,6 +68,24 @@ async function deliver(inbox: Json, subject: string): Promise<Json> {
 }
 
 describe("notifications' label renamed to Updates", () => {
+  test("a rename the server couldn't keep is undone at Gmail and tried again at the next sync (the narrow review of 58da52d)", async () => {
+    const old = fake.mailbox.createLabel("Usual Mail/Notifications", {})!;
+    await w.host.db.run(sql`CREATE TRIGGER refuse_label BEFORE UPDATE OF notification_label ON inboxes BEGIN SELECT RAISE(ABORT, 'refused for the test'); END`);
+    await fake.deliver(rawMail({ from: SHOP, to: ADDRESS, subject: "Welcome", messageId: id("welcome") }), ["INBOX", old.id]);
+    const inbox = await w.ok("POST", "/v1/inboxes", { body: { name: "Gmail", color: "#1F8A5B", provider: "gmail", credentials: fake.credentials, trust: "act_with_undo" } });
+    await w.idle();
+    assert.equal(labelId("Usual Mail/Notifications"), old.id, "renamed back: the old name again");
+    assert.equal(labelId("Usual Mail/Updates"), undefined);
+    assert.equal((await w.host.db.get<{ label: string | null }>(sql`SELECT notification_label AS label FROM inboxes`))!.label, null);
+    assert.ok(w.errors.length > 0 && w.errors.every((line) => line.includes("failed") && line.includes("notification_label")), "the sync fails, saying so");
+    w.errors.length = 0;
+    await w.host.db.run(sql`DROP TRIGGER refuse_label`);
+    await w.sync(inbox.id);
+    assert.equal(labelId("Usual Mail/Updates"), old.id, "renamed in place this time");
+    assert.equal((await w.host.db.get<{ label: string | null }>(sql`SELECT notification_label AS label FROM inboxes`))!.label, "updates");
+    assert.equal((await w.thread("Welcome")).category, "notification");
+  });
+
   test("in place at the first sync: the same label, the old mail still a notification", async () => {
     const old = fake.mailbox.createLabel("Usual Mail/Notifications", {})!;
     const inbox = await connect([old.id]);

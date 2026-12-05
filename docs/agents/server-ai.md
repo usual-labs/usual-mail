@@ -324,12 +324,16 @@ contract-ai.md). Built:
   `readingThatFits` with `nearItsMessage`, `EVENT_RANGE_DAYS` 365; `writtenWithoutYear`, "dd.mm." or "dd/mm" day
   first, `yearlessYear` with `YEARLESS_PAST_DAYS` 92 per `localDates` day; `relativeDates`: `RELATIVE`, `IN_DAYS` per
   language in digits, weekday names; `dateOfTime`), `event-times.ts` (`readTimes`: each time with its marks, `local`,
-  `utc` from `UTC_MARK`/`ZULU_MARK`/`UTC_BEFORE`, a known offset `"+HH:MM"` from `GMT_OFFSET`, `NUMERIC_OFFSET` or
-  `NAMED_ZONE` (`NAMED_ZONES`: CET, MEZ, CEST, MESZ) through `offsetMark` (zero is `utc`; beyond ±14 h or not in quarter
-  hours is `offset`), `offset` for `UNREAD_ZONE` (other capitalised zone names, case-sensitive so German "ist" isn't
-  one), a window's start taking its end's mark like am/pm; `markOf`, UTC first, then one known offset, else `offset`;
-  `offsetMinutes`; `fromUtc(date, time, zone, offset)` via `Intl` with `hourCycle: "h23"`; `timesIn`). `checkMoment`
-  order: times written, the date or `dateOfTime`, `no_date`, `utc_offset` drops (`offset` marks), conversion of the
+  `utc` from `UTC_MARK`/`ZULU_MARK`/`UTC_BEFORE`, a known offset `"+HH:MM"` from `GMT_OFFSET` (+01:00 there is `cet`) or
+  `NUMERIC_OFFSET` (only before `AFTER_OFFSET`: the end, punctuation, a bracket or a digit; a colon form before a word,
+  `OFFSET_BEFORE_WORD`, is `offset`) through `offsetMark` (zero is `utc`; beyond ±14 h or not in quarter hours is
+  `offset`), `cet` or `cest` from `NAMED_ZONE` (`NAMED_ZONES`: CET, MEZ, CEST, MESZ), `offset` for `UNREAD_ZONE` (a
+  known list of capitalised zone names, case-sensitive so German "ist" isn't one, only before the end, punctuation or a
+  word like "on"; the narrow review of 58da52d), a window's start taking its end's mark like am/pm; `markOf`, UTC
+  first, then one known offset, else `offset`; `offsetMinutes` (`cet` 60, `cest` 120); `seasonFits(mark, date)` (`cet`
+  only in standard time, `cest` only in summer time, by Europe/Berlin on the date); `fromUtc(date, time, zone, offset)`
+  via `Intl` with `hourCycle: "h23"`; `timesIn`). `checkMoment` order: times written, the date or `dateOfTime`,
+  `no_date`, `utc_offset` drops (`offset` marks), `zone_season` drops (`seasonFits`), conversion of the
   start from UTC or its offset (may move the date) and the end (`two_days` when its date differs), `time_order`.
   `CheckedEvent.changes` (`dated`, `relative_word`, `arriving`, `from_utc`, `from_offset` since the Tasks live run of
   2026-12-05) replaced `dated`; `applyEvent` logs each by `CHANGED`. `localDates` (payment-dates.ts) gives the dates

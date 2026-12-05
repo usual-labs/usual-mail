@@ -367,13 +367,20 @@ conversations could only hold requests. Two old bugs took correct dates and time
   check (`service_alert`, only with no usable date) say it.
 - **A person confirming a booked date still ahead is an `appointment`** (the owner's decision): an exam, a meeting, a
   visit; in Tasks and still in Home (`TASKS_TAKE_FROM` is unchanged); none once the date has passed.
-- **An optional consent is no task** (the coordinator's decision): marketing, documents or contact by email, a newsletter
-  confirmation; a required consent with a date stays one (`optional_consent`).
+- **An optional consent is no task** (the coordinator's decision): marketing, a newsletter confirmation, paperless
+  documents; a consent that doesn't read as optional stays one, with a date or without (`optional_consent`; the narrow
+  review of 58da52d dropped "digital", "electronic", "email" and "contact" and the rule that an undated one went).
 - **A to-do the model left undated takes its event's date** when the event's status names a deadline and the date lies
   ahead (the coordinator's "if safe": only ahead, only with a deadline's word, the date only).
 - **Offsets are converted, not dropped** (the coordinator's decision): "GMT+1", "UTC+01:00", "+01:00" and the Central
-  European zones by name; any other zone name in capitals is dropped, since several name more than one offset and a
-  wrong time is worse than none.
+  European zones by name; a zone name from a known list is dropped, since several name more than one offset and a
+  wrong time is worse than none. **Central European time only in its season** (the narrow review of 58da52d): "CET",
+  "MEZ", "GMT+1" on a summer date, or "CEST", "MESZ" on a winter one, drop the time (`zone_season`) rather than convert
+  it, since mail writes "CET" all year. A numeric offset counts only before the end, punctuation, a bracket or a date,
+  and a zone name only before the end, punctuation or a word like "on" ("14:00 CT scan" keeps its time).
+- **A service's alert needs the service's noun** (the narrow review of 58da52d): "check", "patch" and "domain" alone
+  are a person's life too (an ID check, a patch test, a domain to renew), so the check names a build, backup, CI check,
+  a server or security patch, or domains to configure.
 - **A message's own UTC day is one of its local days** (a fix: it was missing from 10:00 to 11:59 UTC).
 - **`TASK_PROMPT_VERSION` "2026-12-05.2":** unreleased, but a new version keeps the next live run comparable with the
   first.

@@ -39,7 +39,7 @@ import { forgetPictures } from "./pictures.ts";
 import { toInbox } from "./rows.ts";
 import { check, ConnectInboxSchema, InboxPatchSchema } from "./schemas.ts";
 import { getInbox, runBatch } from "./store.ts";
-import { clearCorrectionWords } from "./corrections.ts";
+import { correctionWordsClearing } from "./corrections.ts";
 import { loadState } from "../ai/state.ts";
 import { cancelAgentRuns, openBrowserAgent } from "../unsubscribe/agent.ts";
 
@@ -363,6 +363,9 @@ export async function removeInbox(ctx: Ctx, caller: Caller, id: string): Promise
     if (!await getInbox(ctx, id)) return;
     const agents = (await ctx.db.select({ id: devices.id, inboxIds: devices.inboxIds }).from(devices).where(eq(devices.kind, "agent")))
       .filter((device) => device.inboxIds?.includes(id));
+    // Its corrections stay for the review, without the words and dates of its tasks: cleared with the rest, before the
+    // inbox row goes (migration 0028's trigger takes an inbox deleted with worded corrections for an older version's).
+    const corrections = await correctionWordsClearing(ctx, { inboxId: id });
     await runBatch(ctx, [
       // The inbox's messages are chosen inside the statement: one parameter, however much mail it holds.
       ctx.db.delete(attachments).where(inArray(attachments.messageId, ctx.db.select({ id: messages.id }).from(messages).where(eq(messages.inboxId, id)))),
@@ -378,10 +381,9 @@ export async function removeInbox(ctx: Ctx, caller: Caller, id: string): Promise
       ctx.db.delete(sentMessageIds).where(eq(sentMessageIds.inboxId, id)),
       ...agents.map((device) => ctx.db.update(devices)
         .set({ inboxIds: (device.inboxIds ?? []).filter((inboxId) => inboxId !== id) }).where(eq(devices.id, device.id))),
+      ...corrections,
       ctx.db.delete(inboxes).where(eq(inboxes.id, id)),
     ]);
-    // Its corrections stay for the review, without the words and dates of its tasks.
-    await clearCorrectionWords(ctx, { inboxId: id });
     await refreshAccess(ctx, id);
     // The others close the gap, each that moved with a new version and `inbox.changed`.
     await renumber(ctx);

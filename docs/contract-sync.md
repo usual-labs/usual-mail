@@ -206,9 +206,16 @@ new mail are on the contract's main page.
   does.
 - A message with a ref the server doesn't know is matched by its bytes, or its Message-ID and content, before it counts
   as new, because a move gives a message a new ref (see "Which stored message new mail is" above).
-- A thread whose messages are all gone at the provider is removed, with `thread.removed`. Its task, the AI's and a
-  person's, goes with it, and its corrections lose their words ([the server's AI](contract-ai.md#corrections)); its
-  subject, snippet, participants and summary stay until its inbox is removed (known-issues.md).
+- A thread whose messages are all gone at the provider is removed, with `thread.removed`, and forgets everything worked
+  out from its mail (`server/src/sync/forget.ts`; the narrow review of 58da52d): the subject, snippet, participants and
+  sender, the counts, the summary, payment details and event, its task (the AI's and a person's), the picture, the
+  reason it is where it is, its search rows, its corrections' words ([the server's AI](contract-ai.md#corrections)),
+  and the words its action records kept (each `before` picture's summary, reason, AI task and a choice's words; its own
+  `task` record's action line and date, and its own records' `reason`; its sender's allow and block records too, which
+  picture every thread from the sender). It keeps its ids and provider key, its category, where it was (done,
+  screened, a stack, a come-back time) and its timestamps, until its inbox is removed: mail joining the thread again
+  (the same key) finds it and fills it anew (`refreshThread`, and the AI as for new mail). `GET /v1/threads/:id` still
+  answers for it, with those columns empty; undo can't reach it. The privacy pages list what stays.
 - A failed sync may set the inbox to `needs_attention`, with words in `statusDetail` and why in `statusReason`
   (below).
 
@@ -332,7 +339,10 @@ filed category does, out of the inbox in its folder, so making it done changes n
 - **Notifications' label renamed to `Usual Mail/Updates`** (the owner's "rename label", 2026-12-05, with the tab's new
   name; the category stays `notification`; settled per inbox since the review of 1972de6). Each Gmail inbox keeps which
   name holds its notifications (`inboxes.notification_label`: none yet, `updates` or `notifications`), saved before the
-  provider goes on (`onNotificationLabel` is awaited). An inbox with none is settled the first time its provider lists
+  provider goes on (`onNotificationLabel` is awaited). A save that fails fails the provider's lookup, and so the sync,
+  which tries again later (the narrow review of 58da52d): a rename it reported is renamed back first, and `Updates` for
+  an inbox with neither label is reported before it is made, so Gmail never holds a label the server changed without
+  knowing. An inbox with none is settled the first time its provider lists
   labels after a start (`mail/src/gmail/labels.ts`): **only the old `Usual Mail/Notifications` there** → renamed **in
   place** (`labels.patch` on its id), so every message keeps it and nothing is relabelled (`updates`, `renamed`);
   **any `Usual Mail/Updates` there** → the person's own, **never adopted** (since the review of 24be613: only this
@@ -382,9 +392,12 @@ filed category does, out of the inbox in its folder, so making it done changes n
   (`withTaskKnown` at ingest, `recordResults`), so a placement without it is an older server's. On a thread with task
   data here it says nothing of the label, which is then the baseline, never the person's move (no choice, no reopen, no
   correction); on a thread with none this build never labelled it, so the label wasn't there (`knownTask`) and one the
-  person adds is their move, as after the first upgrade from 0.2.0. At each start,
-  before syncing (`settleTasksAtStart`), a task the thread's category no longer allows goes, a removed thread keeps
-  none, and corrections whose thread is gone lose their words; the repair after each inbox's first sync then writes
+  person adds is their move, as after the first upgrade from 0.2.0. At a start,
+  before syncing (`settleTasksAtStart`), and only when migration 0028's triggers marked the store
+  (`server_state.tasks_unsettled`: an update leaving an AI task its category doesn't allow or a removed thread with
+  words, or an inbox deleted with worded corrections, none of which this build writes; true when 0028 is applied, so
+  the first start settles once), a removed thread forgets its words as above, a task the thread's category no longer
+  allows goes, and corrections whose thread is gone lose their words; a start with nothing marked reads one row; the repair after each inbox's first sync then writes
   every thread with task data whose placement says nothing of the label, so a done thread loses it. The steps for
   release notes are in [known issues](agents/known-issues.md).
 - **`Usual Mail/Tasks`** (Gmail only, since 2026-12-05): on a thread's messages while it has an open task: a task served,
