@@ -302,6 +302,13 @@ export interface AiTask {
   due: TaskDue | null;
   model?: string;
   prompt?: string;
+  /**
+   * True once a newer thread joined the thread's notification group (`supersedeGroupTasks`, ai/task-groups.ts; the
+   * coordinator's rule of 2026-12-05): only a group's newest thread carries the AI's task, so this one is no longer
+   * served on its own, and never logged as a correction. Kept, so a person's choice on the thread still takes its words.
+   * A newer answer on the thread itself replaces it whole, without the mark.
+   */
+  superseded?: true;
 }
 
 /**

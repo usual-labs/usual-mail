@@ -56,8 +56,8 @@ type Draft = Omit<CorrectionRow, "id" | "at" | "actionId" | "cleared">;
 /**
  * The task correction a change of choice makes, or null: "Not a task" on the AI's task (`task_false`), "Add to Tasks"
  * where the AI read none (`task_missed`), or a task served otherwise than the AI read it (`task_changed`). `actor` is
- * who chose (null: the mailbox). None on a screened thread: the AI is never asked to show a task there, so it missed
- * nothing and got nothing wrong.
+ * who chose (null: the mailbox). None on a screened thread (the AI is never asked to show a task there, so it missed
+ * nothing and got nothing wrong), nor on one whose AI task a newer thread of its group superseded.
  */
 export function taskCorrection(inboxId: string, threadId: string, before: ThreadState, after: ThreadState, actor: Actor | null): Draft | null {
   const who = correctorOf(actor);
@@ -66,6 +66,9 @@ export function taskCorrection(inboxId: string, threadId: string, before: Thread
   const ai: AiTask | null = before.taskAi ?? null;
   const choice = after.taskChoice ?? null;
   if (!choice) return null;
+  // A task a newer thread of its group superseded was the server's doing, not served: nothing chosen against it, or in
+  // its place, says what the AI got wrong (the coordinator's rule of 2026-12-05).
+  if (ai?.superseded) return null;
   const served = servedTask(ai, choice);
   let kind: CorrectionKind;
   let changed: CorrectionRow["changed"] = null;

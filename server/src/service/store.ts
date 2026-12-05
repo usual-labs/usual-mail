@@ -123,7 +123,8 @@ export async function saveThreadState(ctx: Ctx, threadId: string, state: ThreadS
   ]);
   // The task served shows at the provider (Gmail's Tasks label): a change to it is written back, as a category's is by
   // the action that made it. Write-back compares, so a call that changes nothing there sends nothing.
-  if (JSON.stringify(row.task ?? null) !== JSON.stringify(columns.task ?? row.task ?? null)) {
+  // A state that names no task leaves the row's (`taskColumns`); one that ends the task served (null) is a change too.
+  if (JSON.stringify(row.task ?? null) !== JSON.stringify("task" in columns ? columns.task ?? null : row.task ?? null)) {
     ctx.hooks.writeBack({ inboxId: row.inboxId, threadIds: [threadId], recordIds: [] });
   }
   // The AI's own categorize is summarized in the same pass (ai/process.ts): waking the queue for it would skip history's

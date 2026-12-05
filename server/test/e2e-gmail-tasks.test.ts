@@ -173,6 +173,20 @@ describe("the Tasks label", () => {
     assert.deepEqual(labels("Pick up another parcel"), sorted(["INBOX", "UNREAD", "Usual Mail/Updates"]));
   });
 
+  test("the AI's newer answer with no task takes it off: a task ending without an action is written back too", async () => {
+    const inbox = await connect();
+    const thread = await deliver(inbox, "Pick up the boots");
+    assert.ok(labels("Pick up the boots").includes("Usual Mail/Tasks"));
+    const read = w.models.extract!;
+    w.models.extract = (request) => ({ ...(read(request) as object), task: null, action: null, dueDate: null });
+    await fake.deliver(rawMail({ from: SHOP, to: ADDRESS, subject: "Collected: the boots", messageId: id("collected"), inReplyTo: message("Pick up the boots").raw.toString("latin1").match(/Message-ID: <([^>]+)>/)![1], headers: { "Auto-Submitted": "auto-generated" } }));
+    await w.sync(inbox.id);
+    await w.idle();
+    assert.equal((await w.thread("Pick up the boots")).task, undefined);
+    assert.equal((await w.ok("GET", `/v1/threads/${thread.id}`)).task, undefined);
+    assert.ok(!labels("Pick up the boots").includes("Usual Mail/Tasks"), "the label goes with the task");
+  });
+
   test("added in Gmail: a task, the person's, logged as a miss by the mailbox; taken off in Gmail: no task, a false one", async () => {
     const inbox = await connect();
     const plain = await deliver(inbox, "Your order shipped");
