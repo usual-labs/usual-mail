@@ -8,7 +8,7 @@
 
 import { isScreeningPass, PAYMENT_CATEGORIES, SCREENING_PASS_CATEGORIES, type AiJob, type Category, type DecidedCategory, type PaymentDetails } from "@usualmail/core";
 import { and, asc, eq, sql } from "drizzle-orm";
-import { messages, threads, type InboxRow, type MessageRow, type ThreadRow } from "../db/index.ts";
+import { messages, threads, type AiTask, type InboxRow, type MessageRow, type ThreadRow } from "../db/index.ts";
 import { perform } from "../service/actions.ts";
 import type { Ctx } from "../service/context.ts";
 import { blockedSenders, emitThread, getInbox, getThread, saveThreadState, senderStatus, skippedWhileUnknown, threadState } from "../service/store.ts";
@@ -20,7 +20,9 @@ import { saveEvent, withGroup } from "./event-group.ts";
 import { oneNamePerSender } from "./payment-store.ts";
 import { serverTimeZone } from "./payment-dates.ts";
 import { checkDetails, combineDetails, fillDetails, senderParty, servedPayment, settleDetails, type DatedText } from "./payment.ts";
-import { acceptCategory, acceptSummary, boundaryId, categorizeRequest, detailsRequest, eventRequest, summarizeRequest, summarizeSender, type CategorizeInput, type SummarizeMessage } from "./prompt.ts";
+import { acceptCategory, acceptSummary, boundaryId, categorizeRequest, conversationRequest, detailsRequest, eventRequest, summarizeRequest, summarizeSender, type CategorizeInput, type SummarizeMessage } from "./prompt.ts";
+import { checkTask, TASK_CHANGED, type CheckedTask } from "./task.ts";
+import { TASK_PROMPT_VERSION } from "./task-prompt.ts";
 import { effectiveModels, loadState } from "./state.ts";
 import { recordAnswer, recordFailure } from "./status.ts";
 import { recordUsage } from "./usage.ts";
@@ -166,7 +168,9 @@ export async function processThread(ctx: Ctx, threadId: string, open: OpenModels
   const value = answer.value;
   await ctx.lock.run(() => !("given" in summarize)
     ? applySummary(ctx, threadId, summarize, typeof value === "string" ? value : null)
-    : summarize.kind === "event" ? applyEvent(ctx, threadId, summarize, value) : applyDetails(ctx, threadId, summarize, value));
+    : summarize.kind === "event" ? applyEvent(ctx, threadId, summarize, value)
+    : summarize.kind === "conversation" ? applyConversation(ctx, threadId, summarize, value)
+    : applyDetails(ctx, threadId, summarize, value));
   return "done";
 }
 
@@ -315,7 +319,7 @@ async function applyCategory(ctx: Ctx, threadId: string, planned: PlannedCategor
  * party to fall back on; for an event, what `about` must not be alone) and the time zone its messages' days were
  * stated in (for an event's time said "today").
  */
-type PlannedDetails = Planned<ObjectRequest> & { kind: "details" | "event"; given: string; sources: DatedText[]; senderName: string | null; timeZone: string };
+type PlannedDetails = Planned<ObjectRequest> & { kind: "details" | "event" | "conversation"; given: string; sources: DatedText[]; senderName: string | null; timeZone: string };
 
 async function planSummarize(ctx: Ctx, threadId: string): Promise<Planned<TextRequest> | PlannedDetails | null> {
   const found = await loaded(ctx, threadId);
@@ -344,6 +348,11 @@ async function planSummarize(ctx: Ctx, threadId: string): Promise<Planned<TextRe
   if (found.thread.category === "notification") {
     const { request, given, sources } = eventRequest(model, subject, newestFirst, id, sent[0]?.date ?? 0, timeZone);
     return { kind: "event", request, given, sources, newestId: newest.id, model, senderName, timeZone };
+  }
+  // A conversation's summary comes with whether someone asks the reader to do something (the owner's Tasks, 2026-12-05).
+  if (found.thread.category === "conversation") {
+    const { request, given, sources } = conversationRequest(model, subject, newestFirst, id, sent[0]?.date ?? 0, timeZone);
+    return { kind: "conversation", request, given, sources, newestId: newest.id, model, senderName, timeZone };
   }
   return { request: summarizeRequest(model, subject, newestFirst, id, timeZone), newestId: newest.id, model };
 }
@@ -393,18 +402,74 @@ async function applyEvent(ctx: Ctx, threadId: string, planned: PlannedDetails, v
   for (const drop of drops) ctx.host.log.info(`AI event for ${threadId} dropped ${drop.field}: ${drop.reason}`);
   if (swapped) ctx.host.log.info(`AI event for ${threadId} read the date's day and month the other way round`);
   for (const change of changes) ctx.host.log.info(`AI event for ${threadId} ${CHANGED[change]}`);
+  // Its task, read beside the event this answer gives (task.ts).
+  const task = checkTask(value, { category: "notification", event, text: planned.given, sources: planned.sources, timeZone: planned.timeZone });
+  logTask(ctx, threadId, task);
   if (found && wantsSummaryNow(found.thread) && found.thread.category === "notification") {
-    const thread = found.thread;
     const unusable = drops.some((drop) => drop.field === "answer");
+    const taskChanged = await saveAiTask(ctx, found.thread, task, planned.model);
+    const thread = (await getThread(ctx, threadId))!;
     const stored = thread.event && withGroup(thread.event, null);
-    // Asked once more for its reference alone (ask-again.ts): the event and summary it has stay as they are.
+    // Asked once more for its reference alone, or for its task alone (ask-again.ts): the event and summary it has stay.
     const onlyReference = thread.paymentAgain && stored !== null;
-    const next = onlyReference || (unusable && stored) ? stored! : combineEvent(stored, event);
-    await saveEvent(ctx, thread, next, onlyReference ? thread.summary : summary ?? thread.summary, reference);
+    const onlyTask = thread.taskAgain && stored !== null;
+    const next = onlyReference || onlyTask || (unusable && stored) ? stored! : combineEvent(stored, event);
+    await saveEvent(ctx, thread, next, onlyReference || onlyTask ? thread.summary : summary ?? thread.summary, onlyTask ? null : reference);
+    // The task changed and nothing else did: its own event.
+    const saved = (await getThread(ctx, threadId))!;
+    if (taskChanged && saved.version === thread.version) emitThread(ctx, saved);
   }
   await askedAgain(ctx, threadId);
   // A thread that left `notification` meanwhile now needs a summary: that stays due.
   if (!found || found.thread.category === "notification") await clearDue(ctx, threadId, "summarize", planned.newestId);
+}
+
+/**
+ * A conversation's summary and task (the owner's Tasks, 2026-12-05): the summary checked as any summary, the task as
+ * task.ts says, saved together with one new version. Asked once for its task alone (`taskAgain`, ask-again.ts): only the
+ * task is taken, and a summary it has stays. An unusable answer keeps the task it had. Under the lock.
+ */
+async function applyConversation(ctx: Ctx, threadId: string, planned: PlannedDetails, value: unknown): Promise<void> {
+  await recordAnswer(ctx, true);
+  const raw = typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>).summary : undefined;
+  const verdict = acceptSummary(typeof raw === "string" ? raw : null);
+  // Only the thread's id and the reason: never the answer, the mail, a name or an address.
+  if ("dropped" in verdict) ctx.host.log.info(`AI summary for ${threadId} dropped: ${verdict.dropped}`);
+  const task = checkTask(value, { category: "conversation", event: null, text: planned.given, sources: planned.sources, timeZone: planned.timeZone });
+  logTask(ctx, threadId, task);
+  const found = await loaded(ctx, threadId);
+  if (found && wantsSummaryNow(found.thread) && found.thread.category === "conversation") {
+    const state = await threadState(ctx, found.thread);
+    const onlyTask = found.thread.taskAgain && found.thread.summary !== null;
+    const summary = !onlyTask && "summary" in verdict ? verdict.summary : state.summary;
+    const saved = await saveThreadState(ctx, threadId, { ...state, summary, taskAi: task.usable ? withSource(task.task, planned.model) : state.taskAi ?? null });
+    if (saved.version !== found.thread.version) emitThread(ctx, saved);
+  }
+  await askedAgain(ctx, threadId);
+  // A thread that left `conversation` meanwhile is summarized as what it is now: that stays due.
+  if (!found || found.thread.category === "conversation") await clearDue(ctx, threadId, "summarize", planned.newestId);
+}
+
+/** What the checks dropped from a task and changed in it, by code: never content. */
+function logTask(ctx: Ctx, threadId: string, task: CheckedTask): void {
+  for (const drop of task.drops) ctx.host.log.info(`AI task for ${threadId} dropped ${drop.field}: ${drop.reason}`);
+  for (const change of task.changes) ctx.host.log.info(`AI task for ${threadId} ${TASK_CHANGED[change]}`);
+}
+
+/**
+ * The AI's task saved on the thread, through its state, so the task served follows (`stateColumns`): the answer's, or
+ * the one it had when the answer couldn't be read. Returns whether the thread changed; sends no event.
+ */
+async function saveAiTask(ctx: Ctx, thread: ThreadRow, task: CheckedTask, model: string): Promise<boolean> {
+  const state = await threadState(ctx, thread);
+  const taskAi: AiTask | null = task.usable ? withSource(task.task, model) : state.taskAi ?? null;
+  const saved = await saveThreadState(ctx, thread.id, { ...state, taskAi });
+  return saved.version !== thread.version;
+}
+
+/** The AI's task with the model and the words' version that read it, for the corrections log; never served. */
+function withSource(task: AiTask | null, model: string): AiTask | null {
+  return task && { ...task, model, prompt: TASK_PROMPT_VERSION };
 }
 
 /** How a change the server made to an event is logged: its code's words, never content. */
@@ -418,6 +483,7 @@ const CHANGED: Record<EventChange, string> = {
 /** Asked again once (ask-again.ts), whatever came of it: from now on mail joining asks as before. */
 async function askedAgain(ctx: Ctx, threadId: string): Promise<void> {
   await ctx.db.update(threads).set({ paymentAgain: false }).where(and(eq(threads.id, threadId), eq(threads.paymentAgain, true)));
+  await ctx.db.update(threads).set({ taskAgain: false }).where(and(eq(threads.id, threadId), eq(threads.taskAgain, true)));
 }
 
 /** The details and their `what` as the summary, with a new version when either changed. */

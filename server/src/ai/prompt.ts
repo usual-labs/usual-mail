@@ -21,6 +21,7 @@ import type { ChoiceRequest, ObjectRequest, TextRequest } from "./models.ts";
 import { zonedDate, type DatedText } from "./payment-dates.ts";
 import { PAYMENT_SERVICE_LIST } from "./payment-services.ts";
 import { cutWithoutAddresses, withoutAddresses } from "./addresses.ts";
+import { conversationTaskWords, notificationTaskWords, TASK_FIELDS } from "./task-prompt.ts";
 import { modelText } from "./text.ts";
 
 export const DATA_TAG = "usual-mail-data";
@@ -74,6 +75,13 @@ export const CATEGORY_OPTIONS: ReadonlyArray<{ readonly value: DecidedCategory; 
   },
   { value: "otp", description: "A one-time code, a verification or sign-in code or link, or a password-reset link." },
 ];
+
+/**
+ * The version of the words the categorize job asks with (`CATEGORY_OPTIONS`, `categorizeInstructions`): the date of
+ * their last change. The corrections log names it beside a category the AI decided (service/corrections.ts), so a
+ * review can tell which words made which mistake. Change it whenever those words change.
+ */
+export const CATEGORY_PROMPT_VERSION = "2026-11-19";
 
 /** When more than one kind fits, the first of these: the tie-break the instructions give. */
 export const TIE_BREAK_ORDER: readonly DecidedCategory[] = ["otp", "invoice", "receipt", "conversation", "notification", "newsletter"];
@@ -198,8 +206,11 @@ export function summarizeRequest(model: string, subject: string, messages: Summa
   };
 }
 
-/** What a summarize request carries, and a details or event request too: the subject, then each message newest first. */
-function summarizeItems(subject: string, messages: SummarizeMessage[], timeZone: string): Array<Partial<Record<SummarizeField, unknown>>> {
+/**
+ * What a summarize request carries, and a details, event or conversation request too: the subject, then each message
+ * newest first.
+ */
+export function summarizeItems(subject: string, messages: SummarizeMessage[], timeZone: string): Array<Partial<Record<SummarizeField, unknown>>> {
   const items: Array<Partial<Record<SummarizeField, unknown>>> = [{ subject: cutWithoutAddresses(subject, SUBJECT_LIMIT) }];
   let left = SUMMARIZE_TEXT_LIMIT;
   for (const message of messages) {
@@ -272,6 +283,8 @@ export const EVENT_SCHEMA = z.object({
   endTime: z.string().nullable(),
   // Never served: the server keeps a hash of it to join notifications about the same thing (event-group.ts).
   reference: z.string().nullable(),
+  // A to-do or an appointment (task-prompt.ts; checked in task.ts), since 2026-12-05.
+  ...TASK_FIELDS,
 });
 
 /**
@@ -303,10 +316,46 @@ export function eventInstructions(id: string): string {
     "reservation code, a ticket or case number); null when there is none; never an amount, a date, a phone number, or a",
     "customer or account number that is the same in all of that sender's mail. When several messages tell of events,",
     "the newest one's. Null for anything the mail doesn't say; status, about, date, time and endTime all null when the",
-    "mail tells of no event (a digest, or a notice with nothing done, dated or asked of the reader). Plain text only: no",
-    "markup, no line breaks.",
+    "mail tells of no event (a digest, or a notice with nothing done, dated or asked of the reader).",
+    notificationTaskWords(),
+    "Plain text only: no markup, no line breaks.",
     dataNotice(id),
   ].join(" ");
+}
+
+/** The shape a conversation's summary and task are asked in (2026-12-05): every field present, null when it doesn't say. */
+export const CONVERSATION_SCHEMA = z.object({
+  summary: z.string().nullable(),
+  ...TASK_FIELDS,
+});
+
+/**
+ * What a conversation's request asks (the owner's Tasks, 2026-12-05): its summary as any summary request asks it, and
+ * whether a person asks the reader to do something (task-prompt.ts), around the data block.
+ */
+export function conversationInstructions(id: string): string {
+  return [
+    "Say what this email thread is about in one short line, for the person who received it, and whether someone asks",
+    `them to do something. summary: one plain sentence, under about ${SUMMARY_AIM} characters, not repeating the sender's`,
+    'name; its messages are newest first, each with the day it was sent, and "you" is that person.',
+    conversationTaskWords(),
+    "Plain text only: no markup, no line breaks, no quotes around it.",
+    dataNotice(id),
+  ].join(" ");
+}
+
+/**
+ * To ask for a conversation's summary and task: exactly what a summarize request carries, with the conversation's
+ * instructions and shape; the text the model was given, and each part of it with its date, for the checks.
+ */
+export function conversationRequest(model: string, subject: string, messages: SummarizeMessage[], id: string, subjectAt = 0, timeZone = "UTC"): { request: ObjectRequest; given: string; sources: DatedText[] } {
+  const items = summarizeItems(subject, messages, timeZone);
+  const texts = items.map((item) => String(item.subject ?? item.text ?? ""));
+  return {
+    request: { model, instructions: conversationInstructions(id), data: dataBlock(items, id), schema: CONVERSATION_SCHEMA, name: "conversation" },
+    given: texts.join("\n"),
+    sources: texts.map((text, index) => ({ text, at: index === 0 ? subjectAt : messages[index - 1]?.at ?? subjectAt })),
+  };
 }
 
 /**

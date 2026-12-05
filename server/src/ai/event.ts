@@ -131,12 +131,13 @@ export function checkEvent(value: unknown, text: string, sources: readonly Dated
 }
 
 /**
- * The moment an answer gives, from its checked `date`: its times when written; with no date, a time takes
+ * The moment an answer gives, from its checked `date` (an event's, or a task's due date: task.ts): its times when
+ * written; with no date, a time takes
  * `dateOfTime`'s or goes; a time marked UTC is converted to `timeZone` on that date, which may move the date (an end
  * that lands on another day goes); one marked with another offset goes and the date stays. Drops and changes are
  * added to the lists given.
  */
-function checkMoment(raw: RawEvent, status: string | null, checkedDate: string | null, text: string, sources: readonly DatedText[], timeZone: string, drops: EventDrop[], changes: EventChange[]): NotificationEvent["when"] {
+export function checkMoment(raw: Pick<RawEvent, "time" | "endTime">, status: string | null, checkedDate: string | null, text: string, sources: readonly DatedText[], timeZone: string, drops: EventDrop[], changes: EventChange[]): NotificationEvent["when"] {
   const written = readTimes(text);
   const clock = (field: "time" | "endTime"): string | null => {
     const given = raw[field];

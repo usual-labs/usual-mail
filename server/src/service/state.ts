@@ -3,17 +3,19 @@
 // stale.
 
 import type { ActionInput, ActionKind, Actor, Category, CategorySource, Need, ScreeningPass, Stack } from "@usualmail/core";
-import type { SenderStatus, ThreadRow } from "../db/index.ts";
+import type { AiTask, SenderStatus, TaskChoice, ThreadRow } from "../db/index.ts";
+import { aiTaskFits, choiceOf, servedTask } from "./tasks.ts";
 
 /**
  * The parts of a thread (and its sender) that actions change. "category" carries the summary with it, since a
  * thread put in `otp` loses its summary and undoing that puts it back.
  */
-export type Group = "category" | "screened" | "done" | "stack" | "comeBack" | "unread" | "trashed" | "sender";
+export type Group = "category" | "screened" | "done" | "stack" | "comeBack" | "unread" | "trashed" | "sender" | "task";
 
 /**
- * Done takes a thread off its stack and clears its come-back time; stacking and coming back clear done; putting a
- * thread in `otp` stops screening it. So those actions touch, and their undo restores, every part they may change.
+ * Done takes a thread off its stack and clears its come-back time; stacking, coming back and adding to Tasks clear done;
+ * putting a thread in `otp` stops screening it. So those actions touch, and their undo restores, every part they may
+ * change. "task" is the person's, agent's or rule's choice (`taskChoice`), never the AI's reading.
  */
 const GROUPS: Record<ActionKind, readonly Group[]> = {
   categorize: ["category", "screened"],
@@ -28,6 +30,8 @@ const GROUPS: Record<ActionKind, readonly Group[]> = {
   allow_sender: ["screened", "sender"],
   block_sender: ["done", "stack", "comeBack", "sender"],
   trash: ["trashed"],
+  task: ["task", "done"],
+  not_task: ["task"],
 };
 
 export function groupsOf(kind: ActionKind): readonly Group[] {
@@ -77,6 +81,16 @@ export interface ThreadState {
    * `done`, so undoing done puts it back. Absent in a state a record kept from before it existed: not kept out.
    */
   keptOut?: boolean;
+  /**
+   * The newest choice made with `task` or `not_task` (`threads.task_choice`), which wins over the AI's; null while nobody
+   * chose. Absent in a state a record kept from before Tasks: none.
+   */
+  taskChoice?: TaskChoice | null;
+  /**
+   * The AI's checked task (`threads.task_ai`): not an action's part, carried so the task served is worked out with the
+   * choice (`stateColumns`). Absent in a state a record kept from before Tasks.
+   */
+  taskAi?: AiTask | null;
 }
 
 /**
@@ -160,6 +174,8 @@ export function stateOf(row: ThreadRow, messages: Array<{ id: string; unread: bo
     need: row.need,
     reason: row.reason,
     keptOut: row.keptOut,
+    taskChoice: row.taskChoice,
+    taskAi: row.taskAi,
   };
 }
 
@@ -183,6 +199,8 @@ export function sameIn(groups: readonly Group[], a: ThreadState, b: ThreadState)
         return a.trashed === b.trashed;
       case "sender":
         return true;
+      case "task":
+        return JSON.stringify(a.taskChoice ?? null) === JSON.stringify(b.taskChoice ?? null);
     }
   });
 }
@@ -250,6 +268,9 @@ export function withGroups(groups: readonly Group[], base: ThreadState, from: Th
         break;
       case "sender":
         break;
+      case "task":
+        next.taskChoice = from.taskChoice ?? null;
+        break;
     }
   }
   return next;
@@ -258,13 +279,14 @@ export function withGroups(groups: readonly Group[], base: ThreadState, from: Th
 /**
  * One thread's state after an action. `newestMessageId` is the message `unread` marks. Allow and block change
  * every thread from a sender; the caller applies them with `allowState` and `blockState`. Who decided a category
- * is set by the caller (`withDecision`).
+ * is set by the caller (`withDecision`); a task's choice names `actor`.
  */
 export function applyAction(
   state: ThreadState,
   action: ActionInput,
   now: number,
   newestMessageId: string | null,
+  actor: Actor = { kind: "system" },
 ): ThreadState {
   const next = { ...state };
   switch (action.kind) {
@@ -310,6 +332,14 @@ export function applyAction(
     case "trash":
       next.trashed = true;
       break;
+    case "task":
+      // A task is open: adding one brings the thread back from done, as stacking does.
+      next.taskChoice = choiceOf(action, actor);
+      next.done = false;
+      break;
+    case "not_task":
+      next.taskChoice = choiceOf(action, actor);
+      break;
   }
   return next;
 }
@@ -345,6 +375,7 @@ export const NO_COME_BACK = { comeBackAt: null, comeBackIfNoReply: false, comeBa
 /** The columns a state sets on a thread row. */
 export function stateColumns(state: ThreadState): Partial<ThreadRow> {
   return {
+    ...taskColumns(state),
     category: state.category,
     categorizedBy: state.categorizedBy,
     // Only a source with an actor keeps one.
@@ -366,6 +397,18 @@ export function stateColumns(state: ThreadState): Partial<ThreadRow> {
     // Done ends keeping it out: undone, it goes back to the inbox, unless an undo puts back how it was.
     keptOut: !state.done && (state.keptOut ?? false),
   };
+}
+
+/**
+ * The task's columns: the choice, the AI's task while the category allows its kind (core's `TASK_AI_KINDS`: it goes when
+ * the thread leaves such a category), and the task served from both. None for a state from before Tasks, which leaves
+ * the row's own.
+ */
+function taskColumns(state: ThreadState): Partial<ThreadRow> {
+  if (state.taskAi === undefined && state.taskChoice === undefined) return {};
+  const taskAi = aiTaskFits(state.category, state.taskAi) ? state.taskAi : null;
+  const taskChoice = state.taskChoice ?? null;
+  return { taskAi, taskChoice, task: servedTask(taskAi, taskChoice) };
 }
 
 /** How a category reads in words a person sees: "a newsletter". */

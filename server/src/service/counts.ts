@@ -6,7 +6,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import { inboxes, threads } from "../db/index.ts";
 import { canSee } from "./access.ts";
 import type { Ctx } from "./context.ts";
-import { categoryListed, homeWhere, screeningWhere, stackWhere, visible, waitingWhere } from "./lists.ts";
+import { categoryListed, homeWhere, screeningWhere, stackWhere, tasksWhere, visible, waitingWhere } from "./lists.ts";
 
 function zero(): ThreadCounts {
   return {
@@ -16,6 +16,7 @@ function zero(): ThreadCounts {
     stacks: { reply_later: 0, set_aside: 0 },
     waiting: 0,
     screened: 0,
+    tasks: 0,
   };
 }
 
@@ -36,6 +37,7 @@ export async function computeCounts(ctx: Ctx): Promise<InboxCounts[]> {
     setAside: count(stackWhere("set_aside")),
     waiting: count(waitingWhere(now)),
     screened: count(screeningWhere()),
+    tasks: count(tasksWhere(now)),
   }).from(threads).where(visible()).groupBy(threads.inboxId, threads.category);
   const byInbox = new Map(order.map((row) => [row.id, { inboxId: row.id, ...zero() } as InboxCounts]));
   for (const row of rows) {
@@ -48,6 +50,7 @@ export async function computeCounts(ctx: Ctx): Promise<InboxCounts[]> {
     counts.stacks.set_aside += row.setAside;
     counts.waiting += row.waiting;
     counts.screened += row.screened;
+    counts.tasks += row.tasks;
   }
   return [...byInbox.values()];
 }
@@ -67,6 +70,7 @@ export function totalCounts(inboxCounts: InboxCounts[], version: number): Counts
     for (const stack of STACKS) all.stacks[stack] += entry.stacks[stack];
     all.waiting += entry.waiting;
     all.screened += entry.screened;
+    all.tasks += entry.tasks;
   }
   return { all, inboxes: structuredClone(inboxCounts), version };
 }

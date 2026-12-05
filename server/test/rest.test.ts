@@ -75,6 +75,7 @@ describe("routes", () => {
         owner: { password: false, claimable: false },
         // The kinds of mailbox its host registered, so the apps and the dashboard offer only those.
         providers: ["imap", "gmail"],
+        tasks: true,
       },
     });
   });

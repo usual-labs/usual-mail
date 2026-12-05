@@ -14,6 +14,7 @@ import {
 import { and, eq, gt, ne } from "drizzle-orm";
 import { actions, threads, type ActionRow, type InboxRow, type SenderStatus, type ThreadRow } from "../db/index.ts";
 import type { Ctx } from "./context.ts";
+import { categoryCorrection, recordCorrections, taskCorrection } from "./corrections.ts";
 import { insertRecord, retireSenderUndo, retireUndo, updateRecord } from "./records.ts";
 import { senderChanged, setSender } from "./senders.ts";
 import {
@@ -41,7 +42,7 @@ import {
   type ThreadState,
 } from "./state.ts";
 
-const ALL_GROUPS: readonly Group[] = ["category", "screened", "done", "stack", "comeBack", "unread", "trashed"];
+const ALL_GROUPS: readonly Group[] = ["category", "screened", "done", "stack", "comeBack", "unread", "trashed", "task"];
 
 /**
  * Whether an action by this actor is applied or only proposed. A person's own action is always applied, and so is
@@ -80,11 +81,11 @@ interface Change {
   sender?: { email: string; to: SenderStatus };
 }
 
-async function planChange(ctx: Ctx, inbox: InboxRow, thread: ThreadRow, action: ActionInput): Promise<Change> {
+async function planChange(ctx: Ctx, inbox: InboxRow, thread: ThreadRow, action: ActionInput, actor: Actor): Promise<Change> {
   const targetState = await threadState(ctx, thread);
   if (!isSenderAction(action.kind)) {
     // Deciding a category lets nobody in (docs/contract.md, "Rules and learning").
-    const after = applyAction(targetState, action, ctx.now(), await newestMessageId(ctx, thread));
+    const after = applyAction(targetState, action, ctx.now(), await newestMessageId(ctx, thread), actor);
     return { targetId: thread.id, before: { threads: [{ id: thread.id, state: targetState }] }, after: new Map([[thread.id, after]]) };
   }
   const allow = action.kind === "allow_sender";
@@ -154,7 +155,7 @@ export async function perform(ctx: Ctx, input: PerformInput): Promise<ActionRow 
   if (action.kind === "come_back" && Date.parse(action.at) <= ctx.now()) {
     throw new ServiceError("invalid", "A come-back time must be in the future");
   }
-  const change = await planChange(ctx, inbox, thread, action);
+  const change = await planChange(ctx, inbox, thread, action, input.actor);
   if (input.gate) {
     const before = change.before.threads[0]!.state;
     const after = change.after.get(thread.id)!;
@@ -200,6 +201,10 @@ async function commit(ctx: Ctx, input: CommitInput): Promise<ActionRow> {
     const saved = await saveThreadState(ctx, id, next);
     if (saved.version !== prior?.version) changed.push(saved);
     before.threads.push({ id, state, revision: saved.revision, after: next });
+    // A person or their agent overriding the AI's category or task: the corrections log (corrections.ts).
+    if (id === change.targetId) {
+      await recordCorrections(ctx, [categoryCorrection(inbox.id, id, state, next, actor), taskCorrection(inbox.id, id, state, next, actor)]);
+    }
   }
   if (change.sender && change.before.sender) {
     const mark = await setSenderStatus(ctx, inbox.id, change.sender.email, change.sender.to);
@@ -296,6 +301,10 @@ export async function undoRecord(ctx: Ctx, caller: Caller, record: ActionRow): P
     const saved = await saveThreadState(ctx, id, next);
     if (saved.version !== row.version) emitThread(ctx, saved);
     changed.push(saved);
+    // Undoing the AI's category corrects it (docs/contract-ai.md, "Records and correcting"): the corrections log.
+    if (id === record.threadId && record.kind === "categorize" && record.actorKind === "ai") {
+      await recordCorrections(ctx, [categoryCorrection(record.inboxId, id, current, next, caller.actor)]);
+    }
   }
   const sender = await restoreSender(ctx, record);
   if (sender) {
@@ -334,7 +343,7 @@ export async function assertFresh(ctx: Ctx, record: ActionRow, thread: ThreadRow
 export async function approveRecord(ctx: Ctx, inbox: InboxRow, record: ActionRow): Promise<ActionRow> {
   const thread = await getThread(ctx, record.threadId);
   if (!thread) throw new ServiceError("conflict", "The thread is no longer in the mailbox");
-  const change = await planChange(ctx, inbox, thread, record.action);
+  const change = await planChange(ctx, inbox, thread, record.action, record.actor);
   return commit(ctx, {
     inbox,
     thread,

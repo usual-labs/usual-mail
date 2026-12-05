@@ -88,10 +88,11 @@ describe("asking the AI again", () => {
     await restart({ askAgain: FIRST_ROUND });
     assert.deepEqual(asked(), ["Account updated", "Card bill", "Payment received", "Sign-in alert", "Stub news", "Your parcel has shipped"],
       "the AI's own receipts, invoices and notifications that aren't done or trashed, and the newsletter it read a stub of");
-    assert.deepEqual(t.models.sent("write").map((sent) => subjectOf(sent.request as ChoiceRequest)), ["Account updated"],
-      "a summary in place of the details for the one that left receipts for a conversation");
-    assert.deepEqual(t.models.sent("extract").map((sent) => subjectOf(sent.request as ChoiceRequest)), ["Your parcel has shipped"],
-      "a summary and an event for the one that became a notification; the receipts and the invoice kept their details");
+    assert.deepEqual(t.models.sent("write").map((sent) => subjectOf(sent.request as ChoiceRequest)), [],
+      "no plain summary: a conversation's comes with its task since 2026-12-05");
+    assert.deepEqual(t.models.sent("extract").map((sent) => [(sent.request as { name: string }).name, subjectOf(sent.request as ChoiceRequest)]),
+      [["conversation", "Account updated"], ["event", "Your parcel has shipped"]],
+      "a summary and a task in place of the details for the one that left receipts for a conversation, a summary and an event for the one that became a notification; the receipts and the invoice kept their details");
     const stubRead = t.models.sent("choose").find((sent) => subjectOf(sent.request as ChoiceRequest) === "Stub news")!.request;
     assert.ok(String(dataItems(stubRead.data)[0]!.text).startsWith("This week"), "and this time it reads the HTML's text");
     const shipped = await thread("Your parcel has shipped");

@@ -6,6 +6,7 @@ import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { checkEvent, EVENT_RANGE_DAYS, relativeDates, timesIn } from "../src/ai/event.ts";
 import { EVENT_SCHEMA, eventInstructions } from "../src/ai/prompt.ts";
+import { notificationTaskWords } from "../src/ai/task-prompt.ts";
 
 const at = (iso: string) => Date.parse(iso);
 const one = (text: string, sent: string) => [{ text, at: at(sent) }];
@@ -125,11 +126,13 @@ describe("the event request's words", () => {
       "reservation code, a ticket or case number); null when there is none; never an amount, a date, a phone number, or a",
       "customer or account number that is the same in all of that sender's mail. When several messages tell of events,",
       "the newest one's. Null for anything the mail doesn't say; status, about, date, time and endTime all null when the",
-      "mail tells of no event (a digest, or a notice with nothing done, dated or asked of the reader). Plain text only: no",
-      "markup, no line breaks.",
+      "mail tells of no event (a digest, or a notice with nothing done, dated or asked of the reader).",
+      // Since 2026-12-05, the task asked beside the event (task-prompt.ts, tested in tasks-ai.test.ts).
+      notificationTaskWords(),
+      "Plain text only: no markup, no line breaks.",
     ].join(" "));
     assert.ok(eventInstructions(id).includes(`<usual-mail-data id="${id}">`), "the data block's notice, as for every request");
-    assert.deepEqual(Object.keys(EVENT_SCHEMA.shape), ["summary", "status", "about", "date", "time", "endTime", "reference"]);
+    assert.deepEqual(Object.keys(EVENT_SCHEMA.shape), ["summary", "status", "about", "date", "time", "endTime", "reference", "task", "action", "dueDate", "dueTime", "dueEndTime"]);
   });
 });
 

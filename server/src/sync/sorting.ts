@@ -221,7 +221,8 @@ export async function newMailInThread(ctx: Ctx, thread: ThreadRow, message: Prov
   if (!recategorize && !summarize) return false;
   await ctx.db.update(threads).set({
     ...(recategorize && { categoryDue: true }),
-    ...(summarize && { summaryDue: true }),
+    // New mail is read whole: an asking for the task alone (ask-again.ts) no longer holds back the summary or event.
+    ...(summarize && { summaryDue: true, taskAgain: false }),
     ...(rejudge && aiNow && { gatePending: true }),
   }).where(eq(threads.id, row.id));
   return !next.done;

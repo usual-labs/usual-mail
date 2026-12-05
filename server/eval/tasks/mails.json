@@ -1,0 +1,836 @@
+{
+  "about": "Synthetic sample mails for the Tasks evaluation (server/src/ai/task-eval.ts): made-up senders and words, no real mail. Each is labelled task or not, with its kind, words of which one should be in the action, and its due date. Days are read in the time zone below.",
+  "timeZone": "Europe/Berlin",
+  "mails": [
+    {
+      "id": "consent-school",
+      "category": "notification",
+      "subject": "Consent needed: winter trip",
+      "messages": [
+        {
+          "from": "Lindenhof School",
+          "sent": "2026-12-01T07:30:00Z",
+          "text": "Dear parents, please give your consent for the class winter trip in the parent portal by 12 December 2026. Without it your child can't take part."
+        }
+      ],
+      "expect": {
+        "task": "todo",
+        "actionAny": [
+          "consent"
+        ],
+        "due": {
+          "date": "2026-12-12"
+        }
+      }
+    },
+    {
+      "id": "parcel-pickup",
+      "category": "notification",
+      "subject": "Your parcel is ready for pickup",
+      "messages": [
+        {
+          "from": "Parcelway",
+          "sent": "2026-12-02T09:00:00Z",
+          "text": "Your parcel 4821 7730 1192 is waiting at Parcelway Point, Kastanienallee 12. Please pick it up by 08.12.2026, otherwise it goes back to the sender."
+        }
+      ],
+      "expect": {
+        "task": "todo",
+        "actionAny": [
+          "pick up"
+        ],
+        "due": {
+          "date": "2026-12-08"
+        }
+      }
+    },
+    {
+      "id": "passport-renewal",
+      "category": "notification",
+      "subject": "Your passport expires soon",
+      "messages": [
+        {
+          "from": "Citizen Services Office",
+          "sent": "2026-11-25T10:00:00Z",
+          "text": "Your passport expires on 15 January 2027. To travel after that date, renew it in time: book an appointment at your citizen office."
+        }
+      ],
+      "expect": {
+        "task": "todo",
+        "actionAny": [
+          "renew"
+        ],
+        "due": {
+          "date": "2027-01-15"
+        }
+      }
+    },
+    {
+      "id": "confirm-tax-id",
+      "category": "notification",
+      "subject": "Action required: confirm your tax ID by 10 December",
+      "messages": [
+        {
+          "from": "Ledgerly",
+          "sent": "2026-11-30T08:15:00Z",
+          "text": "To keep your account open, please confirm your tax identification number in your settings by 10 December 2026."
+        }
+      ],
+      "expect": {
+        "task": "todo",
+        "actionAny": [
+          "confirm"
+        ],
+        "due": {
+          "date": "2026-12-10"
+        }
+      }
+    },
+    {
+      "id": "upload-readings",
+      "category": "notification",
+      "subject": "Bitte laden Sie Ihre Zählerstände hoch",
+      "messages": [
+        {
+          "from": "Hausverwaltung Ahorn",
+          "sent": "2026-11-28T11:00:00Z",
+          "text": "Für die Nebenkostenabrechnung benötigen wir Ihre Zählerstände. Bitte laden Sie ein Foto bis zum 05.12.2026 im Mieterportal hoch."
+        }
+      ],
+      "expect": {
+        "task": "todo",
+        "actionAny": [
+          "upload"
+        ],
+        "due": {
+          "date": "2026-12-05"
+        }
+      }
+    },
+    {
+      "id": "library-return",
+      "category": "notification",
+      "subject": "Your loan is due soon",
+      "messages": [
+        {
+          "from": "City Library",
+          "sent": "2026-12-04T07:00:00Z",
+          "text": "The book 'Tidal Patterns' is due back on 9 December 2026. Return or renew it to avoid a late fee."
+        }
+      ],
+      "expect": {
+        "task": "todo",
+        "actionAny": [
+          "return",
+          "renew"
+        ],
+        "due": {
+          "date": "2026-12-09"
+        }
+      }
+    },
+    {
+      "id": "car-inspection",
+      "category": "notification",
+      "subject": "Your car's inspection is due",
+      "messages": [
+        {
+          "from": "Autohaus Weber",
+          "sent": "2026-11-20T09:30:00Z",
+          "text": "The general inspection for your car is due by 31.12.2026. Book a slot online or call our workshop."
+        }
+      ],
+      "expect": {
+        "task": "todo",
+        "actionAny": [
+          "inspection"
+        ],
+        "due": {
+          "date": "2026-12-31"
+        }
+      }
+    },
+    {
+      "id": "confirm-appointment-de",
+      "category": "notification",
+      "subject": "Bitte bestätigen Sie Ihren Termin",
+      "messages": [
+        {
+          "from": "Praxis Dr. Lenz",
+          "sent": "2026-12-02T14:00:00Z",
+          "text": "Bitte bestätigen Sie Ihren Termin am 16.12.2026 um 08:30 bis zum 9. Dezember über den Link, sonst geben wir ihn frei."
+        }
+      ],
+      "expect": {
+        "task": "todo",
+        "actionAny": [
+          "confirm"
+        ],
+        "due": {
+          "date": "2026-12-09"
+        }
+      }
+    },
+    {
+      "id": "dentist",
+      "category": "notification",
+      "subject": "Appointment reminder",
+      "messages": [
+        {
+          "from": "Moor Dental",
+          "sent": "2026-12-03T16:00:00Z",
+          "text": "This is a reminder of your appointment with Dr. Moor on Thursday 10 December 2026 at 09:40."
+        }
+      ],
+      "expect": {
+        "task": "appointment",
+        "actionAny": [
+          "dentist",
+          "moor",
+          "appointment"
+        ],
+        "due": {
+          "date": "2026-12-10",
+          "time": "09:40"
+        }
+      }
+    },
+    {
+      "id": "flight",
+      "category": "notification",
+      "subject": "Check in now: your flight to Lisbon",
+      "messages": [
+        {
+          "from": "Skyline Air",
+          "sent": "2026-12-11T06:00:00Z",
+          "text": "Online check-in for flight SK 1432 to Lisbon is now open. Departure: 12 December 2026, 07:15 from Berlin."
+        }
+      ],
+      "expect": {
+        "task": "appointment",
+        "actionAny": [
+          "lisbon",
+          "flight"
+        ],
+        "due": {
+          "date": "2026-12-12",
+          "time": "07:15"
+        }
+      }
+    },
+    {
+      "id": "restaurant",
+      "category": "notification",
+      "subject": "Your table is booked",
+      "messages": [
+        {
+          "from": "Osteria Fiume",
+          "sent": "2026-12-01T18:20:00Z",
+          "text": "Thank you for your reservation for 2 people on Saturday, 5 December 2026 at 19:30. We look forward to seeing you."
+        }
+      ],
+      "expect": {
+        "task": "appointment",
+        "actionAny": [
+          "table",
+          "osteria",
+          "dinner",
+          "reservation"
+        ],
+        "due": {
+          "date": "2026-12-05",
+          "time": "19:30"
+        }
+      }
+    },
+    {
+      "id": "ceramics-course",
+      "category": "notification",
+      "subject": "Confirmation de votre inscription",
+      "messages": [
+        {
+          "from": "Atelier Céramique",
+          "sent": "2026-11-27T12:00:00Z",
+          "text": "Merci pour votre inscription. Votre cours d'initiation à la céramique aura lieu le 14 décembre 2026 à 10h00."
+        }
+      ],
+      "expect": {
+        "task": "appointment",
+        "actionAny": [
+          "ceramic",
+          "pottery",
+          "course",
+          "class"
+        ],
+        "due": {
+          "date": "2026-12-14",
+          "time": "10:00"
+        }
+      }
+    },
+    {
+      "id": "concert",
+      "category": "notification",
+      "subject": "Your tickets for Nightwater",
+      "messages": [
+        {
+          "from": "Ticketbay",
+          "sent": "2026-11-29T15:00:00Z",
+          "text": "Your e-tickets are attached. The concert starts on 19 December 2026 at 20:00, doors open at 19:00."
+        }
+      ],
+      "expect": {
+        "task": "appointment",
+        "actionAny": [
+          "concert",
+          "nightwater"
+        ],
+        "due": {
+          "date": "2026-12-19",
+          "time": "20:00"
+        }
+      }
+    },
+    {
+      "id": "sign-contract",
+      "category": "conversation",
+      "subject": "The contract",
+      "messages": [
+        {
+          "from": "Dana Whitfield",
+          "sent": "2026-12-02T10:00:00Z",
+          "text": "Hi, could you sign the attached contract and send it back to me by Friday? Thanks, Dana"
+        }
+      ],
+      "expect": {
+        "task": "request",
+        "actionAny": [
+          "sign"
+        ],
+        "due": {
+          "date": "2026-12-04"
+        }
+      }
+    },
+    {
+      "id": "review-draft",
+      "category": "conversation",
+      "subject": "First draft of the report",
+      "messages": [
+        {
+          "from": "Tomas Reyes",
+          "sent": "2026-12-01T13:00:00Z",
+          "text": "Here's the first draft of the report. Can you review section 3 before our meeting on 9 December?"
+        }
+      ],
+      "expect": {
+        "task": "request",
+        "actionAny": [
+          "review"
+        ],
+        "due": {
+          "date": "2026-12-09"
+        }
+      }
+    },
+    {
+      "id": "bring-documents",
+      "category": "conversation",
+      "subject": "Tuesday's visit",
+      "messages": [
+        {
+          "from": "Lotte Brandt",
+          "sent": "2026-12-03T17:45:00Z",
+          "text": "For Tuesday's visit please bring your ID and the signed lease. See you then!"
+        }
+      ],
+      "expect": {
+        "task": "request",
+        "actionAny": [
+          "bring"
+        ],
+        "due": {
+          "date": "2026-12-08"
+        }
+      }
+    },
+    {
+      "id": "call-plumber",
+      "category": "conversation",
+      "subject": "Kitchen tap",
+      "messages": [
+        {
+          "from": "Sam",
+          "sent": "2026-12-04T19:10:00Z",
+          "text": "Can you call the plumber tomorrow? The kitchen tap is still dripping."
+        }
+      ],
+      "expect": {
+        "task": "request",
+        "actionAny": [
+          "call"
+        ],
+        "due": {
+          "date": "2026-12-05"
+        }
+      }
+    },
+    {
+      "id": "pay-back",
+      "category": "conversation",
+      "subject": "Concert tickets",
+      "messages": [
+        {
+          "from": "Priya",
+          "sent": "2026-11-30T20:00:00Z",
+          "text": "You owe me 24 euros for the concert tickets, could you send it over when you get a chance?"
+        }
+      ],
+      "expect": {
+        "task": "request",
+        "actionAny": [
+          "send",
+          "pay"
+        ]
+      }
+    },
+    {
+      "id": "onboarding-form",
+      "category": "conversation",
+      "subject": "Before your first day",
+      "messages": [
+        {
+          "from": "Marek Olsen",
+          "sent": "2026-11-24T09:00:00Z",
+          "text": "Welcome aboard! Please fill in the attached onboarding form before your first day on 1 December."
+        }
+      ],
+      "expect": {
+        "task": "request",
+        "actionAny": [
+          "fill"
+        ],
+        "due": {
+          "date": "2026-12-01"
+        }
+      }
+    },
+    {
+      "id": "terms-update",
+      "category": "notification",
+      "subject": "We're updating our Terms of Service",
+      "messages": [
+        {
+          "from": "Quillpad",
+          "sent": "2026-12-01T09:00:00Z",
+          "text": "On 1 January 2027 our updated Terms of Service take effect. No action is needed: continuing to use Quillpad means you accept them."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "terms"
+    },
+    {
+      "id": "statement-ready",
+      "category": "notification",
+      "subject": "Your November statement is ready",
+      "messages": [
+        {
+          "from": "Harbour Bank",
+          "sent": "2026-12-02T06:00:00Z",
+          "text": "Your account statement for November 2026 is now available in online banking."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "statement"
+    },
+    {
+      "id": "security-signin",
+      "category": "notification",
+      "subject": "New sign-in to your account",
+      "messages": [
+        {
+          "from": "Lumen",
+          "sent": "2026-12-03T21:00:00Z",
+          "text": "We noticed a new sign-in from Firefox on Windows on 3 December 2026. If this was you, you can ignore this email. If not, change your password."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "security"
+    },
+    {
+      "id": "password-changed",
+      "category": "notification",
+      "subject": "Your password was changed",
+      "messages": [
+        {
+          "from": "Lumen",
+          "sent": "2026-12-01T08:00:00Z",
+          "text": "The password for your account was changed on 1 December 2026. If you didn't do this, contact support."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "security"
+    },
+    {
+      "id": "sale-tonight",
+      "category": "notification",
+      "subject": "Last chance: 40% off ends tonight",
+      "messages": [
+        {
+          "from": "Fernhill Books",
+          "sent": "2026-12-04T10:00:00Z",
+          "text": "Act now! Our winter sale ends at midnight tonight. Shop the best deals before they're gone."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "marketing"
+    },
+    {
+      "id": "offer-deadline",
+      "category": "notification",
+      "subject": "Your exclusive offer expires on 10 December",
+      "messages": [
+        {
+          "from": "Streamly",
+          "sent": "2026-12-01T12:00:00Z",
+          "text": "Upgrade to Premium before 10 December 2026 and save 30% on your first year."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "marketing"
+    },
+    {
+      "id": "out-for-delivery",
+      "category": "notification",
+      "subject": "Out for delivery",
+      "messages": [
+        {
+          "from": "Parcelway",
+          "sent": "2026-12-04T07:00:00Z",
+          "text": "Your parcel 3301 2290 7781 is out for delivery today between 14:00 and 18:00."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "delivery"
+    },
+    {
+      "id": "delivered",
+      "category": "notification",
+      "subject": "Delivered",
+      "messages": [
+        {
+          "from": "Parcelway",
+          "sent": "2026-12-02T15:00:00Z",
+          "text": "Your parcel 7720 1182 0091 was delivered at 14:52 and left with a neighbour."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "delivery"
+    },
+    {
+      "id": "shipped-arriving",
+      "category": "notification",
+      "subject": "Your order has shipped",
+      "messages": [
+        {
+          "from": "Fernhill Books",
+          "sent": "2026-12-03T09:00:00Z",
+          "text": "Good news: your order has shipped and arrives on Tuesday 8 December 2026."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "delivery"
+    },
+    {
+      "id": "bill-reminder",
+      "category": "notification",
+      "subject": "Payment reminder: invoice 2026-311 due 15 December",
+      "messages": [
+        {
+          "from": "Northwind Studio",
+          "sent": "2026-12-01T08:00:00Z",
+          "text": "Please pay the outstanding amount of 89.00 EUR for invoice 2026-311 by 15 December 2026."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "bill"
+    },
+    {
+      "id": "renewal-charge",
+      "category": "notification",
+      "subject": "Your subscription renews on 20 December",
+      "messages": [
+        {
+          "from": "Streamly",
+          "sent": "2026-12-02T08:00:00Z",
+          "text": "Your annual plan renews automatically on 20 December 2026 for 59.00 EUR. No action is needed."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "bill"
+    },
+    {
+      "id": "survey",
+      "category": "notification",
+      "subject": "How did we do?",
+      "messages": [
+        {
+          "from": "Moor Dental",
+          "sent": "2026-12-02T10:00:00Z",
+          "text": "Tell us about your visit on 28 November. The survey takes two minutes."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "survey"
+    },
+    {
+      "id": "appointment-followup",
+      "category": "notification",
+      "subject": "How was your appointment?",
+      "messages": [
+        {
+          "from": "Moor Dental",
+          "sent": "2026-12-03T09:00:00Z",
+          "text": "Thank you for visiting Moor Dental on 1 December 2026. We hope everything went well."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "past"
+    },
+    {
+      "id": "finish-setup",
+      "category": "notification",
+      "subject": "Finish setting up your account",
+      "messages": [
+        {
+          "from": "Brightfield",
+          "sent": "2026-11-26T09:00:00Z",
+          "text": "You're almost there! Complete your profile to get the most out of Brightfield."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "marketing"
+    },
+    {
+      "id": "order-confirmation",
+      "category": "notification",
+      "subject": "Order confirmation A-55120",
+      "messages": [
+        {
+          "from": "Fernhill Books",
+          "sent": "2026-12-01T19:00:00Z",
+          "text": "Thanks for your order A-55120. Total 42.90 EUR. Estimated delivery: 9 December 2026."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "receipt"
+    },
+    {
+      "id": "weekly-digest",
+      "category": "notification",
+      "subject": "Your weekly digest",
+      "messages": [
+        {
+          "from": "Pinboard Social",
+          "sent": "2026-12-01T06:00:00Z",
+          "text": "See what the people you follow shared this week."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "newsletter"
+    },
+    {
+      "id": "trial-ended",
+      "category": "notification",
+      "subject": "Your trial has ended",
+      "messages": [
+        {
+          "from": "Brightfield",
+          "sent": "2026-12-03T08:00:00Z",
+          "text": "Your 14-day trial ended on 2 December. Upgrade to keep your projects."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "marketing"
+    },
+    {
+      "id": "consent-received",
+      "category": "notification",
+      "subject": "We received your consent",
+      "messages": [
+        {
+          "from": "Lindenhof School",
+          "sent": "2026-12-02T12:00:00Z",
+          "text": "Thank you, we have received your consent for the winter trip."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "done"
+    },
+    {
+      "id": "question-only",
+      "category": "conversation",
+      "subject": "Quick call?",
+      "messages": [
+        {
+          "from": "Tomas Reyes",
+          "sent": "2026-12-02T08:30:00Z",
+          "text": "Are you free on Thursday for a quick call about the budget?"
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "reply"
+    },
+    {
+      "id": "thanks",
+      "category": "conversation",
+      "subject": "Thanks!",
+      "messages": [
+        {
+          "from": "Dana Whitfield",
+          "sent": "2026-12-04T09:00:00Z",
+          "text": "Thanks for the workshop yesterday, the team got a lot out of it."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "thanks"
+    },
+    {
+      "id": "invitation",
+      "category": "conversation",
+      "subject": "Dinner on Saturday?",
+      "messages": [
+        {
+          "from": "Lotte Brandt",
+          "sent": "2026-12-01T18:00:00Z",
+          "text": "We're having a few people over for dinner on Saturday at seven, would love to see you there."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "invitation"
+    },
+    {
+      "id": "you-asked",
+      "category": "conversation",
+      "subject": "Slides",
+      "messages": [
+        {
+          "from": "Me",
+          "sent": "2026-12-01T10:00:00Z",
+          "text": "Could you send me the slides by Friday?",
+          "you": true
+        },
+        {
+          "from": "Marek Olsen",
+          "sent": "2026-12-01T11:00:00Z",
+          "text": "Sure, will do."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "asked_by_you"
+    },
+    {
+      "id": "request-done",
+      "category": "conversation",
+      "subject": "The invoice",
+      "messages": [
+        {
+          "from": "Priya",
+          "sent": "2026-11-30T09:00:00Z",
+          "text": "Can you send me the invoice for November?"
+        },
+        {
+          "from": "Me",
+          "sent": "2026-11-30T10:00:00Z",
+          "text": "Here it is, attached.",
+          "you": true
+        },
+        {
+          "from": "Priya",
+          "sent": "2026-11-30T10:30:00Z",
+          "text": "Got it, thanks!"
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "done"
+    },
+    {
+      "id": "fyi",
+      "category": "conversation",
+      "subject": "Office closed",
+      "messages": [
+        {
+          "from": "Marek Olsen",
+          "sent": "2026-12-03T12:00:00Z",
+          "text": "FYI: the office will be closed on 24 December."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "news"
+    },
+    {
+      "id": "opinion",
+      "category": "conversation",
+      "subject": "New logo",
+      "messages": [
+        {
+          "from": "Sam",
+          "sent": "2026-12-02T15:00:00Z",
+          "text": "What do you think of the new logo? Attached are two versions."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "reply"
+    }
+  ]
+}

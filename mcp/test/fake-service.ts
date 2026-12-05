@@ -238,6 +238,15 @@ export class FakeMailService implements MailService {
     this.enter("screening", caller, [query]);
     return page(this.visible(caller, query, true).filter((t) => t.screened && !t.done).sort(newestFirst), query);
   }
+  async tasks(caller: Caller, query: ListQuery) {
+    this.enter("tasks", caller, [query]);
+    const items = this.visible(caller, query).filter((t) => t.task !== undefined && !t.done && !(t.comeBackAt && t.comeBackAt > NOW));
+    return page(items.sort(newestFirst), query);
+  }
+  async corrections(caller: Caller): Promise<never> {
+    this.enter("corrections", caller, []);
+    throw new ServiceError("needs_person", "The corrections log is a person's.");
+  }
   async counts(caller: Caller): Promise<Counts> {
     this.enter("counts", caller, []);
     throw new ServiceError("internal", "The connector doesn't use counts.");

@@ -159,7 +159,9 @@ export const AI_SENT_WORDS = {
     `${ADDRESS_STAND_IN}, so no address is sent. Never for a one-time code. For a receipt or an invoice the same is ` +
     "sent, and in place of a summary the AI is asked who the money goes to or came from, how much, whether it is " +
     "paid, will be charged or is to be paid, whether it is a refund, when it is due or charged and what it was for. " +
-    "For a notification the same is sent, and with the summary the AI is asked what happened, about what, and when.",
+    "For a notification the same is sent, and with the summary the AI is asked what happened, about what, and when, " +
+    "and whether it asks you to do something or to be somewhere, and by when. For a conversation the same is sent, and " +
+    "with the summary the AI is asked whether someone asks you to do something, and by when.",
   ask:
     `only when you ask search in a sentence, and only then: ${AI_ASK_FIELD_WORDS.question}, with today's date and ` +
     "weekday, to be turned into search filters. Nothing from your mail goes with it: no message, no sender's name or " +

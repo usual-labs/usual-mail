@@ -8,6 +8,7 @@ import { FILED_CATEGORIES, type FiledCategory, type ProviderKind, type ProviderP
 import { and, eq } from "drizzle-orm";
 import { inboxes, messages, type MessageRow } from "../db/index.ts";
 import type { Ctx } from "../service/context.ts";
+import { categoryCorrection, recordCorrections } from "../service/corrections.ts";
 import { retireUndo } from "../service/records.ts";
 import { BY_MAILBOX, inInboxCategory, NO_COME_BACK, sameIn, waiting, type Group, type ThreadState } from "../service/state.ts";
 import { getThread, saveThreadState, threadState } from "../service/store.ts";
@@ -124,6 +125,8 @@ async function movedAtProvider(
   }
   const changed = (["category", "screened", "done", "stack", "comeBack", "trashed"] as Group[]).filter((group) => !sameIn([group], state, next));
   if (changed.length === 0 && Boolean(next.keptOut) === Boolean(state.keptOut)) return;
+  // A label changed in the mailbox that overrides the AI's category: the corrections log, by the mailbox.
+  if (next.categorizedBy === "mailbox") await recordCorrections(ctx, [categoryCorrection(row.inboxId, threadId, state, next, null)]);
   await saveThreadState(ctx, threadId, next);
   // Earlier actions on these parts can't be undone exactly any more.
   if (changed.length) await retireUndo(ctx, [threadId], changed);

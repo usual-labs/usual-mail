@@ -8,6 +8,7 @@ import type { AiUsage, AiUsageQuery } from "./ai-usage.ts";
 import type { AiDisclosure } from "./ai-words.ts";
 import type { Unsubscribe } from "./unsubscribe.ts";
 import type { RecentCodeAnswer } from "./codes.ts";
+import type { CorrectionsAnswer, CorrectionsQuery } from "./corrections.ts";
 import type {
   BlockedSender,
   ActionInput,
@@ -293,6 +294,11 @@ export interface MailService {
   waiting(caller: Caller, query: ListQuery): Promise<Page<Thread>>;
   /** Screened threads that are not done. */
   screening(caller: Caller, query: ListQuery): Promise<Page<Thread>>;
+  /**
+   * Threads with a task that are let in, not done and not waiting to come back, stacked ones included, newest mail
+   * first (docs/contract.md, "Tasks"). Past appointments are in it: an app leaves them out by the person's own date.
+   */
+  tasks(caller: Caller, query: ListQuery): Promise<Page<Thread>>;
   /** How many threads each list holds, per inbox the caller may see and in all. */
   counts(caller: Caller): Promise<Counts>;
   /**
@@ -415,6 +421,12 @@ export interface MailService {
    * fixed rules (docs/contract-ai.md, "The newest one-time code"). Person only.
    */
   recentCode(caller: Caller): Promise<RecentCodeAnswer>;
+
+  /**
+   * The corrections log (docs/contract-ai.md, "Corrections"): each time a person, their agent or the mailbox overrode
+   * what the server's AI decided (a task or a category), newest first, with a summary of the period. Person only.
+   */
+  corrections(caller: Caller, query: CorrectionsQuery): Promise<CorrectionsAnswer>;
 
   // Briefs.
   latestBrief(caller: Caller): Promise<Brief | null>;

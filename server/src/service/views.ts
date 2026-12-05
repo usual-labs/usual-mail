@@ -25,7 +25,7 @@ import type { Ctx } from "./context.ts";
 import { keptSent } from "./drafts.ts";
 import { picturesHeldBack, withPictures } from "./pictures.ts";
 import { blockedSenders, shownIn } from "./store.ts";
-import { categoryWhere, homeOrder, homeWhere, screeningWhere, stackWhere, undecidedWhere, visible, waitingWhere } from "./lists.ts";
+import { categoryWhere, homeOrder, homeWhere, screeningWhere, stackWhere, tasksWhere, undecidedWhere, visible, waitingWhere } from "./lists.ts";
 import { publishedSecond, toDraft, toMessage, toRecord, toThread, wholeSecond } from "./rows.ts";
 import { check, HandledQuerySchema, ListQuerySchema, TriageQuerySchema } from "./schemas.ts";
 
@@ -85,6 +85,12 @@ export async function stack(ctx: Ctx, caller: Caller, name: Stack, input: ListQu
 export async function waiting(ctx: Ctx, caller: Caller, input: ListQuery): Promise<Page<Thread>> {
   const { query, scope } = await scoped(ctx, caller, input);
   return threadPage(ctx, scope, waitingWhere(ctx.now()), query, threads.comeBackAt, true);
+}
+
+/** Threads with a task that aren't screened, done or waiting, stacked ones included, newest mail first. */
+export async function tasks(ctx: Ctx, caller: Caller, input: ListQuery): Promise<Page<Thread>> {
+  const { query, scope } = await scoped(ctx, caller, input);
+  return threadPage(ctx, scope, tasksWhere(ctx.now()), query);
 }
 
 /** Screened threads that aren't done. */

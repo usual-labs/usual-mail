@@ -28,6 +28,7 @@ async function listLengths(caller: Caller, inboxId?: string): Promise<ThreadCoun
     stacks: stacks as ThreadCounts["stacks"],
     waiting: (await t.server.waiting(caller, scope)).items.length,
     screened: (await t.server.screening(caller, scope)).items.length,
+    tasks: (await t.server.tasks(caller, scope)).items.length,
   };
 }
 

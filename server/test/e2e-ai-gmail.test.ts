@@ -71,7 +71,7 @@ test("Gmail with the AI: categorized, summarized, labelled, corrected and taught
   assert.deepEqual([earlier.category, earlier.categorizedBy, earlier.summary], ["conversation", "ai", "About earlier conversation"]);
   assert.deepEqual(labels("Earlier conversation"), [["INBOX"]], "a conversation carries no label");
   assert.equal((await w.thread("Old invoice")).summary, undefined, "done history isn't processed");
-  assert.deepEqual(w.models.requests.map((r) => [r.kind, subjectOf(r.request.data)]), [["choose", "Earlier conversation"], ["write", "Earlier conversation"]]);
+  assert.deepEqual(w.models.requests.map((r) => [r.kind, subjectOf(r.request.data)]), [["choose", "Earlier conversation"], ["extract", "Earlier conversation"]]);
 
   // New mail: categorized, then summarized, and the label appears at Gmail.
   const news = await deliver(inbox, ROASTERS, "November cupping notes", { headers: { "List-Id": "Roasters <monthly.roasters.example>" }, body: "Washed Ethiopians are back." });

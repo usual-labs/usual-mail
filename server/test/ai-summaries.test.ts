@@ -133,7 +133,8 @@ describe("summaries on threads", () => {
     const inbox = await connected();
     await t.aiOn();
     await t.receive(inbox, { from: KNOWN, subject: "Aim" });
-    const { instructions } = t.models.sent("write")[0]!.request;
+    // A conversation's summary is asked with its task (the owner's Tasks, 2026-12-05): the same aim.
+    const { instructions } = t.models.sent("extract")[0]!.request;
     assert.match(instructions, /in one short line/);
     assert.ok(instructions.includes(`under about ${SUMMARY_AIM} characters`));
     assert.doesNotMatch(instructions, /two/);

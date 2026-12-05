@@ -1,4 +1,6 @@
 export * from "./domain.ts";
+export * from "./tasks.ts";
+export * from "./corrections.ts";
 export * from "./pictures.ts";
 export * from "./avatars.ts";
 export * from "./ai.ts";

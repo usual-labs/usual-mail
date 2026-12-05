@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { AiCredentials } from "@usualmail/core";
-import { detailsRequest, eventRequest } from "../src/ai/prompt.ts";
+import { conversationRequest, detailsRequest, eventRequest } from "../src/ai/prompt.ts";
 import { askRequest } from "../src/search/ask-words.ts";
 import { AiServiceError, CATEGORY, DEFAULT_MODELS, sdkModelAccess, type ChoiceRequest, type TextRequest } from "./sdk-fixtures.ts";
 import { retryAfterMs } from "../src/ai/models.ts";
@@ -518,8 +518,8 @@ describe("a receipt's details, as an object from the summarize job's model", () 
 });
 
 describe("a notification's event, as an object from the summarize job's model", () => {
-  test("on the gateway: the seven fields' JSON schema, every one required", async () => {
-    const EVENT = '{"summary":"Arrives today","status":"Out for delivery","about":"A parcel","date":"2026-11-16","time":"15:15","endTime":"18:15","reference":null}';
+  test("on the gateway: the twelve fields' JSON schema (the event's seven, a task's five since 2026-12-05), every one required", async () => {
+    const EVENT = '{"summary":"Arrives today","status":"Out for delivery","about":"A parcel","date":"2026-11-16","time":"15:15","endTime":"18:15","reference":null,"task":null,"action":null,"dueDate":null,"dueTime":null,"dueEndTime":null}';
     const { fetch, sent } = fakeFetch(() => json(200, {
       content: [{ type: "text", text: EVENT }],
       finishReason: { unified: "stop", raw: "stop" },
@@ -530,7 +530,25 @@ describe("a notification's event, as an object from the summarize job's model", 
     const request = eventRequest("anthropic/claude-haiku-5.5", "Out for delivery", [{ fromName: "Parcelway", text: "Today, 3:15–6:15 pm.", html: null }], "abcdef0123456789ab").request;
     assert.deepEqual((await models.extract(request)).value, JSON.parse(EVENT));
     const format = sent[0]!.body.responseFormat as { schema: { required: string[] } };
-    assert.deepEqual([...format.schema.required].sort(), ["about", "date", "endTime", "reference", "status", "summary", "time"]);
+    assert.deepEqual([...format.schema.required].sort(), ["about", "action", "date", "dueDate", "dueEndTime", "dueTime", "endTime", "reference", "status", "summary", "task", "time"]);
+    noTools(sent);
+  });
+});
+
+describe("a conversation's summary and task, as an object from the summarize job's model", () => {
+  test("on the gateway: the six fields' JSON schema, every one required; no tools", async () => {
+    const ANSWER = '{"summary":"Asks you to send the signed contract by Friday.","task":"request","action":"Send the signed contract","dueDate":"2026-11-20","dueTime":null,"dueEndTime":null}';
+    const { fetch, sent } = fakeFetch(() => json(200, {
+      content: [{ type: "text", text: ANSWER }],
+      finishReason: { unified: "stop", raw: "stop" },
+      usage: { inputTokens: { total: 30, noCache: 30, cacheRead: 0, cacheWrite: 0 }, outputTokens: { total: 20, text: 20, reasoning: 0 } },
+      warnings: [],
+    }));
+    const models = sdkModelAccess({ fetch, ...OPTIONS }).open(KEYS.gateway);
+    const request = conversationRequest("anthropic/claude-haiku-5.5", "The contract", [{ fromName: "Dana", text: "Could you send me the signed contract by Friday?", html: null }], "abcdef0123456789ab").request;
+    assert.deepEqual((await models.extract(request)).value, JSON.parse(ANSWER));
+    const format = sent[0]!.body.responseFormat as { schema: { required: string[] } };
+    assert.deepEqual([...format.schema.required].sort(), ["action", "dueDate", "dueEndTime", "dueTime", "summary", "task"]);
     noTools(sent);
   });
 });

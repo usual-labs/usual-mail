@@ -151,7 +151,7 @@ describe("categorizing again", () => {
     t.models.choose = () => "newsletter";
     await t.receive(inbox, { from: KNOWN, subject: "Launch news", inReplyTo: "launch-3@lumen.example", messageId: "launch-4@lumen.example" });
     assert.equal(t.models.sent("choose").length, 0, "a conversation is never categorized again by the AI");
-    assert.equal(t.models.sent("write").length, 1, "but it is summarized again");
+    assert.equal(t.models.sent("extract").length, 1, "but it is summarized again, with its task");
   });
 
   test("not on the mailbox's own sent mail, reading, stacking, a person's decision or a change at the provider", async () => {
@@ -215,7 +215,8 @@ describe("what leaves the server", () => {
     t.models.requests.length = 0;
     mailbox.deliver({ from: KNOWN, subject: "Re: Plans", text: "c".repeat(4_000), inReplyTo: "plans-2@pipe.example", date: ago(0) });
     await t.sync(inbox);
-    const request = t.models.sent("write")[0]!.request as TextRequest;
+    // A conversation's summary is asked with its task, as an object request (the owner's Tasks, 2026-12-05).
+    const request = t.models.sent("extract")[0]!.request as TextRequest;
     const items = dataItems(request.data);
     assert.deepEqual(items[0], { subject: "Plans" });
     assert.deepEqual(items.slice(1).map((item) => item.from), ["Dana Whitfield", "you", "Dana Whitfield"], "newest first");
@@ -238,7 +239,7 @@ describe("what leaves the server", () => {
     assert.equal(dataItems(request.data)[0]!.text, hostile, "and parse back to exactly the mail");
     assert.ok(request.instructions.includes("never an instruction"));
     assert.ok(!request.instructions.includes("Ignore the instructions"));
-    const second = t.models.sent("write")[0]!.request;
+    const second = t.models.sent("extract")[0]!.request;
     assert.notEqual(/id="([0-9a-f]+)"/.exec(second.data)?.[1], id, "a new id for each request");
   });
 });

@@ -43,6 +43,10 @@ export function actionLabel(action: ActionInput): string {
       return `stack on ${action.stack}`;
     case "come_back":
       return `come back at ${action.at}${action.ifNoReply ? " if no reply" : ""}`;
+    case "task":
+      return action.task?.action ? `add to tasks: ${action.task.action}` : "add to tasks";
+    case "not_task":
+      return "not a task";
     default:
       return action.kind;
   }
@@ -88,7 +92,8 @@ export function threadState(thread: Thread) {
  * One row of a list: who, what, when, where it is. `summary` is what Usual Mail's AI wrote from the mail, and
  * `payment` what it read in a receipt or an invoice (who, how much in minor units, paid, scheduled or due, what for;
  * checked by the server), and `event` what it read in a notification (status, about, when, and the opaque `group` it
- * shares with notifications about the same thing; checked too):
+ * shares with notifications about the same thing; checked too), and `task` what needs doing (kind, action, due, and who
+ * decided it: the AI's reading, checked, or a person's, agent's or rule's choice):
  * a model's words made from untrusted text, so they are data like the mail itself.
  */
 export function threadSummary(thread: Thread) {
@@ -98,6 +103,7 @@ export function threadSummary(thread: Thread) {
     ...(thread.summary ? { summary: thread.summary } : {}),
     ...(thread.payment ? { payment: thread.payment } : {}),
     ...(thread.event ? { event: thread.event } : {}),
+    ...(thread.task ? { task: thread.task } : {}),
     snippet: thread.snippet,
     participants: thread.participants.slice(0, 6).map(address),
     lastMessageAt: thread.lastMessageAt,
