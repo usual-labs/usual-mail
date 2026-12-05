@@ -55,6 +55,16 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   2026-12-05; open, pre-existing). It asserts that no log line holds "59" (from the answer's amount), but log lines
   hold random thread ids, which can contain "59". Seen once in a full run; passed on every rerun. Fix later: assert on
   the drop lines only, or use an amount no id can hold.
+- **A snoozed older thread that comes back hides its group's live task in the Tasks tab** (core's `tabRows`, found
+  2026-12-05 while building one AI task per group; open, for the coordinator). `tabRows` lets the group's latest
+  arrival decide (`threadArrival`: a passed come-back time counts), while the server keeps the AI's task on the newest
+  by mail. A group whose older thread was snoozed and has come back shows that thread (no task) as an Updates row, and
+  the newest thread's open task has no Tasks row until the older one is checked. Before the rule, the older thread's
+  stale task showed instead. A fix would let the Tasks row come from the group's newest thread with an open task, or
+  decide by mail; it changes `tabRows` and the apps' parity fixture.
+- **A task the AI ended kept its Tasks label until another write** (server, found and fixed 2026-12-05): `saveThreadState`
+  compared `columns.task ?? row.task`, so a served task going to null without an action (the AI's newer answer, a
+  superseded task) wrote nothing back. Fixed; the label goes with the next write-back.
 - **The Tasks label stays on a past appointment until the inbox's next sync** (server, 2026-12-05; small). The server
   has no midnight pass: `labelledPastAppointments` runs after each sync (every poll), so the label goes within a poll of
   the day passing in the server's time zone, which may differ from the person's. The task stays on the thread; apps

@@ -653,7 +653,13 @@ what a later message shows done, a booked date already past), and end with "when
   whole, so "parcel collected" ends a pickup.
 
 The AI's task is stored with the model and `TASK_PROMPT_VERSION` that read it (for [corrections](#corrections)), never
-served apart from the thread's task. It goes when the thread leaves a category whose kinds allow it.
+served apart from the thread's task. It goes when the thread leaves a category whose kinds allow it. **One per
+notification group** (the coordinator's rule of 2026-12-05; [tasks](contract.md#tasks)): after each event answer, every
+thread of the thread's group but its newest by mail has its AI task marked superseded (`AiTask.superseded`,
+`supersedeGroupTasks` in `server/src/ai/task-groups.ts`), whichever the AI read last; a superseded task isn't served,
+its Tasks label is taken off, and a choice on the thread still takes its words. A newer answer on that thread replaces
+it whole and is superseded again while a newer thread is in its group; nothing else brings it back (precision
+first).
 
 **Only new mail** (the owner's choice of 2026-12-05): stored mail is never asked for its task, so Tasks starts empty
 when a server first has this build and fills as new mail arrives (and as mail joins a thread, a thread becomes a
@@ -683,7 +689,9 @@ a retrospective look"). `ai_corrections` (migration 0026; `server/src/service/co
 
 **No row** when the change agrees with the AI ("Add to Tasks" on the AI's own task; the same category), when the AI
 changes its own mind (its newer answer, its own categorize), for a rule's doing, for an undo of a person's own choice, or
-for a person changing their own earlier decision; **nor on a screened thread** (a stranger's, whose task is never
+for a person changing their own earlier decision; **nor for superseding** (a newer thread joining a notification
+group ends the older ones' AI tasks: no one's choice), **nor for any choice on a thread whose AI task was superseded**
+(the AI's reading there was set aside by the server, not shown); **nor on a screened thread** (a stranger's, whose task is never
 served: a Tasks label added there in Gmail is kept as the person's choice and shows once the sender is let in, but isn't
 a correction); **nor when the mailbox archives a thread and takes its Tasks label off at once** (read as done, which ends
 the task; no "Not a task"). A two-step change (the label off in one sync, archived in a later one) can still record a

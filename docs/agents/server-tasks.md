@@ -43,6 +43,23 @@ coordinator; changes below), no real Gmail account has had its label renamed, an
   ids, `threadKey`, category and its source, done, screened, stack, come-back, timestamps. Tests:
   `e2e-gmail-removed` (a receipt deleted in the fake Gmail, mail joining again, a stranger's allow record, the marker).
 - **Served** by `toThread` only while the thread isn't screened.
+- **One AI task per notification group** (`ai/task-groups.ts`, the coordinator's rule of 2026-12-05): `applyEvent`
+  calls `supersedeGroupTasks` after `saveEvent`. It reads the thread's served group (`event.group`; a group too big or
+  too spread has none) by `event_key`, sorts its live notification threads by `lastMessageAt` then id (descending, as
+  `tabRows` breaks ties), and on every one but the newest marks the AI's task `superseded: true` (`AiTask` in
+  `db/schema.ts`, kept in the JSON, so no migration) through `saveThreadState`, with a new version, `thread.changed` and
+  the log line `AI task for <id> superseded by <id>, newer in its group`. `servedTask` serves a superseded AI task only
+  under a choice (which takes its words); `taskCorrection` returns null whenever the AI's task is superseded. A newer
+  answer on the thread replaces the task whole (no mark) and the pass marks it again if it isn't the newest. Nothing
+  unmarks: a newest whose mail goes (`forgetThread` drops its key) or that leaves the group brings nothing back. The
+  sample (`core/fixtures/sample.json`) follows it (thr_20, the check-up's confirmation, has no task; `check-sample.mjs`
+  checks that only a group's newest carries the AI's task). Tests: `tasks-groups` (the check-up archived, trashed or
+  snoozed alone, either reading order, a person's task kept, "Not a task" no correction, a parcel collected, a removed
+  newest).
+- **Write-back when the task served ends** (`saveThreadState`): the comparison read `columns.task ?? row.task`, so a
+  task going to null (the AI's newer answer, superseding) looked unchanged and the Tasks label stayed until another
+  write; it now tells a state that names no task (the row's stands) from one that ends it. Test: `e2e-gmail-tasks`'s
+  "the AI's newer answer with no task takes it off".
 - **Actions:** `task` and `not_task` are a part of their own (`Group` "task"; `task` also touches "done", since it clears
   it), so undo, approve, a refused write-back and retiring undo work as for any action. `applyAction` takes the actor to
   name who chose. Not in `WHERE`: a task changing doesn't end an allow's or a block's undo. `RULE_ACTIONS` holds both.
@@ -200,7 +217,7 @@ Cloudflare's two type checks (`check:cloudflare`'s workerd tests not run: they b
 unchanged). The going-back simulation (0.2.0's server and this one on one store
 and one fake Gmail, one process each; the reviewer's script, not kept) is described in known-issues.md. `npm run check` (the bundle and its smoke) wasn't run. Each new suite:
 `tasks-rules`, `tasks-checks`, `tasks-pipeline`, `tasks-actions`, `tasks-eval`, `corrections`, `migration-0026`,
-`e2e-gmail-tasks`, `tasks-older-build`, `e2e-gmail-removed` (server), `labels-rename` (mail), `corrections` (CLI), and cases in the connector's read and write
+`e2e-gmail-tasks`, `tasks-older-build`, `e2e-gmail-removed`, `tasks-groups` (server), `labels-rename` (mail), `corrections` (CLI), and cases in the connector's read and write
 tests.
 
 ## Not built

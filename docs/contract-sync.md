@@ -403,7 +403,9 @@ filed category does, out of the inbox in its folder, so making it done changes n
 - **`Usual Mail/Tasks`** (Gmail only, since 2026-12-05): on a thread's messages while it has an open task: a task served,
   not done, not screened, and not an appointment whose day has passed where the server runs (dropped after each sync).
   It sits beside the category's label, so a notification that is a task keeps `Usual Mail/Updates` too. Checking a task
-  (done, archived) or "Not a task" takes it off; never a move, never a trash. **Read back as a move**, like the
+  (done, archived) or "Not a task" takes it off; never a move, never a trash. So does a task that stops being served
+  without an action: the AI's newer answer with none, or the AI's task on a notification group's older thread once a
+  newer one joins (only the newest carries it, [Tasks](contract.md#tasks)). **Read back as a move**, like the
   categories' labels: added there by the person to a thread with no task, the thread becomes the person's task (`source:
   "person"`, the AI's words and date if any, else none; a done thread comes back, kept out of the inbox, as a stack's
   label brings it); taken off a thread with a task that stays not done, it is "Not a task"; both logged as corrections by
