@@ -74,7 +74,7 @@ import {
 } from "@usualmail/core";
 import { and, eq } from "drizzle-orm";
 import { pruneCorrections, readCorrections } from "./corrections.ts";
-import { applyPaymentRulesOnce, ASK_AGAIN, askAgainOnce, askDetailsAgainOnce, askEventsAgainOnce, askTasksOnce, regroupEventsOnce, remakeSnippetsOnce, type AskAgain } from "../ai/ask-again.ts";
+import { applyPaymentRulesOnce, ASK_AGAIN, askAgainOnce, askDetailsAgainOnce, askEventsAgainOnce, regroupEventsOnce, remakeSnippetsOnce, type AskAgain } from "../ai/ask-again.ts";
 import type { AiModelAccess } from "../ai/models.ts";
 import { CostLookups } from "../ai/costs.ts";
 import { AiRunner } from "../ai/runner.ts";
@@ -178,7 +178,7 @@ export class MailServer implements MailService {
     ctx.hooks = engine.hooks();
     await upgradeStore(ctx);
     // Before demo mode seeds its sample and before the AI's queue starts: the store's own threads, once.
-    await ctx.lock.run(async () => { await askAgainOnce(ctx, options.askAgain ?? ASK_AGAIN); await askDetailsAgainOnce(ctx); await askEventsAgainOnce(ctx); await askTasksOnce(ctx); await applyPaymentRulesOnce(ctx, suffixListOf(options.avatars ?? {})); await remakeSnippetsOnce(ctx); await regroupEventsOnce(ctx); });
+    await ctx.lock.run(async () => { await askAgainOnce(ctx, options.askAgain ?? ASK_AGAIN); await askDetailsAgainOnce(ctx); await askEventsAgainOnce(ctx); await applyPaymentRulesOnce(ctx, suffixListOf(options.avatars ?? {})); await remakeSnippetsOnce(ctx); await regroupEventsOnce(ctx); });
     await loadAccessCache(ctx);
     await inboxes.fillConnections(ctx);
     return new MailServer(ctx, engine, options.avatars ?? {});

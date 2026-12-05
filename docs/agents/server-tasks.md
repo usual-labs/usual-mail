@@ -12,8 +12,7 @@ renamed, and the apps don't show any of it yet.
 
 - **Stored** (migration 0026): `threads.task_ai` (the AI's checked task with the model and `TASK_PROMPT_VERSION` that
   read it), `threads.task_choice` (the newest `task`/`not_task` choice and who made it; `by: null` is the mailbox, the
-  Tasks label in Gmail), `threads.task` (the task served, worked out from both), `threads.task_again` (the one-off), and
-  a partial index `threads_tasks` on `(inbox_id, last_message_at) WHERE task IS NOT NULL` for the list and its count.
+  Tasks label in Gmail), `threads.task` (the task served, worked out from both), and a partial index `threads_tasks` on `(inbox_id, last_message_at) WHERE task IS NOT NULL` for the list and its count.
 - **Kept in step in one place:** `ThreadState` carries `taskAi` and `taskChoice`; `stateColumns` (`service/state.ts`)
   drops the AI's task when the category no longer allows its kind (`TASK_AI_KINDS`) and writes `task` from
   `servedTask` (`service/tasks.ts`). Every write goes through `saveThreadState`, which also writes the thread back when
@@ -38,9 +37,10 @@ renamed, and the apps don't show any of it yet.
   appointment dropped. Logged as `AI task for <id> dropped <field>: <reason>` and `AI task for <id> <change>`.
 - **Combined:** a usable answer replaces the AI's task whole; an unusable one keeps it. A person's choice is never
   touched by the AI.
-- **The one-off** `askTasksOnce` (`ask-again.ts`, `TASK_AGAIN`, 90 days) marks `summaryDue` and `taskAgain`; `applyEvent`
-  and `applyConversation` then take only the task when the thread already has an event or a summary; new mail joining
-  clears `taskAgain` (`sync/sorting.ts`).
+- **Only new mail** (the owner's choice of 2026-12-05): nothing asks stored mail for its task; a one-off built first
+  (90 days, task only) was taken out before release, with its column and marker in migration 0026.
+- **A failed payment's card to update is a to-do** (the owner's answer of 2026-12-05): the words name it among to-dos
+  and call bills "a bill, invoice or charge to pay"; no first-word list or status check drops "Update payment card".
 - **The fake models** answer a conversation request with `write`'s summary and no task, so tests that set `write` still
   set conversations' summaries. Tests that counted `write` requests for conversations now count `extract`.
 - **A fix on the way:** the queue was woken whenever a category change entered or left a payment category or
@@ -77,10 +77,11 @@ renamed, and the apps don't show any of it yet.
 
 ## Evaluation (`server/eval/tasks/`, `src/ai/task-eval.ts`, `scripts/eval-tasks.ts`)
 
-- 44 synthetic mails (19 tasks; to-dos, appointments, requests, and hard negatives by kind), `recorded/hand-written.json`
+- 47 synthetic mails (21 tasks; to-dos, a failed payment's card and an expiring one among them, appointments, requests,
+  and hard negatives by kind, a plain bill with a deadline among them), `recorded/hand-written.json`
   (answers written by hand with typical mistakes on purpose). `node scripts/eval-tasks.ts` prints the report;
-  `test/tasks-eval.test.ts` holds it. On 2026-12-05: as recorded precision 54.5% recall 94.7%; after the checks precision
-  90.0% recall 94.7%; kind and action words 100%, due dates 94.1%; the two false tasks left (`terms-update`, an
+  `test/tasks-eval.test.ts` holds it. On 2026-12-05: as recorded precision 55.6% recall 95.2%; after the checks precision
+  90.9% recall 95.2%; kind and action words 100%, due dates 94.4%; the two false tasks left (`terms-update`, an
   invitation) are mistakes no word list catches, kept to show the checks' limits. **These measure the checks, not a model.**
 - `--record <service>:<model> --out recorded/<name>.json` with `USUAL_MAIL_EVAL_KEY` records a real model through
   `sdkModelAccess` (never run; needs the owner's OK); `recordAnswers` is tested with the fake models.

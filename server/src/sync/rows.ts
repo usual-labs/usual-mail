@@ -49,7 +49,6 @@ export async function createThread(ctx: Ctx, inbox: InboxRow, first: ProviderMes
     taskAi: null,
     taskChoice: null,
     task: null,
-    taskAgain: false,
     avatar: null,
     categoryDue: false,
     categoryAskAgain: false,

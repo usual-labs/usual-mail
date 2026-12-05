@@ -566,8 +566,9 @@ The wording is `notificationTaskWords` and `conversationTaskWords` in `server/sr
 `TASK_PROMPT_VERSION`. Receipts, invoices, newsletters, undecided threads and codes are asked no task.
 
 **Precision before recall:** a false task hides a notification from Updates. So the words ask for a task "only when the
-mail clearly asks the reader to act" or to attend, name the hard negatives (a bill, invoice, payment or renewal charge
-even one due; a delivery only dispatched, on its way, arriving or delivered; a statement ready to view; a change to
+mail clearly asks the reader to act" or to attend (updating a payment card after a failed payment or before it expires
+among the to-dos, the owner's answer of 2026-12-05), name the hard negatives (a bill, invoice or charge to pay, even one
+due; a delivery only dispatched, on its way, arriving or delivered; a statement ready to view; a change to
 terms, prices or a policy; a security alert, new sign-in or password change; a newsletter, offer or sale even with "act
 now" or a deadline; a receipt or order confirmation; a nudge to finish setting up, come back or buy; a survey; anything
 already done; for a conversation: only a question, a request for an answer, an opinion or availability, an invitation,
@@ -603,11 +604,9 @@ unsure, null". **Nothing the model says is kept unchecked** (`server/src/ai/task
 The AI's task is stored with the model and `TASK_PROMPT_VERSION` that read it (for [corrections](#corrections)), never
 served apart from the thread's task. It goes when the thread leaves a category whose kinds allow it.
 
-**Asked once for tasks** (`TASK_AGAIN` "2026-12-05 tasks" in `server/src/ai/ask-again.ts`): at the first start of the
-build that brought tasks, once per store (`server_state.tasks_asked_again`), every notification and conversation that
-isn't done, trashed or gone, holds incoming mail and whose newest mail is from the last 90 days (`TASK_AGAIN_DAYS`) is
-asked again (one summarize request each, as history, behind new mail), **only its task taken**: its summary, event and
-details stay. Mail joining it meanwhile is read whole. Logged as a count only.
+**Only new mail** (the owner's choice of 2026-12-05): stored mail is never asked for its task, so Tasks starts empty
+when a server first has this build and fills as new mail arrives (and as mail joins a thread, a thread becomes a
+notification or a conversation, or a person adds one).
 
 **What the evaluation measured** (offline, `server/eval/tasks/`, synthetic mails and hand-written answers standing in for
 a model; see `server/src/ai/task-eval.ts`): the checks' effect on typical mistakes, not a model's quality. No real model

@@ -1,6 +1,6 @@
 // Migration 0026 (2026-12-05, Tasks and the corrections log): columns and a table only, no rebuild (on Cloudflare a
 // rebuild would cascade). Every thread has no task after the upgrade and nothing else changes; the corrections log is
-// empty; the one-off asking of tasks waits for the first start.
+// empty; nothing marks stored mail to be asked (the owner's "Only new mail").
 
 import assert from "node:assert/strict";
 import { cp, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -36,12 +36,12 @@ test("adds the task columns, empty, the corrections log, empty, and changes noth
     await migrate(drizzle(client), { migrationsFolder: source });
     const after = await client.execute("SELECT * FROM threads ORDER BY id");
     for (const [i, row] of after.rows.entries()) {
-      assert.deepEqual([row.task_ai, row.task_choice, row.task, row.task_again], [null, null, null, 0]);
+      assert.deepEqual([row.task_ai, row.task_choice, row.task], [null, null, null]);
+      assert.equal("task_again" in row, false, "no column marks a thread to be asked again");
       const was = before.rows[i]!;
       assert.deepEqual(Object.fromEntries(Object.entries(row).filter(([key]) => key in was)), { ...was }, "nothing else changed");
     }
     assert.equal((await client.execute("SELECT count(*) AS n FROM ai_corrections")).rows[0]!.n, 0);
-    assert.equal((await client.execute("SELECT tasks_asked_again FROM server_state")).rows.every((row) => row.tasks_asked_again === null), true);
     const plan = await client.execute("EXPLAIN QUERY PLAN SELECT id FROM threads WHERE inbox_id = 'inb_a' AND task IS NOT NULL ORDER BY last_message_at DESC");
     assert.ok(plan.rows.some((row) => String(row.detail).includes("threads_tasks")), "the Tasks list reads its partial index");
     const rows = await drizzle(client, { schema }).select().from(schema.threads).all();

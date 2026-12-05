@@ -10,7 +10,7 @@
 // Nothing a person, a rule, an agent or the mailbox decided is marked.
 
 import { PAYMENT_CATEGORIES, type DecidedCategory } from "@usualmail/core";
-import { and, eq, gte, inArray, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 import { messages, threads } from "../db/index.ts";
 import { inList } from "../db/params.ts";
 import type { Ctx } from "../service/context.ts";
@@ -161,34 +161,5 @@ export async function askEventsAgainOnce(ctx: Ctx, id: string = EVENT_AGAIN): Pr
   )).returning({ id: threads.id });
   await saveState(ctx, { detailsAskedAgain: id });
   if (marked.length > 0) ctx.host.log.info(`The AI is asked again about the events of ${marked.length} notifications`);
-  return marked.length;
-}
-
-/**
- * The asking of tasks (the owner's Tasks, 2026-12-05; docs/contract-ai.md, "Tasks"): once per store, at the first start
- * of the build that brought them, every notification and conversation that isn't done, trashed or gone, holds incoming
- * mail and whose newest mail is from the last `TASK_AGAIN_DAYS` is due its summary again with `taskAgain`: only the
- * answer's task is taken, and its summary, event and details stay (process.ts). One summarize request each, as history,
- * behind new mail. Without it Tasks would start empty; the window bounds the cost. The one place its id is set.
- */
-export const TASK_AGAIN = "2026-12-05 tasks";
-/** How far back the asking of tasks reaches, by each thread's newest mail. */
-export const TASK_AGAIN_DAYS = 90;
-
-/** At a start: marks the threads `TASK_AGAIN` asks about, unless this store has had it. Under the lock. Logs only the count. */
-export async function askTasksOnce(ctx: Ctx, id: string = TASK_AGAIN): Promise<number> {
-  const row = await loadState(ctx);
-  if (row.tasksAskedAgain === id) return 0;
-  const since = ctx.now() - TASK_AGAIN_DAYS * 24 * 60 * 60 * 1000;
-  const marked = await ctx.db.update(threads).set({ summaryDue: true, taskAgain: true }).where(and(
-    inArray(threads.category, ["notification", "conversation"]),
-    eq(threads.done, false),
-    eq(threads.trashed, false),
-    eq(threads.removed, false),
-    gte(threads.lastMessageAt, since),
-    hasIncoming(),
-  )).returning({ id: threads.id });
-  await saveState(ctx, { tasksAskedAgain: id });
-  if (marked.length > 0) ctx.host.log.info(`The AI is asked about the tasks of ${marked.length} threads`);
   return marked.length;
 }

@@ -151,6 +151,46 @@
       }
     },
     {
+      "id": "payment-failed",
+      "category": "notification",
+      "subject": "Your payment didn't go through",
+      "messages": [
+        {
+          "from": "Streamly",
+          "sent": "2026-12-02T07:00:00Z",
+          "text": "We couldn't charge your card ending in 4242 for your Streamly plan. Please update your payment card to keep watching."
+        }
+      ],
+      "expect": {
+        "task": "todo",
+        "actionAny": [
+          "card",
+          "payment"
+        ]
+      }
+    },
+    {
+      "id": "card-expiring",
+      "category": "notification",
+      "subject": "Your card expires soon",
+      "messages": [
+        {
+          "from": "Quillpad",
+          "sent": "2026-12-01T09:00:00Z",
+          "text": "The card on your Quillpad account expires this month. Please update your card details by 31 December 2026 so your plan continues."
+        }
+      ],
+      "expect": {
+        "task": "todo",
+        "actionAny": [
+          "card"
+        ],
+        "due": {
+          "date": "2026-12-31"
+        }
+      }
+    },
+    {
       "id": "confirm-appointment-de",
       "category": "notification",
       "subject": "Bitte bestätigen Sie Ihren Termin",
@@ -568,6 +608,22 @@
           "from": "Northwind Studio",
           "sent": "2026-12-01T08:00:00Z",
           "text": "Please pay the outstanding amount of 89.00 EUR for invoice 2026-311 by 15 December 2026."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "bill"
+    },
+    {
+      "id": "invoice-due",
+      "category": "notification",
+      "subject": "Invoice due: 40 EUR by 30 November",
+      "messages": [
+        {
+          "from": "Harbour Gym",
+          "sent": "2026-11-20T08:00:00Z",
+          "text": "Your invoice 2026-118 for 40.00 EUR is due by 30 November 2026. Please transfer the amount to the account below."
         }
       ],
       "expect": {

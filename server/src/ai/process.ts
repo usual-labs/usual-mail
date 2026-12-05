@@ -410,11 +410,10 @@ async function applyEvent(ctx: Ctx, threadId: string, planned: PlannedDetails, v
     const taskChanged = await saveAiTask(ctx, found.thread, task, planned.model);
     const thread = (await getThread(ctx, threadId))!;
     const stored = thread.event && withGroup(thread.event, null);
-    // Asked once more for its reference alone, or for its task alone (ask-again.ts): the event and summary it has stay.
+    // Asked once more for its reference alone (ask-again.ts): the event and summary it has stay as they are.
     const onlyReference = thread.paymentAgain && stored !== null;
-    const onlyTask = thread.taskAgain && stored !== null;
-    const next = onlyReference || onlyTask || (unusable && stored) ? stored! : combineEvent(stored, event);
-    await saveEvent(ctx, thread, next, onlyReference || onlyTask ? thread.summary : summary ?? thread.summary, onlyTask ? null : reference);
+    const next = onlyReference || (unusable && stored) ? stored! : combineEvent(stored, event);
+    await saveEvent(ctx, thread, next, onlyReference ? thread.summary : summary ?? thread.summary, reference);
     // The task changed and nothing else did: its own event.
     const saved = (await getThread(ctx, threadId))!;
     if (taskChanged && saved.version === thread.version) emitThread(ctx, saved);
@@ -426,8 +425,7 @@ async function applyEvent(ctx: Ctx, threadId: string, planned: PlannedDetails, v
 
 /**
  * A conversation's summary and task (the owner's Tasks, 2026-12-05): the summary checked as any summary, the task as
- * task.ts says, saved together with one new version. Asked once for its task alone (`taskAgain`, ask-again.ts): only the
- * task is taken, and a summary it has stays. An unusable answer keeps the task it had. Under the lock.
+ * task.ts says, saved together with one new version. An unusable answer keeps the task it had. Under the lock.
  */
 async function applyConversation(ctx: Ctx, threadId: string, planned: PlannedDetails, value: unknown): Promise<void> {
   await recordAnswer(ctx, true);
@@ -440,8 +438,7 @@ async function applyConversation(ctx: Ctx, threadId: string, planned: PlannedDet
   const found = await loaded(ctx, threadId);
   if (found && wantsSummaryNow(found.thread) && found.thread.category === "conversation") {
     const state = await threadState(ctx, found.thread);
-    const onlyTask = found.thread.taskAgain && found.thread.summary !== null;
-    const summary = !onlyTask && "summary" in verdict ? verdict.summary : state.summary;
+    const summary = "summary" in verdict ? verdict.summary : state.summary;
     const saved = await saveThreadState(ctx, threadId, { ...state, summary, taskAi: task.usable ? withSource(task.task, planned.model) : state.taskAi ?? null });
     if (saved.version !== found.thread.version) emitThread(ctx, saved);
   }
@@ -483,7 +480,6 @@ const CHANGED: Record<EventChange, string> = {
 /** Asked again once (ask-again.ts), whatever came of it: from now on mail joining asks as before. */
 async function askedAgain(ctx: Ctx, threadId: string): Promise<void> {
   await ctx.db.update(threads).set({ paymentAgain: false }).where(and(eq(threads.id, threadId), eq(threads.paymentAgain, true)));
-  await ctx.db.update(threads).set({ taskAgain: false }).where(and(eq(threads.id, threadId), eq(threads.taskAgain, true)));
 }
 
 /** The details and their `what` as the summary, with a new version when either changed. */

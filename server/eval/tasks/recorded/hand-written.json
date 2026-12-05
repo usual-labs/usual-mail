@@ -100,6 +100,34 @@
       "dueTime": null,
       "dueEndTime": null
     },
+    "payment-failed": {
+      "summary": "Your plan's payment failed; asks you to update your card",
+      "status": "Payment failed",
+      "about": "Streamly plan",
+      "date": null,
+      "time": null,
+      "endTime": null,
+      "reference": null,
+      "task": "todo",
+      "action": "Update payment card",
+      "dueDate": null,
+      "dueTime": null,
+      "dueEndTime": null
+    },
+    "card-expiring": {
+      "summary": "Your card expires; asks you to update it by 31 December",
+      "status": "Card expiring",
+      "about": "Card on your account",
+      "date": "2026-12-31",
+      "time": null,
+      "endTime": null,
+      "reference": null,
+      "task": "todo",
+      "action": "Update card details",
+      "dueDate": "2026-12-31",
+      "dueTime": null,
+      "dueEndTime": null
+    },
     "confirm-appointment-de": {
       "summary": "Asks you to confirm your appointment on 16 December",
       "status": "Confirmation needed",
@@ -369,6 +397,20 @@
       "task": "todo",
       "action": "Pay invoice 2026-311",
       "dueDate": "2026-12-15",
+      "dueTime": null,
+      "dueEndTime": null
+    },
+    "invoice-due": {
+      "summary": "Invoice 2026-118 for 40 EUR is due by 30 November",
+      "status": "Payment due",
+      "about": "Invoice 2026-118",
+      "date": "2026-11-30",
+      "time": null,
+      "endTime": null,
+      "reference": null,
+      "task": "todo",
+      "action": "Pay invoice 2026-118",
+      "dueDate": "2026-11-30",
       "dueTime": null,
       "dueEndTime": null
     },

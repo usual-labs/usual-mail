@@ -2213,13 +2213,6 @@
           "notNull": false,
           "autoincrement": false
         },
-        "tasks_asked_again": {
-          "name": "tasks_asked_again",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
         "browser_agent_credentials": {
           "name": "browser_agent_credentials",
           "type": "text",
@@ -2502,14 +2495,6 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
-        },
-        "task_again": {
-          "name": "task_again",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": false
         },
         "payment_again": {
           "name": "payment_again",

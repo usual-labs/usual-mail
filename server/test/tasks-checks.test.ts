@@ -63,6 +63,7 @@ describe("a task the AI reads", () => {
     assert.equal(reason("Give feedback on the logo", "conversation"), "survey");
     assert.equal(reason("Pay Priya back", "conversation"), null, "a person asking for money back is a request");
     assert.equal(reason("Renew passport"), null);
+    assert.equal(reason("Update payment card"), null, "a failed payment's card to update is a to-do (the owner's answer of 2026-12-05)");
     assert.equal(reason("Reviewer meeting prep"), null, "a word only at its start counts");
   });
 
@@ -74,6 +75,8 @@ describe("a task the AI reads", () => {
     assert.equal(todo("Arrange redelivery", "Delivered").task !== null, true);
     assert.equal(todo("Check the new sign-in", "New sign-in").drops[0]?.reason, "security");
     assert.equal(todo("Change your password", null).drops[0]?.reason, "security");
+    assert.equal(todo("Update payment card", "Payment failed").task?.action, "Update payment card", "a failed payment is no security notice");
+    assert.equal(todo("Update card details", "Card expiring").task?.action, "Update card details");
     assert.equal(checkTask(answer({ task: "appointment", action: "Flight to Lisbon" }), context("x", { event: event("Delivered") })).task !== null, true, "an appointment isn't a delivery");
   });
 
@@ -110,7 +113,7 @@ describe("a task the AI reads", () => {
 describe("the words a task is asked with", () => {
   test("precision first: only when clearly asked, the hard negatives by name, when unsure null", () => {
     const words = notificationTaskWords();
-    for (const phrase of ["only when the mail clearly asks", "a bill, invoice, payment or renewal charge", "only dispatched, on its way, arriving or", "a change to terms", "security", "act now", "When unsure, task is null", "All five null when task is null"]) {
+    for (const phrase of ["only when the mail clearly asks", "a bill, invoice or charge to pay", "update a payment card after a failed payment", "only dispatched, on its way, arriving or", "a change to terms", "security", "act now", "When unsure, task is null", "All five null when task is null"]) {
       assert.ok(words.includes(phrase), phrase);
     }
     assert.ok(eventInstructions("abcdef0123456789ab").includes(words), "appended to the event's request");

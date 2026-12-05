@@ -185,11 +185,6 @@ export const threads = sqliteTable("threads", {
    */
   task: json<Task>("task"),
   /**
-   * Asked once for its task alone (`TASK_AGAIN`, `ai/ask-again.ts`): the next summarize answer gives only its task, and
-   * its summary, event and details stay. Cleared when the AI answers, and when incoming mail joins it.
-   */
-  taskAgain: bool("task_again").notNull().default(false),
-  /**
    * Its details, or a notification's event, are asked once more (`ai/ask-again.ts`), and the answer applies by that
    * asking-again's rule (since 2026-11-19's payment state: only facts the thread has none of; a notification's summary
    * stays). Cleared when the AI answers.
@@ -648,8 +643,6 @@ export const serverState = sqliteTable("server_state", {
   detailsAskedAgain: text("details_asked_again"),
   /** The last once-only pass of payment rules over stored details this store has had (`PAYMENT_RULES`, `ai/payment-store.ts`). */
   paymentRulesApplied: text("payment_rules_applied"),
-  /** The asking-again of tasks this store has had (`TASK_AGAIN` in `ai/ask-again.ts`), so it happens once. */
-  tasksAskedAgain: text("tasks_asked_again"),
   /**
    * The browser agent's credentials (`BrowserAgentCredentials`) as JSON, sealed like the AI's; null while none are set
    * (docs/contract.md, "Unsubscribing").

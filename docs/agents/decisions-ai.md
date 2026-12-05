@@ -345,7 +345,9 @@ deliveries only on their way, terms, security notices, newsletters and receipts 
   does; the AI's own task is replaced whole by each usable answer.
 - **Never on a screened thread**, as sender pictures aren't: a stranger's "Action required" gets no task mark in
   Screening.
-- **A one-off for existing mail**, 90 days, task only: Tasks would otherwise start empty; the window bounds the cost
-  (the owner may change it).
+- **Only new mail** (the owner's choice, the same day): stored mail is never asked; Tasks starts empty. A one-off for
+  the last 90 days was built first and taken out before release.
+- **A failed payment's card to update is a to-do** (the owner's answer, the same day), while a bill to pay is not: the
+  words say "a bill, invoice or charge to pay" and name the card update among to-dos.
 - **A version for each prompt** (`TASK_PROMPT_VERSION`, `CATEGORY_PROMPT_VERSION`), named by the corrections log, so a
   review can tell which words made which mistake.

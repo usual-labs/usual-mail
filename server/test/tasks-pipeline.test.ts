@@ -1,14 +1,13 @@
 // Tasks through the server (docs/contract.md, "Tasks"; docs/contract-ai.md, "Tasks"): the AI's task read with a
 // notification's event or a conversation's summary in the one summarize request, checked, served on the thread, listed
 // in the Tasks list and counted; never on a screened thread; replaced by a newer answer, kept by an unusable one, gone
-// when the thread leaves the category; logged by code, never content; and the one-off asking at a start.
+// when the thread leaves the category; logged by code, never content; and only new mail asked (none of the stored).
 
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import type { Inbox } from "@usualmail/core";
 import type { ObjectRequest } from "../src/ai/models.ts";
-import { TASK_AGAIN } from "../src/ai/ask-again.ts";
-import { serverState, threads } from "../src/db/index.ts";
+import { threads } from "../src/db/index.ts";
 import { MailServer } from "../src/service/server.ts";
 import { eq } from "drizzle-orm";
 import { HOUR, historyFromKnown, KNOWN, makeServer, START, type TestServer } from "./helpers.ts";
@@ -109,42 +108,21 @@ describe("the AI's task", () => {
   });
 });
 
-describe("asking existing mail once for its task", () => {
-  test("not-done notifications and conversations of the last 90 days, once; only the task is taken", async () => {
+describe("only new mail (the owner's choice of 2026-12-05)", () => {
+  test("existing mail isn't asked for its task: a restart sends nothing, and Tasks fills as mail arrives", async () => {
     const inbox = await connected();
     await t.aiOn();
-    answering({
-      event: () => ({ summary: "First summary", status: "Ready for pickup", about: "Parcel", date: null, time: null, endTime: null, reference: null, ...none }),
-      conversation: () => ({ summary: "First conversation summary", ...none }),
-    });
-    const notice = await t.receive(inbox, { from: SHOP, subject: "Parcel", text: "Pick it up by 08.12.2026.", date: ago(HOUR), automated: true });
-    const chat = await t.receive(inbox, { from: KNOWN, subject: "Contract", text: "Could you sign it?", date: ago(HOUR) });
-    const old = await t.receive(inbox, { from: KNOWN, subject: "Old one", text: "Could you sign it?", date: ago(100 * 24 * HOUR) });
-    assert.deepEqual([notice.task, chat.task], [undefined, undefined]);
-    // A store from before this build: the marker not yet set. A restart asks.
+    answering({ conversation: () => ({ summary: "Says hello.", ...none }) });
+    const old = await t.receive(inbox, { from: KNOWN, subject: "Contract", text: "Could you sign it?", date: ago(HOUR) });
+    assert.equal(old.task, undefined);
     await t.server.stop();
-    await t.host.db.update(serverState).set({ tasksAskedAgain: null });
-    answering({
-      event: () => ({ summary: "A new summary", status: "Something else", about: "Other", date: null, time: null, endTime: null, reference: null, task: "todo", action: "Pick up parcel", dueDate: "2026-12-08", dueTime: null, dueEndTime: null }),
-      conversation: () => ({ summary: "A new summary", task: "request", action: "Sign the contract", dueDate: null, dueTime: null, dueEndTime: null }),
-    });
+    answering({ conversation: () => ({ summary: "Asks you to sign.", task: "request", action: "Sign the contract", dueDate: null, dueTime: null, dueEndTime: null }) });
     t.models.requests.length = 0;
     const server = await MailServer.create(t.host, { providers: t.providers, models: t.models });
     await server.start();
     await server.whenIdle();
-    assert.equal(t.models.sent("extract").length, 3, "the shop's welcome, the parcel and the contract, one request each; the old one is outside the window");
-    const [n, c, o] = await Promise.all([notice, chat, old].map(async (thread) => (await server.thread(t.person, thread.id)).thread));
-    assert.deepEqual([n!.task?.action, n!.summary, n!.event?.status], ["Pick up parcel", "First summary", "Ready for pickup"], "only the task is taken");
-    assert.deepEqual([c!.task?.action, c!.summary], ["Sign the contract", "First conversation summary"]);
-    assert.equal(o!.task, undefined);
-    assert.ok(t.infos.includes("The AI is asked about the tasks of 3 threads"));
-    assert.equal((await t.host.db.select().from(serverState).get())!.tasksAskedAgain, TASK_AGAIN);
+    assert.equal(t.models.requests.length, 0, "nothing asked about stored mail");
+    assert.equal((await server.thread(t.person, old.id)).thread.task, undefined);
     await server.stop();
-    t.models.requests.length = 0;
-    const third = await MailServer.create(t.host, { providers: t.providers, models: t.models });
-    await third.start();
-    await third.whenIdle();
-    assert.equal(t.models.requests.length, 0, "once per store");
-    await third.stop();
   });
 });
