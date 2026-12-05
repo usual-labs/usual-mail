@@ -99,7 +99,8 @@ enum WhyWords {
         case .newsletter: "Newsletter"
         case .invoice: "Invoice"
         case .receipt: "Receipt"
-        case .notification: "Notification"
+        // "Notification" until 2026-12-05, when the tab and its Gmail label became Updates.
+        case .notification: "Update"
         case .otp: "One-time code"
         default: "Not sorted yet"
         }

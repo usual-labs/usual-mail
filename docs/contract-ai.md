@@ -484,17 +484,16 @@ only filling; "2026-11-19 event audit": status and `when` together) ran on real 
 the per-thread flag (`threads.payment_again`) is the payment details'.
 
 **Sections, computed by each client** (the server sends none). Since 2026-12-05 the tab is named **Updates** in the apps
-(the owner's words: "change the notifications tab to 'Updates'"; the category stays `notification` and the Gmail label
-`Usual Mail/Notifications`) and sorted **by arrival, as an inbox is** (the owner's decision of that day: mail with no
-`when` fell under Earlier and new mail was missed): by when a row's newest mail arrived (`lastMessageAt`) on the
-person's own clock and date, newest first, in **Today**, **Yesterday**, **This week** (two to six days ago, a rolling
-week) and **Earlier**; a newest mail dated after the person's clock counts as today. `when` no longer places a row; the
-row's words still lead with the event and when it matters. Until then the sections came from `when.date` (Today, a later
-date in Coming up soonest first, no date or a past one in Earlier). A group's row is placed by its shown thread, its
-newest mail ([Words](contract.md#words)), so an update arriving in a group moves its row to the top. **Not built:**
-joining a shop's and a carrier's mails about one parcel, an appointment moved to another day, grouping receipts or
-newsletters, a window that spans two days (the field has one date), a "needs you" mark for alerts and deadlines, adding
-to a calendar.
+(the owner's words: "change the notifications tab to 'Updates'"; the category stays `notification`) and sorted **by
+arrival, as an inbox is** (the owner's decision of that day: mail with no `when` fell under Earlier and new mail was
+missed): by when a row's newest mail arrived (`lastMessageAt`) on the person's own clock and date, newest first, in
+**Today**, **Yesterday**, **This week** (two to six days ago, a rolling week) and **Earlier**; a newest mail dated after
+the person's clock counts as today. `when` no longer places a row; the row's words still lead with the event and when it
+matters. Until then the sections came from `when.date` (Today, a later date in Coming up soonest first, no date or a
+past one in Earlier). A group's row is placed by its shown thread, its newest mail ([Words](contract.md#words)), so an
+update arriving in a group moves its row to the top. **Not built:** joining a shop's and a carrier's mails about one
+parcel, an appointment moved to another day, grouping receipts or newsletters, a window that spans two days (the field
+has one date), a "needs you" mark for alerts and deadlines, adding to a calendar.
 
 ### Notification groups
 

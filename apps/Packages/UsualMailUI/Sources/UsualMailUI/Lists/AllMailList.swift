@@ -72,7 +72,7 @@ struct AllMailRow: Equatable {
     }
 
     /// The quiet word for where Usual Mail filed a thread: "Screening" while its sender isn't let in, else its kind
-    /// when it is a filed one ("Newsletter", "Receipt", "Invoice", "Notification", "Code" for a one-time code). Nil for
+    /// when it is a filed one ("Newsletter", "Receipt", "Invoice", "Update", "Code" for a one-time code). Nil for
     /// conversations and unsorted mail.
     static func label(for thread: MailThread) -> String? {
         if thread.screened { return "Screening" }
@@ -80,7 +80,7 @@ struct AllMailRow: Equatable {
         case .newsletter: return "Newsletter"
         case .receipt: return "Receipt"
         case .invoice: return "Invoice"
-        case .notification: return "Notification"
+        case .notification: return "Update"
         case .otp: return "Code"
         default: return nil
         }

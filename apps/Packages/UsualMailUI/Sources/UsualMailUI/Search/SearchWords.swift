@@ -14,7 +14,7 @@ enum SearchWords {
 
     /// The quiet word for where a found mail lives: "Archived" for done mail (only search finds it), "Screening" while
     /// its sender isn't let in, "Snoozed" while it waits, "To reply" or "Pinned" on a stack, else the kind of a filed
-    /// mail in the Inbox page's words ("Newsletter", "Receipt", "Invoice", "Notification", "Code";
+    /// mail in the Inbox page's words ("Newsletter", "Receipt", "Invoice", "Update", "Code";
     /// `AllMailRow.label(for:)`), so both pages call an invoice an invoice (until 2026-11-29 search said "Receipts",
     /// the tab, for both kinds), and "Home" for conversations and what nobody has sorted.
     static func place(of thread: MailThread, now: Date) -> String {
@@ -103,7 +103,7 @@ enum SearchWords {
             case .newsletter: "Newsletters"
             case .invoice: "Invoices"
             case .receipt: "Receipts"
-            case .notification: "Notifications"
+            case .notification: "Updates"
             case .otp: "Codes"
             case .uncategorized: "Not sorted"
             case .unknown(let raw): raw

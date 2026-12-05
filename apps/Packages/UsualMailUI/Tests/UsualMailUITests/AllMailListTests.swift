@@ -106,7 +106,7 @@ struct AllMailListTests {
         #expect(label(.newsletter) == "Newsletter")
         #expect(label(.receipt) == "Receipt")
         #expect(label(.invoice) == "Invoice")
-        #expect(label(.notification) == "Notification")
+        #expect(label(.notification) == "Update")
         #expect(label(.otp) == "Code")
         // Conversations and unsorted mail carry none, a kind this app doesn't know included.
         #expect(label(.conversation) == nil)

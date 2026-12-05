@@ -126,9 +126,10 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
     marker and the three under it; `-UsualMailRead thr_8,thr_4` opens it with nothing new, and `-UsualMailArrive thr_8`
     brings thr_8 three seconds after launch, for the capsule (apps.md, launch options).
 - **Updates** (named Notifications until 2026-12-05, the owner's words: "change the notifications tab to 'Updates'"; the
-  raw `Tab.notifications`, the launch option `notifications`, the swipe setting's stored key, the category
-  `notification` and the Gmail label `Usual Mail/Notifications` stay; kind words stay too, as "Newsletter" does under
-  the Feed: Move to's "Notification", the Inbox page's and why it's here's, search's "Notifications" chip;
+  raw `Tab.notifications`, the launch option `notifications`, the swipe setting's stored key and the category
+  `notification` stay; the Gmail label becomes `Usual Mail/Updates` on the server (the owner's "rename label and give
+  task a new label", the `tasks` branch's), and so the kind words became "Update" too, in a commit of their own: Move
+  to's, the Inbox page's, search's results and why it's here's, and search's chip "Updates";
   `Lists/NotificationsView.swift`, `NotificationSections.swift`, `EventWords.swift`, owner's "Yes, build both" of
   2026-11-19): `notification` threads, and since 2026-12-01 `otp` ones (one-time codes and sign-in links, which no tab
   listed before; the owner's "show the notification tab": `Tab.notifications.categories`). **Sorted by arrival, as an
@@ -145,9 +146,9 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
   never converted. The mail page's box shows the event line over `about`. Home doesn't list them. **Code mail** has no
   event and is placed by its arrival as every row is; its row is Home's (the subject over "Sender - opening words": a
   code is never summarized), and the AI's note under the list doesn't count it as waiting for a summary
-  (`AIWords.note`). The tab's dot, the row menu (Move to offers no one-time code; choosing Notification moves it from
-  `otp` to `notification`, still on the tab), the swipes, Mark as read and Undo treat it as any row; search's "Codes"
-  chip is unchanged.
+  (`AIWords.note`). The tab's dot, the row menu (Move to offers no one-time code; choosing Update moves it from `otp` to
+  `notification`, still on the tab), the swipes, Mark as read and Undo treat it as any row; search's "Codes" chip is
+  unchanged.
   One row per `event.group` (`Lists/NotificationRows.swift`): the group's newest thread, its section and place by that
   thread's arrival (an update arriving moves the row to the top), unread if any is; a 10 pt "N updates" button at the subtitle's right end expands the older threads inline, 22 pt in,
   remembered per group for the session; opening the row marks every unread thread in the group read as one silent

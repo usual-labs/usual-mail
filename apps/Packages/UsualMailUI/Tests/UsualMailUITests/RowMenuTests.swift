@@ -30,7 +30,7 @@ struct RowMenuTests {
     private func moveTo(current: UsualMailKit.Category?) -> RowMenu.Item {
         let kinds: [(String, UsualMailKit.Category)] = [
             ("Conversation", .conversation), ("Newsletter", .newsletter), ("Receipt", .receipt), ("Invoice", .invoice),
-            ("Notification", .notification),
+            ("Update", .notification),
         ]
         return .menu("Move to", kinds.map { .pick($0.0, .categorize($0.1), current: $0.1 == current) })
     }

@@ -31,7 +31,7 @@ struct SearchPageTests {
         #expect(SearchWords.place(of: thread(category: .newsletter), now: now) == "Newsletter")
         #expect(SearchWords.place(of: thread(category: .invoice), now: now) == "Invoice")
         #expect(SearchWords.place(of: thread(category: .receipt), now: now) == "Receipt")
-        #expect(SearchWords.place(of: thread(category: .notification), now: now) == "Notification")
+        #expect(SearchWords.place(of: thread(category: .notification), now: now) == "Update")
         #expect(SearchWords.place(of: thread(category: .otp), now: now) == "Code")
         for category in [UsualMailKit.Category.newsletter, .invoice, .receipt, .notification, .otp] {
             #expect(
@@ -126,7 +126,7 @@ struct SearchPageTests {
         #expect(SearchWords.chip(.before(time("2026-11-15T00:00:00Z")), timeZone: utc) == "Before 15 Nov 2026")
         #expect(
             SearchKind.all.map(SearchWords.kind) == [
-                "Conversations", "Newsletters", "Invoices", "Receipts", "Notifications", "Codes", "Not sorted",
+                "Conversations", "Newsletters", "Invoices", "Receipts", "Updates", "Codes", "Not sorted",
                 "Screening", "Archived",
             ])
         #expect(SearchWords.person(dana) == ("Dana Whitfield", "dana@lumen.example · 4 mails"))
