@@ -437,6 +437,13 @@ export interface MailProvider {
    * Empty when the provider has no such conversation.
    */
   fetchThread?(threadKey: string): Promise<ProviderMessage[]>;
+  /**
+   * Optional (Gmail): renames the notifications label to `to`'s name, from the other one, in place (`labels.patch`), or,
+   * when `merge` and the target name is taken, moves every message under the old label to it and deletes the emptied old
+   * label; afterwards the provider uses `to`'s name. A person's to call, through the server (before going back to an
+   * older version: docs/contract-sync.md, "Providers").
+   */
+  renameNotificationLabel?(to: NotificationLabelChoice, options: { merge: boolean }): Promise<NotificationLabelRenamed>;
   /** Close connections. */
   close(): Promise<void>;
 }
@@ -457,6 +464,15 @@ export interface ProviderOptions {
    */
   names?: Partial<Record<FiledCategory | "screening" | Stack | "snoozed" | "tasks", string>>;
   /**
+   * Which Gmail label holds notifications (docs/contract-sync.md, "Providers"; 2026-12-05), as the server keeps it for the
+   * inbox: `updates` (the server's own `Usual Mail/Updates`), `notifications` (keep `Usual Mail/Notifications`), or
+   * absent while undecided: then the provider renames the old label in place when only it exists, keeps the old name when
+   * a `Usual Mail/Updates` it didn't make is there, and says what it found (`onNotificationLabel`). IMAP ignores it.
+   */
+  notificationLabel?: NotificationLabelChoice;
+  /** Told what an undecided inbox's notifications label became, for the server to keep (`notificationLabel`). */
+  onNotificationLabel?: (found: NotificationLabelFound) => void;
+  /**
    * When given, a provider whose own checker the server trusts says what it proved about each message's From domain
    * (`ProviderMessage.fromCheck`, `fromChecks`). The server gives it when it shows sender pictures.
    */
@@ -467,3 +483,39 @@ export interface ProviderOptions {
 }
 
 export type ProviderFactory = (credentials: unknown, options?: ProviderOptions) => MailProvider;
+
+/** Which Gmail label holds an inbox's notifications: the server's own `Usual Mail/Updates`, or `Usual Mail/Notifications`. */
+export type NotificationLabelChoice = "updates" | "notifications";
+
+/**
+ * What an undecided inbox's notifications label became: renamed to `Updates` in place, `Updates` made by the provider,
+ * `Updates` found alone beside the server's other labels (another server of ours made it), the old name kept because a
+ * `Usual Mail/Updates` the server didn't make was there (`not_ours`), or a rename Gmail
+ * refused (tried again when the provider next opens; the old name used meanwhile).
+ */
+export type NotificationLabelFound =
+  | { label: "updates"; how: "renamed" | "created" | "found" }
+  | { label: "notifications"; how: "not_ours" }
+  | { refused: true };
+
+/** `PUT /v1/labels/notifications`: which name every Gmail inbox's notifications label takes (a person's call). */
+export interface NotificationLabelInput {
+  use: NotificationLabelChoice;
+}
+
+/** What the rename did for each inbox: as the provider answered, `not_gmail` for an IMAP inbox, or `failed` with why. */
+export interface NotificationLabelResult {
+  use: NotificationLabelChoice;
+  inboxes: Array<{ inboxId: string; outcome: NotificationLabelRenamed["outcome"] | "not_gmail" | "failed"; moved: number; error?: string }>;
+}
+
+/**
+ * What renaming the notifications label did (`MailProvider.renameNotificationLabel`): `renamed` in place, `merged` (the
+ * target name was taken: every message under the old label moved to it and the emptied old label deleted), `taken` (the
+ * target was taken and merging wasn't allowed: nothing done), or `nothing` (no label under the old name).
+ */
+export interface NotificationLabelRenamed {
+  outcome: "renamed" | "merged" | "taken" | "nothing";
+  /** With `merged`: how many messages moved. */
+  moved: number;
+}

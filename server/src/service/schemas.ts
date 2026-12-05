@@ -263,3 +263,6 @@ export function check<const S extends v.GenericSchema>(schema: S, value: unknown
   });
   throw new ServiceError("invalid", `${what}: ${problems.join("; ")}`);
 }
+
+/** `PUT /v1/labels/notifications`: which name the notifications label takes. */
+export const NotificationLabelSchema = v.strictObject({ use: v.picklist(["notifications", "updates"], "use is notifications or updates") });

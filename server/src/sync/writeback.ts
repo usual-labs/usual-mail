@@ -36,13 +36,15 @@ export interface Belongs {
 }
 
 /**
- * Whether a thread carries Gmail's Tasks label (the owner's decision of 2026-12-05): it has a task served, isn't done or
- * screened, and isn't an appointment whose day has passed where the server runs (its time zone, `timeZone`): the apps
+ * Whether a thread carries Gmail's Tasks label (the owner's decision of 2026-12-05): it has a task served, isn't done,
+ * isn't screened unless the task is a person's own (the review of 1972de6: their label stays, shown once the sender is
+ * let in), and isn't an appointment whose day has passed where the server runs (its time zone, `timeZone`): the apps
  * leave those out of Tasks by the person's own date, so the label goes too (`labelledPastAppointments`).
  */
 export function labelledTask(thread: { task?: Task | null; done: boolean; screened: boolean }, now: number, timeZone: string): boolean {
   const task = thread.task;
-  if (!task || thread.done || thread.screened) return false;
+  // On a screened thread only a person's own label stays (they put it there in Gmail); the AI's task never shows there.
+  if (!task || thread.done || (thread.screened && task.source === "ai")) return false;
   return !(task.kind === "appointment" && task.due !== null && task.due.date < zonedDate(now, timeZone));
 }
 

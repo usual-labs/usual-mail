@@ -28,9 +28,9 @@ describe("scored against the hand-written answers", () => {
   const report = scoreRecording(set, handWritten);
 
   test("the server's checks lift precision without costing recall", () => {
-    assert.deepEqual([report.mails, report.positives], [47, 21]);
-    assert.deepEqual(report.raw, { truePositives: 20, falsePositives: 16, falseNegatives: 1, trueNegatives: 10, precision: 20 / 36, recall: 20 / 21 });
-    assert.deepEqual(report.checked, { truePositives: 20, falsePositives: 2, falseNegatives: 1, trueNegatives: 24, precision: 20 / 22, recall: 20 / 21 });
+    assert.deepEqual([report.mails, report.positives], [48, 21]);
+    assert.deepEqual(report.raw, { truePositives: 20, falsePositives: 17, falseNegatives: 1, trueNegatives: 10, precision: 20 / 37, recall: 20 / 21 });
+    assert.deepEqual(report.checked, { truePositives: 20, falsePositives: 2, falseNegatives: 1, trueNegatives: 25, precision: 20 / 22, recall: 20 / 21 });
     assert.deepEqual([report.kindAccuracy, report.actionAccuracy], [1, 1]);
     assert.equal(report.dueAccuracy, 17 / 18, "the wrong date dropped, the task kept undated");
   });
@@ -42,6 +42,7 @@ describe("scored against the hand-written answers", () => {
     assert.ok(lines.includes("  stopped by the checks: out-for-delivery (task:delivery)"));
     assert.ok(lines.includes("  stopped by the checks: appointment-followup (task:past)"));
     assert.ok(lines.includes("  stopped by the checks: invoice-due (task:payment)"), "a plain bill stays no task");
+    assert.ok(lines.includes("  stopped by the checks: booking-no-date (task:no_date)"), "an appointment with no date is none");
     const kept = (id: string) => report.outcomes.find((outcome) => outcome.id === id)!.kept;
     assert.deepEqual(kept("payment-failed"), { kind: "todo", action: "Update payment card", due: null }, "a failed payment's card: a to-do");
     assert.deepEqual(kept("card-expiring"), { kind: "todo", action: "Update card details", due: { date: "2026-12-31", time: null } });

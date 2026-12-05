@@ -1,6 +1,7 @@
 // Messages and threads as sync writes them: finding a known message, adding a new one, starting a thread,
 // and recomputing what a thread shows from its messages. Runs under `ctx.lock`.
 
+import { clearCorrectionWords } from "../service/corrections.ts";
 import type { Address, ProviderMessage } from "@usualmail/core";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { attachments, heldCopies, messages, threads, type InboxRow, type MessageRow, type ThreadRow } from "../db/index.ts";
@@ -156,6 +157,8 @@ export async function refreshThread(ctx: Ctx, threadId: string): Promise<void> {
   if (list.length === 0) {
     if (!row.removed) {
       await ctx.db.update(threads).set({ removed: true, version: sql`${threads.version} + 1` }).where(eq(threads.id, threadId));
+      // Its mail is gone: its corrections keep what changed, without the words and dates of its tasks.
+      await clearCorrectionWords(ctx, { threadId });
     }
     return;
   }

@@ -1,9 +1,10 @@
 /**
  * Notifications' label renamed to "Usual Mail/Updates" (the owner's "rename label", 2026-12-05), in place: `labels.patch`
- * on its id, so every message keeps it with nothing relabelled; a person's own "Updates" adopted with the old label kept
- * and still read; a refused rename leaving the old name in use; a start cut off mid-rename; two accounts each on their
- * own. And the Tasks label beside the category's: added and taken off, read back, and a name Gmail refuses not
- * breaking the write.
+ * on its id, so every message keeps it with nothing relabelled, each outcome reported for the server to keep; a person's
+ * own "Updates" never adopted (the old name kept for that account); a refused rename leaving the old name in use; a start
+ * cut off mid-rename; two accounts each on their own; the inbox's choice honoured; and the rename back, in place or by
+ * moving every message when the old name was made again, losing no label. And the Tasks label beside the category's:
+ * added and taken off, read back, and a name Gmail refuses not breaking the write.
  */
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
@@ -15,7 +16,7 @@ const sorted = (list: string[]) => [...list].sort();
 const OLD = "Usual Mail/Notifications";
 const NEW = "Usual Mail/Updates";
 
-async function setup(options: { labels?: string[]; refuse?: number; address?: string } = {}) {
+async function setup(options: { labels?: string[]; refuse?: number; address?: string; choice?: "updates" | "notifications" } = {}) {
   let now = Date.parse("2026-12-05T09:00:00Z");
   const clock = { now: () => now, sleep: async (ms: number) => void (now += ms) };
   const fake = new FakeGmail({ address: options.address ?? ADDRESS, now: clock.now });
@@ -24,11 +25,16 @@ async function setup(options: { labels?: string[]; refuse?: number; address?: st
   if (options.refuse !== undefined) fake.refuseLabelRename = options.refuse;
   const message = await fake.deliver(plainMessage({ from: "Parcelway <notices@parcelway.example>", to: options.address ?? ADDRESS, subject: "Out for delivery" }).raw);
   if (made.has(OLD)) fake.mailbox.modify(message, [made.get(OLD)!], []);
-  const open = () => createGmailProvider(fake.credentials, { fetch: fake.fetch, clock, quotaPerSecond: 1_000_000 });
+  const found: unknown[] = [];
+  const open = (choice = options.choice) => createGmailProvider(fake.credentials, {
+    fetch: fake.fetch, clock, quotaPerSecond: 1_000_000,
+    ...(choice && { notificationLabel: choice }),
+    onNotificationLabel: (report) => found.push(report),
+  });
   const names = () => [...message.labelIds].map((id) => fake.mailbox.labels.get(id)?.name ?? id).sort();
   const label = (name: string) => [...fake.mailbox.labels.values()].find((l) => l.name === name);
   const patches = () => fake.requests.filter((r) => r.method === "PATCH").length;
-  return { fake, open, message, made, names, label, patches };
+  return { fake, open, message, made, names, label, patches, found };
 }
 
 describe("notifications' label renamed to Updates", () => {
@@ -38,7 +44,7 @@ describe("notifications' label renamed to Updates", () => {
   });
 
   it("renames the old label in place: the same id, every message keeps it, read as a notification", async () => {
-    const { open, made, names, label, patches } = await setup({ labels: [OLD] });
+    const { open, made, names, label, patches, found } = await setup({ labels: [OLD] });
     const state = await syncAll(open(), null);
     const [read] = [...state.view.values()];
     assert.equal(read!.placement.category, "notification");
@@ -46,28 +52,57 @@ describe("notifications' label renamed to Updates", () => {
     assert.equal(label(NEW)?.id, made.get(OLD), "the same label, renamed");
     assert.equal(label(OLD), undefined);
     assert.deepEqual(names(), sorted(["INBOX", NEW, "UNREAD"]), "nothing relabelled");
-    await syncAll(open(), null);
+    assert.deepEqual(found, [{ label: "updates", how: "renamed" }], "reported, for the server to keep");
+    await syncAll(open("updates"), null);
     assert.equal(patches(), 1, "a later start finds it done: never twice");
   });
 
-  it("adopts a person's own Updates label; the old one is kept and still read; a write moves a message to Updates", async () => {
-    const { open, made, names, label, patches, message } = await setup({ labels: [OLD, NEW] });
+  it("never adopts a person's own Updates label: the old name is kept for that account, their label left alone", async () => {
+    const { open, made, names, label, patches, message, found } = await setup({ labels: [OLD, NEW] });
+    const theirs = made.get(NEW)!;
     const provider = open();
     const state = await syncAll(provider, null);
     const [read] = [...state.view.values()];
-    assert.equal(read!.placement.category, "notification", "the old name reads as notifications");
+    assert.equal(read!.placement.category, "notification", "the old name is still notifications'");
     assert.equal(patches(), 0, "no rename onto a person's label");
-    assert.equal(label(OLD)?.id, made.get(OLD), "never deleted");
-    const [placed] = await provider.apply([{ op: "place", ref: read!.ref, inInbox: true, category: "notification", screened: false }]);
-    assert.ok(placed?.ok, placed?.error);
-    assert.deepEqual(names(), sorted(["INBOX", NEW, "UNREAD"]), "today's name, the old one taken off this message");
-    assert.ok(message.labelIds.has(made.get(NEW)!));
-    await provider.apply([{ op: "place", ref: read!.ref, inInbox: true, category: "receipt", screened: false }]);
-    assert.deepEqual(names(), sorted(["INBOX", "UNREAD", "Usual Mail/Receipts"]));
+    assert.deepEqual(found, [{ label: "notifications", how: "not_ours" }]);
+    await provider.apply([{ op: "place", ref: read!.ref, inInbox: true, category: "notification", screened: false }]);
+    assert.deepEqual(names(), sorted(["INBOX", OLD, "UNREAD"]), "written under the old name");
+    assert.ok(label(NEW) && label(NEW)!.id === theirs && !message.labelIds.has(theirs), "their label untouched");
+  });
+
+  it("reads a message under a person's own Updates label as no category of ours", async () => {
+    const { fake, open, made, found } = await setup({ labels: [NEW] });
+    const filed = await fake.deliver(plainMessage({ from: "Dana <dana@lumen.example>", to: ADDRESS, subject: "My own filing" }).raw);
+    fake.mailbox.modify(filed, [made.get(NEW)!], []);
+    const state = await syncAll(open(), null);
+    const mine = [...state.view.values()].find((m) => m.subject === "My own filing")!;
+    assert.equal(mine.placement.category, null, "a conversation they filed under their label stays one");
+    assert.deepEqual(found, [{ label: "notifications", how: "not_ours" }]);
+  });
+
+  it("a lone Updates label beside the server's other labels is another server's of ours: read back as notifications", async () => {
+    const { fake, open, made, patches, found } = await setup({ labels: [NEW, "Usual Mail/Receipts"] });
+    const filed = await fake.deliver(plainMessage({ from: "Parcelway <notices@parcelway.example>", to: ADDRESS, subject: "Delivered" }).raw);
+    fake.mailbox.modify(filed, [made.get(NEW)!], []);
+    const state = await syncAll(open(), null);
+    assert.equal([...state.view.values()].find((m) => m.subject === "Delivered")!.placement.category, "notification");
+    assert.equal(patches(), 0);
+    assert.deepEqual(found, [{ label: "updates", how: "found" }]);
+  });
+
+  it("honours the inbox's choice: the old name kept, no rename, while it says so", async () => {
+    const { open, patches, names, message, made } = await setup({ labels: [OLD], choice: "notifications" });
+    const provider = open();
+    const state = await syncAll(provider, null);
+    await provider.apply([{ op: "place", ref: [...state.view.values()][0]!.ref, inInbox: true, category: "notification", screened: false }]);
+    assert.equal(patches(), 0);
+    assert.ok(message.labelIds.has(made.get(OLD)!));
+    assert.deepEqual(names(), sorted(["INBOX", OLD, "UNREAD"]));
   });
 
   it("a refused rename leaves the old name in use, written and read, and makes no second label", async () => {
-    const { open, made, names, label, patches } = await setup({ labels: [OLD], refuse: 403 });
+    const { open, made, names, label, patches, found } = await setup({ labels: [OLD], refuse: 403 });
     const provider = open();
     const state = await syncAll(provider, null);
     const [read] = [...state.view.values()];
@@ -77,16 +112,18 @@ describe("notifications' label renamed to Updates", () => {
     assert.equal(label(NEW), undefined, "no Updates label made beside it");
     assert.deepEqual(names(), sorted(["INBOX", OLD, "UNREAD"]));
     assert.equal(label(OLD)?.id, made.get(OLD));
+    assert.deepEqual(found, [{ refused: true }], "reported once, to be logged; tried again at the next opening");
   });
 
   it("a label the person deleted is simply made anew under today's name when needed", async () => {
-    const { open, names, patches } = await setup();
+    const { open, names, patches, found } = await setup();
     const provider = open();
     const state = await syncAll(provider, null);
     const [read] = [...state.view.values()];
     await provider.apply([{ op: "place", ref: read!.ref, inInbox: true, category: "notification", screened: false }]);
     assert.equal(patches(), 0);
     assert.deepEqual(names(), sorted(["INBOX", NEW, "UNREAD"]));
+    assert.deepEqual(found, [{ label: "updates", how: "created" }], "the server's own from then on");
   });
 
   it("two accounts on one server: each renamed on its own", async () => {
@@ -96,6 +133,43 @@ describe("notifications' label renamed to Updates", () => {
     assert.ok(first.label(NEW) && second.label(OLD) && !second.label(NEW), "the second account untouched by the first's");
     await syncAll(second.open(), null);
     assert.ok(second.label(NEW) && !second.label(OLD));
+  });
+});
+
+describe("the rename back, before an older version", () => {
+  it("in place when the old name is free: the same label, every message keeps it; then the old name is used", async () => {
+    const { open, names, label, made } = await setup({ labels: [OLD] });
+    await syncAll(open(), null);
+    const provider = open("updates");
+    assert.deepEqual(await provider.renameNotificationLabel!("notifications", { merge: true }), { outcome: "renamed", moved: 0 });
+    assert.equal(label(OLD)?.id, made.get(OLD), "the same label, renamed back");
+    assert.equal(label(NEW), undefined);
+    assert.deepEqual(names(), sorted(["INBOX", OLD, "UNREAD"]));
+    const state = await syncAll(open("notifications"), null);
+    assert.equal([...state.view.values()][0]!.placement.category, "notification");
+  });
+
+  it("when an older server made the old name again: every message moved onto it, nothing lost, the emptied label deleted", async () => {
+    const { fake, open, names, label, message } = await setup({ labels: [OLD] });
+    await syncAll(open(), null);
+    const remade = fake.mailbox.createLabel(OLD, {})!;
+    const later = await fake.deliver(plainMessage({ from: "Parcelway <notices@parcelway.example>", to: ADDRESS, subject: "Delivered" }).raw);
+    fake.mailbox.modify(later, [remade.id], []);
+    const tasks = fake.mailbox.createLabel("Usual Mail/Tasks", {})!;
+    fake.mailbox.modify(message, [tasks.id], []);
+    const provider = open("updates");
+    assert.deepEqual(await provider.renameNotificationLabel!("notifications", { merge: true }), { outcome: "merged", moved: 1 });
+    assert.equal(label(NEW), undefined, "the emptied label deleted");
+    assert.deepEqual(names(), sorted(["INBOX", OLD, "UNREAD", "Usual Mail/Tasks"]), "moved, its other labels kept");
+    assert.ok(later.labelIds.has(remade.id));
+  });
+
+  it("nothing to rename leaves everything as it is; forward again never merges onto a taken name", async () => {
+    const fresh = await setup({ labels: [OLD] });
+    assert.deepEqual(await fresh.open("notifications").renameNotificationLabel!("notifications", { merge: true }), { outcome: "nothing", moved: 0 });
+    const taken = await setup({ labels: [OLD, NEW] });
+    assert.deepEqual(await taken.open("notifications").renameNotificationLabel!("updates", { merge: false }), { outcome: "taken", moved: 0 });
+    assert.ok(taken.label(OLD) && taken.label(NEW));
   });
 });
 

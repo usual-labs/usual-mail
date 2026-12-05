@@ -2,7 +2,7 @@
  * A fake of Gmail's REST API and Google's token endpoint, as a `fetch` function. It answers the routes the
  * Gmail provider uses with the request and response shapes from Google's reference pages (users.getProfile,
  * messages.list/get (raw, minimal, metadata and full, with `sizeEstimate`; the full form's parts in payload.ts)/modify/
- * trash/untrash/send, messages.attachments.get, threads.list/get, history.list, labels.list/create/patch, the OAuth token
+ * trash/untrash/send/batchModify, messages.attachments.get, threads.list/get, history.list, labels.list/create/patch/delete, the OAuth token
  * endpoint and the documented error bodies; search operators in search.ts), and lets tests break things on purpose:
  * expire tokens or history, revoke the refresh token, or answer the next requests with rate-limit errors. Tests can
  * slow every answer down (`latencyMs`) and read how many requests of each kind were in flight at once (`peakInFlight`).
@@ -218,7 +218,29 @@ export class FakeGmail {
       if (!created) return error(409, "duplicate", "Label name exists or conflicts", undefined, "ALREADY_EXISTS");
       return json(200, created);
     }
+    if (method === "POST" && path === "/messages/batchModify") {
+      // messages.batchModify: at most a thousand ids, every label known, none both added and removed.
+      const ids = stringList(body?.ids);
+      const add = stringList(body?.addLabelIds);
+      const remove = stringList(body?.removeLabelIds);
+      if (ids.length === 0 || ids.length > 1000) return error(400, "invalidArgument", "Between 1 and 1000 ids");
+      for (const id of [...add, ...remove]) if (!box.labels.has(id)) return error(400, "invalidArgument", `Invalid label: ${id}`);
+      if (add.some((id) => remove.includes(id))) return error(400, "invalidArgument", "Label can't be both added and removed");
+      for (const id of ids) {
+        const found = box.messages.get(id);
+        if (found) box.modify(found, add, remove);
+      }
+      return new Response(null, { status: 204 });
+    }
     const labelPath = /^\/labels\/([^/]+)$/.exec(path);
+    if (method === "DELETE" && labelPath) {
+      // labels.delete: the label goes from every message, as Gmail's does.
+      const label = box.labels.get(decodeURIComponent(labelPath[1]!));
+      if (!label || label.type === "system") return error(404, "notFound", "Requested entity was not found.");
+      for (const message of box.messages.values()) if (message.labelIds.has(label.id)) box.modify(message, [], [label.id]);
+      box.labels.delete(label.id);
+      return new Response(null, { status: 204 });
+    }
     if (method === "PATCH" && labelPath) {
       // labels.patch: a new name on the same id, so every message keeps the label.
       const label = box.labels.get(decodeURIComponent(labelPath[1]!));

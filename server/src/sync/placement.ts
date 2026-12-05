@@ -215,7 +215,6 @@ function followLabels(
   if (stack.stackAdded) result = { ...result, stack: stack.stackNow ?? null, done: false };
   else if (stack.stackRemoved) result.stack = null;
   if (was.snoozed && !after.snoozed && waiting(result, now)) result = { ...result, ...NO_COME_BACK };
-  result = followTaskLabel(result, current, was, after);
   // The Tasks label put on there files the thread too: a task is open, as "Add to Tasks" brings a done thread back.
   const filedThere = stack.stackAdded || (Boolean(after.screened) && !was.screened)
     || (isFiled(after.category) && after.category !== was.category) || (Boolean(after.task) && !was.task);
@@ -231,15 +230,16 @@ function followLabels(
   }
   // Whatever made a done thread out of the inbox not done (a stack's label too) leaves it where it is.
   if (current.done && !result.done && !after.inInbox) result.keptOut = true;
-  return result;
+  // The Tasks label last, once done is known: archiving with the label taken off is done only (the review of 1972de6).
+  return followTaskLabel(result, current, was, after);
 }
 
 /**
  * Gmail's Tasks label added or taken off there by the person (the owner's decision of 2026-12-05), read only as a move,
  * so the server's own writes, already in `was`, never read back: added to a thread with no task, it is a task, the
  * person's (by the mailbox: `by` null; its words and date the AI's, if any, else none, so apps show the summary);
- * taken off a thread with a task that stays not done, it is no task. A thread archived there is done, which ends its
- * label by the server's write, not by this.
+ * taken off a thread with a task that stays not done, it is no task. Read after done: a thread archived there in the
+ * same change (or already done) is done only, with no choice, since done ends its label by the server's own write.
  */
 function followTaskLabel(result: ThreadState, current: ThreadState, was: Placed, after: ProviderPlacement): ThreadState {
   if (Boolean(was.task) === Boolean(after.task)) return result;

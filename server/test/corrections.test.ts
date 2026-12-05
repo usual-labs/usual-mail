@@ -74,10 +74,10 @@ describe("task corrections", () => {
     const choice = await t.server.act(t.person, { threadIds: [th.id], action: { kind: "task" } });
     assert.equal((await log()).length, 1, "a miss: the AI's newest answer had none");
     await t.server.undo(t.person, choice.records[0]!.id);
-    assert.equal((await log()).length, 1, "an undo is no correction");
+    assert.equal((await log()).length, 0, "undone, the correction never stood: its row goes with its record");
     await t.server.createRule(t.person, { inboxId: inbox.id, text: "Tasks from Dana", match: { from: KNOWN.email }, then: [{ kind: "task" }] });
     await t.receive(inbox, { from: KNOWN, subject: "Something new", text: "Hello" });
-    assert.equal((await log()).length, 1, "a rule's doing isn't one");
+    assert.equal((await log()).length, 0, "a rule's doing isn't one");
   });
 });
 
@@ -112,6 +112,49 @@ describe("category corrections", () => {
     const [row] = await log();
     assert.deepEqual([row!.kind, row!.by, row!.actor, row!.ai, row!.to], ["category", "mailbox", undefined, { category: "notification" }, { category: "receipt" }]);
     assert.equal(row!.threadId, th.id);
+  });
+});
+
+describe("the review of 1972de6", () => {
+  test("Not a task, then Undo: no row", async () => {
+    const { thread: th } = await thread(AI_TASK);
+    const choice = await t.server.act(t.person, { threadIds: [th.id], action: { kind: "not_task" } });
+    assert.equal((await log()).length, 1);
+    await t.server.undo(t.person, choice.records[0]!.id);
+    assert.deepEqual(await log(), []);
+  });
+
+  test("a changed task says which parts; the summary splits by kind and who", async () => {
+    const { thread: th } = await thread(AI_TASK);
+    await t.server.act(t.person, { threadIds: [th.id], action: { kind: "task", task: { kind: "todo", due: { date: "2026-12-09", time: null, endTime: null } } } });
+    const answer = await t.server.corrections(t.person, {});
+    assert.deepEqual(answer.items[0]!.changed, ["kind", "due"]);
+    assert.deepEqual(answer.summary.bySource, [{ kind: "task_changed", by: "person", count: 1 }]);
+  });
+
+  test("words and dates kept while the thread is held, cleared once it is gone; kind, who, what changed, model and words' version kept", async () => {
+    const { inbox, thread: th } = await thread(AI_TASK);
+    await t.server.act(t.person, { threadIds: [th.id], action: { kind: "task", task: { action: "Sign it today", due: { date: "2026-12-09", time: null, endTime: null } } } });
+    let [row] = await log();
+    assert.deepEqual([row!.ai, row!.cleared], [{ task: { kind: "request", action: "Sign the contract", due: null } }, undefined]);
+    const mailbox = t.mailboxes.get(inbox.address)!;
+    for (const message of mailbox.messages().filter((m) => m.subject === "About conversation")) mailbox.remove(message.ref);
+    await t.sync(inbox);
+    [row] = await log();
+    assert.deepEqual({ ai: row!.ai, to: row!.to, cleared: row!.cleared, changed: row!.changed, kind: row!.kind, by: row!.by, model: row!.model, prompt: row!.prompt }, {
+      ai: { task: { kind: "request", action: null, due: null } },
+      to: { task: { kind: "request", action: null, due: null } },
+      cleared: true, changed: ["action", "due"], kind: "task_changed", by: "person", model: "fake/summarize", prompt: TASK_PROMPT_VERSION,
+    });
+    assert.doesNotMatch(JSON.stringify(await t.server.corrections(t.person, {})), /Sign/);
+  });
+
+  test("an inbox removed: its rows stay, cleared of words, and a person still reads them", async () => {
+    const { inbox, thread: th } = await thread(AI_TASK);
+    await t.server.act(t.person, { threadIds: [th.id], action: { kind: "not_task" } });
+    await t.server.removeInbox(t.person, inbox.id);
+    const [row] = await log();
+    assert.deepEqual([row!.kind, row!.inboxId, row!.cleared, row!.ai], ["task_false", inbox.id, true, { task: { kind: "request", action: null, due: null } }]);
   });
 });
 

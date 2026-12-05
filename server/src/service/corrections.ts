@@ -28,7 +28,7 @@ import { CATEGORY_PROMPT_VERSION } from "../ai/prompt.ts";
 import { aiCorrections, threads, type AiTask, type CorrectionRow } from "../db/index.ts";
 import { inList } from "../db/params.ts";
 import { decodeCursor, encodeCursor, iso } from "../util.ts";
-import { listScope, requirePerson } from "./access.ts";
+import { requirePerson } from "./access.ts";
 import type { Ctx } from "./context.ts";
 import type { ThreadState } from "./state.ts";
 import { servedTask } from "./tasks.ts";
@@ -48,31 +48,39 @@ function correctorOf(actor: Actor | null): { by: CorrectionBy; actor: Actor | nu
 const asTask = (task: { kind: CorrectionTask["kind"]; action: string | null; due: CorrectionTask["due"] }): CorrectionTask =>
   ({ kind: task.kind, action: task.action, due: task.due });
 
-/** A row about to be written: everything but its id and time. */
-type Draft = Omit<CorrectionRow, "id" | "at">;
+/** A row about to be written: everything but its id, time, record and clearing. */
+type Draft = Omit<CorrectionRow, "id" | "at" | "actionId" | "cleared">;
 
 /**
  * The task correction a change of choice makes, or null: "Not a task" on the AI's task (`task_false`), "Add to Tasks"
  * where the AI read none (`task_missed`), or a task served otherwise than the AI read it (`task_changed`). `actor` is
- * who chose (null: the mailbox).
+ * who chose (null: the mailbox). None on a screened thread: the AI is never asked to show a task there, so it missed
+ * nothing and got nothing wrong.
  */
 export function taskCorrection(inboxId: string, threadId: string, before: ThreadState, after: ThreadState, actor: Actor | null): Draft | null {
   const who = correctorOf(actor);
-  if (!who || JSON.stringify(before.taskChoice ?? null) === JSON.stringify(after.taskChoice ?? null)) return null;
+  if (!who || before.screened || after.screened) return null;
+  if (JSON.stringify(before.taskChoice ?? null) === JSON.stringify(after.taskChoice ?? null)) return null;
   const ai: AiTask | null = before.taskAi ?? null;
   const choice = after.taskChoice ?? null;
   if (!choice) return null;
   const served = servedTask(ai, choice);
   let kind: CorrectionKind;
+  let changed: CorrectionRow["changed"] = null;
   if (!choice.task) {
     if (!ai) return null;
     kind = "task_false";
   } else if (!ai) {
     kind = "task_missed";
-  } else if (served && (served.kind !== ai.kind || served.action !== ai.action || JSON.stringify(served.due) !== JSON.stringify(ai.due))) {
-    kind = "task_changed";
   } else {
-    return null;
+    const parts = served ? ([
+      served.kind !== ai.kind && "kind",
+      served.action !== ai.action && "action",
+      JSON.stringify(served.due) !== JSON.stringify(ai.due) && "due",
+    ].filter(Boolean) as Array<"kind" | "action" | "due">) : [];
+    if (parts.length === 0) return null;
+    kind = "task_changed";
+    changed = parts;
   }
   return {
     inboxId,
@@ -85,6 +93,7 @@ export function taskCorrection(inboxId: string, threadId: string, before: Thread
     newValue: { task: served ? asTask(served) : null },
     model: ai?.model ?? null,
     prompt: ai?.prompt ?? null,
+    changed,
   };
 }
 
@@ -108,15 +117,45 @@ export function categoryCorrection(inboxId: string, threadId: string, before: Th
     newValue: { category: after.category },
     model,
     prompt: CATEGORY_PROMPT_VERSION,
+    changed: null,
   };
 }
 
-/** Writes the corrections a change made, if any, then keeps the log to its limits. */
-export async function recordCorrections(ctx: Ctx, drafts: ReadonlyArray<Draft | null>): Promise<void> {
-  const rows = drafts.filter((draft): draft is Draft => draft !== null).map((draft) => ({ ...draft, id: ctx.id("cor"), at: ctx.now() }));
+/**
+ * Writes the corrections a change made, if any, then keeps the log to its limits. `actionId`: the person's or agent's
+ * record that made them, whose undo deletes them.
+ */
+export async function recordCorrections(ctx: Ctx, drafts: ReadonlyArray<Draft | null>, actionId: string | null = null): Promise<void> {
+  const rows = drafts.filter((draft): draft is Draft => draft !== null)
+    .map((draft) => ({ ...draft, id: ctx.id("cor"), at: ctx.now(), actionId, cleared: false }));
   if (rows.length === 0) return;
   await ctx.db.insert(aiCorrections).values(rows);
   await pruneCorrections(ctx);
+}
+
+/** A record undone or refused at the provider never happened: its corrections go. */
+export async function dropCorrectionsOf(ctx: Ctx, actionIds: readonly string[]): Promise<void> {
+  if (actionIds.length) await ctx.db.delete(aiCorrections).where(inList(aiCorrections.actionId, [...actionIds]));
+}
+
+/** A value with its task's words and date taken out. */
+function withoutWords(value: CorrectionValue): CorrectionValue {
+  return "task" in value && value.task ? { task: { kind: value.task.kind, action: null, due: null } } : value;
+}
+
+/**
+ * The thread is gone from the store (every message gone at the provider), or its inbox removed: its rows keep the kind,
+ * who, what changed, the model and the prompt version, and lose the tasks' action words and dates.
+ */
+export async function clearCorrectionWords(ctx: Ctx, where: { threadId: string } | { inboxId: string }): Promise<void> {
+  const rows = await ctx.db.select().from(aiCorrections).where(and(
+    "threadId" in where ? eq(aiCorrections.threadId, where.threadId) : eq(aiCorrections.inboxId, where.inboxId),
+    eq(aiCorrections.cleared, false),
+  ));
+  for (const row of rows) {
+    await ctx.db.update(aiCorrections).set({ aiValue: withoutWords(row.aiValue), newValue: withoutWords(row.newValue), cleared: true })
+      .where(eq(aiCorrections.id, row.id));
+  }
 }
 
 /** Drops corrections older than `CORRECTIONS_KEPT_DAYS`, and the oldest beyond `CORRECTIONS_KEPT_MAX`. At a start and after each write. */
@@ -141,6 +180,8 @@ function toCorrection(row: CorrectionRow): Correction {
     category: row.category,
     ai: row.aiValue,
     to: row.newValue,
+    ...(row.changed ? { changed: row.changed } : {}),
+    ...(row.cleared ? { cleared: true as const } : {}),
     model: row.model,
     prompt: row.prompt,
   };
@@ -164,8 +205,13 @@ function summarize(rows: Array<CorrectionRow & { sender: string | null }>): Corr
   const pairs = new Map<string, { from: Category; to: Category; count: number }>();
   const domains = new Map<string, number>();
   const models = new Map<string, { model: string | null; prompt: string | null; count: number }>();
+  const sources = new Map<string, { kind: CorrectionKind; by: CorrectionBy; count: number }>();
   for (const row of rows) {
     byKind[row.kind] += 1;
+    const sourceKey = `${row.kind}|${row.by}`;
+    const source = sources.get(sourceKey) ?? { kind: row.kind, by: row.by, count: 0 };
+    source.count += 1;
+    sources.set(sourceKey, source);
     if (row.kind === "category" && "category" in row.aiValue && "category" in row.newValue) {
       const key = `${row.aiValue.category}>${row.newValue.category}`;
       const pair = pairs.get(key) ?? { from: row.aiValue.category, to: row.newValue.category, count: 0 };
@@ -186,6 +232,7 @@ function summarize(rows: Array<CorrectionRow & { sender: string | null }>): Corr
     byCategoryPair: most(pairs.values()),
     bySenderDomain: most([...domains].map(([domain, count]) => ({ domain, count }))),
     byModel: most(models.values()),
+    bySource: most(sources.values()),
   };
 }
 
@@ -200,9 +247,9 @@ export async function readCorrections(ctx: Ctx, caller: Caller, query: Correctio
   const since = timeOf(query.since, "since") ?? until - DEFAULT_DAYS * DAY_MS;
   if (query.limit !== undefined && (!Number.isInteger(query.limit) || query.limit < 1)) throw new ServiceError("invalid", "limit must be a whole number from 1");
   const limit = Math.min(query.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
-  const scope = await listScope(ctx, caller, query.inboxId);
-  const period = and(inList(aiCorrections.inboxId, scope), gte(aiCorrections.at, since), lte(aiCorrections.at, until));
-  const all = scope.length === 0 ? [] : await ctx.db.select({ row: aiCorrections, sender: threads.sender }).from(aiCorrections)
+  // A person sees every row, those of an inbox since removed (cleared of words) too; `inboxId` narrows to one.
+  const period = and(query.inboxId ? eq(aiCorrections.inboxId, query.inboxId) : undefined, gte(aiCorrections.at, since), lte(aiCorrections.at, until));
+  const all = await ctx.db.select({ row: aiCorrections, sender: threads.sender }).from(aiCorrections)
     .leftJoin(threads, eq(threads.id, aiCorrections.threadId)).where(period)
     .orderBy(desc(aiCorrections.at), desc(aiCorrections.id));
   const after = query.cursor ? decodeCursor(query.cursor) : undefined;

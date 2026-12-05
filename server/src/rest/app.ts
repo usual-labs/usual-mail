@@ -22,6 +22,7 @@ import {
   type HandledQuery,
   type InboxPatch,
   type CorrectionsQuery,
+  type NotificationLabelInput,
   type ListQuery,
   type OwnerClaimInput,
   type OwnerPasswordInput,
@@ -152,6 +153,7 @@ function routeHandlers(server: MailServer, options: RestOptions): Record<RouteNa
     screening: async ({ c, caller }) => c.json(await server.screening(caller, listQuery(c))),
     tasks: async ({ c, caller }) => c.json(await server.tasks(caller, listQuery(c))),
     corrections: async ({ c, caller }) => c.json(await server.corrections(caller, correctionsQuery(c))),
+    renameNotificationLabel: async ({ c, caller }) => c.json(await server.renameNotificationLabel(caller, (await body(c)) as NotificationLabelInput)),
     counts: async ({ c, caller }) => c.json(await server.counts(caller)),
     handled: async ({ c, caller }) => {
       const query: HandledQuery = listQuery(c);
@@ -270,7 +272,6 @@ function serviceQuery(c: Ctx): AiConnection {
   return (gateway !== undefined ? { kind: "gateway", gateway } : { kind: "direct", provider }) as AiConnection;
 }
 
-/** `inboxId`, `cursor` and `limit` from the query string. */
 /** The corrections log's query parameters (core's `CorrectionsQuery`): the list's, and `since` and `until` as ISO times. */
 function correctionsQuery(c: Ctx): CorrectionsQuery {
   const query: CorrectionsQuery = { ...listQuery(c) };
@@ -281,6 +282,7 @@ function correctionsQuery(c: Ctx): CorrectionsQuery {
   return query;
 }
 
+/** `inboxId`, `cursor` and `limit` from the query string. */
 function listQuery(c: Ctx): ListQuery {
   const query: ListQuery = {};
   const inboxId = c.req.query("inboxId");

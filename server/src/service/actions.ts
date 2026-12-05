@@ -14,7 +14,7 @@ import {
 import { and, eq, gt, ne } from "drizzle-orm";
 import { actions, threads, type ActionRow, type InboxRow, type SenderStatus, type ThreadRow } from "../db/index.ts";
 import type { Ctx } from "./context.ts";
-import { categoryCorrection, recordCorrections, taskCorrection } from "./corrections.ts";
+import { categoryCorrection, dropCorrectionsOf, recordCorrections, taskCorrection } from "./corrections.ts";
 import { insertRecord, retireSenderUndo, retireUndo, updateRecord } from "./records.ts";
 import { senderChanged, setSender } from "./senders.ts";
 import {
@@ -194,6 +194,7 @@ async function commit(ctx: Ctx, input: CommitInput): Promise<ActionRow> {
   const changed: ThreadRow[] = [];
   // Each thread's revision after the action, so undoing an allow or a block can tell which were changed since.
   const before: Before = { threads: [] };
+  const corrections: Array<ReturnType<typeof taskCorrection>> = [];
   for (const { id, state } of change.before.threads) {
     let next = change.after.get(id) ?? state;
     if (id === change.targetId) next = withDecision(next, actor, action, reason);
@@ -201,10 +202,9 @@ async function commit(ctx: Ctx, input: CommitInput): Promise<ActionRow> {
     const saved = await saveThreadState(ctx, id, next);
     if (saved.version !== prior?.version) changed.push(saved);
     before.threads.push({ id, state, revision: saved.revision, after: next });
-    // A person or their agent overriding the AI's category or task: the corrections log (corrections.ts).
-    if (id === change.targetId) {
-      await recordCorrections(ctx, [categoryCorrection(inbox.id, id, state, next, actor), taskCorrection(inbox.id, id, state, next, actor)]);
-    }
+    // A person or their agent overriding the AI's category or task: the corrections log (corrections.ts), written with
+    // the record below, so undoing the record takes the rows away.
+    if (id === change.targetId) corrections.push(categoryCorrection(inbox.id, id, state, next, actor), taskCorrection(inbox.id, id, state, next, actor));
   }
   if (change.sender && change.before.sender) {
     const mark = await setSenderStatus(ctx, inbox.id, change.sender.email, change.sender.to);
@@ -218,6 +218,8 @@ async function commit(ctx: Ctx, input: CommitInput): Promise<ActionRow> {
     : await insertRecord(ctx, {
       inbox, threadId: change.targetId, action, actor, reason, state: "applied", undoable: true, before, silent: silentFor(actor, inbox.trust),
     });
+
+  await recordCorrections(ctx, corrections, record.id);
 
   // A block began or ended: people's devices are told once its record exists, so the item says who blocked.
   if (change.sender && change.before.sender && (change.before.sender.status === "blocked") !== (change.sender.to === "blocked")) {
@@ -306,6 +308,8 @@ export async function undoRecord(ctx: Ctx, caller: Caller, record: ActionRow): P
       await recordCorrections(ctx, [categoryCorrection(record.inboxId, id, current, next, caller.actor)]);
     }
   }
+  // Undoing a person's or an agent's own correction takes it out of the log: it never stood.
+  await dropCorrectionsOf(ctx, [record.id]);
   const sender = await restoreSender(ctx, record);
   if (sender) {
     preUndo.sender = sender;
@@ -428,6 +432,7 @@ export async function failRecords(ctx: Ctx, recordIds: string[], error: string):
       if (after) await rebaseLater(ctx, record, threadId, kept, after, before);
     }
     await restoreSender(ctx, record);
+    await dropCorrectionsOf(ctx, [id]);
     await updateRecord(ctx, id, { state: "failed", undoable: false, error, silent: false });
     if (groups.includes("comeBack")) ctx.hooks.timersChanged();
   }

@@ -24,6 +24,7 @@ import { FirstSyncCounts } from "./progress.ts";
 import { markNotSyncing, storeHealth } from "./status.ts";
 import { SyncWatch } from "./watch.ts";
 import { labelledPastAppointments, planOps, recordResults } from "./writeback.ts";
+import { notificationLabelFound } from "../service/labels.ts";
 
 /** Timers longer than this are re-armed, so a sleeping laptop or a far-off time can't drift too far. */
 const MAX_TIMER_MS = 6 * 60 * 60_000;
@@ -161,7 +162,19 @@ export class SyncEngine {
     // With sender pictures on, a provider whose checker the server trusts says what it proved about each From domain.
     const suffixes = this.#ctx.avatars?.suffixes;
     const authentication = suffixes && { organisationalDomain: (domain: string) => suffixes.registrableDomain(domain) };
-    return factory(await providerCredentials(this.#ctx, inbox), { since, ...(authentication && { authentication }) });
+    // Which Gmail label holds its notifications, as kept for it; undecided until the provider says (labels.ts).
+    const notificationLabel = inbox.notificationLabel ?? undefined;
+    return factory(await providerCredentials(this.#ctx, inbox), {
+      since,
+      ...(authentication && { authentication }),
+      ...(notificationLabel && { notificationLabel }),
+      onNotificationLabel: (found) => notificationLabelFound(this.#ctx, inboxId, found),
+    });
+  }
+
+  /** Opens the inbox's provider afresh at its next use: after its notifications label changed (service/labels.ts). */
+  async reopen(inboxId: string): Promise<void> {
+    await this.#dropProvider(inboxId);
   }
 
   // --- Sync ----------------------------------------------------------------------------------------------

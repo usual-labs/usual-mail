@@ -243,6 +243,10 @@ export class FakeMailService implements MailService {
     const items = this.visible(caller, query).filter((t) => t.task !== undefined && !t.done && !(t.comeBackAt && t.comeBackAt > NOW));
     return page(items.sort(newestFirst), query);
   }
+  async renameNotificationLabel(caller: Caller): Promise<never> {
+    this.enter("renameNotificationLabel", caller, []);
+    throw new ServiceError("needs_person", "Renaming the label is a person's.");
+  }
   async corrections(caller: Caller): Promise<never> {
     this.enter("corrections", caller, []);
     throw new ServiceError("needs_person", "The corrections log is a person's.");
