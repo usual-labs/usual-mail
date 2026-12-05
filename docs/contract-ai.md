@@ -465,14 +465,23 @@ event for <thread id> dropped <field>: <reason>`, never with content:
   brackets** is dropped when anything but punctuation follows it on its line (older Windows' label in any language, and
   "(GMT+01:00) Add to Calendar", a safe miss), and converted when it ends its line (Luma's offset of the day). **A
   bare offset** ("GMT+1", "UTC+01:00", "15:00 GMT +2") is converted whatever follows it ("6:30 PM GMT+1 Add to
-  Calendar"). **A bare "(UTC)" or "(GMT)"** means UTC ("02:00 (UTC) Saturday 12 December", "15:00 (GMT) London", "(UTC)
-  Coordinated Universal Time"), except on a line naming Dublin, Windows' London label in any language ("(UTC) Dublín,
-  Edimburgo, Lisboa, Londres", "(GMT) Greenwich Mean Time : Dublin…"), whose zone keeps summer time: dropped. Webex's
-  "10:00 AM | (UTC-05:00) Eastern Time…" is the same label across its " | "; Google Calendar's named zone ("(Eastern
-  Time - New York)") is dropped and its "(Coordinated Universal Time)" is UTC. A time is read right after "AM-",
-  "PM-", "a.m.-" or "a. m.-", so a 12-hour window ("10:00 AM-11:00 AM", "9AM-5PM", "2pm-3pm UTC") is seen whole; not
-  after a word ending so ("Exam-10:30"). The corpus in `server/test/event-times-corpus.ts` holds these lines with their
-  right moments. An offset
+  Calendar"), and so is a minus against the hour ("10:00 UTC -4", "UTC -05:00"); a spaced hyphen after UTC or GMT is a
+  window's ("09:00 UTC - 11:00 UTC", "3 PM UTC - 4 PM UTC": both ends UTC). **A bare "(UTC)" or "(GMT)"** means UTC
+  ("02:00 (UTC) Saturday 12 December", "15:00 (GMT) London", "(UTC) Coordinated Universal Time"), except before Dublin
+  on its line or the next, Windows' London label ("(UTC) Dublín, Edimburgo, Lisboa, Londres", "(GMT) Greenwich Mean
+  Time : Dublin…"), whose zone keeps summer time: dropped. Dublin is read as Dublin or Dublín, Дублин, Дублін,
+  Δουβλίνο, دبلن, דבלין, ダブリン, 都柏林, 더블린 and Baile Átha Cliath; a London label naming it otherwise is read as UTC.
+  **A line that carries a label drops every time on it** (the check of 3f7c04d), so Webex's "11:00 AM | 1 hour |
+  (UTC-04:00) Eastern Time…" and 12-hour labels with am and pm in other words ("오전 10:00-오전 11:00 (UTC+09:00) 서울",
+  "10:00 ص-11:00 ص (UTC+02:00)") drop too; so do a line with an offset among words in a bracket ("(New York,
+  GMT-04:00)"), a North American zone in words ("Eastern Time (US and Canada)", "Eastern Daylight Time"), a tz database
+  name ("(America/New_York)", also "(Europe/Berlin)") or Google Calendar's named zone, "(<words for time> - <place>)"
+  in English, German, French, Spanish, Italian, Portuguese, Dutch, the Nordic languages, Polish, Czech, Finnish,
+  Russian, Greek, Turkish, Japanese, Chinese and Korean ("(Eastern Time - New York)", "(Nordamerikanische
+  Ostküstenzeit - New York)"); Google's "(Coordinated Universal Time)" is UTC. A time is read right after "AM-", "PM-",
+  "a.m.-" or "a. m.-", so a 12-hour window ("10:00 AM-11:00 AM", "9AM-5PM", "2pm-3pm UTC") is seen whole; not after a
+  word ending so ("Exam-10:30"). The corpus in `server/test/event-times-corpus.ts` (279 lines with the zone each is
+  written in) shows no wrong time but 3 known ones, each also wrong on 0.2.0 (known-issues.md). An offset
   beyond ±14 hours or not in quarter hours, two offsets for one time, and a zone name from a known list this reader
   doesn't read ("EST", "PT", "CT", "IST", "BST", "JST", "WEST"…, several naming more than one offset) drop the time and
   keep the date (`utc_offset`), only when the name is followed by the end of the text or a line, punctuation, a bracket

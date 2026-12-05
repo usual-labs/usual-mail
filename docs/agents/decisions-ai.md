@@ -386,12 +386,19 @@ conversations could only hold requests. Two old bugs took correct dates and time
   Japanese, Chinese and Korean; three rounds had guessed at what follows the bracket): "(UTC±hh:mm)" in brackets is
   always the label, since Windows has written UTC so since 2015 and no other sender is known to mean the day's offset
   by it; "(GMT±hh:mm)" in brackets is the label when anything but punctuation follows on its line, and Luma's offset
-  when it ends its line; a bare offset converts; a bare "(UTC)" or "(GMT)" is UTC except on a line naming Dublin
-  (Windows' London label in any language). Why: a dropped time is a safe miss, a wrong one isn't, and "(GMT+01:00) Add
-  to Calendar" dropped costs less than any Windows label converted. Checked by a corpus of 91 lines with their right
-  moments (`server/test/event-times-corpus.ts`): none shows a wrong time, and none 0.2.0 got right is now wrong (0.2.0
-  showed 29 wrong). A time right after "AM-" or "PM-" (also "a. m.-") is read, so Outlook's "10:00 AM-11:00 AM" is
-  one window and its label drops both times; before, its end wasn't read and its start stayed as plain local time. A
+  when it ends its line; a bare offset converts; a bare "(UTC)" or "(GMT)" is UTC except before Dublin (Windows'
+  London label; Dublin as ten spellings name it, listed in the contract, not "any language"). Why: a dropped time is a
+  safe miss, a wrong one isn't, and "(GMT+01:00) Add to Calendar" dropped costs less than any Windows label converted.
+  **A label drops its whole line** (the check of 3f7c04d, whose 179 probes found Webex's "11:00 AM | 1 hour |
+  (UTC-04:00)" and 12-hour labels with am and pm in other words still shown as local time): any time on a line carrying
+  a label, an offset among words in a bracket, a North American zone in words, a tz database name or Google's named
+  zone is dropped. Why: it only drops, so it can't make a time wrong. The same check found the guard "a space parts
+  GMT from its offset" turning down "09:00 UTC - 11:00 UTC" (a regression against 0.2.0, 22:00 shown for 11:00): a
+  spaced plus or a minus against the hour is an offset, a spaced hyphen a window's. Checked by a corpus of 279 lines
+  with the zone each is written in (`server/test/event-times-corpus.ts`): 3 wrong, all wrong on 0.2.0 and listed;
+  none newly wrong (0.2.0 shows 91 wrong). A time right after "AM-" or "PM-" (also "a. m.-") is read, so Outlook's
+  "10:00 AM-11:00 AM" is one window and its label drops both times; before, its end wasn't read and its start stayed
+  as plain local time. A
   numeric offset counts only before the end, punctuation, a bracket or a date,
   and a zone name only before the end, punctuation or a word like "on" ("14:00 CT scan" keeps its time).
 - **One AI task per notification group** (the coordinator's decision after the app findings of 2026-12-05): only a

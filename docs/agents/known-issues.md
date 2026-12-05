@@ -73,11 +73,33 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   hold random thread ids, which can contain "59". Seen once in a full run; passed on every rerun. Fix later: assert on
   the drop lines only, or use an amount no id can hold.
 - **Some correct times are dropped by the zone rules on purpose** (server, `event-times.ts`, since the coordinator's
-  rule after the final review of 86674a3; open, by design). Precision first: "(GMT±hh:mm)" followed by anything on its
-  line ("18:00 (GMT+01:00) Add to Calendar", "(GMT+02:00) Tuesday 14 July"), any "(UTC±hh:mm)", a bare "(UTC)" on a
-  line naming Dublin, and Google's named zones ("(Central European Time - Berlin)") all drop the time, the date kept.
-  Google's named zones are matched in English only ("… Time - <place>)"); in another language they are read as plain
-  local time, as since 0.2.0. Dates the reader doesn't know (Japanese "2026年7月14日") drop date and time alike.
+  rule after the final review of 86674a3 and the check of 3f7c04d; open, by design). Precision first: "(GMT±hh:mm)"
+  followed by anything on its line ("18:00 (GMT+01:00) Add to Calendar", "(GMT+02:00) Tuesday 14 July"), any
+  "(UTC±hh:mm)", a bare "(UTC)" before Dublin, Google's named zones ("(Central European Time - Berlin)"), a tz database
+  name ("(Europe/Berlin)") and a North American zone in words drop the time, the date kept, and so does every other
+  time on that line (Webex's "17:00 | 1 Stunde | (UTC+02:00) Amsterdam, Berlin…", right in Berlin by chance before).
+  In the corpus 177 of 279 lines drop. Google's named zones are matched by a word for time in the languages the
+  contract lists; in another, they are read as plain local time, as since 0.2.0. Dates the reader doesn't know
+  (Japanese "2026年7月14日") drop date and time alike.
+- **A wrapped old "(GMT±hh:mm)" label is converted as the day's offset** (server, `event-times.ts`; found by the check
+  of 3f7c04d; open, also wrong on 0.2.0). "When: …, 2026 9:00 AM-10:00 AM (GMT-05:00)" with "Eastern Time (US &
+  Canada)." on the next line ends its line, so it reads as Luma's offset of the day: 16:00 for 15:00 in September
+  (0.2.0 showed 09:00 as local). Dropping a "(GMT±hh:mm)" that ends its line before more text would drop Luma's times
+  too. Two corpus lines are listed known wrong for it.
+- **The same time written twice: the plain copy wins** (server, `markOf` in `event-times.ts`; found by the check of
+  3f7c04d; open, also wrong on 0.2.0). "10:00 AM-11:00 AM (UTC-05:00) Eastern Time…" then "See you all at 10:00 AM!"
+  keeps 10:00 as local time, since a time written anywhere without a mark reads as written. Dropping it whenever any
+  copy is dropped would only drop; not done yet. One corpus line is listed known wrong for it.
+- **Reading times was quadratic on very long lines in 3f7c04d** (server, `event-times.ts`; found by the check of
+  3f7c04d, fixed before release). Its patterns with several open-ended runs inside a bracket took 671 ms on a
+  100,000-character line, about 5 ms at the 8,000 characters the AI reads (`prompt.ts`); a first draft of the line
+  rule took minutes there and was caught before commit. Now each line is read once, each bracket up to 120 characters:
+  under 4 ms at 8,000 and about 15 ms at 100,000 on this Mac, guarded by a test with a generous bound.
+- **The corpus counts in the notes of 3f7c04d used another method** (docs, corrected after the check of 3f7c04d). They
+  said 0.2.0 got 20 of the 91 lines right and missed 42, counting a start shown with its end dropped as missed; the
+  reviewer counted 25 and 37. One method now counts every build (`verdictOf` in the corpus): right when every time
+  shown is the true moment, wrong when any isn't, dropped when none is shown. On those 91 lines: 0.2.0 25 right, 29
+  wrong, 37 dropped; 3f7c04d and this build 35, 0, 56.
 - **`counts.tasks` counts threads, the Tasks tab rows** (core and server, 2026-12-05; open, small, by design). The count
   is the Tasks list's length, time-independent: a past appointment counts until it is checked, though the apps leave it
   out by the person's date, and a notification group with two open tasks (a person's, an agent's or a rule's own on an
@@ -1016,8 +1038,13 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
   with a lowercase word or another script ("Hora del este (EE.UU. y Canadá)", "Turks and Caicos", "東部標準時…"), an
   hour off in summer (the check of 0d74195). Now decided by the bracket, precision first: "(UTC±hh:mm)" always drops,
   "(GMT±hh:mm)" drops unless it ends its line, a bare offset converts, a bare "(UTC)" or "(GMT)" is UTC unless its line
-  names Dublin, and a time after a meridiem's hyphen is read (the contract's "Notification events"). A corpus of 91
-  lines (`server/test/event-times-corpus.ts`) shows no wrong time, and none 0.2.0 got right is now wrong.
+  names Dublin, and a time after a meridiem's hyphen is read (the contract's "Notification events"). The check of
+  3f7c04d then found the guard for "15:00 GMT +2" turning down UTC windows with a spaced hyphen ("09:00 UTC - 11:00
+  UTC" showed 22:00, "22:00 GMT - 02:00 GMT" 02:00; 0.2.0 had them right), Webex's and other 12-hour labels whose time
+  isn't right before the label still shown as local time, and London labels in Ukrainian, Greek, Arabic, Hebrew and
+  Irish read as UTC. Fixed: a spaced hyphen is a window's, a line carrying a label drops every time on it, and those
+  Dublins are read. The corpus (279 lines) shows 3 wrong, each also wrong on 0.2.0 (the open entries below), none
+  newly wrong.
 - **A notification group that got its key back kept its older AI tasks** (server, `settleGroup` in
   `ai/event-group.ts`; found by the final review of 86674a3, fixed before release). A group too spread or too shared
   has no `event.group`, so nothing is superseded; when the thread that spread it left the key, `settleGroup` gave the
