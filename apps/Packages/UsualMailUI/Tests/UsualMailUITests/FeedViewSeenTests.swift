@@ -55,11 +55,11 @@ struct FeedViewSeenTests {
             scroll.reflectScrolledClipView(scroll.contentView)
         }
 
-        /// The person's scroll on a trackpad: began, moved by `delta` points a few times, ended.
-        func scrollByHand(_ delta: Int32) async throws {
+        /// The person's scroll on a trackpad: began, moved by `delta` points `steps` times, ended.
+        func scrollByHand(_ delta: Int32, steps: Int = 4) async throws {
             guard let scroll = scrollView else { return }
             scroll.scrollWheel(with: Self.wheel(phase: 1, delta: 0, units: .pixel))
-            for _ in 0..<4 {
+            for _ in 0..<steps {
                 scroll.scrollWheel(with: Self.wheel(phase: 2, delta: delta, units: .pixel))
                 try await Task.sleep(for: .milliseconds(20))
             }
@@ -131,6 +131,24 @@ struct FeedViewSeenTests {
         #expect(marks.calls.first.map(Set.init) == ["thr_8", "thr_4"])
     }
 
+    /// The person's own scroll carries both new posts off the top before their ends have been on screen for a second
+    /// since it began: they count as scrolled past, which needs each to be seen leaving by the top while it is still
+    /// built. With the headers stuck (2026-12-05) a post above the screen isn't kept built for long.
+    @Test func postsThePersonScrollsPastAreMarked() async throws {
+        let store = try await MailStore.sample(textOnly())
+        let seen = FeedSeen()
+        let marks = Marks()
+        let feed = try await hosted(store, seen, marks: marks)
+        defer { feed.close() }
+        seen.inFront(true)
+        // On screen long enough to be glimpsed, not long enough to be read in place once the scroll begins.
+        try await Task.sleep(for: .seconds(FeedSeenWatch.glimpse) + .milliseconds(100))
+        try await feed.scrollByHand(-60, steps: 16)
+        // Counted as each leaves, so maybe in two batches.
+        try await waitFor(seconds: 5) { Set(marks.calls.flatMap { $0 }).count >= 2 }
+        #expect(Set(marks.calls.flatMap { $0 }) == ["thr_8", "thr_4"])
+    }
+
     @Test func aScrollTheAppMakesMarksNothing() async throws {
         let store = try await MailStore.sample(textOnly())
         let seen = FeedSeen()
@@ -139,10 +157,19 @@ struct FeedViewSeenTests {
         defer { feed.close() }
         seen.inFront(true)
         try await Task.sleep(for: .milliseconds(500))
-        // Moved far down without the person: both new posts off the top.
-        feed.scrollByCode(to: 2000)
-        try await waitFor(seconds: 3) { seen.place(of: "thr_8") == .past }
-        #expect(seen.place(of: "thr_8") == .past)
+        // Moved down without the person, a step at a time, until both new posts are off the top: seen leaving while
+        // still built (with the headers stuck, a post above the screen isn't kept built for long, and one jumped past
+        // reads `ahead`).
+        var sawPast: Set<String> = []
+        for y in stride(from: 50, through: 2000, by: 50) {
+            feed.scrollByCode(to: CGFloat(y))
+            // Laid out at the new place before the posts are asked where they are.
+            feed.host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(30))
+            for id in ["thr_8", "thr_4"] where seen.place(of: id) == .past { sawPast.insert(id) }
+        }
+        #expect(sawPast == ["thr_8", "thr_4"])
+        for id in ["thr_8", "thr_4"] { #expect(seen.place(of: id) == .past || seen.place(of: id) == .ahead) }
         try await Task.sleep(for: .seconds(FeedSeenWatch.dwell) + FeedSeen.batch + .milliseconds(300))
         #expect(marks.calls.isEmpty)
     }

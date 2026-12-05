@@ -4,9 +4,10 @@ import UsualMailKit
 /// The Feed tab (owner's request of 2026-11-18: "each mail content to be shown as a post in the feed like instagram
 /// and be scrollable"): every newsletter in the chosen profile, one post after another, each showing the mail itself,
 /// so the feed is read without opening anything. A post's messages are fetched only as it comes near the screen
-/// (`FeedPosts`). Clicking its header or subject opens the mail page. On the iPhone each post's header (who and when)
-/// sticks to the top while its post scrolls under it, until the next post's header pushes it away (the owner's words of
-/// 2026-11-25: "each items header should stick to the top and then scroll when next items comes").
+/// (`FeedPosts`). Clicking its header or subject opens the mail page. Each post's header (who and when) sticks to the
+/// top while its post scrolls under it, until the next post's header pushes it away (the owner's words of 2026-11-25:
+/// "each items header should stick to the top and then scroll when next items comes"; on the Mac too since 2026-12-05:
+/// "In the desktop app, in the feeds, the header won't stick when we scroll … Also put it there").
 ///
 /// What is new and what has been seen (the owner's words of 2026-11-29; `FeedSeen`): the unread posts first, newest
 /// first, then the marker ("You're all caught up", `FeedMarker`), then the read posts, newest first. A post the person
@@ -172,16 +173,12 @@ struct FeedView: View {
         phase == .interacting || phase == .decelerating
     }
 
-    /// The headers stick on the iPhone; on the Mac they scroll with their posts.
-    #if os(iOS)
-        static let pinned: PinnedScrollableViews = [.sectionHeaders]
-    #else
-        static let pinned: PinnedScrollableViews = []
-    #endif
+    /// The posts' headers stick, on the iPhone and the Mac.
+    static let pinned: PinnedScrollableViews = [.sectionHeaders]
 }
 
-/// One post: its header as the section's (stuck to the top on the iPhone) over the post. On the iPhone the two move as
-/// one under a finger moving sideways and do what Settings says (`SwipeList.feed`: by default left blocks the sender,
+/// One post: its header as the section's (stuck to the top while its post scrolls under it) over the post. The two move
+/// as one under a finger moving sideways on the iPhone, or two on the Mac's trackpad, and do what Settings says (`SwipeList.feed`: by default left blocks the sender,
 /// asking first, and right archives the post; the owner's words of 2026-11-27), sharing one `SwipeModel`. While it is
 /// built it tells `FeedSeen` where its mail is as it scrolls, and whether its mail is ready to count.
 private struct FeedSection: View {
@@ -253,9 +250,9 @@ private struct FeedSection: View {
 }
 
 /// A post's header, like an Instagram post's: the sender's avatar and name, and how long ago, one button that opens the
-/// mail, with the row's right-click menu, dragged onto the rail as a row is. On the iPhone, while it sticks to the top,
-/// it stands on the card's own ground, reaching the card's edges, so the post scrolling under it doesn't show through;
-/// in its place in the feed it has none, as that ground would show as a band.
+/// mail, with the row's right-click menu, dragged onto the rail as a row is. While it sticks to the top it stands on the
+/// card's own ground, reaching the card's edges, so the post scrolling under it doesn't show through; in its place in
+/// the feed it has none, as that ground would show as a band.
 struct FeedPostHeader: View {
     let thread: MailThread
     let inbox: Inbox?
@@ -264,14 +261,9 @@ struct FeedPostHeader: View {
     /// Whether it is stuck to the top of the feed.
     @State private var stuck = false
 
-    /// The room above and below its row.
-    #if os(iOS)
-        static let above: CGFloat = 10
-        static let below: CGFloat = 10
-    #else
-        static let above: CGFloat = 0
-        static let below: CGFloat = 8
-    #endif
+    /// The room above and below its row, for the ground it sticks on (on the Mac 0 and 8 until it stuck there too).
+    static let above: CGFloat = 10
+    static let below: CGFloat = 10
 
     var body: some View {
         let sender = HomeWords.shownSender(of: thread, inbox: inbox)
@@ -301,20 +293,17 @@ struct FeedPostHeader: View {
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
         .accessibilityHint("Opens the mail")
-        // Outside the hover's box, which hugs the row: on the iPhone room above and below for the ground it sticks
-        // on; on the Mac the 8 the subject had under it before.
+        // Outside the hover's box, which hugs the row: room above and below for the ground it sticks on.
         .padding(.top, Self.above)
         .padding(.bottom, Self.below)
-        #if os(iOS)
-            .background { stuckGround }
-            // Stuck once its top reaches the top of the feed's scroll view.
-            .onGeometryChange(for: Bool.self) {
-                $0.frame(in: .scrollView).minY <= 0.5
-            } action: {
-                stuck = $0
-            }
-            .animation(.easeOut(duration: 0.15), value: stuck)
-        #endif
+        .background { stuckGround }
+        // Stuck once its top reaches the top of the feed's scroll view.
+        .onGeometryChange(for: Bool.self) {
+            $0.frame(in: .scrollView).minY <= 0.5
+        } action: {
+            stuck = $0
+        }
+        .animation(.easeOut(duration: 0.15), value: stuck)
     }
 
     /// The card's ground behind it while it is stuck, reaching the card's edges, with a hairline under it.

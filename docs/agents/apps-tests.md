@@ -152,6 +152,12 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
     scrolls it far down by code; goes back to its top when shown afresh; and a post brought by `thread.changed` waits
     until the feed is shown afresh, then stands first. An offscreen window builds no accessibility tree, so the capsule
     itself isn't pressed there.
+    Since 2026-12-05, with the headers stuck on the Mac: the person's quick scroll carrying both new posts off the top
+    before they could be read in place marks them as scrolled past (seen failing with that rule taken out); the app's
+    scroll goes down in 50-point steps with a layout after each, as a post jumped past by code isn't kept built and
+    reads `ahead`, and checks that each new post was seen `past` and none marked. `FeedTests` pins `FeedView.pinned` and
+    the header's 10 points above and below; `TrackpadHostedTests` that AppKit finds a SwiftUI header drawn over a wide
+    mail, not the mail, so a swipe begun on a stuck header swipes its post.
   - **After the second review** (each new test seen failing with its fix taken out):
     - `UnreadStampTests` (Kit): reading and marking unread here, events from another device and a refresh changing a
       thread's stamp; a change that leaves the flag (a summary) and a refresh one version newer leaving it; a refresh

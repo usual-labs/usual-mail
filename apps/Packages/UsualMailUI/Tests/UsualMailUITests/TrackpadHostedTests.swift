@@ -135,6 +135,39 @@ import WebKit
             #expect(TrackpadSwipes.mailScrollingSideways(at: over, in: window), "a part scrolls sideways")
         }
 
+        /// A Feed post's header stuck over its own wide mail (2026-12-05, the headers stick on the Mac too): AppKit
+        /// finds the header's hosting view there, not the mail beneath, so a swipe begun on the header still swipes
+        /// the post, as one begun on it in its place does.
+        @Test func aSwipeOnAHeaderOverAWideMailIsTheHeaders() throws {
+            let wide = MailWebView(frame: .zero, configuration: WKWebViewConfiguration())
+            wide.pageWidth = 1_400
+            let host = NSHostingView(
+                rootView: ZStack(alignment: .top) {
+                    PlainView(view: wide)
+                    Button {
+                    } label: {
+                        Text(verbatim: "Coffee Roasters Monthly")
+                            .frame(maxWidth: .infinity, minHeight: 40)
+                            .background(Theme.card)
+                    }
+                    .buttonStyle(PlainControlStyle())
+                }
+                .frame(width: 400, height: 600))
+            let window = window(host)
+            defer { window.close() }
+            host.layoutSubtreeIfNeeded()
+            // AppKit's points, from the window's foot: 580 up is on the header, 300 up on the mail alone.
+            #expect(TrackpadSwipes.mailScrollingSideways(at: CGPoint(x: 200, y: 300), in: window), "the mail")
+            #expect(!TrackpadSwipes.mailScrollingSideways(at: CGPoint(x: 200, y: 580), in: window), "the header")
+        }
+
+        /// An AppKit view as it is, in SwiftUI.
+        private struct PlainView: NSViewRepresentable {
+            let view: NSView
+            func makeNSView(context: Context) -> NSView { view }
+            func updateNSView(_ view: NSView, context: Context) {}
+        }
+
         // MARK: Measuring a mail
 
         private func message(_ html: String) -> Message {

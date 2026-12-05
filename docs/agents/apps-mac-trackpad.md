@@ -47,7 +47,8 @@ trackpad"; sharpened after its review and the re-check the same day.
   `TrackpadHostedTests` (in offscreen windows: the question's keys as AppKit draws its alert; a row leaving the
   window mid-swipe through `TrackpadSwipes.shared`; which mail keeps the gesture; WebKit's own measure of a mail of
   text, a 1,400-pixel one, a `pre` with `overflow-x: auto` and a cut-off wide part; a late answer dropped; the Feed's
-  capsule's shield).
+  capsule's shield; since 2026-12-05, a header drawn over a wide mail is what AppKit finds there, so a Feed post's
+  header stuck over its own wide mail still swipes the post).
 - **Seen** on this Mac with synthetic trackpad events posted to a sample-mode preview copy (`-UsualMailSample YES`;
   `-UsualMailWide YES` widens the Feed's first post to 1,400 pixels): a right swipe on a Home row opened the snooze
   popover; a left swipe showed Seen; a short one sprang back; an up-and-down gesture left the row; a narrow Feed post

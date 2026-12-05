@@ -255,7 +255,8 @@ screening capsule with its count. Text and controls are the Mac's sizes (12-poin
   accept buttons should be bigger").
 - **Feed's headers stick** (owner's words of 2026-11-25, "each items header should stick to the top and then scroll
   when next items comes"): each post is a section whose header (avatar, name, when; `FeedPostHeader`) is pinned while
-  its post scrolls under it, until the next post's header pushes it away (`FeedView.pinned`, the iPhone only). While
+  its post scrolls under it, until the next post's header pushes it away (`FeedView.pinned`; the Mac too since 2026-12-05,
+  apps-lists.md). While
   stuck it stands on the card's ground with a hairline under it, reaching the card's edges; in its place it has none.
   Seen in the simulator on a feed made to scroll for the check (two sample posts didn't; five do since 2026-11-29).
   The Feed's marker between new and seen posts is a plain view between the sections, so the header above it scrolls

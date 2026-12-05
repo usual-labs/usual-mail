@@ -70,6 +70,15 @@ struct FeedTests {
 
     // MARK: The header and the caption
 
+    /// The posts' headers stick to the top while their posts scroll, on the Mac as on the iPhone (the owner's words of
+    /// 2026-12-05: "In the desktop app, in the feeds, the header won't stick when we scroll"), with the iPhone's room
+    /// around the row for the ground they stick on, which the marker and the hairline between posts count.
+    @Test func theHeadersStickOnEveryDevice() {
+        #expect(FeedView.pinned == [.sectionHeaders])
+        #expect(FeedPostHeader.above == 10)
+        #expect(FeedPostHeader.below == 10)
+    }
+
     @Test func theHeaderNamesTheSender() throws {
         let newsletter = try #require(sample.threads.first { $0.id == "thr_4" })
         let inbox = sample.inboxes.first { $0.id == newsletter.inboxId }

@@ -36,6 +36,20 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
   id, `scrollPosition(id:)` through `ScrollPlaces.top(_:)`; a post's height is known only once its mail is laid out).
   Each HTML post is its own web view (likely its own
   WebKit process, and posts scrolled past stay alive), not measured yet.
+  **The headers stick on the Mac too** since 2026-12-05 (the owner's words: "In the desktop app, in the feeds, the
+  header won't stick when we scroll. We have it on the iPhone, we don't have it on the desktop. Also put it there"): the
+  iPhone's pinned section headers (`FeedView.pinned`, apps-phone.md), on the card's ground with a hairline while stuck,
+  and the iPhone's 10 points above and below the header row (the Mac had 0 and 8; the hairline and the marker still put
+  the next header row 32 under them). Only the Feed pins headers, on either device: Home's New and Seen, Notifications'
+  days, Receipts' sections and the other lists' titles scroll with their rows on the iPhone too, and the row of tabs
+  over the card stays put on both. Checked on the Mac with the tour sample (the posts' headers scrolled into view
+  through accessibility, as events posted to the app never scroll a list): a header stuck over the end of its post; a
+  swipe begun on it moves the header and its post, Archive behind, and springs back; the "1 new post" capsule over it,
+  its shield keeping a swipe there off the post (`TrackpadHostedTests`: AppKit finds a header's hosting view over a wide
+  mail, not the mail). Not checked: a real click on a stuck header (posted clicks don't reach the app either) and a real
+  trackpad. With the headers stuck a post above the screen isn't kept built for long: one jumped past by code reads
+  `ahead` to `FeedSeen`, never `past`; the person's own scroll still sees each post leave by the top while it is built,
+  so scrolling past still marks it (`FeedViewSeenTests`).
 - **The Feed's new and seen posts** (`Lists/FeedSeen.swift`, `FeedMarker.swift`; the Kit's `Seen/`; the owner's words of
   2026-11-29, [decisions.md](decisions.md)). Seen is the read state, as everywhere else, so a post seen is read on the
   server and in Gmail.
