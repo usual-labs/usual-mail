@@ -295,9 +295,7 @@ struct FeedPostHeader: View {
             .rowHover()
         }
         .buttonStyle(PlainControlStyle())
-        .rowMenu(for: thread, open: open) { action in
-            Task { await store.perform(action, on: [thread.id]) }
-        }
+        .rowMenu(for: thread, open: open)
         .mailDraggable([thread.id], name: name, subject: thread.subject)
         .accessibilityElement(children: .combine)
         .accessibilityAddTraits(.isHeader)
@@ -395,9 +393,7 @@ struct FeedPost: View {
                 .rowHover()
         }
         .buttonStyle(PlainControlStyle())
-        .rowMenu(for: thread, open: open) { action in
-            Task { await store.perform(action, on: [thread.id]) }
-        }
+        .rowMenu(for: thread, open: open)
         .mailDraggable([thread.id], name: FeedWords.sender(of: thread, inbox: inbox), subject: thread.subject)
         .accessibilityHint("Opens the mail")
     }

@@ -9,9 +9,10 @@ extension MailStore {
     }
 
     /// `perform` for an action on several threads at once that a change elsewhere can make the server refuse (a task's
-    /// check on its notification group, one of whose mails was trashed or removed meanwhile): a refusal shows
-    /// `refusedWords` rather than the server's, which name an internal id, and the copy is refreshed so the lists show
-    /// what changed (the last check of 2026-12-05). Unreachable and signed-out answers are reported as usual.
+    /// check on its notification group, one of whose mails was trashed or removed meanwhile): the server's conflict
+    /// for it shows `refusedWords` rather than its own, which name an internal id, and the copy is refreshed so the
+    /// lists show what changed (the last check of 2026-12-05). Every other error keeps its own words (the final
+    /// review of that day).
     public func perform(_ action: ActionInput, on threadIDs: [String], refusedWords: String) async {
         await act(action, on: threadIDs, reason: nil, asked: true, refusedWords: refusedWords)
     }
@@ -88,7 +89,9 @@ extension MailStore {
         } catch {
             let restored = (threadIDs + siblings).compactMap { pendingThreads.refused(token, for: $0) }
             await save(threads: restored)
-            if let refusedWords, let refusal = error as? APIError, !refusal.isOffline, refusal.code != .unauthorized {
+            // Only the server's conflict for a thread removed or trashed meanwhile (its `assertActionable`); any other
+            // error (rate limited, a proxy's 502 while a server restarts, not paired) keeps its own words.
+            if let refusedWords, let refusal = error as? APIError, refusal.code == .conflict {
                 problem = Problem(message: refusedWords)
                 await reloadLists()
                 Task { await self.refresh() }

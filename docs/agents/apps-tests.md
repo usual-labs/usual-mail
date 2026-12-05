@@ -298,6 +298,11 @@ test of its own.
   undo leaving out a record undone on another device, and a refused action on several threads showing the plain words
   given and asking for a refresh. The windows' and `HomeItem`'s wiring (the cache, the row menu's target) has no test of
   its own.
+- **The final review of 2026-12-05**: `TasksReviewTests.everyRowMenusNotATaskTakesTheWholeRowOff` (`RowMenu.targets`:
+  the older confirmation's "Not a task" from a one-thread row, as Search's and the Inbox page's are, takes the move's
+  task off too; other actions keep the row's own threads; fails with the widening taken out). Kit: `MailStoreTests
+  .aRefusedActionOnSeveralThreadsSaysSoPlainlyAndRefreshes` now also checks that a rate-limited answer and a 502 keep
+  the words they have without the plain ones and ask for no refresh (fails four ways under the old rule).
 - **The group rule of 29b37f6** (core's `tabRows`: a notification group with any open task is a Tasks row, its task
   line, section and place its carrier's, the latest arrival with an open task; out of Updates when any of its threads
   is taken): the parity fixture now holds 218 cases, the 210 seeded ones (18 of which change under the rule) and the

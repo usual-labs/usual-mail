@@ -119,12 +119,9 @@ struct SearchView: View {
                                 now: store.now, selected: keys.selected == .thread(hit.id)
                             ) {
                                 open(hit.id)
-                            } act: { action in
+                            } acted: {
                                 // The undo strip says what happened; the results are asked again to show it.
-                                Task {
-                                    await store.perform(action, on: [hit.id])
-                                    model.refresh()
-                                }
+                                model.refresh()
                             }
                             .id(SearchRow.thread(hit.id))
                             .onAppear { if hit.id == model.hits.last?.id { model.loadMore() } }

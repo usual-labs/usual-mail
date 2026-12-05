@@ -150,6 +150,30 @@ struct TasksReviewTests {
         #expect(TaskRules.together(.notTask, on: "thr_20", index: index(kept)) == ["thr_25", "thr_20"])
     }
 
+    @Test func everyRowMenusNotATaskTakesTheWholeRowOff() async throws {
+        // The final review of 2026-12-05: search "Dr. Moor", right-click the older confirmation (no task of its own; the
+        // move carries it), "Not a task": it took the task off that one mail only and the row stayed. Every row menu
+        // now acts through `RowMenu.targets`: Search's, the Inbox page's and the Feed's rows stand for their one
+        // thread, Home's group rows for their group, and "Not a task" on a mail in a Tasks row for that row.
+        let store = try await MailStore.sample(keepsActions: true)
+        let confirmed = try #require(store.lists.thread(id: "thr_20"))
+        let parcel = try #require(store.lists.thread(id: "thr_19"))
+        func targets(_ action: ActionInput, _ thread: MailThread, _ threads: [String]) -> [String] {
+            RowMenu.targets(of: action, for: thread, threads: threads, index: index(store))
+        }
+        #expect(targets(.notTask, confirmed, ["thr_20"]) == ["thr_25", "thr_20"])
+        #expect(
+            targets(.done, confirmed, ["thr_20"]) == ["thr_20"] && targets(.read, confirmed, ["thr_20"]) == ["thr_20"])
+        #expect(targets(.notTask, parcel, ["thr_19"]) == ["thr_19"])
+        // A group's row keeps its group for everything else.
+        #expect(targets(.read, confirmed, ["thr_25", "thr_20"]) == ["thr_25", "thr_20"])
+        // The older hit's menu offers it, and choosing it takes the row off: the move's task goes too.
+        let items = RowMenu.items(for: confirmed, now: store.now, tasks: true, index: index(store))
+        #expect(items.contains(.act("Not a task", .notTask)))
+        await store.perform(.notTask, on: targets(.notTask, confirmed, ["thr_20"]))
+        #expect(store.lists.thread(id: "thr_25")?.task == nil && index(store).row(of: "thr_20") == nil)
+    }
+
     @Test func aSnoozedOrDoneMailsOwnTaskCanAlwaysBeDismissed() async throws {
         // The last check of 2026-12-05: "Not a task" had gone for a snoozed mail with an open task, and a done one
         // search found; a wrong task must be dismissable at any time, on the mail alone.

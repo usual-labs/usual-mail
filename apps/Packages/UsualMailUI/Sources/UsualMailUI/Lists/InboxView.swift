@@ -143,8 +143,6 @@ private struct InboxRow: View, Equatable {
         .buttonStyle(PlainControlStyle())
         .rowMenu(for: thread) {
             open(thread.id)
-        } act: { action in
-            Task { await store.perform(action, on: [thread.id]) }
         }
         .mailDraggable([thread.id], name: row.sender, subject: row.subject)
         .accessibilityElement(children: .combine)

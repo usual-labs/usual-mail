@@ -166,11 +166,13 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
   explicit `"due": null` (no date, whatever the AI read) stays apart from a due left out, both ways (the final review of
   2026-12-05). `undoLastAction` leaves out quietly a record no longer applied (failed since, its write to the mailbox
   refused and the server taking it back; or undone on another device), undoing the others (the narrow review and last
-  check of that day). `perform(_:on:refusedWords:)`, for a task's check on several mails: a refusal shows the plain
-  words given and refreshes the copy. `listsRevision` rises with every new `lists`, for the apps' Tasks row index (the
-  merged sample's tasks have `"action": null` and `"time": null`, and `ModelTests.modelsEncodeBackToTheSampleJSON`
-  failed while they were left out), so "Add to Tasks" sends a due date's missing time as null, which the server's schema
-  reads as none. Tested in `TasksModelTests` and `ModelTests`' action cases.
+  check of that day). `perform(_:on:refusedWords:)`, for a task's check on several mails: the server's conflict (a
+  thread removed or trashed meanwhile, its `assertActionable`) shows the plain words given and refreshes the copy; any
+  other error keeps its own words (the final review of that day). `listsRevision` rises with every new `lists`, for the
+  apps' Tasks row index (the merged sample's tasks have `"action": null` and `"time": null`, and
+  `ModelTests.modelsEncodeBackToTheSampleJSON` failed while they were left out), so "Add to Tasks" sends a due date's
+  missing time as null, which the server's schema reads as none. Tested in `TasksModelTests` and `ModelTests`' action
+  cases.
 - **`APIClient`**: one method per route in `core/src/api.ts`, the fifth revision's `home`, `category(_:_:)`, `stack`,
   `waiting`, `screening`, `counts`, `aiSettings`, `updateAiSettings(_:)`, `aiStatus` and `testAi` included; `/v1/now`
   and `/v1/piles` are gone. `handled` sends `includeSilent=true` and

@@ -14,8 +14,8 @@ struct SearchHitRow: View {
     let now: Date
     let selected: Bool
     let open: () -> Void
-    /// A choice from the row's menu, for this thread.
-    let act: (ActionInput) -> Void
+    /// After a choice from the row's menu is done (the menu does it, `rowMenu`): search asks its results again.
+    let acted: () -> Void
 
     var body: some View {
         let thread = hit.thread
@@ -44,7 +44,7 @@ struct SearchHitRow: View {
             .searchRow(selected: selected)
         }
         .buttonStyle(PlainControlStyle())
-        .rowMenu(for: thread, now: now, open: open, act: act)
+        .rowMenu(for: thread, now: now, open: open, acted: acted)
         .mailDraggable([thread.id], name: row.sender, subject: row.subject)
         .accessibilityElement(children: .combine)
         .accessibilityLabel(

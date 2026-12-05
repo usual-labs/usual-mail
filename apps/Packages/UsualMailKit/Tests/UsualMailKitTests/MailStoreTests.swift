@@ -275,22 +275,33 @@ struct MailStoreActionTests {
 
     @Test func aRefusedActionOnSeveralThreadsSaysSoPlainlyAndRefreshes() async throws {
         // The last check of 2026-12-05: a task's check on its group, one of whose mails was trashed elsewhere. The
-        // server's words name an internal id; the person sees plain words, and the copy is fetched again.
+        // server's conflict names an internal id; the person sees plain words, and the copy is fetched again.
         let server = SampleServer()
         let store = try await makeStore(server)
         await store.loadFromDisk()
-        server.failOnce("POST /v1/actions", with: .error("not_found", "No thread thr_x_internal", status: 404))
+        let words = "Couldn't archive: one of these mails changed."
+        server.failOnce("POST /v1/actions", with: .error("conflict", "Thread thr_x_internal was removed", status: 409))
         let before = server.requests.count
-        await store.perform(
-            .done, on: ["thr_12", "thr_2"], refusedWords: "Couldn't archive: one of these mails changed.")
-        #expect(store.problem?.message == "Couldn't archive: one of these mails changed.")
+        await store.perform(.done, on: ["thr_12", "thr_2"], refusedWords: words)
+        #expect(store.problem?.message == words)
         // Both put back, and a refresh asked for.
         #expect(store.lists.home.contains { $0.id == "thr_12" })
         try await waitUntil("a refresh") { server.requests.dropFirst(before).contains { $0.url?.path == "/v1/home" } }
-        // Without the words, the server's own as before.
-        server.failOnce("POST /v1/actions", with: .error("not_found", "No thread thr_x_internal", status: 404))
-        await store.perform(.done, on: ["thr_12"])
-        #expect(store.problem?.message == "No thread thr_x_internal")
+        // Any other error keeps the words it has without them, and asks for no refresh (the final review of that day).
+        for (code, message, status) in [
+            ("rate_limited", "Slow down", 429), ("internal", "Bad gateway from the proxy", 502),
+        ] {
+            server.failOnce("POST /v1/actions", with: .error(code, message, status: status))
+            await store.perform(.done, on: ["thr_12", "thr_2"])
+            let own = try #require(store.problem?.message)
+            #expect(own != words, "\(code)")
+            server.failOnce("POST /v1/actions", with: .error(code, message, status: status))
+            let asked = server.requests.count
+            await store.perform(.done, on: ["thr_12", "thr_2"], refusedWords: words)
+            #expect(store.problem?.message == own, "\(code)")
+            try await Task.sleep(for: .milliseconds(50))
+            #expect(!server.requests.dropFirst(asked).contains { $0.url?.path == "/v1/home" }, "\(code)")
+        }
     }
 
     @Test func aFailedUndoIsTakenBack() async throws {

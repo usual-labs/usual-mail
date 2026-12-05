@@ -71,26 +71,46 @@ enum RowMenu {
         return Array(groups.joined(separator: [.divider]))
     }
 
+    /// The threads a row menu's choice acts on: the row's own (`threads`: its thread, or a notification group's), and
+    /// for "Not a task" on a mail in a Tasks row every thread of that row, as on the mail page and Home's rows
+    /// (`TaskRules.together`; the final review of 2026-12-05: Search's, the Inbox page's and the Feed's menus took the
+    /// task off the one mail, leaving the row).
+    static func targets(of action: ActionInput, for thread: MailThread, threads: [String], index: TaskRowIndex)
+        -> [String]
+    {
+        guard action == .notTask, let row = index.row(of: thread.id) else { return threads }
+        return row.threadIDs
+    }
+
     /// A mail page button as a menu item: its words and its action. None for a button that opens a menu instead.
     private static func item(_ button: BarButton) -> Item? {
         button.input.map { .act(button.title, $0) }
     }
 }
 
-/// The menu for a row, with the task's choice on a server with Tasks (`MailStore.hasTasks`).
+/// The menu for a row, with the task's choice on a server with Tasks (`MailStore.hasTasks`). It does what is chosen
+/// itself, as the person's own action, on the threads `RowMenu.targets` names, then runs `acted`.
 private struct RowMenuContent: View {
     let thread: MailThread
     let unread: Bool?
     let now: Date
+    let threads: [String]
     let open: () -> Void
-    let act: (ActionInput) -> Void
+    let acted: (() -> Void)?
     @Environment(MailStore.self) private var store
     @Environment(\.taskRows) private var taskRows
 
     var body: some View {
         RowMenuItems(
             items: RowMenu.items(for: thread, unread: unread, now: now, tasks: store.hasTasks, index: taskRows),
-            open: open, act: act)
+            open: open
+        ) { action in
+            let ids = RowMenu.targets(of: action, for: thread, threads: threads, index: taskRows)
+            Task {
+                await store.perform(action, on: ids)
+                acted?()
+            }
+        }
     }
 }
 
@@ -120,14 +140,18 @@ struct RowMenuItems: View {
 
 extension View {
     /// The row's right-click menu for `thread`, read or unread as `unread` says when given. Right-clicking only shows
-    /// it; choosing an item acts. The snooze times, and whether the thread still waits to come back, are worked out
-    /// for `now` (the store's, where the row has it) when the menu is drawn.
+    /// it; choosing an item acts, as the person's own action, on the threads the row stands for (`threads`: the thread
+    /// alone unless given, as a notification group's row gives its group's), "Not a task" on its Tasks row
+    /// (`RowMenu.targets`), then runs `acted` (search asks its results again). The snooze times, and whether the
+    /// thread still waits to come back, are worked out for `now` (the store's, where the row has it) when the menu is
+    /// drawn.
     func rowMenu(
-        for thread: MailThread, unread: Bool? = nil, now: Date = Date(), open: @escaping () -> Void,
-        act: @escaping (ActionInput) -> Void
+        for thread: MailThread, unread: Bool? = nil, now: Date = Date(), threads: [String]? = nil,
+        open: @escaping () -> Void, acted: (() -> Void)? = nil
     ) -> some View {
         contextMenu {
-            RowMenuContent(thread: thread, unread: unread, now: now, open: open, act: act)
+            RowMenuContent(
+                thread: thread, unread: unread, now: now, threads: threads ?? [thread.id], open: open, acted: acted)
         }
     }
 }
