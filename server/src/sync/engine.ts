@@ -23,7 +23,7 @@ import { afterFailure, afterSuccess, classifyFailure, settled } from "./health.t
 import { FirstSyncCounts } from "./progress.ts";
 import { markNotSyncing, storeHealth } from "./status.ts";
 import { SyncWatch } from "./watch.ts";
-import { planOps, recordResults } from "./writeback.ts";
+import { labelledPastAppointments, planOps, recordResults } from "./writeback.ts";
 
 /** Timers longer than this are re-armed, so a sleeping laptop or a far-off time can't drift too far. */
 const MAX_TIMER_MS = 6 * 60 * 60_000;
@@ -248,6 +248,9 @@ export class SyncEngine {
       // After a start or a reconnect: send whatever a write-back lost while the process was stopped or the mailbox
       // unreachable.
       if (this.#repairDue.delete(inboxId)) this.#writeBack({ inboxId, threadIds: [], wholeInbox: true, recordIds: [] });
+      // An appointment whose day has passed loses Gmail's Tasks label (writeback.ts, `labelledTask`).
+      const past = await ctx.lock.run(() => labelledPastAppointments(ctx, inboxId));
+      if (past.length) this.#writeBack({ inboxId, threadIds: past, recordIds: [] });
       // The rounds ran out: the next sync goes on at once, queued after those write-backs so they don't wait for it.
       if (!finished) this.requestSync(inboxId);
     } catch (error) {

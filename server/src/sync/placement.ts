@@ -8,7 +8,9 @@ import { FILED_CATEGORIES, type FiledCategory, type ProviderKind, type ProviderP
 import { and, eq } from "drizzle-orm";
 import { inboxes, messages, type MessageRow } from "../db/index.ts";
 import type { Ctx } from "../service/context.ts";
-import { categoryCorrection, recordCorrections } from "../service/corrections.ts";
+import { serverTimeZone } from "../ai/payment-dates.ts";
+import { categoryCorrection, recordCorrections, taskCorrection } from "../service/corrections.ts";
+import { servedTask } from "../service/tasks.ts";
 import { retireUndo } from "../service/records.ts";
 import { BY_MAILBOX, inInboxCategory, NO_COME_BACK, sameIn, waiting, type Group, type ThreadState } from "../service/state.ts";
 import { getThread, saveThreadState, threadState } from "../service/store.ts";
@@ -39,6 +41,7 @@ export function placementMoved(before: ProviderPlacement, after: ProviderPlaceme
   if (out(before) || out(after)) return out(before) !== out(after);
   if (before.inInbox !== after.inInbox || Boolean(before.screened) !== Boolean(after.screened)) return true;
   if (Boolean(before.snoozed) !== Boolean(after.snoozed)) return true;
+  if (Boolean(before.task) !== Boolean(after.task)) return true;
   if (before.category !== undefined && after.category !== undefined && (before.category ?? null) !== (after.category ?? null)) return true;
   const reported = stackOf(after);
   if (reported === undefined) return false;
@@ -118,21 +121,24 @@ async function movedAtProvider(
     let was: Placed = before;
     if (out(before)) {
       next.trashed = false;
-      const belongs = belongsAt(state, now, provider);
-      was = { inInbox: belongs.inInbox, category: belongs.category, screened: belongs.screened, stack: belongs.stack ?? null, snoozed: belongs.snoozed };
+      const belongs = belongsAt({ ...state, task: servedTask(state.taskAi ?? null, state.taskChoice ?? null) }, now, provider, serverTimeZone(ctx.host.timeZone));
+      was = { inInbox: belongs.inInbox, category: belongs.category, screened: belongs.screened, stack: belongs.stack ?? null, snoozed: belongs.snoozed, task: belongs.task };
     }
     next = followProvider(next, state, was, after, now, provider);
   }
-  const changed = (["category", "screened", "done", "stack", "comeBack", "trashed"] as Group[]).filter((group) => !sameIn([group], state, next));
+  const changed = (["category", "screened", "done", "stack", "comeBack", "trashed", "task"] as Group[]).filter((group) => !sameIn([group], state, next));
   if (changed.length === 0 && Boolean(next.keptOut) === Boolean(state.keptOut)) return;
-  // A label changed in the mailbox that overrides the AI's category: the corrections log, by the mailbox.
-  if (next.categorizedBy === "mailbox") await recordCorrections(ctx, [categoryCorrection(row.inboxId, threadId, state, next, null)]);
+  // A label changed in the mailbox that overrides the AI's category or task: the corrections log, by the mailbox.
+  await recordCorrections(ctx, [
+    next.categorizedBy === "mailbox" ? categoryCorrection(row.inboxId, threadId, state, next, null) : null,
+    taskCorrection(row.inboxId, threadId, state, next, null),
+  ]);
   await saveThreadState(ctx, threadId, next);
   // Earlier actions on these parts can't be undone exactly any more.
   if (changed.length) await retireUndo(ctx, [threadId], changed);
 }
 
-type Placed = Pick<ProviderPlacement, "inInbox" | "category" | "screened" | "stack" | "snoozed">;
+type Placed = Pick<ProviderPlacement, "inInbox" | "category" | "screened" | "stack" | "snoozed" | "task">;
 
 /**
  * Where a thread is once the provider's own app moved one of its messages from `was` to `after` (not trashed).
@@ -209,8 +215,10 @@ function followLabels(
   if (stack.stackAdded) result = { ...result, stack: stack.stackNow ?? null, done: false };
   else if (stack.stackRemoved) result.stack = null;
   if (was.snoozed && !after.snoozed && waiting(result, now)) result = { ...result, ...NO_COME_BACK };
+  result = followTaskLabel(result, current, was, after);
+  // The Tasks label put on there files the thread too: a task is open, as "Add to Tasks" brings a done thread back.
   const filedThere = stack.stackAdded || (Boolean(after.screened) && !was.screened)
-    || (isFiled(after.category) && after.category !== was.category);
+    || (isFiled(after.category) && after.category !== was.category) || (Boolean(after.task) && !was.task);
   if (after.inInbox && !was.inInbox) {
     result = { ...result, done: false, keptOut: false };
   } else if (was.inInbox && !after.inInbox) {
@@ -223,6 +231,21 @@ function followLabels(
   }
   // Whatever made a done thread out of the inbox not done (a stack's label too) leaves it where it is.
   if (current.done && !result.done && !after.inInbox) result.keptOut = true;
+  return result;
+}
+
+/**
+ * Gmail's Tasks label added or taken off there by the person (the owner's decision of 2026-12-05), read only as a move,
+ * so the server's own writes, already in `was`, never read back: added to a thread with no task, it is a task, the
+ * person's (by the mailbox: `by` null; its words and date the AI's, if any, else none, so apps show the summary);
+ * taken off a thread with a task that stays not done, it is no task. A thread archived there is done, which ends its
+ * label by the server's write, not by this.
+ */
+function followTaskLabel(result: ThreadState, current: ThreadState, was: Placed, after: ProviderPlacement): ThreadState {
+  if (Boolean(was.task) === Boolean(after.task)) return result;
+  const served = servedTask(current.taskAi ?? null, current.taskChoice ?? null);
+  if (after.task && !served) return { ...result, taskChoice: { task: true, by: null } };
+  if (!after.task && served && !result.done) return { ...result, taskChoice: { task: false, by: null } };
   return result;
 }
 

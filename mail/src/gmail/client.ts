@@ -170,7 +170,7 @@ export class GmailClient {
     }
   }
 
-  async request<T>(method: "GET" | "POST" | "PUT" | "DELETE", path: string, options: RequestOptions): Promise<T> {
+  async request<T>(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, options: RequestOptions): Promise<T> {
     const response = await this.response(method, path, options);
     if (response.status === 204) return undefined as T;
     const text = await response.text();
@@ -181,7 +181,7 @@ export class GmailClient {
    * Like `request`, with the same quota, retries and token refresh, but hands back Gmail's successful answer unread,
    * so a large body can be read as a stream. The caller must read or cancel the body.
    */
-  async response(method: "GET" | "POST" | "PUT" | "DELETE", path: string, options: RequestOptions): Promise<Response> {
+  async response(method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE", path: string, options: RequestOptions): Promise<Response> {
     const url = GMAIL_API + path + queryString(options.query);
     let refreshed = false;
     for (let attempt = 0; ; attempt++) {

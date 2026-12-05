@@ -1,8 +1,9 @@
 // Keeping the provider in step: what each incoming message should look like there, given its thread, and
 // recording what the provider did. Only the differences are sent. Runs under `ctx.lock`.
 
-import { FILED_CATEGORIES, type Category, type FiledCategory, type ProviderKind, type ProviderOp, type ProviderOpResult, type ProviderPlacement, type Stack } from "@usualmail/core";
-import { and, asc, eq } from "drizzle-orm";
+import { FILED_CATEGORIES, type Category, type FiledCategory, type ProviderKind, type ProviderOp, type ProviderOpResult, type ProviderPlacement, type Stack, type Task } from "@usualmail/core";
+import { and, asc, eq, isNotNull, sql } from "drizzle-orm";
+import { serverTimeZone, zonedDate } from "../ai/payment-dates.ts";
 import { inboxes, messages, threads } from "../db/index.ts";
 import { inList } from "../db/params.ts";
 import type { Ctx } from "../service/context.ts";
@@ -30,6 +31,19 @@ export interface Belongs {
   stack?: Stack;
   /** With the Snoozed label: Gmail's, while the thread waits to come back. Never for IMAP. */
   snoozed?: true;
+  /** With the Tasks label: Gmail's, while the thread has an open task (`labelledTask`). Never for IMAP. */
+  task?: true;
+}
+
+/**
+ * Whether a thread carries Gmail's Tasks label (the owner's decision of 2026-12-05): it has a task served, isn't done or
+ * screened, and isn't an appointment whose day has passed where the server runs (its time zone, `timeZone`): the apps
+ * leave those out of Tasks by the person's own date, so the label goes too (`labelledPastAppointments`).
+ */
+export function labelledTask(thread: { task?: Task | null; done: boolean; screened: boolean }, now: number, timeZone: string): boolean {
+  const task = thread.task;
+  if (!task || thread.done || thread.screened) return false;
+  return !(task.kind === "appointment" && task.due !== null && task.due.date < zonedDate(now, timeZone));
 }
 
 /**
@@ -49,15 +63,17 @@ export function labelsOnly(provider: ProviderKind): boolean {
  * screened, and with its stack's keyword.
  */
 export function belongsAt(
-  thread: { category: Category; screened: boolean; done: boolean; stack: Stack | null; comeBackAt: number | null; keptOut?: boolean },
+  thread: { category: Category; screened: boolean; done: boolean; stack: Stack | null; comeBackAt: number | null; keptOut?: boolean; task?: Task | null },
   now: number,
   provider: ProviderKind,
+  timeZone = "UTC",
 ): Belongs {
   const filed = (FILED_CATEGORIES as readonly string[]).includes(thread.category) ? thread.category as FiledCategory : null;
   if (labelsOnly(provider)) {
     const place: Belongs = { inInbox: !thread.done && !thread.keptOut, category: filed, screened: thread.screened };
     if (thread.stack) place.stack = thread.stack;
     if (!thread.done && waiting(thread, now)) place.snoozed = true;
+    if (labelledTask(thread, now, timeZone)) place.task = true;
     return place;
   }
   const inInbox = inInboxCategory(thread.category) && !thread.screened && !thread.done && !thread.stack && !waiting(thread, now);
@@ -75,11 +91,13 @@ function placedRight(current: ProviderPlacement, want: Belongs, provider: Provid
   if (current.inInbox !== want.inInbox || Boolean(current.screened) !== want.screened) return false;
   if (current.category !== undefined && (current.category ?? null) !== want.category) return false;
   if (labelsOnly(provider) && Boolean(current.snoozed) !== Boolean(want.snoozed)) return false;
+  if (labelsOnly(provider) && Boolean(current.task) !== Boolean(want.task)) return false;
   return current.stack === undefined || (current.stack ?? null) === (want.stack ?? null);
 }
 
 export async function planOps(ctx: Ctx, scope: Scope, phase: Phase): Promise<PlannedOp[]> {
   const now = ctx.now();
+  const timeZone = serverTimeZone(ctx.host.timeZone);
   if ("threadIds" in scope && scope.threadIds.length === 0) return [];
   const rows = await ctx.db.select({ thread: threads, message: messages, provider: inboxes.provider }).from(messages)
     .innerJoin(threads, eq(threads.id, messages.threadId))
@@ -103,12 +121,12 @@ export async function planOps(ctx: Ctx, scope: Scope, phase: Phase): Promise<Pla
       // A message left in the trash that isn't there yet (a trash held while the inbox was paused) goes there too.
       if ((thread.trashed || message.leftInTrash) && !current.trashed) otherOps.push({ op: { op: "trash", ref }, ...ids });
       // A message new mail left in the trash when it brought its thread back stays there (`leftInTrash`).
-      if (!thread.trashed && current.trashed && !message.leftInTrash) otherOps.push({ op: { op: "untrash", ref, ...belongsAt(thread, now, provider) }, ...ids });
+      if (!thread.trashed && current.trashed && !message.leftInTrash) otherOps.push({ op: { op: "untrash", ref, ...belongsAt(thread, now, provider, timeZone) }, ...ids });
       continue;
     }
     if (thread.trashed || current.trashed) continue;
     if (message.seen === message.unread) seenOps.push({ op: { op: "seen", ref, seen: !message.unread }, ...ids });
-    const want = belongsAt(thread, now, provider);
+    const want = belongsAt(thread, now, provider, timeZone);
     if (placedRight(current, want, provider)) continue;
     // In Gmail a write that doesn't move the message leaves its inbox alone: the person may have moved it since the
     // last sync, and the next sync reads that (the review of 63d93b7).
@@ -158,6 +176,8 @@ export async function recordResults(ctx: Ctx, planned: PlannedOp[], results: Pro
         if (row.placement.stack !== undefined) placement.stack = op.stack ?? null;
         // A Snoozed label the mailbox couldn't keep isn't there: its absence is no change.
         if (op.snoozed && !result.withoutSnoozed) placement.snoozed = true;
+        // The Tasks label likewise: one the mailbox couldn't keep isn't there.
+        if (op.task && !result.withoutTask) placement.task = true;
         patch.placement = placement;
         break;
       }
@@ -169,4 +189,21 @@ export async function recordResults(ctx: Ctx, planned: PlannedOp[], results: Pro
     await ctx.db.update(messages).set(patch).where(eq(messages.id, messageId));
   }
   return { refusal, notes };
+}
+
+/**
+ * The threads of an inbox whose messages carry the Tasks label though their appointment's day has passed where the
+ * server runs: written back after each sync, so the label goes (`labelledTask`). Read through the Tasks list's partial
+ * index; a handful at most.
+ */
+export async function labelledPastAppointments(ctx: Ctx, inboxId: string): Promise<string[]> {
+  const today = zonedDate(ctx.now(), serverTimeZone(ctx.host.timeZone));
+  const rows = await ctx.db.select({ id: threads.id }).from(threads).where(and(
+    eq(threads.inboxId, inboxId),
+    isNotNull(threads.task),
+    sql`json_extract(${threads.task}, '$.kind') = 'appointment'`,
+    sql`json_extract(${threads.task}, '$.due.date') < ${today}`,
+    sql`EXISTS (SELECT 1 FROM ${messages} WHERE ${messages.threadId} = ${threads.id} AND json_extract(${messages.placement}, '$.task') = 1)`,
+  ));
+  return rows.map((row) => row.id);
 }

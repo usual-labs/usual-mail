@@ -1,6 +1,7 @@
 /**
  * Writing Usual Mail's changes back to Gmail with labels: INBOX for "in the inbox", one label per filed category,
- * one for Screening, one per stack and one for a snooze under "Usual Mail/", UNREAD for seen, and Gmail's own trash.
+ * one for Screening, one per stack, one for a snooze and one for an open task under "Usual Mail/", UNREAD for seen, and
+ * Gmail's own trash.
  * Gmail keeps every label on a message, so a screened message carries its category's label too, and a message in the
  * inbox carries any of them: the server's sorting only labels there (docs/contract-sync.md, "Providers"). Refs never
  * change in Gmail.
@@ -20,7 +21,10 @@ export async function applyGmail(client: GmailClient, labels: LabelBook, ops: Pr
   for (const op of ops) {
     try {
       const without = await applyOne(client, labels, op);
-      results.push(without ? { ok: true, ref: op.ref, note: SNOOZED_REFUSED_NOTE, withoutSnoozed: true } : { ok: true, ref: op.ref });
+      const result: ProviderOpResult = without.snoozed ? { ok: true, ref: op.ref, note: SNOOZED_REFUSED_NOTE, withoutSnoozed: true } : { ok: true, ref: op.ref };
+      // A Tasks label Gmail won't take leaves the task in Usual Mail alone: no note, the task itself is unharmed.
+      if (without.task) result.withoutTask = true;
+      results.push(result);
     } catch (error) {
       results.push({ ok: false, error: describe(error) });
     }
@@ -28,13 +32,14 @@ export async function applyGmail(client: GmailClient, labels: LabelBook, ops: Pr
   return results;
 }
 
-/** Applies one op; true when it went through without the Snoozed label it asked for (Gmail refused to make it). */
-async function applyOne(client: GmailClient, labels: LabelBook, op: ProviderOp): Promise<boolean> {
+/** Applies one op; says which labels it went through without because Gmail refused to make them (the snooze, a task). */
+async function applyOne(client: GmailClient, labels: LabelBook, op: ProviderOp): Promise<{ snoozed: boolean; task: boolean }> {
   const path = `/messages/${encodeURIComponent(op.ref)}`;
   let withoutSnoozed = false;
+  let withoutTask = false;
   if (op.op === "trash") {
     await client.request("POST", `${path}/trash`, { cost: COST.messagesTrash });
-    return false;
+    return { snoozed: false, task: false };
   }
   if (op.op === "untrash") {
     // Google doesn't say which labels untrashing restores, so the destination is set right after it.
@@ -54,6 +59,8 @@ async function applyOne(client: GmailClient, labels: LabelBook, op: ProviderOp):
       if (category === op.category) add.push(await labels.ensure(category));
       else if (existing[category]) remove.push(existing[category]!);
     }
+    // Notifications' old label beside today's: a message written moves to today's name, never left without one.
+    if (existing.notification_old && !add.includes(existing.notification_old)) remove.push(existing.notification_old);
     if (op.screened) add.push(await labels.ensure("screening"));
     else if (existing.screening) remove.push(existing.screening);
     for (const stack of STACKS) {
@@ -66,9 +73,15 @@ async function applyOne(client: GmailClient, labels: LabelBook, op: ProviderOp):
       if (snoozed) add.push(snoozed);
       else withoutSnoozed = true;
     } else if (existing.snoozed) remove.push(existing.snoozed);
+    if (op.task) {
+      // As for the snooze: a name Gmail won't take mustn't stop the write; the task holds in Usual Mail.
+      const task = await labels.ensureOrRefused("tasks");
+      if (task) add.push(task);
+      else withoutTask = true;
+    } else if (existing.tasks) remove.push(existing.tasks);
   }
   await client.request("POST", `${path}/modify`, { cost: COST.messagesModify, body: { addLabelIds: add, removeLabelIds: remove } });
-  return withoutSnoozed;
+  return { snoozed: withoutSnoozed, task: withoutTask };
 }
 
 /**

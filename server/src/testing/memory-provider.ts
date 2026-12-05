@@ -315,6 +315,8 @@ export class MemoryMailbox {
         else if (op.stack) note = NO_STACKS_NOTE;
         // Gmail's Snoozed label, reported only while it is there.
         if (this.kind === "gmail" && op.snoozed) entry.message.placement.snoozed = true;
+        // Gmail's Tasks label too, reported only while it is there.
+        if (this.kind === "gmail" && op.task) entry.message.placement.task = true;
         break;
       case "trash":
         placement.trashed = true;
