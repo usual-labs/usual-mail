@@ -2,14 +2,19 @@
 // and recomputing what a thread shows from its messages. Runs under `ctx.lock`.
 
 import type { Address, ProviderMessage } from "@usualmail/core";
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, ne, sql } from "drizzle-orm";
 import { attachments, heldCopies, messages, threads, type InboxRow, type MessageRow, type ThreadRow } from "../db/index.ts";
 import { inList } from "../db/params.ts";
 import type { Ctx } from "../service/context.ts";
 import { normalizeListId } from "../service/match.ts";
 import { snippetText } from "../ai/text.ts";
 import { blockedSenders, getThread, runBatch, shownIn } from "../service/store.ts";
+import { retireUndo } from "../service/records.ts";
+import type { Group } from "../service/state.ts";
 import { forgetThread } from "./forget.ts";
+
+/** Every part of a thread a record may put back (allows and blocks stay undoable: `retireUndo`). */
+const EVERY_PART: readonly Group[] = ["category", "screened", "done", "stack", "comeBack", "unread", "trashed", "task"];
 
 export async function findByRef(ctx: Ctx, inboxId: string, ref: string): Promise<MessageRow | undefined> {
   return ctx.db.select().from(messages).where(and(eq(messages.inboxId, inboxId), eq(messages.ref, ref))).get();
@@ -21,12 +26,12 @@ export function dateOf(message: { date: string }, fallback: number): number {
   return Number.isNaN(ms) ? fallback : ms;
 }
 
-/** A new thread for this message, at version 1, waiting to be filled and sorted. */
-export async function createThread(ctx: Ctx, inbox: InboxRow, first: ProviderMessage): Promise<ThreadRow> {
-  const row: ThreadRow = {
-    id: ctx.id("thr"),
-    inboxId: inbox.id,
-    threadKey: first.threadKey,
+/**
+ * A new thread's columns from its first message, waiting to be filled and sorted: what `createThread` writes, and
+ * `reviveThread` writes again.
+ */
+function freshColumns(ctx: Ctx, first: ProviderMessage) {
+  return {
     subject: first.subject,
     snippet: "",
     participants: [],
@@ -64,13 +69,29 @@ export async function createThread(ctx: Ctx, inbox: InboxRow, first: ProviderMes
     sender: first.outgoing ? null : first.from.email.toLowerCase(),
     trashed: false,
     removed: false,
-    version: 1,
-    revision: 0,
     comeBackAnnounced: false,
-    createdAt: ctx.now(),
-  };
+  } satisfies Partial<ThreadRow>;
+}
+
+/** A new thread for this message, at version 1, waiting to be filled and sorted. */
+export async function createThread(ctx: Ctx, inbox: InboxRow, first: ProviderMessage): Promise<ThreadRow> {
+  const row: ThreadRow = { id: ctx.id("thr"), inboxId: inbox.id, threadKey: first.threadKey, ...freshColumns(ctx, first), version: 1, revision: 0, createdAt: ctx.now() };
   await ctx.db.insert(threads).values(row);
   return row;
+}
+
+/**
+ * Mail joining a thread whose mail was all gone (`forgetThread`) starts it anew, as a new thread waiting to be filled
+ * and sorted (the narrow review of 7b8d1a6): in the inbox, not done, not trashed, not kept out, no stack or come-back
+ * time, its category undecided, and sorted and read by the AI as new mail is (`classify`). It keeps its ids, its key and
+ * when it was first made; its records stay in Handled and can't be undone, so none puts back where the old mail was.
+ * Before, it kept the old placement (a done or trashed thread's reply was archived or trashed by write-back) and was
+ * never read again.
+ */
+export async function reviveThread(ctx: Ctx, row: ThreadRow, first: ProviderMessage): Promise<ThreadRow> {
+  await ctx.db.update(threads).set({ ...freshColumns(ctx, first), version: sql`${threads.version} + 1`, revision: sql`${threads.revision} + 1` }).where(eq(threads.id, row.id));
+  await retireUndo(ctx, [row.id], EVERY_PART);
+  return (await getThread(ctx, row.id))!;
 }
 
 export async function insertMessage(
@@ -136,12 +157,19 @@ export async function insertMessage(
   ]);
 }
 
-export async function deleteMessage(ctx: Ctx, id: string): Promise<void> {
-  await runBatch(ctx, [
-    ctx.db.delete(attachments).where(eq(attachments.messageId, id)),
-    ctx.db.delete(heldCopies).where(eq(heldCopies.messageId, id)),
-    ctx.db.delete(messages).where(eq(messages.id, id)),
-  ]);
+export async function deleteMessage(ctx: Ctx, message: { id: string; threadId: string }): Promise<void> {
+  const statements = [
+    ctx.db.delete(attachments).where(eq(attachments.messageId, message.id)),
+    ctx.db.delete(heldCopies).where(eq(heldCopies.messageId, message.id)),
+    ctx.db.delete(messages).where(eq(messages.id, message.id)),
+  ];
+  const another = await ctx.db.select({ id: messages.id }).from(messages)
+    .where(and(eq(messages.threadId, message.threadId), ne(messages.id, message.id))).limit(1).get();
+  const thread = another ? undefined : await getThread(ctx, message.threadId);
+  // Its thread's last message goes in one batch with what the thread's mail said (`forgetThread`; the narrow review of
+  // 7b8d1a6): should it fail, the message is still there, and the next sync, reading its removal again, tries again.
+  if (thread && !thread.removed) await forgetThread(ctx, thread, { with: statements });
+  else await runBatch(ctx, statements);
 }
 
 /**

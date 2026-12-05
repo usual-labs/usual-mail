@@ -39,6 +39,7 @@ import { forgetPictures } from "./pictures.ts";
 import { toInbox } from "./rows.ts";
 import { check, ConnectInboxSchema, InboxPatchSchema } from "./schemas.ts";
 import { getInbox, runBatch } from "./store.ts";
+import { sectionsForgetting } from "./briefs.ts";
 import { correctionWordsClearing } from "./corrections.ts";
 import { loadState } from "../ai/state.ts";
 import { cancelAgentRuns, openBrowserAgent } from "../unsubscribe/agent.ts";
@@ -366,6 +367,8 @@ export async function removeInbox(ctx: Ctx, caller: Caller, id: string): Promise
     // Its corrections stay for the review, without the words and dates of its tasks: cleared with the rest, before the
     // inbox row goes (migration 0028's trigger takes an inbox deleted with worded corrections for an older version's).
     const corrections = await correctionWordsClearing(ctx, { inboxId: id });
+    // Its sections in briefs go too: their highlights keep its threads' subjects and an agent's lines about them.
+    const briefSections = await sectionsForgetting(ctx, id);
     await runBatch(ctx, [
       // The inbox's messages are chosen inside the statement: one parameter, however much mail it holds.
       ctx.db.delete(attachments).where(inArray(attachments.messageId, ctx.db.select({ id: messages.id }).from(messages).where(eq(messages.inboxId, id)))),
@@ -382,6 +385,7 @@ export async function removeInbox(ctx: Ctx, caller: Caller, id: string): Promise
       ...agents.map((device) => ctx.db.update(devices)
         .set({ inboxIds: (device.inboxIds ?? []).filter((inboxId) => inboxId !== id) }).where(eq(devices.id, device.id))),
       ...corrections,
+      ...briefSections,
       ctx.db.delete(inboxes).where(eq(inboxes.id, id)),
     ]);
     await refreshAccess(ctx, id);

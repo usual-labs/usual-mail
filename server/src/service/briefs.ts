@@ -1,8 +1,10 @@
 // Briefs: the caller writes summaries and highlights; the server counts what was handled in the period and
-// leaves out inboxes the caller can't see.
+// leaves out inboxes the caller can't see. A thread whose mail is gone loses its highlights, and a removed inbox its
+// sections (the narrow review of 7b8d1a6: a highlight keeps the thread's subject and the agent's line about it).
 
 import { ServiceError, type Brief, type BriefInput, type BriefSection, type Caller } from "@usualmail/core";
 import { and, desc, eq, gte, inArray, lte, sql } from "drizzle-orm";
+import type { BatchItem } from "drizzle-orm/batch";
 import { actions, briefs, inboxes, threads, type BriefRow } from "../db/index.ts";
 import { inList } from "../db/params.ts";
 import { parseTime, unique } from "../util.ts";
@@ -10,6 +12,49 @@ import { isPerson, mayRead } from "./access.ts";
 import type { Ctx } from "./context.ts";
 import { toBrief } from "./rows.ts";
 import { BriefInputSchema, check } from "./schemas.ts";
+import { runBatch } from "./store.ts";
+
+/** The statements that write each brief whose sections `change` changes (a section it answers null for goes). */
+function briefsChanged(ctx: Ctx, rows: BriefRow[], change: (section: BriefSection) => BriefSection | null): BatchItem<"sqlite">[] {
+  const out: BatchItem<"sqlite">[] = [];
+  for (const row of rows) {
+    const sections = row.sections.flatMap((section) => change(section) ?? []);
+    if (JSON.stringify(sections) !== JSON.stringify(row.sections)) out.push(ctx.db.update(briefs).set({ sections }).where(eq(briefs.id, row.id)));
+  }
+  return out;
+}
+
+/** The statements that take one thread's highlights out of every brief, for `forgetThread`'s batch. */
+export async function highlightsForgetting(ctx: Ctx, threadIds: readonly string[]): Promise<BatchItem<"sqlite">[]> {
+  if (threadIds.length === 0) return [];
+  const gone = new Set(threadIds);
+  // Briefs are few and small; only those whose text names the thread are read.
+  const rows = await ctx.db.select().from(briefs).where(sql.join(threadIds.map((id) => sql`instr(${briefs.sections}, ${id}) > 0`), sql` OR `));
+  return briefsChanged(ctx, rows, (section) => ({ ...section, highlights: section.highlights.filter((highlight) => !gone.has(highlight.threadId)) }));
+}
+
+/** The statements that take a removed inbox's sections out of every brief, for `removeInbox`'s batch. */
+export async function sectionsForgetting(ctx: Ctx, inboxId: string): Promise<BatchItem<"sqlite">[]> {
+  const rows = await ctx.db.select().from(briefs).where(sql`instr(${briefs.sections}, ${inboxId}) > 0`);
+  return briefsChanged(ctx, rows, (section) => (section.inboxId === inboxId ? null : section));
+}
+
+/**
+ * At a start after an older version may have run (`settleTasksAtStart`): every brief loses the highlights of threads
+ * removed or gone and the sections of inboxes gone. One read of the briefs, however many threads went. Returns how
+ * many briefs changed.
+ */
+export async function settleBriefs(ctx: Ctx): Promise<number> {
+  const rows = await ctx.db.select().from(briefs);
+  const named = unique(rows.flatMap((row) => row.sections.flatMap((section) => section.highlights.map((highlight) => highlight.threadId))));
+  const live = new Set(named.length === 0 ? [] : (await ctx.db.select({ id: threads.id }).from(threads)
+    .where(and(inList(threads.id, named), eq(threads.removed, false)))).map((row) => row.id));
+  const kept = new Set((await ctx.db.select({ id: inboxes.id }).from(inboxes)).map((row) => row.id));
+  const statements = briefsChanged(ctx, rows, (section) => (!kept.has(section.inboxId) ? null
+    : { ...section, highlights: section.highlights.filter((highlight) => live.has(highlight.threadId)) }));
+  await runBatch(ctx, statements);
+  return statements.length;
+}
 
 /**
  * How many threads rules and agents handled in an inbox in the period, by where each is now: its category, plus

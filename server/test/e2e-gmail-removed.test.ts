@@ -10,8 +10,9 @@ import { afterEach, beforeEach, describe, test } from "node:test";
 import { createGmailProvider } from "@usualmail/mail";
 import { FakeGmail } from "@usualmail/mail/testing";
 import type { ProviderFactory } from "@usualmail/core";
-import { eq, sql } from "drizzle-orm";
-import { inboxes, serverState, threads } from "../src/db/index.ts";
+import { and, eq, inArray, sql } from "drizzle-orm";
+import { actions, inboxes, serverState, threads } from "../src/db/index.ts";
+import { senderPicture } from "../src/sync/forget.ts";
 import { MailServer, ProviderRegistry } from "../src/index.ts";
 import { subjectOf } from "./e2e/ai.ts";
 import { rawMail } from "./e2e/imap-server.ts";
@@ -122,20 +123,103 @@ describe("a thread whose mail is all gone", () => {
     assert.equal(await unsettled(), false, "this version's own removal marks nothing");
   });
 
-  test("mail joining it again fills it anew", async () => {
+  for (const [how, action] of [["archived", { kind: "done" }], ["trashed", { kind: "trash" }]] as const) {
+    test(`mail joining it again (${how} before its mail went) starts it anew: in the inbox, read and sorted as new mail`, async () => {
+      const inbox = await connect();
+      const thread = await receipt(inbox);
+      await w.ok("POST", "/v1/actions", { body: { threadIds: [thread.id], action } });
+      await w.idle();
+      const gmailThread = message(RECEIPT).threadId;
+      fake.mailbox.delete(message(RECEIPT).id);
+      await w.sync(inbox.id);
+      await w.idle();
+      assert.deepEqual([(await row(thread.id)).removed, (await row(thread.id)).subject], [true, ""]);
+      await fake.mailbox.insert(Buffer.from(rawMail({ from: SHOP, to: ADDRESS, subject: "Re: Your order 4711", messageId: id("again"), body: "Your Trail socks shipped. Paid: 24.90 EUR." })), ["INBOX", "UNREAD"], { threadId: gmailThread });
+      await w.sync(inbox.id);
+      await w.idle();
+      await w.sync(inbox.id);
+      await w.idle();
+      const back = await row(thread.id);
+      assert.deepEqual([back.id, back.removed, back.subject, back.sender, back.messageCount], [thread.id, false, "Re: Your order 4711", "orders@lumenoutdoor.example", 1]);
+      assert.deepEqual([back.done, back.trashed, back.keptOut, back.category, back.categorizedBy, back.payment?.amount?.minor], [false, false, false, "receipt", "ai", 2490],
+        "not done or trashed as the old mail was; the AI read it again");
+      const labels = [...message("Re: Your order 4711").labelIds];
+      assert.ok(labels.includes("INBOX") && !labels.includes("TRASH"), `left in the inbox, not archived or trashed after the old mail: ${labels.join(", ")}`);
+      assert.equal((await w.call("GET", "/v1/search?q=shipped")).body.items.length, 1, "indexed again");
+      await assert.rejects(w.ok("POST", `/v1/actions/${(await w.host.db.get<{ id: string }>(sql`SELECT id FROM actions WHERE thread_id = ${thread.id} AND kind = ${action.kind}`))!.id}/undo`),
+        "what was done to the old mail can't be undone onto the new");
+    });
+  }
+
+  test("forgetting is one batch with deleting the last message: a failure part way changes nothing, and the next sync tries again", async () => {
     const inbox = await connect();
     const thread = await receipt(inbox);
-    const gmailThread = message(RECEIPT).threadId;
+    await w.ok("POST", "/v1/actions", { body: { threadIds: [thread.id], action: { kind: "task", task: { action: "Return them by Friday" } } } });
+    await w.idle();
+    const records = async () => JSON.stringify(await w.host.db.all(sql`SELECT action, before, reason FROM actions`));
+    const stored = () => count(sql`SELECT count(*) AS n FROM messages WHERE thread_id = ${thread.id}`);
+    // The batch's last statement fails, as a full disk or a reset part way would leave it.
+    await w.host.db.run(sql.raw("CREATE TRIGGER inject_failure BEFORE UPDATE OF removed ON threads WHEN NEW.removed = 1 BEGIN SELECT RAISE(ABORT, 'injected failure'); END"));
+    fake.mailbox.delete(message(RECEIPT).id);
+    await w.call("POST", `/v1/inboxes/${inbox.id}/sync`);
+    await w.idle();
+    const kept = await row(thread.id);
+    assert.deepEqual([kept.removed, kept.subject, kept.payment?.amount?.minor, await stored()], [false, RECEIPT, 2490, 1], "nothing changed, the message included");
+    assert.ok((await records()).includes("Return them"), "its records keep their words for the retry");
+    assert.equal(await count(sql`SELECT count(*) AS n FROM search_docs WHERE thread_id = ${thread.id}`), 1);
+    assert.equal((await w.ok("GET", "/v1/corrections")).items.filter((item: Json) => item.cleared).length, 0);
+    await w.host.db.run(sql.raw("DROP TRIGGER inject_failure"));
+    w.errors.length = 0;
+
+    await w.sync(inbox.id);
+    await w.idle();
+    const gone = await row(thread.id);
+    assert.deepEqual([gone.removed, gone.subject, gone.payment, await stored()], [true, "", null, 0], "the next sync read the removal again and forgot it");
+    assert.ok(!(await records()).includes("Return them"));
+    assert.equal(await count(sql`SELECT count(*) AS n FROM search_docs WHERE thread_id = ${thread.id}`), 0);
+  });
+
+  test("briefs lose its highlight (its subject and the agent's line); a removed inbox loses its sections", async () => {
+    const inbox = await connect();
+    const thread = await receipt(inbox);
+    const other = await w.thread("Welcome");
+    const day = 24 * 60 * 60 * 1000;
+    const brief = await w.ok("POST", "/v1/briefs", { body: {
+      from: new Date(w.clock.now() - day).toISOString(), to: new Date(w.clock.now()).toISOString(),
+      sections: [{ inboxId: inbox.id, summary: "A quiet day", highlights: [{ threadId: thread.id, line: "Trail socks paid, 24.90" }, { threadId: other.id, line: "A welcome" }] }],
+    } });
+    const stored = async () => (await w.host.db.get<{ sections: string }>(sql`SELECT sections FROM briefs WHERE id = ${brief.id}`))!.sections;
+    assert.ok((await stored()).includes("Trail socks"));
     fake.mailbox.delete(message(RECEIPT).id);
     await w.sync(inbox.id);
     await w.idle();
-    assert.equal((await row(thread.id)).subject, "");
-    await fake.mailbox.insert(Buffer.from(rawMail({ from: SHOP, to: ADDRESS, subject: "Re: Your order 4711", messageId: id("again"), body: "Your Trail socks shipped. Paid: 24.90 EUR." })), ["INBOX", "UNREAD"], { threadId: gmailThread });
+    const kept = JSON.parse(await stored());
+    assert.deepEqual(kept[0].highlights.map((h: Json) => h.threadId), [other.id], "only the gone thread's highlight goes");
+    for (const word of [...WORDS, RECEIPT]) assert.ok(!(await stored()).includes(word), `no "${word}" in the brief`);
+    await w.ok("DELETE", `/v1/inboxes/${inbox.id}`);
+    await w.idle();
+    assert.deepEqual([JSON.parse(await stored()), await unsettled()], [[], false], "its section goes with the inbox, in the same batch: nothing marked");
+  });
+
+  test("its words leave the search index's pages too (FTS5 secure-delete, migration 0029)", async () => {
+    const inbox = await connect();
+    await fake.deliver(rawMail({ from: SHOP, to: ADDRESS, subject: "Order note", messageId: id("note"), body: "Your xyzzyquartz lamp is on its way." }));
     await w.sync(inbox.id);
     await w.idle();
-    const back = await row(thread.id);
-    assert.deepEqual([back.id, back.removed, back.subject, back.sender, back.messageCount], [thread.id, false, "Re: Your order 4711", "orders@lumenoutdoor.example", 1]);
-    assert.equal((await w.call("GET", "/v1/search?q=shipped")).body.items.length, 1, "indexed again");
+    // Its letters after the first: a term's leading letters may be shared with the term before it on the page.
+    const pages = () => count(sql`SELECT count(*) AS n FROM search_index_data WHERE instr(block, CAST('yzzyquartz' AS BLOB)) > 0`);
+    assert.ok(await pages() > 0, "indexed");
+    fake.mailbox.delete(message("Order note").id);
+    await w.sync(inbox.id);
+    await w.idle();
+    assert.equal(await pages(), 0, "gone from the index's pages, not only marked deleted until a merge");
+  });
+
+  test("its sender's records are read by index, not by reading every record of the inbox (actions_sender, migration 0029)", async () => {
+    const query = w.host.db.select({ id: actions.id }).from(actions)
+      .where(and(eq(actions.inboxId, "inb_x"), senderPicture("sam@stranger.example"), inArray(actions.kind, ["allow_sender", "block_sender"]))).toSQL();
+    const plan = await w.host.db.all<{ detail: string }>(sql.raw(`EXPLAIN QUERY PLAN ${query.sql.replace(/\?/g, () => JSON.stringify(String(query.params.shift())).replace(/^"|"$/g, "'"))}`));
+    assert.match(plan.map((step) => step.detail).join("; "), /USING INDEX actions_sender \(inbox_id=\? AND <expr>=\?\)/);
   });
 
   test("a stranger's receipt let in, then deleted: the allow record keeps its sender, not the thread's words", async () => {
@@ -217,6 +301,18 @@ describe("migration 0028's marker", () => {
     await w.idle();
     const back = await row(thread.id);
     assert.deepEqual([back.category, back.taskAi, back.task, await unsettled()], ["receipt", null, null, false]);
+  });
+
+  test("a thread an older version removed keeping only its participants sets it (migration 0029), and the start forgets them", async () => {
+    const inbox = await connect();
+    const thread = await receipt(inbox);
+    await restart(async () => {
+      await w.host.db.run(sql`UPDATE threads SET subject = '', snippet = '', summary = NULL, payment = NULL, event = NULL, sender = NULL, avatar = NULL, reason = NULL WHERE id = ${thread.id}`);
+      await w.host.db.update(serverState).set({ tasksUnsettled: false });
+      await w.host.db.update(threads).set({ removed: true }).where(eq(threads.id, thread.id));
+      assert.equal(await unsettled(), true, "its participants alone fired the trigger");
+    });
+    assert.deepEqual([(await row(thread.id)).participants, await unsettled()], [[], false]);
   });
 
   test("an AI task its category doesn't allow, written by an older version, sets it", async () => {

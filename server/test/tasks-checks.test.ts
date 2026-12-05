@@ -151,6 +151,9 @@ describe("after the live run of 2026-12-05", () => {
     assert.equal(reason("Give consent"), null, "no deadline, nothing optional: kept");
     assert.equal(reason("Give consent for the trip"), null);
     assert.equal(reason("Consent to electronic documents"), null);
+    assert.equal(reason("Give consent to contact by email"), null, "nothing optional in it: kept");
+    // The narrow review of 7b8d1a6: "receive" is a delivery's waiting word, so this one goes, though not as a consent.
+    assert.equal(reason("Agree to receive email documents"), "delivery");
     assert.equal(reason("Give consent to digital banking terms", "2026-12-20", "Give consent to the new digital banking terms by 20 December 2026."), null);
     const consent = "Your bank needs your consent by 10 December 2026 to keep your account linked.";
     assert.equal(reason("Give consent", "2026-12-10", consent), null, "required, with a deadline");
@@ -190,6 +193,28 @@ describe("after the live run of 2026-12-05", () => {
       ["Give consent", "Consent optional", "optional_consent"],
     ];
     for (const [action, status, reason] of dropped) assert.deepEqual(run(action, "x", event_(status)).drops, [{ field: "task", reason }], action);
+  });
+
+  test("the narrow review of 7b8d1a6: updates, a review, a quota, a session, a re-authentication and permissions need a service's context", () => {
+    const run = (action: string, status: string, text = "x") => checkTask(answer({ task: "todo", action }), notification(status, text));
+    const kept: Array<[string, string, string]> = [
+      ["Upload missing documents", "Review requested", "Your claim is under review. Please upload the missing documents so we can finish it."],
+      ["Approve app permissions for Mia", "New permissions requested", "Mia asked for new permissions for an app. Approve or deny them in Family Link."],
+      ["Review your updated policy documents", "Updates available", "Updates are available for your policy. Review the documents."],
+      ["Log in again to finish your application", "Session expired", "Your session expired before you finished your application."],
+      ["Re-authenticate to see your tax notice", "Action required", "Please re-authenticate to see your new tax notice."],
+      ["Choose your seats", "Quota reached for early booking", "The early booking quota is reached; choose your seats now."],
+    ];
+    for (const [action, status, text] of kept) assert.equal(run(action, status, text).task?.action, action, action);
+    const dropped: Array<[string, string]> = [
+      ["Install the software updates", "Software updates available"],
+      ["Review the pull request", "Code review requested"],
+      ["Free up storage", "Storage quota almost full"],
+      ["Log in to the CLI again", "CLI session expired"],
+      ["Re-authenticate the Slack integration", "Action required"],
+      ["Approve the OAuth app permissions", "Permissions requested"],
+    ];
+    for (const [action, status] of dropped) assert.deepEqual(run(action, status).drops, [{ field: "task", reason: "service_alert" }], action);
   });
 
   test("a to-do with no date takes its event's deadline when it is ahead; nothing else does", () => {

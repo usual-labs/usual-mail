@@ -58,6 +58,13 @@ export async function updateRecord(ctx: Ctx, id: string, patch: RecordPatch): Pr
   return row;
 }
 
+/** `action.recorded` for records a batch changed (their version already raised), as they are now. */
+export async function emitRecords(ctx: Ctx, ids: readonly string[]): Promise<void> {
+  if (ids.length === 0) return;
+  const rows = await ctx.db.select().from(actions).where(inList(actions.id, [...ids]));
+  for (const row of rows) ctx.emit({ type: "action.recorded", record: toRecord(row) });
+}
+
 /**
  * Earlier applied records on these threads that touch any of `groups` can no longer be undone exactly, since
  * something later changed the same part. Each one changed gets a new version and an event. Allow and block are

@@ -106,23 +106,27 @@ describe("notifications' label renamed to Updates", () => {
   it("waits for the server to keep what it found before going on", async () => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
-    const { open, found } = await setup({ labels: [OLD], gate });
+    const { open, found, patches } = await setup({ labels: [OLD], gate });
     let done = false;
     const syncing = syncAll(open(), null).then(() => (done = true));
     await new Promise((resolve) => setTimeout(resolve, 20));
     assert.deepEqual(found, [{ label: "updates", how: "renamed" }]);
     assert.equal(done, false, "the sync waits until the server has kept it");
+    assert.equal(patches(), 0, "reported before Gmail renames it (the narrow review of 7b8d1a6)");
     release();
     await syncing;
     assert.equal(done, true);
   });
 
-  it("a rename the server couldn't keep is undone and fails the opening; the next one renames again (the narrow review of 58da52d)", async () => {
+  it("a rename the server couldn't keep isn't made: the opening goes on under the old name; the next one renames (the narrow review of 7b8d1a6)", async () => {
     const { open, made, label, patches, found } = await setup({ labels: [OLD], failReports: 1 });
-    await assert.rejects(syncAll(open(), null), /couldn't keep it/);
-    assert.equal(patches(), 2, "renamed, then renamed back");
-    assert.equal(label(OLD)?.id, made.get(OLD), "the old name again, on the same label");
-    assert.equal(label(NEW), undefined);
+    const provider = open();
+    const [read] = [...(await syncAll(provider, null)).view.values()];
+    assert.equal(read!.placement.category, "notification", "the old label still reads as notifications");
+    await provider.apply([{ op: "place", ref: read!.ref, inInbox: true, category: "notification", screened: false }]);
+    assert.equal(patches(), 0, "never renamed, so never renamed back");
+    assert.equal(label(OLD)?.id, made.get(OLD), "the old name, written and read");
+    assert.equal(label(NEW), undefined, "no Updates made beside it");
     await syncAll(open(), null);
     assert.equal(label(NEW)?.id, made.get(OLD), "renamed at the next opening");
     assert.deepEqual(found, [{ label: "updates", how: "renamed" }, { label: "updates", how: "renamed" }]);
@@ -141,9 +145,9 @@ describe("notifications' label renamed to Updates", () => {
     assert.deepEqual(found, [{ label: "updates", how: "created" }, { label: "updates", how: "created" }]);
   });
 
-  it("a person's Updates the server couldn't report fails the opening, and is still left alone at the next", async () => {
+  it("a person's Updates the server couldn't report: the opening goes on under the old name, and it is still left alone at the next", async () => {
     const { open, made, patches, found } = await setup({ labels: [OLD, NEW], failReports: 1 });
-    await assert.rejects(syncAll(open(), null), /couldn't keep it/);
+    assert.equal([...(await syncAll(open(), null)).view.values()][0]!.placement.category, "notification");
     const [read] = [...(await syncAll(open(), null)).view.values()];
     assert.equal(read!.placement.category, "notification");
     assert.equal(patches(), 0);
@@ -172,7 +176,18 @@ describe("notifications' label renamed to Updates", () => {
     assert.equal(label(NEW), undefined, "no Updates label made beside it");
     assert.deepEqual(names(), sorted(["INBOX", OLD, "UNREAD"]));
     assert.equal(label(OLD)?.id, made.get(OLD));
-    assert.deepEqual(found, [{ refused: true }], "reported once, to be logged; tried again at the next opening");
+    assert.deepEqual(found, [{ label: "updates", how: "renamed" }, { refused: true }], "reported before the rename, then taken back; tried again at the next opening");
+  });
+
+  it("stopped between the report and the rename: the server's Updates is made beside the old label at its first write, both read as notifications", async () => {
+    const { open, made, label, patches, found } = await setup({ labels: [OLD], choice: "updates" });
+    const provider = open();
+    const [read] = [...(await syncAll(provider, null)).view.values()];
+    assert.equal(read!.placement.category, "notification", "the old label reads as notifications beside the server's");
+    await provider.apply([{ op: "place", ref: read!.ref, inInbox: true, category: "notification", screened: false }]);
+    assert.ok(label(NEW), "Updates made at the first write");
+    assert.equal(label(OLD)?.id, made.get(OLD), "the old label left as it was: nothing lost");
+    assert.deepEqual([patches(), found], [0, []], "decided already: no rename, no report");
   });
 
   it("a label the person deleted is simply made anew under today's name when needed", async () => {

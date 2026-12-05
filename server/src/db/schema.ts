@@ -531,6 +531,8 @@ export const actions = sqliteTable("actions", {
 }, (t) => [
   index("actions_thread").on(t.threadId, t.at),
   index("actions_inbox").on(t.inboxId, t.at),
+  // The records whose picture names a sender (`senderPicture`, sync/forget.ts; migration 0029, the narrow review of 7b8d1a6).
+  index("actions_sender").on(t.inboxId, sql`json_extract(${t.before}, '$.sender.email')`),
 ]);
 
 export const rules = sqliteTable("rules", {
