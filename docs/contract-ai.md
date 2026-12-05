@@ -458,10 +458,17 @@ event for <thread id> dropped <field>: <reason>`, never with content:
   25 October "02:30 CEST" holds); out of its season the time is dropped and the date kept (`zone_season`), since mail
   writes "CET" all year round and a converted summer time would read an hour late. A numeric "+01:00" is converted as
   written. **A Windows or Outlook zone label** ("(UTC+01:00) Amsterdam, Berlin, Bern, Rome, Stockholm, Vienna",
-  "(UTC-05:00) Eastern Time (US & Canada)", "UTC+01:00 Amsterdam…") names a zone, not the offset of that day, so its
-  time is dropped and the date kept (`utc_offset`, as 0.2.0 did; the narrow review of 7b8d1a6): an offset in brackets,
-  or a bare one, followed by a word in capitals. "(UTC) Coordinated Universal Time" stays UTC, and a bare offset
-  followed by anything else ("6:30 PM GMT+1", "18:30 UTC+01:00 on") is converted. An offset
+  "(UTC-05:00) Eastern Time (US & Canada)", in 24 hours or in Outlook's English "10:00 AM-11:00 AM") names a zone, not
+  the offset of that day, so its times are dropped and the date kept (`utc_offset`, as 0.2.0 did; the narrow review of
+  7b8d1a6). Only Windows' own shape is one (the final review of 86674a3): an offset in brackets with two-digit hours and
+  minutes, "(UTC±hh:mm)" or "(GMT±hh:mm)", followed on the same line by a place list (words in capitals up to the end
+  of the line, a comma, a bracket or punctuation; not a weekday's or a month's name). A bracketed offset followed by
+  anything else ("18:00 (GMT+01:00) Add to Calendar", "(GMT+02:00) Tuesday 14 July") and a bare offset whatever
+  follows it ("6:30 PM GMT+1 Add to Calendar", "19:00 GMT+1 Bring your ticket") are converted. A bare "(UTC)" or
+  "(GMT)" means UTC ("02:00 (UTC) Saturday 12 December", "15:00 (GMT) London", "(UTC) Coordinated Universal Time"),
+  except before Windows' own name for London's zone, which keeps British summer time ("(UTC) Dublin, Edinburgh, Lisbon,
+  London", "(GMT) Greenwich Mean Time : Dublin…"): dropped. A time is read right after "AM-" or "PM-", so Outlook's
+  12-hour window is seen whole. An offset
   beyond ±14 hours or not in quarter hours, two offsets for one time, and a zone name from a known list this reader
   doesn't read ("EST", "PT", "CT", "IST", "BST", "JST", "WEST"…, several naming more than one offset) drop the time and
   keep the date (`utc_offset`), only when the name is followed by the end of the text or a line, punctuation, a bracket

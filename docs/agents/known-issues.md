@@ -1001,7 +1001,19 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
   trigger marks a store whose briefs still name an inbox an older version removed.
 - **A Windows or Outlook zone label was converted as its offset** (server, `event-times.ts`; found by the same review,
   fixed before any release): "(UTC+01:00) Amsterdam, Berlin…" on a summer invitation read an hour late; 0.2.0 dropped
-  it, and the offsets' conversion of 2026-12-05 had started converting it. Dropped again (`utc_offset`).
+  it, and the offsets' conversion of 2026-12-05 had started converting it. Dropped again (`utc_offset`). The final
+  review of 86674a3 found two holes in that fix, both closed before release: Outlook's English 12-hour window ("10:00
+  AM-11:00 AM (UTC-05:00) Eastern Time…") lost its end, since no time was read right after "AM-", and kept its start
+  as plain local time (6 hours off in Berlin, in an appointment's due time too); and the rule matched any bracketed or
+  bare offset followed by a capital, dropping "02:00 (UTC) Saturday 12 December" (a regression against 0.2.0), "15:00
+  (GMT) London" and "6:30 PM GMT+1 Add to Calendar". Now a time after a meridiem's hyphen is read, and only Windows'
+  shape, "(UTC±hh:mm)" or "(GMT±hh:mm)" followed by a place list, is a label (the contract's "Notification events").
+- **A notification group that got its key back kept its older AI tasks** (server, `settleGroup` in
+  `ai/event-group.ts`; found by the final review of 86674a3, fixed before release). A group too spread or too shared
+  has no `event.group`, so nothing is superseded; when the thread that spread it left the key, `settleGroup` gave the
+  rest the group back without `supersedeGroupTasks`, so their older AI tasks stayed served, in `counts.tasks` and with
+  Gmail's Tasks label. Now it calls it when a group comes back (it marks only what isn't marked). Tested in
+  `ai-event-groups-pipeline`.
 
 - **A message sent from 10:00 to 11:59 UTC lost its own day** (server, `localDates` in `server/src/ai/payment-dates.ts`,
   from 2026-11-19; found by the Tasks live run and fixed 2026-12-05). The local days were the dates of the message's

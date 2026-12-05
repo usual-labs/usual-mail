@@ -12,6 +12,7 @@ import type { Ctx } from "../service/context.ts";
 import { emitThread, getThread } from "../service/store.ts";
 import { serverTimeZone, zonedMinute } from "./payment-dates.ts";
 import { senderKey } from "./payment-store.ts";
+import { supersedeGroupTasks } from "./task-groups.ts";
 
 /**
  * More threads than this sharing a key are no one thing's: a sender that prints a customer number in all its mail
@@ -154,7 +155,9 @@ export function withGroup(event: NotificationEvent, group: string | null): Notif
  * The group the threads with `key` have now, counted with `joining` (a thread about to take the key): the key, or
  * null when more than `GROUP_MAX_THREADS` share it or, for a reference, their newest mails lie more than
  * `GROUP_SPAN_DAYS` apart. Every other thread with the key is given it, with a new version and a `thread.changed`
- * when it changes; the caller writes `joining`'s own. Logs a count only.
+ * when it changes; the caller writes `joining`'s own. A group they get back (a thread left a key too spread or too
+ * shared) has its older threads' AI tasks superseded, as a thread joining has them (`supersedeGroupTasks`, the final
+ * review of 86674a3; it marks only what isn't marked, so calling it again changes nothing). Logs a count only.
  */
 export async function settleGroup(ctx: Ctx, inboxId: string, key: string, joining?: Pick<ThreadRow, "id" | "lastMessageAt">): Promise<string | null> {
   const rows = await ctx.db.select({ id: threads.id, event: threads.event, lastMessageAt: threads.lastMessageAt }).from(threads)
@@ -174,6 +177,7 @@ export async function settleGroup(ctx: Ctx, inboxId: string, key: string, joinin
     const what = reference ? "a reference" : "a moment";
     ctx.host.log.info(`AI event groups: ${what} on ${dates.length} threads isn't one thing's; they are shown apart`);
   }
+  if (group !== null && changed > 0) await supersedeGroupTasks(ctx, { inboxId, category: "notification", event: { status: null, about: null, when: null, group } });
   return group;
 }
 
