@@ -212,10 +212,18 @@ new mail are on the contract's main page.
   reason it is where it is, its search rows, its corrections' words ([the server's AI](contract-ai.md#corrections)),
   and the words its action records kept (each `before` picture's summary, reason, AI task and a choice's words; its own
   `task` record's action line and date, and its own records' `reason`; its sender's allow and block records too, which
-  picture every thread from the sender). It keeps its ids and provider key, its category, where it was (done,
-  screened, a stack, a come-back time) and its timestamps, until its inbox is removed: mail joining the thread again
-  (the same key) finds it and fills it anew (`refreshThread`, and the AI as for new mail). `GET /v1/threads/:id` still
-  answers for it, with those columns empty; undo can't reach it. The privacy pages list what stays.
+  picture every thread from the sender, found by the `actions_sender` index), and the briefs' highlights of it. It is
+  one batch with the thread's row last, and deleting its last message is in the same batch (the narrow review of
+  7b8d1a6): a failure part way changes nothing, and the next sync finds the message and forgets the thread again. It
+  keeps its ids and provider key, its category and who decided it, where it was (done, screened, a stack, a come-back
+  time), what the AI last said it needs, whether it skipped Screening, and its timestamps, until its inbox is removed.
+  Mail joining the thread again (the same key) starts it anew, as a new thread (`reviveThread` in
+  `server/src/sync/rows.ts`, since the narrow review of 7b8d1a6): the same row, no longer removed, set back to how new
+  mail starts (unfiled, not done, trashed, snoozed, on a stack, screened or kept out), then sorted by the rules,
+  Screening and the AI as new mail, its old records no longer undoable; the provider is told nothing of the old placement, so a reply to mail that was
+  archived or trashed stays in the inbox. `GET /v1/threads/:id` still answers for a removed thread, with those columns
+  empty; undo can't reach it. Deleting a message's text from the search index overwrites it (FTS5's `secure-delete`,
+  set by migration 0029). The privacy pages list what stays.
 - A failed sync may set the inbox to `needs_attention`, with words in `statusDetail` and why in `statusReason`
   (below).
 
@@ -339,10 +347,13 @@ filed category does, out of the inbox in its folder, so making it done changes n
 - **Notifications' label renamed to `Usual Mail/Updates`** (the owner's "rename label", 2026-12-05, with the tab's new
   name; the category stays `notification`; settled per inbox since the review of 1972de6). Each Gmail inbox keeps which
   name holds its notifications (`inboxes.notification_label`: none yet, `updates` or `notifications`), saved before the
-  provider goes on (`onNotificationLabel` is awaited). A save that fails fails the provider's lookup, and so the sync,
-  which tries again later (the narrow review of 58da52d): a rename it reported is renamed back first, and `Updates` for
-  an inbox with neither label is reported before it is made, so Gmail never holds a label the server changed without
-  knowing. An inbox with none is settled the first time its provider lists
+  provider goes on (`onNotificationLabel` is awaited). The rename is reported before the `labels.patch`, and `Updates`
+  for an inbox with neither label is reported before it is made (the narrow review of 7b8d1a6). A report that fails
+  changes nothing in Gmail: the inbox keeps `Usual Mail/Notifications` until its provider next opens, and the server
+  logs it once. A rename Gmail refuses after the report takes the server's word back (`notification_label` cleared
+  where it said `updates`). A stop between the report and the rename leaves the server saying `updates` while Gmail
+  still holds only `Notifications`: the next opening finds the old label kept and makes `Updates` beside it when first
+  needed, and both are read. An inbox with none is settled the first time its provider lists
   labels after a start (`mail/src/gmail/labels.ts`): **only the old `Usual Mail/Notifications` there** → renamed **in
   place** (`labels.patch` on its id), so every message keeps it and nothing is relabelled (`updates`, `renamed`);
   **any `Usual Mail/Updates` there** → the person's own, **never adopted** (since the review of 24be613: only this

@@ -37,7 +37,10 @@ hold the files, preview, deploy, design and copy rules.
   or its inbox is removed; never mail text; since the review of 1972de6); then its facts brought up to date: released (public source, the Docker image, the
   Mac download, both apps in TestFlight), the iPhone and Mac apps, servers on Cloudflare, IMAP mailboxes, the owner's
   password and pairing links, the owner email's `openid email`, searching the mailbox, the AI's gate question and a
-  search by sentence, unsubscribing (one request, an email, or Browser Use); the dashboard's own `/privacy`
+  search by sentence, unsubscribing (one request, an email, or Browser Use; since the narrow review of 7b8d1a6 also that
+  the sender's unsubscribe address or page is kept until the inbox is removed), a thread whose mail is all deleted (what
+  is deleted, its briefs' highlights included, and what stays: ids, the category and who chose it, where it was, the
+  AI's `need`, whether it skipped Screening, timestamps; mail joining it starts it anew); the dashboard's own `/privacy`
   (`dashboard/src/pages/legal.ts`) says the same in short): who makes it, that each person runs their own
   server and nothing reaches the maker; the Google data read and written with `gmail.modify`; its uses (shown,
   synced, sorted, labelled, summed up, screened, sent) and what it is never used for (ads, selling, profiles, credit,

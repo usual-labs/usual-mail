@@ -375,8 +375,14 @@ conversations could only hold requests. Two old bugs took correct dates and time
 - **Offsets are converted, not dropped** (the coordinator's decision): "GMT+1", "UTC+01:00", "+01:00" and the Central
   European zones by name; a zone name from a known list is dropped, since several name more than one offset and a
   wrong time is worse than none. **Central European time only in its season** (the narrow review of 58da52d): "CET",
-  "MEZ", "GMT+1" on a summer date, or "CEST", "MESZ" on a winter one, drop the time (`zone_season`) rather than convert
-  it, since mail writes "CET" all year. A numeric offset counts only before the end, punctuation, a bracket or a date,
+  "MEZ", "GMT+1" in summer time, or "CEST", "MESZ" in winter time, drop the time (`zone_season`) rather than convert
+  it, since mail writes "CET" all year. The season is judged at the stated local time in Europe/Berlin, not the date
+  (the narrow review of 7b8d1a6), so the change-over days read right: "00:30 CET" on 29 March holds, "01:30 CEST"
+  that night never existed and drops, "02:30 CEST" on 25 October holds. **A Windows or Outlook zone label is dropped**
+  (the narrow review of 7b8d1a6, as 0.2.0 did): "(UTC+01:00) Amsterdam, Berlin…" names the zone's standard offset all
+  year, so a summer invitation converted from it would read an hour late; a bracketed offset, or a bare one, followed
+  by a word in capitals is such a label (`utc_offset`). A bare "GMT+1" (Luma) and an ISO offset are still converted. A
+  numeric offset counts only before the end, punctuation, a bracket or a date,
   and a zone name only before the end, punctuation or a word like "on" ("14:00 CT scan" keeps its time).
 - **One AI task per notification group** (the coordinator's decision after the app findings of 2026-12-05): only a
   group's newest thread by mail carries the AI's task; a newer thread joining supersedes the older ones' (not served,
@@ -387,7 +393,13 @@ conversations could only hold requests. Two old bugs took correct dates and time
   unchanged. By mail, not arrival: a come-back time passing must not revive an older task.
 - **A service's alert needs the service's noun** (the narrow review of 58da52d): "check", "patch" and "domain" alone
   are a person's life too (an ID check, a patch test, a domain to renew), so the check names a build, backup, CI check,
-  a server or security patch, or domains to configure.
+  a server or security patch, or domains to configure. The narrow review of 7b8d1a6 found the same for a review
+  requested, updates available, a quota, a session expired, re-authenticating and new permissions (an insurer's
+  "Review requested → Upload missing documents", parental controls' "New permissions requested → Approve app
+  permissions for Mia"): each now needs a service's context (code or PR review, software or package updates, a storage
+  or API quota, a CLI or SSO session, an integration or token to re-authenticate, an integration's or OAuth app's
+  permissions). "Sign-in required" and "updated permissions" stay alerts on their own: the coordinator's list left
+  them out, and the offline evaluation's alerts use them.
 - **A message's own UTC day is one of its local days** (a fix: it was missing from 10:00 to 11:59 UTC).
 - **`TASK_PROMPT_VERSION` "2026-12-05.2":** unreleased, but a new version keeps the next live run comparable with the
   first.

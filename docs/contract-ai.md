@@ -453,9 +453,15 @@ event for <thread id> dropped <field>: <reason>`, never with content:
   capitals). A numeric offset counts only before the end of the text or a line, punctuation, a bracket or a date ("17:00
   +1000 bonus points" keeps 17:00 as written); one with a colon before a word ("18:30 +01:00 on") drops the time.
   **Central European time only in its season** (the narrow review of 58da52d): "CET", "MEZ", "GMT+1" and "UTC+01:00"
-  hold for a date in standard time, "CEST" and "MESZ" for one in summer time (by Europe/Berlin's rules on the event's
-  date); out of its season the time is dropped and the date kept (`zone_season`), since mail writes "CET" all year
-  round and a converted summer time would read an hour late. A numeric "+01:00" is converted as written. An offset
+  hold for a time in standard time, "CEST" and "MESZ" for one in summer time, by Europe/Berlin's rules at the stated
+  local time (since the narrow review of 7b8d1a6: on 29 March 2026 "00:30 CET" holds and "01:30 CEST" is dropped, on
+  25 October "02:30 CEST" holds); out of its season the time is dropped and the date kept (`zone_season`), since mail
+  writes "CET" all year round and a converted summer time would read an hour late. A numeric "+01:00" is converted as
+  written. **A Windows or Outlook zone label** ("(UTC+01:00) Amsterdam, Berlin, Bern, Rome, Stockholm, Vienna",
+  "(UTC-05:00) Eastern Time (US & Canada)", "UTC+01:00 Amsterdam…") names a zone, not the offset of that day, so its
+  time is dropped and the date kept (`utc_offset`, as 0.2.0 did; the narrow review of 7b8d1a6): an offset in brackets,
+  or a bare one, followed by a word in capitals. "(UTC) Coordinated Universal Time" stays UTC, and a bare offset
+  followed by anything else ("6:30 PM GMT+1", "18:30 UTC+01:00 on") is converted. An offset
   beyond ±14 hours or not in quarter hours, two offsets for one time, and a zone name from a known list this reader
   doesn't read ("EST", "PT", "CT", "IST", "BST", "JST", "WEST"…, several naming more than one offset) drop the time and
   keep the date (`utc_offset`), only when the name is followed by the end of the text or a line, punctuation, a bracket
@@ -626,11 +632,20 @@ what a later message shows done, a booked date already past), and end with "when
 - **a service's alert** (since the live run; narrowed by the narrow review of 58da52d): a notification's to-do with no
   usable date whose action or status names a service's alert or code activity, each with the service's own noun: a
   backup, build, deploy, pipeline, workflow, job, cron job, CI or status check, or a check or workflow run that failed
-  or has errors or issues; a build with issues; a server, security, system or software patch, or patches or updates
-  available; a pull or merge request, a code review, a review requested; an app's, integration's or new permissions;
-  re-authenticating, a sign-in or log-in required, a session expired; usage or quota notices, a limit reached or
-  exceeded; configuration needed, a domain, DNS or records to configure. It is none (`service_alert`); one with a date
-  to act by stays. A check, patch or domain of a person's life is no alert: "ID check failed → Upload a new ID photo",
+  or has errors or issues; a build with issues; a server, security, system or software patch; software, security,
+  system, firmware, plugin, package, dependency or server updates available, or updates available for a server,
+  software, a system, plugins, packages, dependencies or a repository; a pull or merge request, a code review, a code
+  or PR review requested; an integration's, OAuth app's or updated permissions, or an integration, OAuth app or
+  installation requesting new permissions; re-authenticating an integration, connection, token, bot, webhook, CLI, API
+  or SSO, or one of them needing it; a sign-in or log-in required; a CLI, API, SSO, console, SSH, VPN or terminal
+  session expired; usage alerts, limits, notices, warnings or reports, a storage, disk, mailbox, API, usage, compute,
+  bandwidth, CPU, GPU, request, rate, build or CI quota, a limit reached, exceeded or warned of; configuration needed,
+  a domain, DNS or records to configure. It is none (`service_alert`); one with a date to act by stays. Since the
+  narrow review of 7b8d1a6 a review requested, updates available, a quota, a session expired, re-authenticating and new
+  permissions need that service context: "Review requested → Upload missing documents" from an insurer, "New
+  permissions requested → Approve app permissions for Mia" from a family's parental controls, "Updates available → Review your updated policy documents", "Session expired → Log in
+  again to finish your application", "Re-authenticate to see your tax notice" and "Quota reached for early booking →
+  Choose your seats" stay tasks. A check, patch or domain of a person's life is no alert either: "ID check failed → Upload a new ID photo",
   "MOT check failed", "Patch test required" and "Domain needs renewal → Renew domain" stay tasks;
 - **an optional consent** (since the live run; narrowed by the narrow review of 58da52d): a to-do whose action gives,
   grants, confirms or updates a consent, or agrees to receive mail, electronic or paperless documents, is none when its
