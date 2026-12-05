@@ -44,7 +44,7 @@
       <article class="panel glass">
         <h1>Privacy Policy</h1>
         <p class="effective">Effective 6 December 2026 (Tasks, Updates and the corrections log; first published 19 November 2026)</p>
-        <p class="intro">Usual Mail is a mail app for people with many inboxes. It is in early development and not released yet. This policy explains what Usual Mail does with your information, and in particular with the Google user data it accesses when you connect a Gmail account.</p>
+        <p class="intro">Usual Mail is a mail app for people with many inboxes. It is early software: its source code is public on GitHub, with a Docker image of the server and a download of the Mac app, and its apps for iPhone and Mac are in testing on TestFlight. This policy explains what Usual Mail does with your information, and in particular with the Google user data it accesses when you connect a Gmail account.</p>
 
         <section class="short" aria-labelledby="short">
           <h2 id="short">The short version</h2>
@@ -60,14 +60,15 @@
         <p>Usual Mail is made by Nestor Code Crafters UG (“we”, “us”). For questions about this policy, write to <a href="mailto:hello@usual.dev">hello@usual.dev</a>.</p>
 
         <h2>How Usual Mail works</h2>
-        <p>Usual Mail is self-hosted. Each person runs their own Usual Mail server on a computer they control, such as their Mac, and the Usual Mail apps (a Mac app, and a web dashboard the server serves) talk to that server. The server keeps a synced copy of each connected mailbox, sorts it, and writes what it works out back to the mailbox.</p>
+        <p>Usual Mail is self-hosted. Each person runs their own Usual Mail server, on a computer of their own or in their own Cloudflare account, and the Usual Mail apps (for iPhone and Mac, and a web dashboard the server serves) talk to that server. The server keeps a synced copy of each connected mailbox, sorts it, and writes what it works out back to the mailbox. Gmail connects by signing in with Google; other mailboxes connect with IMAP and their own password.</p>
+        <p>Only the server’s owner signs in to it: with their password, or with a one-time pairing code from one of their own devices. A pairing link or QR code carries only the server’s address and such a code.</p>
         <p>We don’t run a Usual Mail server for you, and there is no hosted version. Your mail, and the access Google grants when you connect Gmail, go to your own server and never reach us. If someone else runs the server you use, such as a family member or your employer, they hold that copy and are responsible for it.</p>
 
         <h2>The Google user data Usual Mail accesses</h2>
-        <p>To connect Gmail, you sign in with Google and allow one permission: <code>https://www.googleapis.com/auth/gmail.modify</code>, which Google describes as reading, composing and sending email from your Gmail account. Usual Mail asks for no other Google permission; it learns your address from Gmail itself. This permission can’t delete mail permanently, and Usual Mail never tries to.</p>
+        <p>To connect Gmail, you sign in with Google and allow one permission: <code>https://www.googleapis.com/auth/gmail.modify</code>, which Google describes as reading, composing and sending email from your Gmail account. Usual Mail asks for no other Google permission to use your mail; it learns your address from Gmail itself. If whoever set up your server named an owner email, claiming the server asks Google once to confirm that address (<code>openid email</code>), and nothing else. This permission can’t delete mail permanently, and Usual Mail never tries to.</p>
         <p>When you connect a mailbox, your server copies the mail of the last 30 days (or the number of days set for your server), then checks for changes about once a minute. With the permission, your server:</p>
         <ul>
-          <li><strong>reads</strong> your messages: who they are from and to, the subject and date, the text and HTML, the names, types and sizes of attachments, and message headers, including Gmail’s own check of who sent a message; and your labels;</li>
+          <li><strong>reads</strong> your messages: who they are from and to, the subject and date, the text and HTML, the names, types and sizes of attachments, and message headers, including Gmail’s own check of who sent a message; and your labels; and searches your Gmail for older mail when you ask;</li>
           <li><strong>writes</strong> to your mailbox: labels it creates under “Usual Mail/” (Newsletters, Invoices, Receipts, Updates, One-Time Codes, Screening, Reply Later, Set Aside, Snoozed and Tasks), which sort your mail without moving it out of your inbox; it archives mail when you mark it done (and puts it back when you undo that), marks mail read or unread, and moves mail to the trash only when you ask;</li>
           <li><strong>sends</strong> mail you write, from your Gmail account, when you choose to send it.</li>
         </ul>
@@ -81,36 +82,41 @@
           <li>finding tasks: what a notification or a person’s mail asks you to do, or an appointment to go to, and by when, by your server’s AI if you add a key, or as you mark them yourself; a thread with an open task carries the “Usual Mail/Tasks” label in Gmail until you mark it done;</li>
           <li>screening: holding first mail from senders you haven’t let in until you decide;</li>
           <li>sending the mail you write;</li>
+          <li>unsubscribing from a sender when you ask (below);</li>
           <li>showing an organisation’s own website icon beside its mail (below).</li>
         </ul>
         <p>Usual Mail does not use your Google user data for advertising, does not sell it, does not use it to build profiles of you, does not use it to decide creditworthiness or for lending, and does not use it to develop, improve or train generalized artificial intelligence or machine-learning models.</p>
 
         <h2>Where it is stored</h2>
-        <p>On your Usual Mail server, in its data folder, which only your user account on that computer can read:</p>
+        <p>On your Usual Mail server, in its data folder, which only the server’s own user can read (on Cloudflare, in the server’s storage in your Cloudflare account):</p>
         <ul>
           <li>the synced copy of your mail: each message’s text, HTML and details. Attachments stay in Gmail; your server fetches one when you open it;</li>
           <li>what your server works out: categories, summaries, tasks and other details, your rules, a record of each action so it can be undone, and your drafts;</li>
           <li>a corrections log: each time you, your agent or a label you change in Gmail overrides what your server’s AI decided (a thread’s category, or whether it is a task), the thread’s id, what the AI said, what was chosen and which model said it. No mail content. It stays on your server, for at most 365 days, and is never sent anywhere; only you can read it;</li>
-          <li>your Google access: the refresh token Google issues to your server, stored encrypted (AES-256-GCM) and never shown by the server’s API, events or logs;</li>
+          <li>your Google access: the refresh token Google issues to your server, stored encrypted (AES-256-GCM) and never shown by the server’s API, events or logs; an IMAP mailbox’s password, your AI key and a Browser Use key are kept the same way;</li>
+          <li>your owner password, kept only as a salted hash, and the owner email, if one was given;</li>
           <li>copies of pictures from mail you opened (at most 256 MB; each is removed after 30 days unseen) and organisations’ website icons.</li>
         </ul>
-        <p>The Mac app keeps a copy of what it shows on your Mac, and keeps its access to your server in your Mac’s Keychain.</p>
+        <p>The iPhone and Mac apps each keep a copy of what they show on the device, and their access to your server in the device’s Keychain.</p>
 
         <h2>What leaves your server</h2>
         <p>Your server sends your data only to the following.</p>
-        <h3>Google</h3>
-        <p>To read and change your Gmail as described above, and to sign you in or revoke Usual Mail’s access.</p>
+        <h3>Google, or your mailbox’s own mail server</h3>
+        <p>To read and change your Gmail as described above, to search it when you ask, and to sign you in or revoke Usual Mail’s access. A mailbox connected with IMAP is read, changed and sent from through its own mail server in the same way.</p>
         <h3>The AI service you choose, only if you add an AI key</h3>
         <p>You can give your server a key for Vercel’s AI Gateway or OpenRouter (each passes a request on to the company that runs the model; on OpenRouter your server asks only for companies that, by OpenRouter’s data policies, don’t collect what they receive), OpenAI or Anthropic. Before you save a key, Usual Mail shows you what will be sent and to whom; saving it is your consent, for every inbox connected now and later. For each thread of mail it processes, your server sends:</p>
         <ul>
-          <li>to sort it: the subject; the newest incoming message’s sender name and address, its List-Id and whether it looks machine-sent; and that message’s text, with each link cut to its site, at most 4,000 characters;</li>
-          <li>to sum it up: the subject and the text of the thread’s messages, newest first, at most 8,000 characters in all, each with its sender’s name and the day it was sent, and every email address replaced with “[address]”. For a receipt or invoice it also asks for the payment details, for a notification what happened and when, and for a notification or a person’s mail whether it asks you to do something or to be somewhere, and by when. That last question goes in the same request: nothing more is sent for it.</li>
+          <li>to sort it: the subject; the newest incoming message’s sender name and address, its List-Id and whether it looks machine-sent; and that message’s text, with each link cut to its site, at most 4,000 characters. For machine-sent mail from a sender you haven’t let in, the same may be sent once more, to ask what kind of notice it is;</li>
+          <li>to sum it up: the subject and the text of the thread’s messages, newest first, at most 8,000 characters in all, each with its sender’s name and the day it was sent, and every email address replaced with “[address]”. For a receipt or invoice it also asks for the payment details, for a notification what happened and when, and for a notification or a person’s mail whether it asks you to do something or to be somewhere, and by when. That last question goes in the same request: nothing more is sent for it;</li>
+          <li>to search by a sentence, only when you ask search in a sentence: that sentence, with today’s date. Nothing from your mail goes with it.</li>
         </ul>
         <p>It never sends attachments or their names, HTML, pictures, other recipients, passwords or keys, your rules, anything from a sender you blocked, spam, or threads that are done or in the trash. One-time codes are never summed up. Pausing the AI or removing the key stops all sending. The AI service handles what it receives under its own terms and your account with it; we receive none of it.</p>
         <h3>Websites, for pictures in your mail</h3>
         <p>When you open a message, your server fetches its pictures from the web for your app, after taking out known trackers and invisible pictures, and only for senders you have let in. The picture’s website sees your server’s internet address, not your device’s.</p>
         <h3>Organisations’ websites, for their icons</h3>
         <p>For mail from an organisation you have let in, whose sending domain Gmail verified, your server fetches that organisation’s own website icon, at a random moment within six hours, and again at most once in 30 days while its mail keeps coming. That website can tell that a server at your server’s address received mail from it. No other service is asked.</p>
+        <h3>Senders you unsubscribe from, only when you ask</h3>
+        <p>Your server uses the unsubscribe address in that sender’s own mail, when Gmail verified it came from them: it sends that address one request, or an email from your inbox, or, if you added a Browser Use key, has Browser Use open the sender’s unsubscribe page. Browser Use is sent only the page’s address, your inbox’s address and a random number that marks the request. Otherwise your server gives you the page to open yourself.</p>
         <h3>Your own agent, if you connect one</h3>
         <p>Usual Mail has an optional connector for your own AI agent. An agent you connect can read the inboxes you give it access to.</p>
         <p>Usual Mail sends nothing to us: no analytics, tracking or usage data.</p>
@@ -125,11 +131,11 @@
           <li><strong>Removing the AI key</strong> stops all sending to the AI service.</li>
           <li>You can revoke Usual Mail’s access at any time in your Google Account, under <a href="https://myaccount.google.com/connections">Third-party apps and services</a>. Usual Mail then stops reading your Gmail and asks you to sign in again.</li>
           <li>Organisations’ icons are forgotten when no mail has needed them for 180 days. The server counts its AI requests by the hour for 90 days, with nothing of your mail in the counts. Corrections are kept for at most 365 days.</li>
-          <li>To remove everything, stop the server and delete its data folder.</li>
+          <li>To remove everything, stop the server and delete its data folder (on Cloudflare, delete its Worker and its storage).</li>
         </ul>
 
         <h2>Security</h2>
-        <p>Your server listens only on your own computer unless you set it up otherwise, stores Google’s token and your AI key encrypted, and never shows them through its API, events or logs. Signing in with Google uses a one-time state and PKCE, and your server talks to Google and to AI services over HTTPS. Usual Mail is early software: keep your mailbox’s own app at hand.</p>
+        <p>Your server listens only on your own computer unless you set it up otherwise, stores Google’s token, mailbox passwords and keys encrypted and your owner password only as a salted hash, and never shows them through its API, events or logs. Signing in with Google uses a one-time state and PKCE, and your server talks to Google and to AI services over HTTPS. Usual Mail is early software: keep your mailbox’s own app at hand.</p>
 
         <h2>This website</h2>
         <p>The pages of mail.usual.dev set no cookies and run no scripts or analytics. Cloudflare serves them, and processes the technical details of each request, such as your IP address, to deliver them.</p>

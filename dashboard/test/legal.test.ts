@@ -35,6 +35,8 @@ describe("the home page, privacy policy and terms", () => {
     assert.match(text, /without moving mail out of the inbox\), to archive mail its owner marks done, to move mail to the trash only when its owner asks/);
     assert.match(text, /never the mail itself, for at most 365 days, and never sent anywhere\./);
     assert.match(text, /and to find what it asks its owner to do/);
+    assert.match(text, /When its owner searches in a sentence, only that sentence goes to the same service\./);
+    assert.match(text, /through Browser Use, which is sent only the sender's page and the inbox's address/);
   });
 
   test("every page's footer links them and the source code", async () => {

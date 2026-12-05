@@ -33,8 +33,11 @@ hold the files, preview, deploy, design and copy rules.
   "6 December 2026" as a placeholder for the next release's day, the owner's "update it" of 2026-12-05: the labels as
   `mail/src/names.ts` has them (Updates for Notifications, Snoozed, Tasks), labelling without moving mail out of the
   inbox, archiving on done, trash only when asked, tasks read in the same AI request, and the corrections log kept on
-  the server for at most 365 days; the dashboard's own `/privacy` (`dashboard/src/pages/legal.ts`) says the same in
-  short): who makes it, that each person runs their own
+  the server for at most 365 days; then its facts brought up to date: released (public source, the Docker image, the
+  Mac download, both apps in TestFlight), the iPhone and Mac apps, servers on Cloudflare, IMAP mailboxes, the owner's
+  password and pairing links, the owner email's `openid email`, searching the mailbox, the AI's gate question and a
+  search by sentence, unsubscribing (one request, an email, or Browser Use); the dashboard's own `/privacy`
+  (`dashboard/src/pages/legal.ts`) says the same in short): who makes it, that each person runs their own
   server and nothing reaches the maker; the Google data read and written with `gmail.modify`; its uses (shown,
   synced, sorted, labelled, summed up, screened, sent) and what it is never used for (ads, selling, profiles, credit,
   training generalized AI models); what is stored on the server (the refresh token sealed with AES-256-GCM); what
