@@ -13,12 +13,6 @@ cross parts.
   owner's OK and a key), and a review of the corrections log after a month, each mistake becoming a fixture case.
 - **A Tasks label on IMAP** (a keyword, where PERMANENTFLAGS allows) and a midnight pass for past appointments.
 - **The corrections log on the dashboard** (counts for the month) and marking a correction reviewed.
-- **Forget a removed thread's words** (the review of 24be613): a thread whose mail is gone keeps its subject, snippet,
-  participants and summary until its inbox is removed (known-issues.md). Blank them in `refreshThread` when it is
-  marked removed (and at a start for ones already removed), then drop the privacy pages' sentence about it. Check what
-  reads a removed thread first: undo records and a thread coming back by a new message with the same id.
-- **Settle tasks with one query at a start** if stores grow: `settleTasksAtStart` reads every thread with task data
-  (a handful today, behind no index); a partial index or a stored "settled" mark would keep it cheap.
 
 ## Since the repository was published
 

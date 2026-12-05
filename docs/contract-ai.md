@@ -450,9 +450,17 @@ event for <thread id> dropped <field>: <reason>`, never with content:
   "UTC+01:00", "GMT-05:00", "(GMT+5:30)"; read as mail means it, an hour ahead of UTC, not as the tz database's reversed
   "Etc/GMT+1"), a numeric offset against seconds ("T09:30:00+01:00", "09:30:00 -0500") or after a space with a plus
   ("18:30 +01:00"), and the Central European zones by name ("CET" and "MEZ" +01:00, "CEST" and "MESZ" +02:00, in
-  capitals). An offset beyond ±14 hours or not in quarter hours, two offsets for one time, and any other zone name
-  written in capitals after the time ("EST", "PT", "IST", "BST", "JST"…, several naming more than one offset) drop the
-  time and keep the date (`utc_offset`). Plain times are kept as written. Since the audit of the groups
+  capitals). A numeric offset counts only before the end of the text or a line, punctuation, a bracket or a date ("17:00
+  +1000 bonus points" keeps 17:00 as written); one with a colon before a word ("18:30 +01:00 on") drops the time.
+  **Central European time only in its season** (the narrow review of 58da52d): "CET", "MEZ", "GMT+1" and "UTC+01:00"
+  hold for a date in standard time, "CEST" and "MESZ" for one in summer time (by Europe/Berlin's rules on the event's
+  date); out of its season the time is dropped and the date kept (`zone_season`), since mail writes "CET" all year
+  round and a converted summer time would read an hour late. A numeric "+01:00" is converted as written. An offset
+  beyond ±14 hours or not in quarter hours, two offsets for one time, and a zone name from a known list this reader
+  doesn't read ("EST", "PT", "CT", "IST", "BST", "JST", "WEST"…, several naming more than one offset) drop the time and
+  keep the date (`utc_offset`), only when the name is followed by the end of the text or a line, punctuation, a bracket
+  or a word that goes on with the moment ("on", "at", "today"…): "14:00 CT scan", "10:35 WEST GATE" and other words in
+  capitals keep their times. Plain times are kept as written. Since the audit of the groups
   (2026-11-19) the marks also read: seconds with a fraction ("00:00:00.000 UTC", "T00:00:00.000Z"), a numeric zero
   offset after seconds ("T00:00:00+00:00"), and "UTC" or "GMT"
   right before the time ("at UTC 00:00"); a window's mark goes either way between its two times; a plain hyphen
@@ -615,16 +623,21 @@ what a later message shows done, a booked date already past), and end with "when
   wait for, be home), is none unless it picks up or collects (pick up, collect, retrieve, sign for, arrange a
   redelivery, reschedule) (`delivery`); one whose status or action is a security notice (a sign-in, a new device, a
   password, security, suspicious, two-factor) is none (`security`);
-- **a service's alert** (since the live run): a notification's to-do with no usable date whose action or status names
-  a service's alert or code activity (a failed or failing backup, build, deploy, pipeline, workflow, job or check; a
-  build with issues; patches or updates available; a pull or merge request, a review requested; permissions;
-  re-authenticating, a sign-in or log-in required, a session expired; usage, quota or limit notices; configuration
-  needed, domains or DNS to configure) is none (`service_alert`); one with a date to act by stays;
-- **a consent** (since the live run): a to-do whose action gives, grants, confirms or updates a consent, or agrees to
-  receive mail, electronic or paperless documents, is none when it has no usable date or names an optional kind
-  (optional, voluntary, marketing, newsletter, promotional, offers, electronic, email, paperless, digital, contact)
-  (`optional_consent`; "confirm subscription", "confirm newsletter" and "opt in" as first words too); a required
-  consent with a date stays;
+- **a service's alert** (since the live run; narrowed by the narrow review of 58da52d): a notification's to-do with no
+  usable date whose action or status names a service's alert or code activity, each with the service's own noun: a
+  backup, build, deploy, pipeline, workflow, job, cron job, CI or status check, or a check or workflow run that failed
+  or has errors or issues; a build with issues; a server, security, system or software patch, or patches or updates
+  available; a pull or merge request, a code review, a review requested; an app's, integration's or new permissions;
+  re-authenticating, a sign-in or log-in required, a session expired; usage or quota notices, a limit reached or
+  exceeded; configuration needed, a domain, DNS or records to configure. It is none (`service_alert`); one with a date
+  to act by stays. A check, patch or domain of a person's life is no alert: "ID check failed → Upload a new ID photo",
+  "MOT check failed", "Patch test required" and "Domain needs renewal → Renew domain" stay tasks;
+- **an optional consent** (since the live run; narrowed by the narrow review of 58da52d): a to-do whose action gives,
+  grants, confirms or updates a consent, or agrees to receive mail, electronic or paperless documents, is none when its
+  action or its event's status reads as optional (optional, voluntary, marketing, newsletter, promotional, offers,
+  paperless) (`optional_consent`; "confirm subscription", "confirm newsletter" and "opt in" as first words too); any
+  other consent stays, with a date or without ("Give consent for the trip", "Give consent to digital banking terms" by a
+  date);
 - **the due date** is checked as an event's date (written within a year of its message, said relative to a message's
   day, or day-first without a year), its times as an event's (written, HH:MM, a window's order, a time marked UTC
   or with an offset converted, one with no date given its message's day by a relative word); a dropped date leaves the

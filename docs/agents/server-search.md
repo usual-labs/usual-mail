@@ -11,7 +11,7 @@ An FTS5
   holds who wrote and was written to per thread, folded, for `from`, `to` and the people a search finds; a trigger
   deletes the FTS5 row with its `search_docs` row, so cascades clean up). `SearchIndex` (`indexer.ts`): a thread whose
   version differs from its entry's is read again (outside the lock; written under it only if its version didn't move);
-  the same source (the thread's own columns) only notes the version; a removed thread's entry is deleted. `start()`
+  the same source (the thread's own columns) only notes the version; a removed thread's entry is deleted (and since the narrow review of 58da52d `forgetThread` deletes its rows at once, in the statement batch that marks it removed). `start()`
   catches up before the engine starts (a first start builds it and logs "Search index: N threads (M messages) indexed in
   S s"), then follows `thread.changed`, `thread.removed` and `inbox.removed` in the background; `fresh()`, before every
   search, looks for anything stale (0.6 ms at 3,300 threads), so search never lags a change. Messages are read with

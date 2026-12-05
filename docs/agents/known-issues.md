@@ -16,7 +16,8 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   re-files another as a receipt, reads a notice → this build: the first stays done and loses its label, the second
   loses its task and its label, nothing changes category, no corrections, no rename forward by itself; a later read in
   Gmail reopens nothing; rename forward works. 0.2.0 ran on the store the Tasks build had migrated (0026, 0027) without
-  trouble. Not seen on a real mailbox. **The steps, for the release notes:**
+  trouble; 0028 (the narrow review of 58da52d: a defaulted column and two triggers that only set it) hasn't been run
+  with 0.2.0 itself, only with 0.2.0's writes made by hand in `e2e-gmail-removed`. Not seen on a real mailbox. **The steps, for the release notes:**
   1. **Before stopping the Tasks build,** rename the label back: `usual-mail labels rename-back` (or, as the owner,
      `PUT /v1/labels/notifications` with `{ "use": "notifications" }`). It works inbox by inbox, each inbox's sync
      waiting meanwhile, and the command waits up to 30 minutes.
@@ -45,10 +46,11 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   unfiled, so the AI decides it again. Workaround: before setting up the new server, rename `Usual Mail/Updates` back
   to `Usual Mail/Notifications` in Gmail (or with `rename-back` on the old server); the new server then renames it in
   place.
-- **A thread whose mail is gone keeps its subject, snippet, participants and summary** (server, pre-existing, recorded
-  after the review of 24be613; open). `refreshThread` marks a thread with no messages left `removed` and, since then,
-  clears its task and its corrections' words, but the thread row keeps what it showed until its inbox is removed. The
-  privacy pages say so. Fix: improvement-ideas.md, "Forget a removed thread's words".
+- **A failed label report whose undo Gmail refuses leaves `Usual Mail/Updates` taken for the person's** (mail, since the
+  narrow review of 58da52d; open, rare). When the server can't keep a rename it was told of, `LabelBook` renames the
+  label back before failing the lookup; should Gmail refuse that second rename too, the label keeps today's name with
+  the inbox undecided, and the next opening keeps `Usual Mail/Notifications` for it, as for a new server (above). Same
+  workaround.
 - **`ai-payment-pipeline`'s "nothing of the mail or the answer in the log" can fail by chance** (server tests, seen
   2026-12-05; open, pre-existing). It asserts that no log line holds "59" (from the answer's amount), but log lines
   hold random thread ids, which can contain "59". Seen once in a full run; passed on every rerun. Fix later: assert on
@@ -62,9 +64,12 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   in English, so an alert worded otherwise ("Your nightly job broke") gets through as a to-do unless the words stop it.
   The check runs only for a notification's to-do with no usable date; an alert that names a date (a domain move "by 29
   November") stays a task, as the owner decided, and so does one where the model invents a date that the text happens
-  to hold. An optional consent is caught by its action ("Give consent", "Agree to …") with no date or with an optional
-  word; a consent action worded otherwise ("Allow email documents") isn't. Each check would rather keep a doubtful task
-  than drop a real one; the next live run measures what gets through.
+  to hold. Since the narrow review of 58da52d each alert pattern needs a service's noun (a build, a backup, a CI
+  check, a server patch, domains to configure), so a bare "check failed" or "patch" is kept, an alert worded that way
+  included. An optional consent is caught by its consent action ("Give consent", "Agree to …") with an optional word
+  (optional, marketing, newsletter, paperless…) in it or its event's status, dated or not; one that says nothing of
+  being optional ("Agree to receive email documents") stays a task, and an action worded otherwise isn't seen. Each
+  check would rather keep a doubtful task than drop a real one; the next live run measures what gets through.
 
 - **The sample's counts and Blocked list don't follow its actions** (apps, 2026-12-03; open, small). In the sample a
   person looks around in, actions stay (`MailStore.sample(keepsActions:)`), but the counts are the sample's server
@@ -882,10 +887,11 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
 - **A time marked UTC is converted on the event's date** (2026-11-19): when the date came from a relative word, the
   date is the server's day, not necessarily the UTC one, so a late-evening time can land a day off. The same holds for
   a time with an offset or a Central European zone, converted since 2026-12-05 ("GMT+1", "+01:00", "CET", "MESZ").
-  Other zone names in capitals right after the time ("PST", "EST", "IST", "BST"…) drop the time (before 2026-12-05 they
-  were kept as written, so a "9:00 PST" read as 9:00 in the server's zone); a zone written out ("Pacific Time", "Berlin
-  time") or in lower case is still read as local. "CET" in summer is read as +01:00 as written, though a sender may
-  mean the local time in Central Europe.
+  Zone names from a known list right after the time ("PST", "EST", "IST", "BST"…, then the end, punctuation or a word
+  like "on") drop the time (before 2026-12-05 they were kept as written, so a "9:00 PST" read as 9:00 in the server's
+  zone); a zone written out ("Pacific Time", "Berlin time"), in lower case, or not in the list is still read as local.
+  Central European time out of its season ("CET" or "GMT+1" on a summer date, "CEST" on a winter one) drops the time
+  since the narrow review of 58da52d (`zone_season`); a numeric "+01:00" in summer is still converted as written.
 - **No test can say how well a model sorts or reads a receipt** (2026-11-19): fake models only; audits on real mail
   measure it. The details' checks drop rather than guess, and `currencies.ts` is the server's copy of ISO 4217.
 - **Any asking-again can make a right label wrong** (2026-11-19). The model answers identical templates differently,
