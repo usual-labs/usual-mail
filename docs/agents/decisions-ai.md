@@ -380,14 +380,17 @@ conversations could only hold requests. Two old bugs took correct dates and time
   (the narrow review of 7b8d1a6), so the change-over days read right: "00:30 CET" on 29 March holds, "01:30 CEST"
   that night never existed and drops, "02:30 CEST" on 25 October holds. **A Windows or Outlook zone label is dropped**
   (the narrow review of 7b8d1a6, as 0.2.0 did): "(UTC+01:00) Amsterdam, Berlin…" names the zone's standard offset all
-  year, so a summer invitation converted from it would read an hour late (`utc_offset`). **Only Windows' own shape**
-  (the final review of 86674a3, which found the first rule dropping "02:00 (UTC) Saturday…" and "GMT+1 Add to
-  Calendar"): "(UTC±hh:mm)" or "(GMT±hh:mm)" in brackets, then a place list on the same line, as Windows writes every
-  zone's name; a weekday's or a month's name begins a date, not a place. Why decide by what follows: Luma and calendars
-  write the day's own offset, bare or in brackets, and follow it with a button, a date or nothing; Windows always
-  follows its bracket with the zone's places. A bare "(UTC)" or "(GMT)" is UTC, as mail means it, except before
-  Windows' London names ("Dublin, Edinburgh, Lisbon, London"), whose zone keeps summer time. A bare "GMT+1" (Luma) and
-  an ISO offset are converted. A time right after "AM-" or "PM-" is read, so Outlook's English "10:00 AM-11:00 AM" is
+  year, so a summer invitation converted from it would read an hour late (`utc_offset`). **Decided by the bracket,
+  not by what follows** (the coordinator's rule after the final review of 86674a3, which found the place-list rule
+  converting labels with a lowercase word, "(UTC-05:00) Hora del este (EE.UU. y Canadá)" 17:00 for 16:00, and in
+  Japanese, Chinese and Korean; three rounds had guessed at what follows the bracket): "(UTC±hh:mm)" in brackets is
+  always the label, since Windows has written UTC so since 2015 and no other sender is known to mean the day's offset
+  by it; "(GMT±hh:mm)" in brackets is the label when anything but punctuation follows on its line, and Luma's offset
+  when it ends its line; a bare offset converts; a bare "(UTC)" or "(GMT)" is UTC except on a line naming Dublin
+  (Windows' London label in any language). Why: a dropped time is a safe miss, a wrong one isn't, and "(GMT+01:00) Add
+  to Calendar" dropped costs less than any Windows label converted. Checked by a corpus of 91 lines with their right
+  moments (`server/test/event-times-corpus.ts`): none shows a wrong time, and none 0.2.0 got right is now wrong (0.2.0
+  showed 29 wrong). A time right after "AM-" or "PM-" (also "a. m.-") is read, so Outlook's "10:00 AM-11:00 AM" is
   one window and its label drops both times; before, its end wasn't read and its start stayed as plain local time. A
   numeric offset counts only before the end, punctuation, a bracket or a date,
   and a zone name only before the end, punctuation or a word like "on" ("14:00 CT scan" keeps its time).

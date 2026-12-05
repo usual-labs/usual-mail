@@ -220,6 +220,12 @@ coordinator; changes below), no real Gmail account has had its label renamed, an
 
 ## Checks (2026-12-05, this Mac, Node 22.23.2)
 
+After the check of 0d74195 (the zone labels decided by their bracket, precision first, and the times corpus): server
+both type checks and `npm test` (1,796 tests, 1,790 pass, 6 skipped, 0 fail; the corpus 91 lines plus its "no wrong
+time" test); core's check; `check:cloudflare` (30 migrations, workerd 94 of 94); the offline evaluation unchanged
+(92.6% / 96.2%). The corpus run against 0.2.0 (`1f49ee3`): 0 lines newly wrong; 0.2.0 shows 29 wrong, this build none
+(35 right, 56 dropped as safe misses; 0.2.0 20 right, 42 missed). Each rule fails the corpus when it is removed.
+
 After the final review of 86674a3 (Outlook's 12-hour window, Windows' label shape only, the privacy pages' "who chose
 it", a group coming back supersedes): server both type checks and `npm test` (1,706 tests, 1,700 pass, 6 skipped, 0
 fail); core's check; dashboard 226; `check:cloudflare` (30 migrations, workerd 94 of 94); the offline evaluation

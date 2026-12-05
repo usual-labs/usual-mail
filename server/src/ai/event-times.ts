@@ -3,9 +3,10 @@
 // server's time zone on the event's date), with a UTC offset it states or a zone it names that has one ("GMT+1",
 // "UTC+01:00", "+01:00", "CET": converted the same way, since the review of the live run of 2026-12-05; Central
 // European time by name or as GMT+1 only in its own season, since the narrow review of 58da52d), or with a zone it can't
-// read ("EST", "IST", and a Windows zone label such as "(UTC-05:00) Eastern Time", whose offset is the zone's standard
-// one all year, in 24 hours or in Outlook's English "10:00 AM-11:00 AM": dropped, since the date is kept); and which
-// times follow a word for resetting (a limit's reset is not its event's moment). Pure.
+// read ("EST", "IST", Google's "(Eastern Time - New York)", and Windows' zone label "(UTC-05:00) …" in any language,
+// whose offset is the zone's standard one all year, in 24 hours or in Outlook's "10:00 AM-11:00 AM": dropped, since the
+// date is kept); and which times follow a word for resetting (a limit's reset is not its event's moment). Precision
+// first: a time dropped is a safe miss, a wrong one isn't. Pure.
 
 import { calendarDate } from "./payment-dates.ts";
 
@@ -13,16 +14,19 @@ const MERIDIEM = String.raw`(a\.?\s?m\.?|p\.?\s?m\.?)`;
 /**
  * A time token: hours, then minutes after `:` or `.`, or `h` and minutes, or `Uhr`, `h`, am or pm; not part of an
  * offset ("+00:00") or a date ("07.11.2026", "2026-11-19"); a plain hyphen between two times is a window ("14:00-15:00"),
- * also after am or pm, as Outlook writes one in English ("10:00 AM-11:00 AM", "10:00 a.m. -11:00 a.m."; the final review
- * of 86674a3: its end wasn't read, so the start was kept as plain local time).
+ * also after am or pm, as Outlook writes one ("10:00 AM-11:00 AM", "10:00 a.m. -11:00 a.m.", "10:00 a. m.-11:00 a. m.";
+ * the final review of 86674a3: its end wasn't read, so the start was kept as plain local time).
  */
-const TOKEN = new RegExp(String.raw`(?<![\d.:/+−])(?<!(?<![:.]\d{2}|(?<![\p{L}])[ap]\.?m\.?\s?)-)(\d{1,2})(?:[:.](\d{2})(?![\d])(?![./]\d)(?!-\d(?!\d?[:.]\d{2}))|h(\d{2})(?![\d]))?\s*(?:${MERIDIEM}(?![\p{L}])|(uhr|h)(?![\p{L}\d]))?`, "giu");
+const TOKEN = new RegExp(String.raw`(?<![\d.:/+−])(?<!(?<![:.]\d{2}|(?<![\p{L}])[ap]\.?\s?m\.?\s?)-)(\d{1,2})(?:[:.](\d{2})(?![\d])(?![./]\d)(?!-\d(?!\d?[:.]\d{2}))|h(\d{2})(?![\d]))?\s*(?:${MERIDIEM}(?![\p{L}])|(uhr|h)(?![\p{L}\d]))?`, "giu");
 /** What may join a window's two times. */
 const JOIN = /^\s*(?:–|—|-|to|and|until|till|bis|à|a|al|tot|e|t\/m)\s*$/iu;
 /** Seconds, and a fraction of one, after a time ("14:30:00", "00:00:00.000"). */
 const SECONDS = String.raw`(?::\d{2}(?:[.,]\d{1,9})?)?`;
-/** Right after a time: UTC or GMT with no offset, or one of zero ("14:30 UTC", "(GMT)", "UTC+00:00"). */
-const UTC_MARK = new RegExp(String.raw`^\s*${SECONDS}\s*\(?(?:utc|gmt)(?:\s*[+±]\s*0{1,2}(?::?00)?)?(?![\p{L}\d+\-−±:])`, "iu");
+/**
+ * Right after a time: UTC or GMT with no offset, or one of zero ("14:30 UTC", "(GMT)", "UTC+00:00"), not one a space
+ * parts from its offset ("15:00 GMT +2" is +02:00); or Google's "(Coordinated Universal Time)".
+ */
+const UTC_MARK = new RegExp(String.raw`^\s*${SECONDS}\s*(?:\(?(?:utc|gmt)(?:\s*[+±]\s*0{1,2}(?::?00)?)?(?![\p{L}\d+\-−±:])(?!\s*[+\-−±]\s*\d)|\(Coordinated Universal Time\))`, "iu");
 /** ... or a "Z" against it, or a numeric offset of zero after its seconds, as ISO 8601 writes them ("T14:30:00.000Z", "T00:00:00+00:00"). */
 const ZULU_MARK = new RegExp(String.raw`^${SECONDS}Z(?![\p{L}\d])|^:\d{2}(?:[.,]\d{1,9})?[+\-−]00:?00(?!\d)`, "u");
 /**
@@ -30,23 +34,31 @@ const ZULU_MARK = new RegExp(String.raw`^${SECONDS}Z(?![\p{L}\d])|^:\d{2}(?:[.,]
  * tz database's reversed "Etc/GMT+1"): "UTC+1", "GMT-05:00", "(GMT+5:30)".
  */
 const GMT_OFFSET = new RegExp(String.raw`^\s*${SECONDS}\s*\(?(?:utc|gmt)\s*([+\-−])\s*(\d{1,2})(?::?(\d{2}))?(?![\d:])`, "iu");
-/** A weekday's or a month's name in English, which begins a date, never a zone's name. */
-const WEEKDAY_OR_MONTH = String.raw`(?:(?:Mon|Tues?|Wed(?:nes)?|Thu(?:rs)?|Fri|Sat(?:ur)?|Sun)(?:day)?|Jan(?:uary)?|Feb(?:ruary)?|Mar(?:ch)?|Apr(?:il)?|May|June?|July?|Aug(?:ust)?|Sep(?:t(?:ember)?)?|Oct(?:ober)?|Nov(?:ember)?|Dec(?:ember)?)(?![\p{L}])`;
-/** A word of a place list, in capitals ("Amsterdam", "Mid-Atlantic", "Is."). */
-const PLACE = String.raw`\p{Lu}[\p{L}'’.\-]*`;
+/** Before a bracketed label: a time's seconds, and Webex's " | " between a time and its zone. */
+const BEFORE_LABEL = String.raw`^\s*${SECONDS}\s*(?:\|\s*)?`;
+/** A bracketed offset of UTC or GMT ("(UTC-05:00)", "(GMT+01:00)", "(UTC +01:00)"). */
+const BRACKETED = (zone: string) => String.raw`\(\s*${zone}\s*[+\-−±]\s*\d{1,2}(?::?\d{2})?\s*\)`;
 /**
- * ... a zone's name after a bracketed offset, as Windows and Outlook label a zone: "(UTC-05:00) Eastern Time (US &
- * Canada)", "(UTC+02:00) Athens, Bucharest", "(UTC+00:00) Dublin, Edinburgh, Lisbon, London". The offset is the zone's
- * standard one, written all year, so in summer it is an hour off: such a time is dropped, as 0.2.0 dropped it (the narrow
- * review of 7b8d1a6). Only Windows' own shape (the final review of 86674a3): "(UTC±hh:mm)" or "(GMT±hh:mm)", then on the
- * same line a place list, words in capitals up to the end of the line, a comma, a bracket or punctuation; not a
- * weekday's or a month's name, nor "Coordinated Universal Time". So "(GMT+01:00) Add to Calendar" or "(GMT+01:00)
- * Tuesday 14 July" converts, and a bare "GMT+1" or "UTC+01:00" (Luma's, the offset on that date) converts whatever
- * follows it. A bare "(UTC)" or "(GMT)" means UTC ("02:00 (UTC) Saturday", "15:00 (GMT) London"), except before Windows'
- * own name for London's zone, which keeps British summer time: "(UTC) Dublin, Edinburgh, Lisbon, London" and "(GMT)
- * Greenwich Mean Time : Dublin, Edinburgh, Lisbon, London", as older Windows wrote it.
+ * ... Windows' and Outlook's zone label (the coordinator's rule after the final review of 86674a3, precision first). Its
+ * offset is the zone's standard one, written all year, so in summer it is an hour off: such a time is dropped, as 0.2.0
+ * dropped it. "(UTC±hh:mm)" in brackets is always the label, whatever follows, in any language or script, a line break
+ * or nothing: Windows has written UTC so since 2015, and no other sender is known to mean the day's offset by it.
  */
-const ZONE_LABEL = new RegExp(String.raw`^\s*${SECONDS}\s*(?:\((?:UTC|GMT)[+\-−±]\d{2}:\d{2}\)[ \t]+(?!${WEEKDAY_OR_MONTH}|Coordinated[ \t]+Universal[ \t]+Time)${PLACE}(?:[ \t]+${PLACE})*(?=[ \t]*(?:$|[\r\n,(.;:&]))|\((?:UTC|GMT)\)[ \t]+(?:Greenwich[ \t]+Mean[ \t]+Time[ \t]*:[ \t]*)?Dublin,[ \t]*Edinburgh)`, "u");
+const WINDOWS_LABEL = new RegExp(`${BEFORE_LABEL}${BRACKETED("UTC")}`, "iu");
+/**
+ * "(GMT±hh:mm)" in brackets: older Windows' label in any language when anything but punctuation follows on its line, so
+ * dropped ("(GMT+01:00) Add to Calendar" and "(GMT+02:00) Tuesday 14 July" too: safe misses); converted when it ends
+ * its line, as Luma writes the day's offset. The rest of the line is the group.
+ */
+const GMT_BRACKET = new RegExp(String.raw`${BEFORE_LABEL}${BRACKETED("GMT")}([^\r\n]*)`, "iu");
+/**
+ * A bare "(UTC)" or "(GMT)" is UTC ("02:00 (UTC) Saturday", "15:00 (GMT) London", "(UTC) Coordinated Universal Time"),
+ * except on a line naming Dublin, Windows' London label in any language ("(UTC) Dublin, Edinburgh, Lisbon, London",
+ * "(UTC) Dublín, Edimburgo, Lisboa, Londres", "(GMT) Greenwich Mean Time : Dublin…"), whose zone keeps summer time.
+ */
+const LONDON_LABEL = new RegExp(String.raw`${BEFORE_LABEL}\(\s*(?:UTC|GMT)\s*\)[^\r\n]*(?:dubl[ií]n|дублин|ダブリン|都柏林|더블린)`, "iu");
+/** Google Calendar's zone by name ("(Eastern Time - New York)", "(Central European Time - Berlin)"), which it can't read. */
+const GOOGLE_ZONE = new RegExp(String.raw`^\s*${SECONDS}\s*\([^()\r\n]*\bTime\s[-–]\s[^()\r\n]+\)`, "u");
 /** What may follow a numeric offset: the end of the text or a line, punctuation, a bracket or a date, never a word ("17:00 +1000 bonus points"). */
 const AFTER_OFFSET = String.raw`(?=[ \t]*(?:$|[\r\n.,;:!?()\[\]{}<>"'“”‘’]|\d))`;
 /**
@@ -95,7 +107,9 @@ function offsetMark(sign: string, hours: string, minutes: string | undefined): T
 
 /** How the text right after a time (and the few characters before it) mark its zone. */
 function zoneOf(after: string, before: string): TimeMark {
-  if (ZONE_LABEL.test(after)) return "offset";
+  if (WINDOWS_LABEL.test(after) || LONDON_LABEL.test(after) || GOOGLE_ZONE.test(after)) return "offset";
+  const bracket = GMT_BRACKET.exec(after);
+  if (bracket && /[\p{L}\p{N}]/u.test(bracket[1]!)) return "offset";
   if (UTC_MARK.test(after) || ZULU_MARK.test(after) || UTC_BEFORE.test(before)) return "utc";
   const gmt = GMT_OFFSET.exec(after);
   if (gmt) {

@@ -457,18 +457,22 @@ event for <thread id> dropped <field>: <reason>`, never with content:
   local time (since the narrow review of 7b8d1a6: on 29 March 2026 "00:30 CET" holds and "01:30 CEST" is dropped, on
   25 October "02:30 CEST" holds); out of its season the time is dropped and the date kept (`zone_season`), since mail
   writes "CET" all year round and a converted summer time would read an hour late. A numeric "+01:00" is converted as
-  written. **A Windows or Outlook zone label** ("(UTC+01:00) Amsterdam, Berlin, Bern, Rome, Stockholm, Vienna",
-  "(UTC-05:00) Eastern Time (US & Canada)", in 24 hours or in Outlook's English "10:00 AM-11:00 AM") names a zone, not
-  the offset of that day, so its times are dropped and the date kept (`utc_offset`, as 0.2.0 did; the narrow review of
-  7b8d1a6). Only Windows' own shape is one (the final review of 86674a3): an offset in brackets with two-digit hours and
-  minutes, "(UTC±hh:mm)" or "(GMT±hh:mm)", followed on the same line by a place list (words in capitals up to the end
-  of the line, a comma, a bracket or punctuation; not a weekday's or a month's name). A bracketed offset followed by
-  anything else ("18:00 (GMT+01:00) Add to Calendar", "(GMT+02:00) Tuesday 14 July") and a bare offset whatever
-  follows it ("6:30 PM GMT+1 Add to Calendar", "19:00 GMT+1 Bring your ticket") are converted. A bare "(UTC)" or
-  "(GMT)" means UTC ("02:00 (UTC) Saturday 12 December", "15:00 (GMT) London", "(UTC) Coordinated Universal Time"),
-  except before Windows' own name for London's zone, which keeps British summer time ("(UTC) Dublin, Edinburgh, Lisbon,
-  London", "(GMT) Greenwich Mean Time : Dublin…"): dropped. A time is read right after "AM-" or "PM-", so Outlook's
-  12-hour window is seen whole. An offset
+  written. **Zone labels, precision first** (the coordinator's rule after the final review of 86674a3: a time dropped
+  is a safe miss, a wrong one isn't; `utc_offset` for each drop, the date kept). **"(UTC±hh:mm)" in brackets is always
+  Windows' or Outlook's label** ("(UTC-05:00) Eastern Time (US & Canada)", "(UTC-05:00) Hora del este (EE.UU. y
+  Canadá)", "(UTC-05:00) 東部標準時 (米国およびカナダ)", "(UTC +01:00) Amsterdam…"), whatever follows it, a line break or
+  nothing: its offset is the zone's standard one, written all year, an hour off in summer. **"(GMT±hh:mm)" in
+  brackets** is dropped when anything but punctuation follows it on its line (older Windows' label in any language, and
+  "(GMT+01:00) Add to Calendar", a safe miss), and converted when it ends its line (Luma's offset of the day). **A
+  bare offset** ("GMT+1", "UTC+01:00", "15:00 GMT +2") is converted whatever follows it ("6:30 PM GMT+1 Add to
+  Calendar"). **A bare "(UTC)" or "(GMT)"** means UTC ("02:00 (UTC) Saturday 12 December", "15:00 (GMT) London", "(UTC)
+  Coordinated Universal Time"), except on a line naming Dublin, Windows' London label in any language ("(UTC) Dublín,
+  Edimburgo, Lisboa, Londres", "(GMT) Greenwich Mean Time : Dublin…"), whose zone keeps summer time: dropped. Webex's
+  "10:00 AM | (UTC-05:00) Eastern Time…" is the same label across its " | "; Google Calendar's named zone ("(Eastern
+  Time - New York)") is dropped and its "(Coordinated Universal Time)" is UTC. A time is read right after "AM-",
+  "PM-", "a.m.-" or "a. m.-", so a 12-hour window ("10:00 AM-11:00 AM", "9AM-5PM", "2pm-3pm UTC") is seen whole; not
+  after a word ending so ("Exam-10:30"). The corpus in `server/test/event-times-corpus.ts` holds these lines with their
+  right moments. An offset
   beyond ±14 hours or not in quarter hours, two offsets for one time, and a zone name from a known list this reader
   doesn't read ("EST", "PT", "CT", "IST", "BST", "JST", "WEST"…, several naming more than one offset) drop the time and
   keep the date (`utc_offset`), only when the name is followed by the end of the text or a line, punctuation, a bracket

@@ -72,6 +72,12 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   2026-12-05; open, pre-existing). It asserts that no log line holds "59" (from the answer's amount), but log lines
   hold random thread ids, which can contain "59". Seen once in a full run; passed on every rerun. Fix later: assert on
   the drop lines only, or use an amount no id can hold.
+- **Some correct times are dropped by the zone rules on purpose** (server, `event-times.ts`, since the coordinator's
+  rule after the final review of 86674a3; open, by design). Precision first: "(GMT±hh:mm)" followed by anything on its
+  line ("18:00 (GMT+01:00) Add to Calendar", "(GMT+02:00) Tuesday 14 July"), any "(UTC±hh:mm)", a bare "(UTC)" on a
+  line naming Dublin, and Google's named zones ("(Central European Time - Berlin)") all drop the time, the date kept.
+  Google's named zones are matched in English only ("… Time - <place>)"); in another language they are read as plain
+  local time, as since 0.2.0. Dates the reader doesn't know (Japanese "2026年7月14日") drop date and time alike.
 - **`counts.tasks` counts threads, the Tasks tab rows** (core and server, 2026-12-05; open, small, by design). The count
   is the Tasks list's length, time-independent: a past appointment counts until it is checked, though the apps leave it
   out by the person's date, and a notification group with two open tasks (a person's, an agent's or a rule's own on an
@@ -1006,8 +1012,12 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
   AM-11:00 AM (UTC-05:00) Eastern Time…") lost its end, since no time was read right after "AM-", and kept its start
   as plain local time (6 hours off in Berlin, in an appointment's due time too); and the rule matched any bracketed or
   bare offset followed by a capital, dropping "02:00 (UTC) Saturday 12 December" (a regression against 0.2.0), "15:00
-  (GMT) London" and "6:30 PM GMT+1 Add to Calendar". Now a time after a meridiem's hyphen is read, and only Windows'
-  shape, "(UTC±hh:mm)" or "(GMT±hh:mm)" followed by a place list, is a label (the contract's "Notification events").
+  (GMT) London" and "6:30 PM GMT+1 Add to Calendar". Its fix, a place list after the bracket, then converted labels
+  with a lowercase word or another script ("Hora del este (EE.UU. y Canadá)", "Turks and Caicos", "東部標準時…"), an
+  hour off in summer (the check of 0d74195). Now decided by the bracket, precision first: "(UTC±hh:mm)" always drops,
+  "(GMT±hh:mm)" drops unless it ends its line, a bare offset converts, a bare "(UTC)" or "(GMT)" is UTC unless its line
+  names Dublin, and a time after a meridiem's hyphen is read (the contract's "Notification events"). A corpus of 91
+  lines (`server/test/event-times-corpus.ts`) shows no wrong time, and none 0.2.0 got right is now wrong.
 - **A notification group that got its key back kept its older AI tasks** (server, `settleGroup` in
   `ai/event-group.ts`; found by the final review of 86674a3, fixed before release). A group too spread or too shared
   has no `event.group`, so nothing is superseded; when the thread that spread it left the key, `settleGroup` gave the
