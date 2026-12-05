@@ -241,8 +241,10 @@ struct SwipeRow: ViewModifier {
         }
     }
 
+    /// A notification group's row acts on every thread of it: a refusal because one changed elsewhere reads plainly
+    /// (`MailStore.perform(_:together:)`).
     private func act(_ input: ActionInput, on threadIDs: [String]) {
-        Task { await store.perform(input, on: threadIDs) }
+        Task { await store.perform(input, together: threadIDs) }
     }
 
     /// The box in the room the row leaves, at the row's edge, its icon and words at that edge (none on a post's

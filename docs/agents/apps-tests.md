@@ -301,7 +301,10 @@ test of its own.
 - **The independent check of 2026-12-05**: `TogetherRefusedTests` (a server refusing every action with its conflict, a
   thread in the trash): an action on a row's threads (`MailStore.perform(_:together:)`, the one helper the row menu, the
   windows and the Tasks row's check use) shows the plain words for "Not a task" and for the check and puts the threads
-  back; one thread alone keeps the server's words. It fails with the helper's plain words taken out.
+  back; one thread alone keeps the server's words. It fails with the helper's plain words taken out. Since the next
+  check, `everyActionOnThreadsGoesThroughTheHelper` scans the UI's sources: every `perform(_:on:)` call goes through
+  the helper but its own two and Screening's one-thread answer (a group row's swipe and the rail's two drops had been
+  without it; it fails with either put back, a call split over lines included).
 - **The final review of 2026-12-05**: `TasksReviewTests.everyRowMenusNotATaskTakesTheWholeRowOff` (`RowMenu.targets`:
   the older confirmation's "Not a task" from a one-thread row, as Search's and the Inbox page's are, takes the move's
   task off too; other actions keep the row's own threads; fails with the widening taken out). Kit: `MailStoreTests

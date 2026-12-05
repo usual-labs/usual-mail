@@ -94,7 +94,8 @@ private struct RailDropZone: ViewModifier {
     private static func dropped(_ mail: MailDrag, on target: Place, drag: MailDragState, store: MailStore) {
         switch MailDrop.outcome(of: mail, on: target, lists: store.lists, now: store.now) {
         case .act(let action, let threadIDs):
-            Task { await store.perform(action, on: threadIDs) }
+            // A group's mails, or several dragged: a refusal because one changed elsewhere reads plainly.
+            Task { await store.perform(action, together: threadIDs) }
         case .chooseSnooze(let threadIDs):
             drag.snoozing = threadIDs
         case .nothing:
@@ -159,7 +160,8 @@ struct SnoozeDropMenu: View {
     var body: some View {
         SnoozeMenu { choice in
             guard case .act(let action, let threadIDs) = drag?.choose(choice) else { return }
-            Task { await store.perform(action, on: threadIDs) }
+            // A group's mails, or several dragged: a refusal because one changed elsewhere reads plainly.
+            Task { await store.perform(action, together: threadIDs) }
         }
     }
 }

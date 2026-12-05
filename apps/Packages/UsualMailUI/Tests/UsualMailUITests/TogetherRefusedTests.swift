@@ -43,6 +43,34 @@ struct TogetherRefusedTests {
         return store
     }
 
+    /// Every action the app does on the person's behalf goes through `perform(_:together:)`, so one that names several
+    /// threads (a row's menu, a group row's swipe, mail dropped on the rail, a task's check, the mail page) reads a
+    /// refusal plainly; the plain `perform(_:on:)` is left only where one thread is named by construction. The
+    /// independent checks of 2026-12-05 found the row menu, then a group row's swipe and the rail's drops, without it.
+    @Test func everyActionOnThreadsGoesThroughTheHelper() throws {
+        let sources = URL(fileURLWithPath: #filePath).deletingLastPathComponent()
+            .appendingPathComponent("../../Sources/UsualMailUI").standardized
+        let files = try #require(FileManager.default.enumerator(at: sources, includingPropertiesForKeys: nil))
+            .compactMap { $0 as? URL }.filter { $0.pathExtension == "swift" }
+        #expect(files.count > 100)
+        // `perform(` with `on:` as its second argument, over line breaks too.
+        let plain = try Regex(#"perform\(\s*[^,()]+,\s*on:\s*([^\n]*)"#)
+        var found: [String] = []
+        for file in files {
+            let text = try String(contentsOf: file, encoding: .utf8)
+            for match in text.matches(of: plain) {
+                found.append("\(file.lastPathComponent): \(text[match.range].prefix(32))")
+            }
+        }
+        // The helper itself (twice), and Screening's answer on the one thread it names.
+        #expect(
+            found.sorted() == [
+                "Pages.swift: perform(action, on: [threadID]) ",
+                "TaskCheck.swift: perform(action, on: threadIDs)",
+                "TaskCheck.swift: perform(action, on: threadIDs, r",
+            ], "\(found)")
+    }
+
     @Test func aRowsActionRefusedBecauseOneMailChangedSaysSoPlainly() async throws {
         let store = try await refusingStore()
         // The check-up's row, from the row menu or the mail page: plain words for "Not a task" and for the check.
