@@ -387,7 +387,8 @@ mark on a thread ([Words](#words)); its shapes and the rules below are in `core/
   notification group (the AI's task only, below), and an appointment's day passing (below).
 - **One AI task per notification group** (the coordinator's rule of 2026-12-05): within a group (`event.group`), only
   the newest thread by mail (`lastMessageAt`, equal times by id; a come-back time passing joins nothing) carries the
-  AI's task. When a newer thread joins the group, the older threads' AI tasks are superseded: not served (`Thread.task`
+  AI's task. When a newer thread joins the group, or the group comes back (a thread that made it too spread or too
+  shared left it; since the final review of 86674a3), the older threads' AI tasks are superseded: not served (`Thread.task`
   absent), not in the Tasks list or `counts.tasks`, and their "Usual Mail/Tasks" label taken off. A person's, agent's
   or rule's own choice on an older thread stays as it is (an "Add to Tasks" still takes the AI's words it read there).
   An older thread without a task is an ordinary notification, in Updates under its group while it isn't done. So

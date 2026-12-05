@@ -181,6 +181,41 @@ describe("a time marked with an offset or a zone that has one (the live run of 2
     assert.equal(check({ date: "2026-07-14", time: "10:00" }, "Start: 2026-07-14T10:00:00-05:00", { zone: "Europe/Berlin" }).event.when?.time, "17:00");
   });
 
+  test("Outlook's English label in 12 hours is read whole and dropped (the final review of 86674a3: its end wasn't read, its start kept as local)", () => {
+    for (const range of ["10:00 AM-11:00 AM", "10:00 AM - 11:00 AM", "10:00 AM -11:00 AM", "10:00 a.m.-11:00 a.m.", "10:00 a.m. - 11:00 a.m."]) {
+      const text = `When: Tuesday, July 14, 2026 ${range} (UTC-05:00) Eastern Time (US & Canada).`;
+      const checked = check({ date: "2026-07-14", time: "10:00", endTime: "11:00" }, text, { zone: "Europe/Berlin" });
+      assert.deepEqual([checked.event.when, checked.drops], [{ date: "2026-07-14", time: null, endTime: null }, [{ field: "time", reason: "utc_offset" }, { field: "endTime", reason: "utc_offset" }]], range);
+    }
+    const plain = check({ date: "2026-07-14", time: "10:00", endTime: "11:00" }, "Tuesday, July 14, 2026 10:00 AM-11:00 AM at the office.", { zone: "Europe/Berlin" });
+    assert.deepEqual([plain.event.when, plain.drops], [{ date: "2026-07-14", time: "10:00", endTime: "11:00" }, []], "with no zone, both kept as written");
+    assert.equal(check({ date: "2026-07-14", time: "10:30" }, "Exam-10:30, 14 July 2026", { zone: "Europe/Berlin" }).drops[0]?.reason, "not_in_text",
+      "a word ending in -am before a hyphen is still no meridiem");
+  });
+
+  test("only Windows' own label is one: a bare (UTC) or (GMT) is UTC, and an offset followed by other words converts (the final review of 86674a3)", () => {
+    const berlin = (fields: Record<string, unknown>, text: string) => {
+      const checked = check(fields, text, { zone: "Europe/Berlin" });
+      return [checked.event.when, checked.drops, checked.changes];
+    };
+    const kept: Array<[string, Record<string, unknown>, { date: string; time: string; endTime: null }, string]> = [
+      ["Scheduled maintenance: 02:00 (UTC) Saturday 12 December 2026.", { date: "2026-12-12", time: "02:00" }, { date: "2026-12-12", time: "03:00", endTime: null }, "from_utc"],
+      ["Sale ends 10 December 2026, 23:59 (UTC) Don't miss it", { date: "2026-12-10", time: "23:59" }, { date: "2026-12-11", time: "00:59", endTime: null }, "from_utc"],
+      ["Tour of the old town, 10 July 2026, 15:00 (GMT) London", { date: "2026-07-10", time: "15:00" }, { date: "2026-07-10", time: "17:00", endTime: null }, "from_utc"],
+      ["Thursday, December 3\n6:30 PM GMT+1 Add to Calendar", { date: "2026-12-03", time: "18:30" }, { date: "2026-12-03", time: "18:30", endTime: null }, "from_offset"],
+      ["Concert on 10 December 2026, doors 19:00 GMT+1 Bring your ticket", { date: "2026-12-10", time: "19:00" }, { date: "2026-12-10", time: "19:00", endTime: null }, "from_offset"],
+      ["Doors 18:00 GMT+2 Tuesday 14 July 2026", { date: "2026-07-14", time: "18:00" }, { date: "2026-07-14", time: "18:00", endTime: null }, "from_offset"],
+      // A bracketed offset with no place list after it: Luma's or a calendar's offset on that date, not Windows' label.
+      ["Meetup 10 December 2026, 18:00 (GMT+01:00) Add to Calendar", { date: "2026-12-10", time: "18:00" }, { date: "2026-12-10", time: "18:00", endTime: null }, "from_offset"],
+      ["Meetup 18:00 (GMT+02:00) Tuesday 14 July 2026", { date: "2026-07-14", time: "18:00" }, { date: "2026-07-14", time: "18:00", endTime: null }, "from_offset"],
+    ];
+    for (const [text, fields, when, change] of kept) assert.deepEqual(berlin(fields, text), [when, [], [change]], text);
+    // Windows' London zone after a bare bracket, as older Windows wrote it, keeps British summer time: dropped.
+    assert.deepEqual(berlin({ date: "2026-07-10", time: "10:00" }, "When: 10 July 2026 10:00 (UTC) Dublin, Edinburgh, Lisbon, London.")[1], [{ field: "time", reason: "utc_offset" }]);
+    assert.deepEqual(berlin({ date: "2026-12-10", time: "18:00" }, "Meetup 10 December 2026, 18:00 (GMT+01:00) Berlin")[1], [{ field: "time", reason: "utc_offset" }],
+      "a bracketed offset before a place's name is a label, whatever its season");
+  });
+
   test("a numeric offset only before the end, punctuation, a bracket or a date; a zone name only from the list, before the same or a word for the moment", () => {
     const at = (text: string, time: string, zone = "Europe/Berlin") => check({ date: "2026-07-10", time }, text, { zone });
     assert.equal(at("Check in before 17:00 +1000 bonus points, 10 July 2026", "17:00").event.when?.time, "17:00", "points, not an offset");

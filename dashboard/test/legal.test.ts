@@ -40,7 +40,7 @@ describe("the home page, privacy policy and terms", () => {
     assert.match(text, /Other mailboxes connect with IMAP, which keeps each message in one folder, so there sorting moves mail/);
     assert.match(text, /When the mailbox has no archive, sent or trash folder, the server creates one at the top level \(Archive, Sent or Trash\)/);
     assert.match(text, /deletes its copy of the messages and everything it worked out from them: the subject, excerpt, participants and sender/);
-    assert.match(text, /it keeps only the thread's ids, its category and whether the AI or a person chose it, where it was \(done, snoozed or set aside\), what the AI said it needs \(a reply, a decision, a payment or a read\), whether it skipped Screening, and when its mail came/);
+    assert.match(text, /it keeps only the thread's ids, its category and who chose it \(the AI and its model, a rule, an agent and its name, one of its owner's devices, or a label changed in the mailbox\), where it was \(done, snoozed or set aside\), what the AI said it needs \(a reply, a decision, a payment or a read\), whether it skipped Screening, and when its mail came/);
     assert.match(text, /the highlights its briefs kept of it/);
     assert.match(text, /it keeps the sender's address and unsubscribe address or page until the mailbox is removed/);
     assert.doesNotMatch(text, /keeps the thread's subject/);

@@ -380,8 +380,15 @@ conversations could only hold requests. Two old bugs took correct dates and time
   (the narrow review of 7b8d1a6), so the change-over days read right: "00:30 CET" on 29 March holds, "01:30 CEST"
   that night never existed and drops, "02:30 CEST" on 25 October holds. **A Windows or Outlook zone label is dropped**
   (the narrow review of 7b8d1a6, as 0.2.0 did): "(UTC+01:00) Amsterdam, Berlin…" names the zone's standard offset all
-  year, so a summer invitation converted from it would read an hour late; a bracketed offset, or a bare one, followed
-  by a word in capitals is such a label (`utc_offset`). A bare "GMT+1" (Luma) and an ISO offset are still converted. A
+  year, so a summer invitation converted from it would read an hour late (`utc_offset`). **Only Windows' own shape**
+  (the final review of 86674a3, which found the first rule dropping "02:00 (UTC) Saturday…" and "GMT+1 Add to
+  Calendar"): "(UTC±hh:mm)" or "(GMT±hh:mm)" in brackets, then a place list on the same line, as Windows writes every
+  zone's name; a weekday's or a month's name begins a date, not a place. Why decide by what follows: Luma and calendars
+  write the day's own offset, bare or in brackets, and follow it with a button, a date or nothing; Windows always
+  follows its bracket with the zone's places. A bare "(UTC)" or "(GMT)" is UTC, as mail means it, except before
+  Windows' London names ("Dublin, Edinburgh, Lisbon, London"), whose zone keeps summer time. A bare "GMT+1" (Luma) and
+  an ISO offset are converted. A time right after "AM-" or "PM-" is read, so Outlook's English "10:00 AM-11:00 AM" is
+  one window and its label drops both times; before, its end wasn't read and its start stayed as plain local time. A
   numeric offset counts only before the end, punctuation, a bracket or a date,
   and a zone name only before the end, punctuation or a word like "on" ("14:00 CT scan" keeps its time).
 - **One AI task per notification group** (the coordinator's decision after the app findings of 2026-12-05): only a

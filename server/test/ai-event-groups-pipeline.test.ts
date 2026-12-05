@@ -193,6 +193,33 @@ describe("over-grouping", () => {
     const appointment = await group("Booked early");
     assert.ok(appointment !== null && (await group("Moved late")) === appointment);
   });
+
+  test("a group got back when its spread thread leaves it supersedes the older AI tasks, as one joining does (the final review of 86674a3)", async () => {
+    // The shop's mail in the history lets it in, so its notifications aren't screened and their tasks are served.
+    const welcome = { from: SHOP, subject: "Welcome", text: "Welcome.", date: new Date(Date.parse(START) - DAY).toISOString(), placement: { inInbox: false, category: "notification" as const } };
+    const { inbox } = await t.connect({ address: "me@notices.example", history: [historyFromKnown, welcome] });
+    await t.aiOn();
+    const pickup = { status: "Ready for pickup", reference: "55-12345", task: "todo", action: "Pick up the order", dueDate: null, dueTime: null, dueEndTime: null };
+    fake({ "Old order": pickup, "Mid order": pickup, "New order": pickup });
+    await t.receive(inbox, { from: SHOP, subject: "Old order", text: "Order 55-12345 is ready for pickup.", messageId: "old@fernhill.example" });
+    await t.host.db.update(threads).set({ lastMessageAt: Date.parse(START) - (GROUP_SPAN_DAYS + 10) * DAY }).where(eq(threads.subject, "Old order"));
+    await t.receive(inbox, { from: SHOP, subject: "Mid order", text: "Order 55-12345 is ready for pickup." });
+    t.clock.advance(60_000);
+    await t.receive(inbox, { from: SHOP, subject: "New order", text: "Order 55-12345 is ready for pickup." });
+    const served = async () => Promise.all(["Old order", "Mid order", "New order"].map(async (subject) => (await t.threadBySubject(subject)).task?.action ?? null));
+    assert.deepEqual([await group("Mid order"), await served()], [null, ["Pick up the order", "Pick up the order", "Pick up the order"]],
+      "too spread: no group, so nothing superseded");
+
+    // The old thread's new mail names another order: it leaves the key, and the two left are one thing again.
+    t.models.extract = () => ({ summary: null, status: "Ready for pickup", about: null, date: null, time: null, endTime: null, reference: "77-99999", task: null, action: null, dueDate: null, dueTime: null, dueEndTime: null });
+    t.mailboxes.get(inbox.address)!.deliver({ from: SHOP, subject: "Re: Old order", text: "Order 77-99999 is ready too.", inReplyTo: "old@fernhill.example" });
+    await t.sync(inbox);
+    const shared = await group("Mid order");
+    assert.ok(shared !== null && (await group("New order")) === shared, "one group again");
+    assert.deepEqual(await served(), [null, null, "Pick up the order"], "only the newest keeps the AI's task");
+    assert.equal((await row("Mid order")).taskAi?.superseded, true);
+    assert.equal((await t.server.counts(t.person)).all.tasks, 1);
+  });
 });
 
 describe("at the first start of a build with moment groups", () => {

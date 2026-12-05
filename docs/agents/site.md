@@ -40,7 +40,9 @@ hold the files, preview, deploy, design and copy rules.
   password and pairing links, the owner email's `openid email`, searching the mailbox, the AI's gate question and a
   search by sentence, unsubscribing (one request, an email, or Browser Use; since the narrow review of 7b8d1a6 also that
   the sender's unsubscribe address or page is kept until the inbox is removed), a thread whose mail is all deleted (what
-  is deleted, its briefs' highlights included, and what stays: ids, the category and who chose it, where it was, the
+  is deleted, its briefs' highlights included, and what stays: ids, the category and who chose it (the AI and its
+  model, a rule, an agent and its name, a device, or a label changed in the mailbox: `categorized_by` and
+  `categorized_by_actor`, worded so since the final review of 86674a3), where it was, the
   AI's `need`, whether it skipped Screening, timestamps; mail joining it starts it anew); the dashboard's own `/privacy`
   (`dashboard/src/pages/legal.ts`) says the same in short): who makes it, that each person runs their own
   server and nothing reaches the maker; the Google data read and written with `gmail.modify`; its uses (shown,

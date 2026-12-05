@@ -62,7 +62,9 @@ coordinator; changes below), no real Gmail account has had its label renamed, an
   too spread has none) by `event_key`, sorts its live notification threads by `lastMessageAt` then id (descending, as
   `tabRows` breaks ties), and on every one but the newest marks the AI's task `superseded: true` (`AiTask` in
   `db/schema.ts`, kept in the JSON, so no migration) through `saveThreadState`, with a new version, `thread.changed` and
-  the log line `AI task for <id> superseded by <id>, newer in its group`. `servedTask` serves a superseded AI task only
+  the log line `AI task for <id> superseded by <id>, newer in its group`. `settleGroup` (`ai/event-group.ts`) calls it
+  too when it gives threads their group back (the final review of 86674a3: a group too spread or too shared supersedes
+  nothing, and coming back it didn't either); it marks only what isn't marked, so a second call changes nothing. `servedTask` serves a superseded AI task only
   under a choice (which takes its words); `taskCorrection` returns null whenever the AI's task is superseded. A newer
   answer on the thread replaces the task whole (no mark) and the pass marks it again if it isn't the newest. Nothing
   unmarks: a newest whose mail goes (`forgetThread` drops its key) or that leaves the group brings nothing back. The
@@ -217,6 +219,11 @@ coordinator; changes below), no real Gmail account has had its label renamed, an
   `sdkModelAccess` (never run; needs the owner's OK); `recordAnswers` is tested with the fake models.
 
 ## Checks (2026-12-05, this Mac, Node 22.23.2)
+
+After the final review of 86674a3 (Outlook's 12-hour window, Windows' label shape only, the privacy pages' "who chose
+it", a group coming back supersedes): server both type checks and `npm test` (1,706 tests, 1,700 pass, 6 skipped, 0
+fail); core's check; dashboard 226; `check:cloudflare` (30 migrations, workerd 94 of 94); the offline evaluation
+unchanged (92.6% / 96.2%). Each fix's test fails when it is undone.
 
 After a group with any open task became a Tasks row (core's `tabRows`): core's check (the sample's rows unchanged on
 every day tried); server both type checks and `npm test` (1,703 tests, 1,697 pass, 6 skipped, 0 fail); dashboard 226,
