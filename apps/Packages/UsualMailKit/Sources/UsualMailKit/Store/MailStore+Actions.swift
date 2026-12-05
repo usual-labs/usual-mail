@@ -137,11 +137,15 @@ extension MailStore {
         await reloadLists()
     }
 
-    /// Undoes the person's last action, on every thread it touched.
+    /// Undoes the person's last action, on every thread it touched. A record that has failed since (its write to the
+    /// mailbox refused, so the server took the change back itself) is left out quietly: there is nothing to undo, and the
+    /// server's conflict for it isn't the person's problem; the others are undone as usual (the narrow review of
+    /// 2026-12-05).
     public func undoLastAction() async {
         guard let recent = lastAction else { return }
         lastAction = nil
         for record in recent.records {
+            if let now = (try? await local.action(id: record.id)) ?? nil, now.state == .failed { continue }
             await undo(record)
         }
     }

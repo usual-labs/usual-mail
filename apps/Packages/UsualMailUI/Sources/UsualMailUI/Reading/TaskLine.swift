@@ -19,7 +19,7 @@ extension EnvironmentValues {
 
 /// The open mail's task on the mail page (2026-12-05, docs/contract.md "Tasks"): the task mark, what to do and when
 /// (`TaskWords`), and its check at the right end, which marks it done as the bar's Archive does (back to the list, the
-/// undo strip). In a white box like the summary's, above it. Only while the mail is in a Tasks row (`TaskRules.row`):
+/// undo strip). In a white box like the summary's, above it. Only while the mail is in a Tasks row (`TaskRowIndex`):
 /// its task open on the person's date and the mail in a live list, so not a done mail opened from search, whose check
 /// would do nothing, nor a snoozed one while it waits (the final review of 2026-12-05). The words are the row's, its
 /// group's latest arrival's, and the check marks every thread of the group done as the Tasks row's does, so the older
@@ -29,10 +29,11 @@ struct TaskLine: View {
     let inbox: Inbox?
     @Environment(MailStore.self) private var store
     @Environment(\.actOnOpenMail) private var act
+    @Environment(\.taskRows) private var taskRows
 
     var body: some View {
         let today = CalendarDay(store.now, in: .current)
-        if let row = TaskRules.row(of: thread, in: store.lists, today: today, now: store.now) {
+        if let row = taskRows.row(of: thread.id) {
             let words = TaskWords(
                 row.shown, inbox: store.lists.inbox(id: row.shown.inboxId) ?? inbox, today: today,
                 twelveHour: EventWords.usesTwelveHours(.current))

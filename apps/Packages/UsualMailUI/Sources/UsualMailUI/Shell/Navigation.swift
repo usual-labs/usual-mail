@@ -143,8 +143,12 @@ struct Navigation: Equatable, Sendable {
 
     /// The server no longer has Tasks (downgraded, or the app paired again with an older server), so its tab is gone: a
     /// mail stack on it moves to Updates rather than staying on an unlit, empty Tasks (the final review of 2026-12-05).
+    /// A mail open there stays open, over Updates now (the narrow review of that day).
     mutating func tasksGone() {
-        if mailPlace == .tab(.tasks) { mailPlace = .tab(.notifications) }
+        guard mailPlace == .tab(.tasks) else { return }
+        let open = openMail[.mail]
+        mailPlace = .tab(.notifications)
+        openMail[.mail] = open
     }
 
     /// Goes to a stack as it was left, leaving search.

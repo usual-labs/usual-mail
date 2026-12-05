@@ -55,12 +55,12 @@ struct FeedViewSeenTests {
         }
 
         /// The person's scroll on a trackpad: began, moved by `delta` points `steps` times, ended.
-        func scrollByHand(_ delta: Int32, steps: Int = 4) async throws {
+        func scrollByHand(_ delta: Int32, steps: Int = 4, every interval: Duration = .milliseconds(20)) async throws {
             guard let scroll = scrollView else { return }
             scroll.scrollWheel(with: Self.wheel(phase: 1, delta: 0, units: .pixel))
             for _ in 0..<steps {
                 scroll.scrollWheel(with: Self.wheel(phase: 2, delta: delta, units: .pixel))
-                try await Task.sleep(for: .milliseconds(20))
+                try await Task.sleep(for: interval)
             }
             scroll.scrollWheel(with: Self.wheel(phase: 4, delta: 0, units: .pixel))
         }
@@ -174,8 +174,9 @@ struct FeedViewSeenTests {
 
     /// The review of 2026-12-05: with the headers stuck, a post isn't kept built for long once its end leaves the top,
     /// so a fast scroll's step could take a post from on screen straight to unbuilt, never seen leaving by the top.
-    /// Every post the person's quick scroll carries off the top counts, at 60 and at 90 points a step.
-    @Test(arguments: [60, 90])
+    /// Every post the person's quick scroll carries off the top counts, at 60 and at 90 points a step, and at steps of
+    /// 240 to 900, as a frame's hitch in a moderate scroll makes them (the narrow review of that day).
+    @Test(arguments: [60, 90, 240, 330, 600, 900])
     func aFastScrollPastLongPostsMarksEachOne(step: Int32) async throws {
         let store = try await MailStore.sample(longFeed())
         let seen = FeedSeen()
@@ -189,8 +190,11 @@ struct FeedViewSeenTests {
         }
         seen.inFront(true)
         try await Task.sleep(for: .seconds(FeedSeenWatch.glimpse) + .milliseconds(100))
-        // Down the whole feed in one gesture, a step every 20 ms.
-        try await feed.scrollByHand(-step, steps: 18_000 / Int(step))
+        // Down the whole feed in one gesture, a step every 20 ms; a bigger step no faster than 3,000 points a second, the
+        // 60-point step's pace, as a frame's hitch in a moderate scroll (faster still, a post is on screen for less than
+        // the glimpse and never counts, which the rule wants).
+        let every = Duration.milliseconds(max(20, Int(step) * 1_000 / 3_000))
+        try await feed.scrollByHand(-step, steps: 18_000 / Int(step), every: every)
         try await Task.sleep(for: FeedSeen.batch + .milliseconds(300))
         let marked = Set(marks.calls.flatMap { $0 })
         // The first eight are well past the top by the end; the last two may still be on screen.

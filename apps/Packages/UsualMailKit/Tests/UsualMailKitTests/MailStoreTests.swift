@@ -232,6 +232,29 @@ struct MailStoreActionTests {
         #expect(try await store.local.action(id: record.id)?.state == .undone)
     }
 
+    @Test func undoLeavesOutARecordWhoseWriteFailedSince() async throws {
+        // The narrow review of 2026-12-05: of two threads archived together, one's write to the mailbox failed, so the
+        // server took it back and says its record failed. Undo leaves that one out quietly and undoes the other.
+        let server = SampleServer()
+        let store = try await makeStore(server)
+        await store.loadFromDisk()
+        await store.perform(.done, on: ["thr_12", "thr_2"])
+        let records = try #require(store.lastAction?.records)
+        #expect(records.count == 2)
+        var failed = try #require(records.first { $0.threadId == "thr_2" })
+        failed.state = .failed
+        failed.undoable = false
+        failed.version += 1
+        await store.receive(.actionRecorded(failed))
+        let before = server.requests.count
+        await store.undoLastAction()
+        let undos = server.requests.dropFirst(before).compactMap(\.url?.path).filter { $0.hasSuffix("/undo") }
+        #expect(undos.count == 1 && !undos.contains { $0.contains(failed.id) })
+        #expect(store.problem == nil)
+        #expect(store.lists.home.contains { $0.id == "thr_12" })
+        #expect(try await store.local.action(id: failed.id)?.state == .failed)
+    }
+
     @Test func aFailedUndoIsTakenBack() async throws {
         let server = SampleServer()
         let store = try await makeStore(server)

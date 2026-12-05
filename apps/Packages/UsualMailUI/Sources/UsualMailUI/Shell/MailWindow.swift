@@ -203,8 +203,14 @@
         /// Does what the person chose to the open mail. The card goes back to the list it was opened from (Home, Feed,
         /// Receipts, Notifications, the classic inbox, To reply, Pinned, Snoozed), where the undo strip says what
         /// happened.
+        /// The bar's buttons and the More menu: Archive and "Not a task" on every thread of the open mail's Tasks row,
+        /// as its check (`TaskRules.together`); the rest on the mail alone.
         private func act(_ action: ActionInput, on threadID: String) {
-            act(action, on: [threadID])
+            act(
+                action,
+                on: TaskRules.together(
+                    action, on: threadID, in: store.lists, today: CalendarDay(store.now, in: .current), now: store.now,
+                    tasks: store.hasTasks))
         }
 
         /// Back to the list, then the action on every thread named, as one action with its undo strip.

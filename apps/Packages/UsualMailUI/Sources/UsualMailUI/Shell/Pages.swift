@@ -49,6 +49,11 @@ struct Pages: View {
                 .frame(maxHeight: .infinity, alignment: .top)
         }
         .animation(Motion.move, value: notice)
+        // Which threads are in a Tasks row, for every task control under it (`TaskRowIndex`).
+        .environment(
+            \.taskRows,
+            TaskRowIndex(
+                store.lists, today: CalendarDay(store.now, in: .current), now: store.now, tasks: store.hasTasks))
     }
 
     /// What the sync notice's button does: the dashboard in the browser, Try again a request, the rest move the

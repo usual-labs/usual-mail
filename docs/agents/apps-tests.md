@@ -277,6 +277,18 @@ within `takenDownReach`, counted (it fails with the end condition taken out; the
 `ModelTests` and `TasksModelTests`: `{"task":{"due":null}}` both ways and an explicit null clearing the AI's date. Nine
 mutations of these fixes, all caught; the `TaskLine` view's own wiring (passing the row's threads to its check) has no
 test of its own.
+- **The narrow review of 2026-12-05** (each seen failing with its fix taken out; seven mutations of the new rules, all
+  caught): `TasksReviewTests` checks Archive and "Not a task" on the check-up's row from either mail and any other action
+  on the mail alone (`TaskRules.together`), Undo bringing the row back; the boots' first mail (no task of its own) in
+  the row, offering "Not a task" for all three, and the check's hint for three; "Not a task" on the move alone leaving
+  thr_20's older task in no row, with no "Not a task" offered; the index empty without Tasks (no row, no choice), and
+  a mail being read staying open when the Tasks tab goes. The windows' `act` calling `together` has no test of its own.
+  `FeedViewSeenTests.aFastScrollPastLongPostsMarksEachOne` now runs steps of 60, 90, 240, 330, 600 and 900 points;
+  the big steps come no faster than 3,000 points a second (`scrollByHand(every:)`), as a frame's hitch in a moderate
+  scroll: at 240 points every 20 ms a post is on screen for less than the 0.3 s glimpse and never counts, under any
+  reach. With the old 200-point reach the 330- and 900-point runs miss posts. `MailStoreTests
+  .undoLeavesOutARecordWhoseWriteFailedSince` (Kit): one undo sent, none for the failed record, no problem shown.
+  `TasksParityTests`: the fixture regenerated with conversations' appointments (45 of them).
 - After the merge of `tasks` (2026-12-05): `ModelTests.modelsEncodeBackToTheSampleJSON` failed on core's new sample
   (the task models left nulls out) and passes with `MailTask` and `TaskDue` writing them; `TasksTests` checks Updates
   beside Tasks against the sample's own tasks (since the second merge, five: Overdue, Tomorrow, This week, Later; the

@@ -100,6 +100,7 @@ struct HomeItem: View {
     var dimsWhenRead = false
     let open: () -> Void
     @Environment(MailStore.self) private var store
+    @Environment(\.taskRows) private var taskRows
     @State private var hovering = false
 
     var body: some View {
@@ -192,11 +193,11 @@ struct HomeItem: View {
         seen?.look ?? (dimsWhenRead && !unread ? .seen : .normal)
     }
 
-    /// Whether the row shows the task mark: its thread's task shows as one (`TaskRules.isLive`: open on the person's
-    /// date, the thread not done, snoozed and waiting, or screened), and the row isn't a Tasks row, which has its check
-    /// instead.
+    /// Whether the row shows the task mark: its thread is in a Tasks row (`TaskRowIndex`: its task, or its group's, open
+    /// on the person's date and the thread in a live list, on a server with Tasks), as the mail page's line is, and the
+    /// row isn't a Tasks row, which has its check instead.
     private var showsTaskMark: Bool {
-        check == nil && TaskRules.isLive(thread, today: CalendarDay(store.now, in: .current), now: store.now)
+        check == nil && taskRows.row(of: thread.id) != nil
     }
 
     /// The row reads as unread when its thread is, or on a group's row, when any of the group's threads is.

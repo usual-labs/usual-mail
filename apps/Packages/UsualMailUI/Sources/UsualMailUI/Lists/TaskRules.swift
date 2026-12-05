@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 import UsualMailKit
 
 /// The Tasks tab's sections, in order (core's `TASK_SECTIONS` and `TASK_SECTION_NAMES`).
@@ -70,14 +71,6 @@ enum TaskRules {
         tasks ? threads.filter { !isTaken($0, today: today, takeFrom: takeFrom) } : threads
     }
 
-    /// Whether a thread's task shows as one, as the task mark on its row: open on `today`, and the thread in a live list
-    /// at `now`, so not done (a mail search found), trashed, screened, or snoozed and waiting (the final review of
-    /// 2026-12-05).
-    static func isLive(_ thread: MailThread, today: CalendarDay, now: Date) -> Bool {
-        guard let task = thread.task, isOpen(task, today: today) else { return false }
-        return !thread.done && !thread.trashed && !thread.screened && !thread.isWaiting(at: now)
-    }
-
     /// What a mail's menus offer about Tasks on a server with Tasks.
     enum Choice: Equatable {
         /// "Add to Tasks".
@@ -95,13 +88,35 @@ enum TaskRules {
         return isOpen(task, today: today) ? .notTask : nil
     }
 
-    /// The Tasks row `thread` is in on `today` at `now`, across every inbox (`TabRows`): its own, or its notification
-    /// group's. Nil when it is in none: no open task, done, snoozed and waiting, screened, or its group's latest arrival
-    /// has no open task. What the mail page's task line shows and checks (`TaskLine`).
-    static func row(of thread: MailThread, in lists: MailLists, today: CalendarDay, now: Date) -> TaskRow? {
-        let updates = CategoryList(lists, tab: .notifications, inbox: nil, now: now).threads
-        let rows = TabRows(updates: updates, tasks: lists.tasks(inbox: nil, now: now), today: today)
-        return rows.tasks.first { $0.threadIDs.contains(thread.id) }
+    /// The Tasks row `thread` is in on `today` at `now`, across every inbox (`TaskRowIndex`): its own, or its
+    /// notification group's. Nil when it is in none: no open task, done, snoozed and waiting, screened, its group's
+    /// latest arrival has no open task, or the server has no Tasks (`tasks`).
+    static func row(of thread: MailThread, in lists: MailLists, today: CalendarDay, now: Date, tasks: Bool) -> TaskRow?
+    {
+        TaskRowIndex(lists, today: today, now: now, tasks: tasks).row(of: thread.id)
+    }
+
+    /// The threads an action on the open mail acts on: Archive (`done`) and "Not a task" on every thread of the Tasks
+    /// row the mail is in, as its check does, so the older mail of a moved appointment doesn't stay behind as a row of
+    /// its own (the narrow review of 2026-12-05); any other action, or a mail in no Tasks row, on the mail alone.
+    static func together(
+        _ action: ActionInput, on threadID: String, in lists: MailLists, today: CalendarDay, now: Date, tasks: Bool
+    ) -> [String] {
+        guard action == .done || action == .notTask, let thread = lists.thread(id: threadID),
+            let row = row(of: thread, in: lists, today: today, now: now, tasks: tasks)
+        else { return [threadID] }
+        return row.threadIDs
+    }
+
+    /// What the mail page's menus offer about Tasks, as the page's other task controls, by its row (the narrow review
+    /// of 2026-12-05): "Not a task" for a mail in a Tasks row, acting on the row's threads (`together`); else "Add to
+    /// Tasks" where `choice` allows it; never "Not a task" for a task that doesn't show. Nothing without Tasks.
+    static func pageChoice(
+        for thread: MailThread, in lists: MailLists, today: CalendarDay, now: Date, tasks: Bool
+    ) -> Choice? {
+        guard tasks else { return nil }
+        if row(of: thread, in: lists, today: today, now: now, tasks: true) != nil { return .notTask }
+        return choice(for: thread, today: today) == .add ? .add : nil
     }
 
     /// The order within a section: by date, then time (none first, as all day), then latest arrival first, then id;
@@ -175,4 +190,31 @@ struct TabRows: Equatable {
                 ? $0.section.rawValue < $1.section.rawValue : TaskRules.comesFirst($0.shown, $1.shown)
         }
     }
+}
+
+/// Which threads are in a Tasks row now, each with its row (`TabRows`, across every inbox): what shows a task as one,
+/// so every task control follows the row (the narrow review of 2026-12-05): a row's mark (`HomeItem`), the mail page's
+/// line and check (`TaskLine`), its menus and its Archive (`TaskRules.pageChoice`, `together`). A thread in no live
+/// list (done, snoozed and waiting, screened) is in none; a notification without a task of its own is in its group's.
+/// Empty on a server without Tasks, so nothing of a task stays once its tab is gone.
+struct TaskRowIndex: Equatable {
+    private var rows: [String: TaskRow] = [:]
+
+    init() {}
+
+    init(_ lists: MailLists, today: CalendarDay, now: Date, tasks: Bool) {
+        guard tasks else { return }
+        let updates = CategoryList(lists, tab: .notifications, inbox: nil, now: now).threads
+        for row in TabRows(updates: updates, tasks: lists.tasks(inbox: nil, now: now), today: today).tasks {
+            for id in row.threadIDs { rows[id] = row }
+        }
+    }
+
+    /// The row `threadID` is in, if any.
+    func row(of threadID: String) -> TaskRow? { rows[threadID] }
+}
+
+extension EnvironmentValues {
+    /// Given by `Pages` for the lists and the mail page under it.
+    @Entry var taskRows = TaskRowIndex()
 }

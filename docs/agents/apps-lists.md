@@ -70,9 +70,9 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
       nothing). A feed that fits on the screen marks nothing by being looked at; opening a post still does.
     - **Scrolled past:** a post the person's scroll moves off the top (under the stuck header, since 2026-12-05) after
       at least 0.3 s on screen, or taken down during that scroll with its last frame reaching above the top and its end
-      at the top or within 200 points below it (`FeedSeen.takenDownReach`: measured, a post's end was last seen at most
-      113 points below the top at 240-point steps; a post jumped past half read doesn't count, the final review of
-      2026-12-05). Posts
+      at the top or within a screen below it, at least 200 points (`FeedSeen.takenDownReach(visible:)`: a frame's hitch
+      in a moderate scroll makes a 600-point step, and 200 alone missed posts at 330 to 900, the narrow review of
+      2026-12-05; a post jumped past half read, its end 1,600 or more below, doesn't count, the final review). Posts
       moved off the top by layout (posts above leaving or growing, a page measured again, another profile, the feed
       going back to its kept place) never count.
     - **Read in place:** a post whose mail's end has been on screen for 1 s without a break, once the person has
@@ -194,37 +194,44 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
   group, the group's newest thread deciding where it goes, to Tasks with an open task and then out of Updates (a
   notification; `TaskRules.takeFrom`), else to Updates, so a cancellation joined to an appointment's group replaces its
   task. A conversation with a task is a Tasks row and stays in Home with a small task mark (`Icon.tasks` beside the
-  title, only while the task shows as one, `TaskRules.isLive`: open on the person's date and the mail not done, snoozed
-  and waiting, or screened, so not on a done mail search found nor on Snoozed's rows while they wait; not on the Tasks
-  row itself). Home's list goes through `TaskRules.leavingTaken`, so adding `.conversation` to `takeFrom` (and to core's
-  `TASKS_TAKE_FROM`) would take such mail out of Home, as documented (the final review of 2026-12-05). Sections Overdue
-  (a to-do or request past its date), Today, Tomorrow, This week (two to six days on), Later and No date, against the
-  person's date, re-sorted each minute (`TimelineView`), so an appointment whose day has passed goes back to Updates at
-  midnight; within a section by date, then time with all day first, then latest arrival (a snoozed task that came back
-  counts from then, as in Home and Updates, since the review of 2026-12-05; core's `compareTasks` and `tabRows` the
-  same, by `threadArrival`); Overdue oldest first. A row is Home's row with `TaskWords` (what to do, else the summary,
-  else the subject, " · " when in the Updates rows' words: "Give consent · tomorrow, 09:30", "Check-up · Thu,
-  09:40–10:10"; under it Home's line, or "Sender - subject" when the summary is the title) and `TaskCheck` at its right
-  end, a ring that shows its tick under the pointer: done on every thread of the row, with the undo strip ("Archived.").
-  A group's row opens its newest and marks the group read. Swipes as Settings says (`SwipeList.tasks`: left snooze,
-  right archive). Empty: "Nothing to do." The mail page shows an open task above the summary in a white box
-  (`TaskLine`): the mark, the words and the check, which acts as the bar's archive does (back to the list, the undo
-  strip; `actOnOpenMail`). Only while the mail is in a Tasks row (`TaskRules.row`), with the row's words (its group's
-  latest arrival), and the check marks every thread of the row done, as the Tasks row's does (the final review of
-  2026-12-05: checking the moved check-up on its page left its first confirmation behind as a new Later row at the old
-  time); Undo puts them all back. "Add to Tasks" (`.task()`, no details) and "Not a task" (`.notTask`) are in the row's
-  menu and the mail's More on the Mac and the iPhone, through `act` as every action (undo strip "Added to Tasks." and
-  "Not a task."; shown at once and put back by undo, the task being part of `ThreadPlacement`), as `TaskRules.choice`
-  says: "Add to Tasks" without a task, "Not a task" while it is open, neither on a screened mail (the server never
-  serves a task there) nor for a past appointment. The Tasks tab's dot on the iPhone counts its rows' threads; Updates'
-  leaves out what Tasks takes. When the server's Tasks goes (a downgrade, pairing again with an older server) while the
-  Tasks tab is chosen, the mail stack moves to Updates (`Navigation.tasksGone`). Not built: a count on the tab, a teach
-  prompt after "Not a task", editing a task's words or date. Built against the design while the `tasks` branch was being
-  built; merged into `swipe-back` on 2026-12-05 with core's sample, and again with its review's fixes (`24be613`), whose
-  five open tasks show in the sample mode: Overdue, Riverside Energy's meter reading (thr_22, due Saturday); Tomorrow,
-  the walking boots to pick up from the locker (thr_21's group); This week, Harbor & Pine's renewal (thr_1, a
-  conversation's request, which stays in Home); Later, the check-up group's appointment next Monday. No bill is a task
-  any more. Not yet run against a real server with Tasks.
+  title, only while the mail is in a Tasks row, `TaskRowIndex`, as every task control is: its task or its group's open
+  on the person's date, the mail in a live list, so not on a done mail search found nor on Snoozed's rows while they
+  wait, and on a server with Tasks; not on the Tasks row itself). Home's list goes through `TaskRules.leavingTaken`, so
+  adding `.conversation` to `takeFrom` (and to core's `TASKS_TAKE_FROM`) would take such mail out of Home, as documented
+  (the final review of 2026-12-05). Sections Overdue (a to-do or request past its date), Today, Tomorrow, This week (two
+  to six days on), Later and No date, against the person's date, re-sorted each minute (`TimelineView`), so an
+  appointment whose day has passed goes back to Updates at midnight; within a section by date, then time with all day
+  first, then latest arrival (a snoozed task that came back counts from then, as in Home and Updates, since the review
+  of 2026-12-05; core's `compareTasks` and `tabRows` the same, by `threadArrival`); Overdue oldest first. A row is
+  Home's row with `TaskWords` (what to do, else the summary, else the subject, " · " when in the Updates rows' words:
+  "Give consent · tomorrow, 09:30", "Check-up · Thu, 09:40–10:10"; under it Home's line, or "Sender - subject" when the
+  summary is the title) and `TaskCheck` at its right end, a ring that shows its tick under the pointer: done on every
+  thread of the row, with the undo strip ("Archived."). A group's row opens its newest and marks the group read. Swipes
+  as Settings says (`SwipeList.tasks`: left snooze, right archive). Empty: "Nothing to do." The mail page shows an open
+  task above the summary in a white box (`TaskLine`): the mark, the words and the check, which goes back to the list
+  with the undo strip as the bar's buttons do (`actOnOpenMail`). Only while the mail is in a Tasks row (`TaskRowIndex`,
+  given by `Pages`), with the row's words (its group's latest arrival). Every task control on the page follows that row
+  (the reviews of 2026-12-05): the check, the bar's Archive and the More menu's "Not a task" act on every thread of the
+  row, as the Tasks row's check does (checking or archiving the moved check-up on its page left its first confirmation
+  behind as a new Later row at the old time), any other action on the mail alone (`TaskRules.together`, in the windows'
+  `act`); Undo puts them all back; the check tells VoiceOver how many it archives ("Archives these 3 mails"). A mail of
+  the row's group without a task of its own (the boots' first mail) shows the line and offers "Not a task"; one with an
+  older task its group's latest arrival no longer has shows none of them. "Add to Tasks" (`.task()`, no details) and
+  "Not a task" (`.notTask`) are in the row's menu and the mail's More on the Mac and the iPhone, through `act` as every
+  action (undo strip "Added to Tasks." and "Not a task."; shown at once and put back by undo, the task being part of
+  `ThreadPlacement`): on a row as `TaskRules.choice` says, "Add to Tasks" without a task, "Not a task" while it is open,
+  neither on a screened mail (the server never serves a task there) nor for a past appointment; on the mail page as
+  `TaskRules.pageChoice` says, "Not a task" in a Tasks row, else "Add to Tasks" where `choice` allows it. The Tasks
+  tab's dot on the iPhone counts its rows' threads; Updates' leaves out what Tasks takes. When the server's Tasks goes
+  (a downgrade, pairing again with an older server) while the Tasks tab is chosen, the mail stack moves to Updates
+  (`Navigation.tasksGone`), a mail being read staying open over it; the index is empty without Tasks, so no mark, line
+  or working check stays. Not built: a count on the tab, a teach prompt after "Not a task", editing a task's words or
+  date. Built against the design while the `tasks` branch was being built; merged into `swipe-back` on 2026-12-05 with
+  core's sample, and again with its review's fixes (`24be613`), whose five open tasks show in the sample mode: Overdue,
+  Riverside Energy's meter reading (thr_22, due Saturday); Tomorrow, the walking boots to pick up from the locker
+  (thr_21's group); This week, Harbor & Pine's renewal (thr_1, a conversation's request, which stays in Home); Later,
+  the check-up group's appointment next Monday. No bill is a task any more. Not yet run against a real server with
+  Tasks.
 - **To reply, Pinned and Snoozed** (`Lists/RailList.swift`, `RailListView.swift`, `SnoozeWords.swift`, owner's request of
   2026-11-20: "when I set something manually to snooze, reply or pin, it should appear in those lists"): the copy's
   `replyLater` and `setAside` stacks (newest first) and `waiting` (soonest come-back first);

@@ -15,7 +15,12 @@ struct TaskCheck: View {
 
     /// What the check says, as a tooltip and to VoiceOver.
     static let words = "Done"
-    static let hint = "Archives it and takes it off Tasks."
+
+    /// What it does, to VoiceOver: for a row of more than one mail, how many it archives (the narrow review of
+    /// 2026-12-05).
+    static func hint(count: Int) -> String {
+        count > 1 ? "Archives these \(count) mails and takes them off Tasks." : "Archives it and takes it off Tasks."
+    }
 
     var body: some View {
         Button {
@@ -30,7 +35,7 @@ struct TaskCheck: View {
         .buttonStyle(PlainControlStyle())
         .tooltip(Self.words, edge: .leading)
         .accessibilityLabel(Self.words)
-        .accessibilityHint(Self.hint)
+        .accessibilityHint(Self.hint(count: threadIDs.count))
     }
 
     /// The room the check takes at the row's right end, as the seen tick's (`SeenTick.side`).

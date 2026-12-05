@@ -59,7 +59,9 @@ function threadsFor(today: string, count: number, prefix: string): FixtureThread
     if (chance(0.2)) thread.comeBackAt = momentNear(today);
     if (category === "notification" && chance(0.6)) thread.event = { group: pick(GROUPS) };
     if (chance(0.55)) {
-      const kind = category === "conversation" ? pick(["request", "todo"] as const) : pick(KINDS);
+      // A conversation's: a request, or an appointment (core's TASK_AI_KINDS since the live run of 2026-12-05), or a
+      // to-do a person added.
+      const kind = category === "conversation" ? pick(["request", "appointment", "todo"] as const) : pick(KINDS);
       const due = chance(0.8)
         ? { date: addCalendarDays(today, Math.floor(random() * 17) - 6), time: pick(TIMES), endTime: null }
         : null;

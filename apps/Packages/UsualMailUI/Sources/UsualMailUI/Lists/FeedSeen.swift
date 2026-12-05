@@ -193,22 +193,31 @@ final class FeedSeen {
         counted(seen)
     }
 
-    /// How far below the top a post's end may last have been seen when the list takes it down during the person's
-    /// scroll and still count as scrolled past. The list keeps a post built only until its end has left the top, so its
-    /// last frame is a scroll step behind at most: in the long feed (`FeedViewSeenTests`) its end was last seen 7 to 87
-    /// points above the top at 60- and 90-point steps, and at most 113 below at 240-point steps (2026-12-05). A post
-    /// taken down with more of it below, as one jumped past half read, doesn't count (the final review of that day).
+    /// How far below the top a post's end may last have been seen, at least, when the list takes it down during the
+    /// person's scroll and still count as scrolled past (`takenDownReach(visible:)`). The list keeps a post built only
+    /// until its end has left the top, so its last frame is a scroll step behind at most: in the long feed
+    /// (`FeedViewSeenTests`) its end was last seen 7 to 87 points above the top at 60- and 90-point steps, and at most
+    /// 113 below at 240-point steps (2026-12-05).
     static let takenDownReach: Double = 200
 
+    /// The reach for a feed `visible` points tall: one screen, or `takenDownReach` when that is more. A frame's hitch in
+    /// a moderate scroll makes a step of 600 points, and steps up to 900 still count (the narrow review of 2026-12-05:
+    /// 200 alone missed posts at 330 to 900); a post jumped past half read, its end 1,600 or more below the top, doesn't
+    /// (the final review of that day).
+    static func takenDownReach(visible: Double) -> Double {
+        max(takenDownReach, visible)
+    }
+
     /// A built post moved, or its mail came; nil once it is no longer built. A post taken down while the person's own
-    /// scroll moves the feed, its last frame already reaching above the top and its end at the top or within
-    /// `takenDownReach` below it, left by the top, though a fast step can take it down before a frame with its end past
+    /// scroll moves the feed, its last frame already reaching above the top and its end at the top or within a screen
+    /// below it (`takenDownReach(visible:)`), left by the top, though a fast step can take it down before a frame with its end past
     /// the top comes (the review of 2026-12-05: with the headers stuck a post isn't kept built for long once it leaves):
     /// it is told the watch as scrolled past first, the glimpse rule still applying.
     func place(_ id: String, _ frame: Frame?) {
         guard frame != frames[id] else { return }
         if frame == nil, let last = frames[id], last.ready, let shown, watch.userScrolling,
-            last.top < shown.lowerBound, last.end < shown.lowerBound + Self.takenDownReach
+            last.top < shown.lowerBound,
+            last.end < shown.lowerBound + Self.takenDownReach(visible: shown.upperBound - shown.lowerBound)
         {
             counted(watch.move(id, to: .past, at: clock()))
         }
