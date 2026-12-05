@@ -356,6 +356,10 @@ for (const thread of data.threads) {
       for (const other of data.threads) {
         if (other.id !== thread.id && other.event?.group != null && other.event.group === event.group) {
           need(other.inboxId === thread.inboxId, `${where}.event.group: shared with ${other.id} of another inbox`);
+          // Only a group's newest thread by mail (equal times by id) carries the AI's task: a newer one supersedes it
+          // (docs/contract.md, "Tasks"; the coordinator's rule of 2026-12-05).
+          const newer = other.lastMessageAt > thread.lastMessageAt || (other.lastMessageAt === thread.lastMessageAt && other.id > thread.id);
+          need(!(newer && thread.task?.source === "ai"), `${where}.task: the AI's task on a group's older thread (${other.id} is newer)`);
         }
       }
     }

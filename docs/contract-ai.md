@@ -453,9 +453,15 @@ event for <thread id> dropped <field>: <reason>`, never with content:
   capitals). A numeric offset counts only before the end of the text or a line, punctuation, a bracket or a date ("17:00
   +1000 bonus points" keeps 17:00 as written); one with a colon before a word ("18:30 +01:00 on") drops the time.
   **Central European time only in its season** (the narrow review of 58da52d): "CET", "MEZ", "GMT+1" and "UTC+01:00"
-  hold for a date in standard time, "CEST" and "MESZ" for one in summer time (by Europe/Berlin's rules on the event's
-  date); out of its season the time is dropped and the date kept (`zone_season`), since mail writes "CET" all year
-  round and a converted summer time would read an hour late. A numeric "+01:00" is converted as written. An offset
+  hold for a time in standard time, "CEST" and "MESZ" for one in summer time, by Europe/Berlin's rules at the stated
+  local time (since the narrow review of 7b8d1a6: on 29 March 2026 "00:30 CET" holds and "01:30 CEST" is dropped, on
+  25 October "02:30 CEST" holds); out of its season the time is dropped and the date kept (`zone_season`), since mail
+  writes "CET" all year round and a converted summer time would read an hour late. A numeric "+01:00" is converted as
+  written. **A Windows or Outlook zone label** ("(UTC+01:00) Amsterdam, Berlin, Bern, Rome, Stockholm, Vienna",
+  "(UTC-05:00) Eastern Time (US & Canada)", "UTC+01:00 Amsterdam…") names a zone, not the offset of that day, so its
+  time is dropped and the date kept (`utc_offset`, as 0.2.0 did; the narrow review of 7b8d1a6): an offset in brackets,
+  or a bare one, followed by a word in capitals. "(UTC) Coordinated Universal Time" stays UTC, and a bare offset
+  followed by anything else ("6:30 PM GMT+1", "18:30 UTC+01:00 on") is converted. An offset
   beyond ±14 hours or not in quarter hours, two offsets for one time, and a zone name from a known list this reader
   doesn't read ("EST", "PT", "CT", "IST", "BST", "JST", "WEST"…, several naming more than one offset) drop the time and
   keep the date (`utc_offset`), only when the name is followed by the end of the text or a line, punctuation, a bracket
@@ -626,11 +632,20 @@ what a later message shows done, a booked date already past), and end with "when
 - **a service's alert** (since the live run; narrowed by the narrow review of 58da52d): a notification's to-do with no
   usable date whose action or status names a service's alert or code activity, each with the service's own noun: a
   backup, build, deploy, pipeline, workflow, job, cron job, CI or status check, or a check or workflow run that failed
-  or has errors or issues; a build with issues; a server, security, system or software patch, or patches or updates
-  available; a pull or merge request, a code review, a review requested; an app's, integration's or new permissions;
-  re-authenticating, a sign-in or log-in required, a session expired; usage or quota notices, a limit reached or
-  exceeded; configuration needed, a domain, DNS or records to configure. It is none (`service_alert`); one with a date
-  to act by stays. A check, patch or domain of a person's life is no alert: "ID check failed → Upload a new ID photo",
+  or has errors or issues; a build with issues; a server, security, system or software patch; software, security,
+  system, firmware, plugin, package, dependency or server updates available, or updates available for a server,
+  software, a system, plugins, packages, dependencies or a repository; a pull or merge request, a code review, a code
+  or PR review requested; an integration's, OAuth app's or updated permissions, or an integration, OAuth app or
+  installation requesting new permissions; re-authenticating an integration, connection, token, bot, webhook, CLI, API
+  or SSO, or one of them needing it; a sign-in or log-in required; a CLI, API, SSO, console, SSH, VPN or terminal
+  session expired; usage alerts, limits, notices, warnings or reports, a storage, disk, mailbox, API, usage, compute,
+  bandwidth, CPU, GPU, request, rate, build or CI quota, a limit reached, exceeded or warned of; configuration needed,
+  a domain, DNS or records to configure. It is none (`service_alert`); one with a date to act by stays. Since the
+  narrow review of 7b8d1a6 a review requested, updates available, a quota, a session expired, re-authenticating and new
+  permissions need that service context: "Review requested → Upload missing documents" from an insurer, "New
+  permissions requested → Approve app permissions for Mia" from a family's parental controls, "Updates available → Review your updated policy documents", "Session expired → Log in
+  again to finish your application", "Re-authenticate to see your tax notice" and "Quota reached for early booking →
+  Choose your seats" stay tasks. A check, patch or domain of a person's life is no alert either: "ID check failed → Upload a new ID photo",
   "MOT check failed", "Patch test required" and "Domain needs renewal → Renew domain" stay tasks;
 - **an optional consent** (since the live run; narrowed by the narrow review of 58da52d): a to-do whose action gives,
   grants, confirms or updates a consent, or agrees to receive mail, electronic or paperless documents, is none when its
@@ -653,7 +668,13 @@ what a later message shows done, a booked date already past), and end with "when
   whole, so "parcel collected" ends a pickup.
 
 The AI's task is stored with the model and `TASK_PROMPT_VERSION` that read it (for [corrections](#corrections)), never
-served apart from the thread's task. It goes when the thread leaves a category whose kinds allow it.
+served apart from the thread's task. It goes when the thread leaves a category whose kinds allow it. **One per
+notification group** (the coordinator's rule of 2026-12-05; [tasks](contract.md#tasks)): after each event answer, every
+thread of the thread's group but its newest by mail has its AI task marked superseded (`AiTask.superseded`,
+`supersedeGroupTasks` in `server/src/ai/task-groups.ts`), whichever the AI read last; a superseded task isn't served,
+its Tasks label is taken off, and a choice on the thread still takes its words. A newer answer on that thread replaces
+it whole and is superseded again while a newer thread is in its group; nothing else brings it back (precision
+first).
 
 **Only new mail** (the owner's choice of 2026-12-05): stored mail is never asked for its task, so Tasks starts empty
 when a server first has this build and fills as new mail arrives (and as mail joins a thread, a thread becomes a
@@ -683,7 +704,9 @@ a retrospective look"). `ai_corrections` (migration 0026; `server/src/service/co
 
 **No row** when the change agrees with the AI ("Add to Tasks" on the AI's own task; the same category), when the AI
 changes its own mind (its newer answer, its own categorize), for a rule's doing, for an undo of a person's own choice, or
-for a person changing their own earlier decision; **nor on a screened thread** (a stranger's, whose task is never
+for a person changing their own earlier decision; **nor for superseding** (a newer thread joining a notification
+group ends the older ones' AI tasks: no one's choice), **nor for any choice on a thread whose AI task was superseded**
+(the AI's reading there was set aside by the server, not shown); **nor on a screened thread** (a stranger's, whose task is never
 served: a Tasks label added there in Gmail is kept as the person's choice and shows once the sender is let in, but isn't
 a correction); **nor when the mailbox archives a thread and takes its Tasks label off at once** (read as done, which ends
 the task; no "Not a task"). A two-step change (the label off in one sync, archived in a later one) can still record a

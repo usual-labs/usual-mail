@@ -237,10 +237,12 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
   `Pages`); the index is empty without Tasks, so no mark, line or working check stays. Not built: a count on the tab, a
   teach prompt after "Not a task", editing a task's words or date. Built against the design while the `tasks` branch was
   being built; merged into `swipe-back` on 2026-12-05 with core's sample, and again with its review's fixes (`24be613`),
-  whose five open tasks show in the sample mode: Overdue, Riverside Energy's meter reading (thr_22, due Saturday);
+  whose open tasks show in the sample mode, four rows: Overdue, Riverside Energy's meter reading (thr_22, due Saturday);
   Tomorrow, the walking boots to pick up from the locker (thr_21's group); This week, Harbor & Pine's renewal (thr_1, a
   conversation's request, which stays in Home); Later, the check-up group's appointment next Monday. No bill is a task
-  any more. Not yet run against a real server with Tasks.
+  any more, and since the server gives a notification group's AI task to its newest thread only (`5b865a4`), the
+  check-up's first confirmation (thr_20) has no task of its own: four open tasks, one a row, though it still shows in the
+  move's row. Not yet run against a real server with Tasks.
 - **To reply, Pinned and Snoozed** (`Lists/RailList.swift`, `RailListView.swift`, `SnoozeWords.swift`, owner's request of
   2026-11-20: "when I set something manually to snooze, reply or pin, it should appear in those lists"): the copy's
   `replyLater` and `setAside` stacks (newest first) and `waiting` (soonest come-back first);

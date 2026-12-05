@@ -122,19 +122,30 @@ struct TasksReviewTests {
 
     @Test func notATaskOnTheRowTakesItAllOffAndAnOlderTaskLeftAloneCanStillBeDismissed() async throws {
         let store = try await MailStore.sample(keepsActions: true)
-        // "Not a task" from thr_20's page acts on the row: neither keeps its task, so neither a line nor a mark.
+        // Since the server gives a group's AI task to its newest thread only, the check-up's first confirmation has no
+        // task of its own, but is in the move's row: its page shows the line and offers "Not a task" for the row.
+        let first = try #require(store.lists.thread(id: "thr_20"))
+        #expect(first.task == nil && index(store).row(of: "thr_20")?.threadIDs == ["thr_25", "thr_20"])
+        #expect(TaskRules.menuChoice(for: first, index: index(store), today: monday, tasks: true) == .notTask)
+        // "Not a task" from thr_20's page acts on the row: the move's task goes, so neither a line nor a mark.
         await store.perform(.notTask, on: TaskRules.together(.notTask, on: "thr_20", index: index(store)))
-        #expect(store.lists.thread(id: "thr_20")?.task == nil && store.lists.thread(id: "thr_25")?.task == nil)
-        #expect(index(store).row(of: "thr_20") == nil)
+        #expect(store.lists.thread(id: "thr_25")?.task == nil && index(store).row(of: "thr_20") == nil)
         await store.undoLastAction()
         #expect(index(store).row(of: "thr_20") != nil)
-        // "Not a task" on the move alone (another device, an agent): thr_20 keeps an open task in no Tasks row, so no
-        // mark and no line, but its menus still offer "Not a task", on itself alone.
-        await store.perform(.notTask, on: ["thr_25"])
-        let first = try #require(store.lists.thread(id: "thr_20"))
-        #expect(first.task != nil && index(store).row(of: "thr_20") == nil)
-        #expect(TaskRules.menuChoice(for: first, index: index(store), today: monday, tasks: true) == .notTask)
-        #expect(TaskRules.together(.notTask, on: "thr_20", index: index(store)) == ["thr_20"])
+        // An older thread that still carries its own task (written by an older build, or by a person or an agent):
+        // "Not a task" on the move alone leaves it an open task in no Tasks row, so no mark and no line, but its menus
+        // still offer "Not a task", on itself alone.
+        var data = SampleData.bundled
+        let older = try #require(data.threads.firstIndex { $0.id == "thr_20" })
+        data.threads[older].task = MailTask(
+            kind: .appointment, action: "Check-up with Dr. Moor", due: TaskDue(date: "2026-11-23", time: "12:00"),
+            source: .person)
+        let kept = try await MailStore.sample(data, keepsActions: true)
+        await kept.perform(.notTask, on: ["thr_25"])
+        let left = try #require(kept.lists.thread(id: "thr_20"))
+        #expect(left.task != nil && index(kept).row(of: "thr_20") == nil)
+        #expect(TaskRules.menuChoice(for: left, index: index(kept), today: monday, tasks: true) == .notTask)
+        #expect(TaskRules.together(.notTask, on: "thr_20", index: index(kept)) == ["thr_20"])
     }
 
     @Test func aSnoozedOrDoneMailsOwnTaskCanAlwaysBeDismissed() async throws {

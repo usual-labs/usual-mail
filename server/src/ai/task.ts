@@ -112,19 +112,24 @@ const PICKUP_ACTION = /(?<![\p{L}])(?:pick\s*-?\s*up|pickup|collect|retrieve|sig
  * deployment or backup; patches or updates available; sign-in or re-authentication required; a usage or limit notice;
  * configuration needed; a pull or merge request or a review; an app asking for permissions. A narrow backstop (the
  * narrow review of 58da52d: live, the model left these out by itself and the check never fired): each names what a
- * service runs or builds, so a failed ID, MOT or verification check, a patch test and a domain to renew stay tasks.
+ * service runs or builds, so a failed ID, MOT or verification check, a patch test and a domain to renew stay tasks. So
+ * do updates, a review, a quota, a session, a re-authentication and permissions (the narrow review of 7b8d1a6: an
+ * insurer's "Review requested" to upload documents and Family Link's "New permissions requested" for a child's app are
+ * tasks): software updates, a code review, a storage or API quota, a CLI session, an integration to re-authenticate, and
+ * an integration's or OAuth app's permissions, or updated ones (an installed app asking for more).
  */
 const SERVICE_ALERT = new RegExp([
   String.raw`(?:backups?|builds?|deploy(?:ment)?s?|pipelines?|workflows?|jobs?|cron(?:\s+jobs?)?|(?:ci|status)\s+checks?|(?:workflow|pipeline|ci|check)\s+runs?)\s+(?:has\s+|have\s+)?(?:failed|failing|failures?|errors?|issues?|problems?)`,
   String.raw`(?:failed|failing)\s+(?:storage\s+)?(?:backups?|builds?|deploy\p{L}*|jobs?|pipelines?|workflows?|(?:ci|status)\s+checks?)`,
   String.raw`build\s+(?:has|with)\s+(?:one\s+or\s+more\s+)?issues?`,
   String.raw`(?:server|security|system|software|os)\s+patch(?:es)?|patch(?:es)?\s+available`,
-  String.raw`updates?\s+available`,
+  String.raw`(?:software|security|system|os|firmware|plugins?|packages?|dependency|dependencies|server)\s+updates?\s+available|updates?\s+available\s+for\s+(?:your\s+|the\s+)?(?:servers?|software|systems?|plugins?|packages?|dependencies|repositor(?:y|ies))`,
   String.raw`(?:pull|merge)\s+requests?`,
-  String.raw`code\s+reviews?|review\s+requested`,
-  String.raw`(?:app|application|integration|oauth|updated|new|requested)\s+permissions|permissions\s+(?:requested|request|updated|changed)`,
-  String.raw`re-?authenticat\p{L}*|(?:sign|log)[- ]?in\s+(?:is\s+)?required|session\s+expired`,
-  String.raw`usage\s+(?:alerts?|limits?|notices?|warnings?|reports?)|quotas?|limits?\s+(?:reached|exceeded|warning)`,
+  String.raw`code\s+reviews?|(?:code|pr)\s+review\s+requested`,
+  String.raw`(?:integration|oauth(?:\s+app)?|updated)\s+permissions|(?:integration|oauth\s+app|installation)\s+(?:is\s+)?(?:requesting|requests|requested)\s+(?:new\s+|updated\s+)?permissions`,
+  String.raw`re-?authenticat\p{L}*\s+(?:the\s+|your\s+)?(?:[\p{L}\d-]+\s+)?(?:integrations?|connections?|tokens?|bots?|webhooks?|cli|api|sso)|(?:integrations?|connections?|tokens?|bots?|webhooks?|cli|api|sso)\s+(?:needs?\s+(?:to\s+be\s+)?|requires?\s+|must\s+be\s+)?re-?authenticat\p{L}*`,
+  String.raw`(?:sign|log)[- ]?in\s+(?:is\s+)?required|(?:cli|api|sso|console|ssh|vpn|terminal)\s+session\s+(?:has\s+)?expired`,
+  String.raw`usage\s+(?:alerts?|limits?|notices?|warnings?|reports?)|(?:storage|disk|mailbox|api|usage|compute|bandwidth|cpu|gpu|request|rate|build|ci)\s+quotas?|limits?\s+(?:reached|exceeded|warning)`,
   String.raw`(?:needs?|requires?|required)\s+configuration|configuration\s+(?:needed|required)|configure\s+(?:the\s+|your\s+)?(?:domains?|dns|records?)`,
 ].map((part) => `(?:${part})`).join("|"), "iu");
 /** Whether a status or an action is a service's alert (`SERVICE_ALERT`), as whole words. */

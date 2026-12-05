@@ -14,7 +14,7 @@ import { takeProviderState, withTaskKnown } from "./placement.ts";
 import { labelsOnly } from "./writeback.ts";
 import { fitMessage } from "./fit.ts";
 import { becameOwn, changeHeldCopy, contentFingerprint, dropHeldCopy, holdCopy, sameMessage, sentKey, takeHeldCopy } from "./identity.ts";
-import { createThread, dateOf, deleteMessage, findByRef, insertMessage, refreshThread } from "./rows.ts";
+import { createThread, dateOf, deleteMessage, findByRef, insertMessage, refreshThread, reviveThread } from "./rows.ts";
 import { sentFolderFound } from "./sent-folder.ts";
 import { letInOwnSender, serverAddresses } from "./let-in.ts";
 import { classify, newMailInThread } from "./sorting.ts";
@@ -127,7 +127,12 @@ export async function ingest(
     if (incoming.placement.spam || incoming.placement.trashed) continue;
     let thread = await ctx.db.select().from(threads)
       .where(and(eq(threads.inboxId, inbox.id), eq(threads.threadKey, incoming.threadKey))).get();
-    if (thread) {
+    if (thread?.removed) {
+      // Its mail was all gone: this starts it anew, sorted and read as a new thread (`reviveThread`).
+      await touch(thread.id);
+      thread = await reviveThread(ctx, thread, incoming);
+      created.add(thread.id);
+    } else if (thread) {
       await touch(thread.id);
     } else {
       thread = await createThread(ctx, inbox, incoming);
@@ -183,7 +188,7 @@ export async function ingest(
     // A copy held for it is the other half of a move whose new copy came in this batch or an earlier one: it lives
     // there now, with that copy's bytes.
     if (held) await takeProviderState(ctx, row, held, listed, { ref: held.ref, sourceHash: held.sourceHash });
-    else await deleteMessage(ctx, row.id);
+    else await deleteMessage(ctx, row);
     refresh.add(row.threadId);
   }
 
@@ -197,7 +202,7 @@ export async function ingest(
     ));
     for (const row of gone) {
       await touch(row.threadId);
-      await deleteMessage(ctx, row.id);
+      await deleteMessage(ctx, row);
       refresh.add(row.threadId);
     }
     listingDone = true;

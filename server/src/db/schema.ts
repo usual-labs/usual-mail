@@ -302,6 +302,13 @@ export interface AiTask {
   due: TaskDue | null;
   model?: string;
   prompt?: string;
+  /**
+   * True once a newer thread joined the thread's notification group (`supersedeGroupTasks`, ai/task-groups.ts; the
+   * coordinator's rule of 2026-12-05): only a group's newest thread carries the AI's task, so this one is no longer
+   * served on its own, and never logged as a correction. Kept, so a person's choice on the thread still takes its words.
+   * A newer answer on the thread itself replaces it whole, without the mark.
+   */
+  superseded?: true;
 }
 
 /**
@@ -524,6 +531,8 @@ export const actions = sqliteTable("actions", {
 }, (t) => [
   index("actions_thread").on(t.threadId, t.at),
   index("actions_inbox").on(t.inboxId, t.at),
+  // The records whose picture names a sender (`senderPicture`, sync/forget.ts; migration 0029, the narrow review of 7b8d1a6).
+  index("actions_sender").on(t.inboxId, sql`json_extract(${t.before}, '$.sender.email')`),
 ]);
 
 export const rules = sqliteTable("rules", {

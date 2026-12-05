@@ -147,8 +147,38 @@ describe("a time marked with an offset or a zone that has one (the live run of 2
     assert.deepEqual(at("Starts 18:00 CEST on 29 March 2026.", "2026-03-29", "18:00").event.when?.time, "18:00");
     assert.deepEqual(at("Starts 18:00 CET on 28 March 2026.", "2026-03-28", "18:00").event.when?.time, "18:00");
     assert.deepEqual(at("Starts 18:00 CET on 25 October 2026.", "2026-10-25", "18:00").event.when?.time, "18:00");
+    // ... judged at the time written, not at noon (the narrow review of 7b8d1a6).
+    assert.deepEqual(check({ date: "2026-03-29", time: "00:30" }, "Night train at 00:30 CET on 29 March 2026.", { zone: "UTC" }).event.when,
+      { date: "2026-03-28", time: "23:30", endTime: null }, "before the change, 00:30 CET holds");
+    const never = at("Night train at 01:30 CEST on 29 March 2026.", "2026-03-29", "01:30");
+    assert.deepEqual([never.event.when, never.drops], [{ date: "2026-03-29", time: null, endTime: null }, [{ field: "time", reason: "zone_season" }]],
+      "01:30 CEST never existed: Berlin's clocks went from 02:00 CET to 03:00 CEST");
+    assert.deepEqual(check({ date: "2026-10-25", time: "02:30" }, "Maintenance at 02:30 CEST on 25 October 2026.", { zone: "UTC" }).event.when,
+      { date: "2026-10-25", time: "00:30", endTime: null }, "before the change back, 02:30 CEST holds");
     // Other offsets are exact all year: an ISO +01:00 in July is an hour ahead of UTC.
     assert.deepEqual(check({ date: "2026-07-10", time: "09:30" }, "Start: 2026-07-10T09:30:00+01:00", { zone: "UTC" }).event.when?.time, "08:30");
+  });
+
+  test("a Windows zone label is dropped, as 0.2.0 dropped it: its offset is the zone's standard one all year (the narrow review of 7b8d1a6)", () => {
+    const outlook = (text: string, date: string, time: string, endTime: string | null = null) => check({ date, time, endTime }, text, { zone: "Europe/Berlin" });
+    for (const [text, date] of [
+      ["When: Tuesday, 14 July 2026 10:00-11:00 (UTC-05:00) Eastern Time (US & Canada).", "2026-07-14"],
+      ["When: Tuesday, 12 January 2027 10:00-11:00 (UTC-05:00) Eastern Time (US & Canada).", "2027-01-12"],
+      ["When: Thursday, 9 July 2026 18:00-19:00 (UTC+02:00) Athens, Bucharest.", "2026-07-09"],
+      ["When: Thursday, 10 December 2026 18:00-19:00 (UTC+01:00) Amsterdam, Berlin, Bern, Rome, Stockholm, Vienna.", "2026-12-10"],
+      ["When: Friday, 10 July 2026 10:00-11:00 (UTC+00:00) Dublin, Edinburgh, Lisbon, London.", "2026-07-10"],
+      ["When: Friday, 10 July 2026 10:00-11:00 (GMT) Greenwich Mean Time : Dublin, Edinburgh, Lisbon, London.", "2026-07-10"],
+    ] as const) {
+      const start = /(\d{2}:\d{2})-(\d{2}:\d{2})/.exec(text)!;
+      const checked = outlook(text, date, start[1]!, start[2]!);
+      assert.deepEqual([checked.event.when, checked.drops], [{ date, time: null, endTime: null }, [{ field: "time", reason: "utc_offset" }, { field: "endTime", reason: "utc_offset" }]], text);
+    }
+    // Luma's bare offset, the one on that date, is converted; so are UTC itself and an ISO offset after the seconds.
+    const luma = check({ date: "2026-12-03", time: "18:30", endTime: "21:30" }, "Thursday, December 3\n6:30 PM - 9:30 PM GMT+1\nKreuzberg", { zone: "UTC" });
+    assert.deepEqual([luma.event.when, luma.changes], [{ date: "2026-12-03", time: "17:30", endTime: "20:30" }, ["from_offset"]]);
+    assert.equal(check({ date: "2026-07-09", time: "18:00" }, "Doors 18:00 GMT+2, 9 July 2026.", { zone: "UTC" }).event.when?.time, "16:00");
+    assert.equal(check({ date: "2026-07-10", time: "14:30" }, "Release 10 July 2026, 14:30 (UTC) Coordinated Universal Time.", { zone: "Europe/Berlin" }).event.when?.time, "16:30");
+    assert.equal(check({ date: "2026-07-14", time: "10:00" }, "Start: 2026-07-14T10:00:00-05:00", { zone: "Europe/Berlin" }).event.when?.time, "17:00");
   });
 
   test("a numeric offset only before the end, punctuation, a bracket or a date; a zone name only from the list, before the same or a word for the moment", () => {

@@ -3,8 +3,9 @@
 // server's time zone on the event's date), with a UTC offset it states or a zone it names that has one ("GMT+1",
 // "UTC+01:00", "+01:00", "CET": converted the same way, since the review of the live run of 2026-12-05; Central
 // European time by name or as GMT+1 only in its own season, since the narrow review of 58da52d), or with a zone it can't
-// read ("EST", "IST": dropped, since the date is kept); and which times follow a word for resetting (a limit's reset is
-// not its event's moment). Pure.
+// read ("EST", "IST", and a Windows zone label such as "(UTC-05:00) Eastern Time", whose offset is the zone's standard
+// one all year: dropped, since the date is kept); and which times follow a word for resetting (a limit's reset is not
+// its event's moment). Pure.
 
 import { calendarDate } from "./payment-dates.ts";
 
@@ -27,6 +28,14 @@ const ZULU_MARK = new RegExp(String.raw`^${SECONDS}Z(?![\p{L}\d])|^:\d{2}(?:[.,]
  * tz database's reversed "Etc/GMT+1"): "UTC+1", "GMT-05:00", "(GMT+5:30)".
  */
 const GMT_OFFSET = new RegExp(String.raw`^\s*${SECONDS}\s*\(?(?:utc|gmt)\s*([+\-−])\s*(\d{1,2})(?::?(\d{2}))?(?![\d:])`, "iu");
+/**
+ * ... a zone's name after UTC or GMT with an offset, as Windows and Outlook label a zone: "(UTC-05:00) Eastern Time (US &
+ * Canada)", "(UTC+02:00) Athens", "(UTC+00:00) Dublin, Edinburgh, Lisbon, London", "(GMT) Greenwich Mean Time : Dublin…".
+ * The offset is the zone's standard one, written all year, so in summer it is an hour off: such a time is dropped, as
+ * 0.2.0 dropped it (the narrow review of 7b8d1a6). A bare "GMT+1" or "UTC+01:00" (Luma's, the offset on that date) has no
+ * name after it. Only "(UTC) Coordinated Universal Time" is UTC itself.
+ */
+const ZONE_LABEL = new RegExp(String.raw`^\s*${SECONDS}\s*(?:\((?:UTC|GMT|utc|gmt)(?:\s*[+\-−±]\s*\d{1,2}(?::?\d{2})?)?\)[ \t]+(?!Coordinated\s+Universal\s+Time)|\(?(?:UTC|GMT|utc|gmt)\s*[+\-−±]\s*\d{1,2}(?::?\d{2})?\)?[ \t]+)\p{Lu}`, "u");
 /** What may follow a numeric offset: the end of the text or a line, punctuation, a bracket or a date, never a word ("17:00 +1000 bonus points"). */
 const AFTER_OFFSET = String.raw`(?=[ \t]*(?:$|[\r\n.,;:!?()\[\]{}<>"'“”‘’]|\d))`;
 /**
@@ -75,6 +84,7 @@ function offsetMark(sign: string, hours: string, minutes: string | undefined): T
 
 /** How the text right after a time (and the few characters before it) mark its zone. */
 function zoneOf(after: string, before: string): TimeMark {
+  if (ZONE_LABEL.test(after)) return "offset";
   if (UTC_MARK.test(after) || ZULU_MARK.test(after) || UTC_BEFORE.test(before)) return "utc";
   const gmt = GMT_OFFSET.exec(after);
   if (gmt) {
@@ -180,14 +190,17 @@ export function markOf(time: string, times: Map<string, Set<TimeMark>>): TimeMar
 }
 
 /**
- * Whether a mark holds on a date: Central European standard time ("CET", "MEZ", "GMT+1") only while Central Europe keeps
- * it, summer time ("CEST", "MESZ") only in summer (the narrow review of 58da52d: "18:00 CET" in July read an hour late).
- * A time whose mark doesn't hold is dropped, not converted: a wrong time is worse than none. Other marks always hold.
+ * Whether a mark holds for a time on a date: Central European standard time ("CET", "MEZ", "GMT+1") only while Central
+ * Europe keeps it, summer time ("CEST", "MESZ") only in summer (the narrow review of 58da52d: "18:00 CET" in July read an
+ * hour late), judged at that very moment, so the days the clocks change read right (the narrow review of 7b8d1a6: on 29
+ * March "00:30 CET" holds and "01:30 CEST" never existed; on 25 October "02:30 CEST" holds): the time at the mark's
+ * offset is the same time in Europe/Berlin. A time whose mark doesn't hold is dropped, not converted: a wrong time is
+ * worse than none. Other marks always hold.
  */
-export function seasonFits(mark: TimeMark, date: string): boolean {
+export function seasonFits(mark: TimeMark, date: string, time: string): boolean {
   if (mark !== "cet" && mark !== "cest") return true;
-  const summer = fromUtc(date, "12:00", "Europe/Berlin").time === "14:00";
-  return mark === "cest" ? summer : !summer;
+  const there = fromUtc(date, time, "Europe/Berlin", offsetMinutes(mark)!);
+  return there.date === date && there.time === time;
 }
 
 /** A time at `offset` minutes east of UTC (UTC by default) on a date, as the date and time it is in `timeZone`. */

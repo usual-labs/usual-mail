@@ -68,21 +68,27 @@ async function deliver(inbox: Json, subject: string): Promise<Json> {
 }
 
 describe("notifications' label renamed to Updates", () => {
-  test("a rename the server couldn't keep is undone at Gmail and tried again at the next sync (the narrow review of 58da52d)", async () => {
+  test("a rename the server couldn't keep isn't made: the old name is used, logged once, and renamed when the inbox next opens (the narrow review of 7b8d1a6)", async () => {
     const old = fake.mailbox.createLabel("Usual Mail/Notifications", {})!;
     await w.host.db.run(sql`CREATE TRIGGER refuse_label BEFORE UPDATE OF notification_label ON inboxes BEGIN SELECT RAISE(ABORT, 'refused for the test'); END`);
     await fake.deliver(rawMail({ from: SHOP, to: ADDRESS, subject: "Welcome", messageId: id("welcome") }), ["INBOX", old.id]);
     const inbox = await w.ok("POST", "/v1/inboxes", { body: { name: "Gmail", color: "#1F8A5B", provider: "gmail", credentials: fake.credentials, trust: "act_with_undo" } });
     await w.idle();
-    assert.equal(labelId("Usual Mail/Notifications"), old.id, "renamed back: the old name again");
-    assert.equal(labelId("Usual Mail/Updates"), undefined);
-    assert.equal((await w.host.db.get<{ label: string | null }>(sql`SELECT notification_label AS label FROM inboxes`))!.label, null);
-    assert.ok(w.errors.length > 0 && w.errors.every((line) => line.includes("failed") && line.includes("notification_label")), "the sync fails, saying so");
-    w.errors.length = 0;
-    await w.host.db.run(sql`DROP TRIGGER refuse_label`);
     await w.sync(inbox.id);
-    assert.equal(labelId("Usual Mail/Updates"), old.id, "renamed in place this time");
-    assert.equal((await w.host.db.get<{ label: string | null }>(sql`SELECT notification_label AS label FROM inboxes`))!.label, "updates");
+    const kept = async () => (await w.host.db.get<{ label: string | null }>(sql`SELECT notification_label AS label FROM inboxes`))!.label;
+    assert.deepEqual([labelId("Usual Mail/Notifications"), labelId("Usual Mail/Updates"), await kept()], [old.id, undefined, null]);
+    assert.equal(fake.requests.filter((r) => r.method === "PATCH").length, 0, "never renamed, so never renamed back");
+    assert.equal((await w.thread("Welcome")).category, "notification", "the sync went on, the old label read as notifications");
+    assert.equal(w.infos.filter((line) => line.startsWith("Couldn't keep which label")).length, 1, "logged once");
+    assert.deepEqual(w.errors, []);
+    await w.host.db.run(sql`DROP TRIGGER refuse_label`);
+    // Paused and resumed: its provider closes and opens again.
+    await w.ok("PATCH", `/v1/inboxes/${inbox.id}`, { body: { paused: true } });
+    await w.idle();
+    await w.ok("PATCH", `/v1/inboxes/${inbox.id}`, { body: { paused: false } });
+    await w.idle();
+    await w.sync(inbox.id);
+    assert.deepEqual([labelId("Usual Mail/Updates"), await kept()], [old.id, "updates"], "renamed in place once the inbox opened again");
     assert.equal((await w.thread("Welcome")).category, "notification");
   });
 
@@ -150,6 +156,8 @@ describe("which label holds notifications, and the rename back (the review of 19
     await w.sync(inbox.id);
     assert.equal(w.infos.filter((line) => line.startsWith("Gmail refused to rename")).length, 1);
     assert.deepEqual(labels("Out for delivery"), sorted(["INBOX", "UNREAD", "Usual Mail/Notifications"]));
+    assert.equal((await w.host.db.get<{ label: string | null }>(sql`SELECT notification_label AS label FROM inboxes`))!.label, null,
+      "reported before the rename, then taken back: undecided, so the next opening tries again");
   });
 });
 
@@ -171,6 +179,20 @@ describe("the Tasks label", () => {
     await w.ok("POST", "/v1/actions", { body: { threadIds: [thread.id], action: { kind: "not_task" } } });
     await w.idle();
     assert.deepEqual(labels("Pick up another parcel"), sorted(["INBOX", "UNREAD", "Usual Mail/Updates"]));
+  });
+
+  test("the AI's newer answer with no task takes it off: a task ending without an action is written back too", async () => {
+    const inbox = await connect();
+    const thread = await deliver(inbox, "Pick up the boots");
+    assert.ok(labels("Pick up the boots").includes("Usual Mail/Tasks"));
+    const read = w.models.extract!;
+    w.models.extract = (request) => ({ ...(read(request) as object), task: null, action: null, dueDate: null });
+    await fake.deliver(rawMail({ from: SHOP, to: ADDRESS, subject: "Collected: the boots", messageId: id("collected"), inReplyTo: message("Pick up the boots").raw.toString("latin1").match(/Message-ID: <([^>]+)>/)![1], headers: { "Auto-Submitted": "auto-generated" } }));
+    await w.sync(inbox.id);
+    await w.idle();
+    assert.equal((await w.thread("Pick up the boots")).task, undefined);
+    assert.equal((await w.ok("GET", `/v1/threads/${thread.id}`)).task, undefined);
+    assert.ok(!labels("Pick up the boots").includes("Usual Mail/Tasks"), "the label goes with the task");
   });
 
   test("added in Gmail: a task, the person's, logged as a miss by the mailbox; taken off in Gmail: no task, a false one", async () => {

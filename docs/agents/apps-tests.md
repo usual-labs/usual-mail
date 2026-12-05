@@ -301,7 +301,8 @@ test of its own.
 - After the merge of `tasks` (2026-12-05): `ModelTests.modelsEncodeBackToTheSampleJSON` failed on core's new sample
   (the task models left nulls out) and passes with `MailTask` and `TaskDue` writing them; `TasksTests` checks Updates
   beside Tasks against the sample's own tasks (since the second merge, five: Overdue, Tomorrow, This week, Later; the
-  notifications taken, the conversation's request not; `TasksModelTests` pins the sample's count, 5) and
+  notifications taken, the conversation's request not; `TasksModelTests` pins the sample's count, 5, and 4 since a
+  group's AI task is its newest thread's only; the older thread's own task is tested on a copy of the sample) and
   that the iPhone leaves the mail's time off a Tasks row (`HomeItem.showsTime`). `OnboardingTests`: the ten slides in
   the tabs' order and nine without Tasks; `OnboardingViewTests`: each clip named for its slide, and a server without
   Tasks leaving out its slide and clip together.

@@ -16,8 +16,11 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   re-files another as a receipt, reads a notice → this build: the first stays done and loses its label, the second
   loses its task and its label, nothing changes category, no corrections, no rename forward by itself; a later read in
   Gmail reopens nothing; rename forward works. 0.2.0 ran on the store the Tasks build had migrated (0026, 0027) without
-  trouble; 0028 (the narrow review of 58da52d: a defaulted column and two triggers that only set it) hasn't been run
-  with 0.2.0 itself, only with 0.2.0's writes made by hand in `e2e-gmail-removed`. Not seen on a real mailbox. **The steps, for the release notes:**
+  trouble, and on 0028 and 0029 too (the narrow review of 7b8d1a6; a coordinator's script, not in the repository, 7
+  phases each in its own process on one file store and one loopback fake Gmail): this build migrated and renamed back;
+  0.2.0 removed a receipt whose mail went, keeping its words, and the trigger marked the store; this build settled it
+  once at its next start (words, records' words and the brief's highlight gone) and never again, through another 0.2.0
+  run that removed nothing. Not seen on a real mailbox. **The steps, for the release notes:**
   1. **Before stopping the Tasks build,** rename the label back: `usual-mail labels rename-back` (or, as the owner,
      `PUT /v1/labels/notifications` with `{ "use": "notifications" }`). It works inbox by inbox, each inbox's sync
      waiting meanwhile, and the command waits up to 30 minutes.
@@ -46,15 +49,39 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   unfiled, so the AI decides it again. Workaround: before setting up the new server, rename `Usual Mail/Updates` back
   to `Usual Mail/Notifications` in Gmail (or with `rename-back` on the old server); the new server then renames it in
   place.
-- **A failed label report whose undo Gmail refuses leaves `Usual Mail/Updates` taken for the person's** (mail, since the
-  narrow review of 58da52d; open, rare). When the server can't keep a rename it was told of, `LabelBook` renames the
-  label back before failing the lookup; should Gmail refuse that second rename too, the label keeps today's name with
-  the inbox undecided, and the next opening keeps `Usual Mail/Notifications` for it, as for a new server (above). Same
-  workaround.
+- **A stop between the label's report and its rename leaves two labels** (mail, since the narrow review of 7b8d1a6;
+  open, rare, by design). The rename to `Usual Mail/Updates` is reported to the server before the `labels.patch`, so a
+  server that can't save it changes nothing in Gmail (it keeps `Usual Mail/Notifications` until the inbox next opens,
+  logged once). A crash or reset after the report and before the patch leaves the server saying `updates` while Gmail
+  holds only `Notifications`: the next opening keeps the old label (read as notifications' still) and makes `Updates`
+  when first needed, so notifications are under two labels until `rename-back` merges them. Nothing is lost or read
+  as the person's.
+- **Words deleted from search before migration 0029 may stay in the index's pages** (server, since the narrow review
+  of 7b8d1a6; open, small). 0029 turns on FTS5's `secure-delete` (libSQL 3.45.1 and workerd both take it), so a
+  message deleted from `search_index` since then is overwritten in its pages. What was deleted before stays in the
+  shadow table's old segments until FTS5's own merges rewrite them; 0029 doesn't run `optimize`, which rewrites the
+  whole index and would hold a large Cloudflare store's start. Unreadable through search either way. Fix later, if
+  wanted: an `optimize` in the background, off the start.
+- **The first settle after an older version ran is linear in the threads it removed** (server, since the narrow review
+  of 7b8d1a6; open, measured). `settleTasksAtStart` forgets each removed thread with words in its own batch, under the
+  lock, before the first sync, finding its sender's records by the `actions_sender` index (0029). Measured on Node,
+  in memory, start included: 2,000 removed threads with 20,000 records took 1.81 s (7.79 s without the index), 4,000
+  took 3.66 s. Only stores an older version opened since the last start settle at all (0028's marker), and once. Not
+  measured on Cloudflare.
 - **`ai-payment-pipeline`'s "nothing of the mail or the answer in the log" can fail by chance** (server tests, seen
   2026-12-05; open, pre-existing). It asserts that no log line holds "59" (from the answer's amount), but log lines
   hold random thread ids, which can contain "59". Seen once in a full run; passed on every rerun. Fix later: assert on
   the drop lines only, or use an amount no id can hold.
+- **A snoozed older thread that comes back hides its group's live task in the Tasks tab** (core's `tabRows`, found
+  2026-12-05 while building one AI task per group; open, for the coordinator). `tabRows` lets the group's latest
+  arrival decide (`threadArrival`: a passed come-back time counts), while the server keeps the AI's task on the newest
+  by mail. A group whose older thread was snoozed and has come back shows that thread (no task) as an Updates row, and
+  the newest thread's open task has no Tasks row until the older one is checked. Before the rule, the older thread's
+  stale task showed instead. A fix would let the Tasks row come from the group's newest thread with an open task, or
+  decide by mail; it changes `tabRows` and the apps' parity fixture.
+- **A task the AI ended kept its Tasks label until another write** (server, found and fixed 2026-12-05): `saveThreadState`
+  compared `columns.task ?? row.task`, so a served task going to null without an action (the AI's newer answer, a
+  superseded task) wrote nothing back. Fixed; the label goes with the next write-back.
 - **The Tasks label stays on a past appointment until the inbox's next sync** (server, 2026-12-05; small). The server
   has no midnight pass: `labelledPastAppointments` runs after each sync (every poll), so the label goes within a poll of
   the day passing in the server's time zone, which may differ from the person's. The task stays on the thread; apps
@@ -68,7 +95,9 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   check, a server patch, domains to configure), so a bare "check failed" or "patch" is kept, an alert worded that way
   included. An optional consent is caught by its consent action ("Give consent", "Agree to …") with an optional word
   (optional, marketing, newsletter, paperless…) in it or its event's status, dated or not; one that says nothing of
-  being optional ("Agree to receive email documents") stays a task, and an action worded otherwise isn't seen. Each
+  being optional ("Give consent to contact by email") stays a task, and an action worded otherwise isn't seen. One
+  with a delivery's waiting word ("Agree to receive email documents") is dropped all the same, by the delivery check
+  (`delivery`: "receive"), not as a consent. Each
   check would rather keep a doubtful task than drop a real one; the next live run measures what gets through.
 
 - **The sample's counts and Blocked list don't follow its actions** (apps, 2026-12-03; open, small). In the sample a
@@ -948,6 +977,23 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
   run). So that test runs only with `USUAL_MAIL_ONSCREEN_TESTS=1` (apps-tests.md); borderless windows stay offscreen.
 
 ## Fixed
+
+- **Mail joining a removed thread came back where its old mail had been** (server, `ingest.ts`; found by the narrow
+  review of 7b8d1a6, fixed 2026-12-05). A thread whose mail was all gone kept `removed`, done, trashed, a stack or a
+  come-back time, and new mail with the same key (a reply's References, Gmail's thread id) joined it as it was: hidden
+  as removed, or put back in the archive or the trash after it. Now `reviveThread` starts it anew as new mail (the
+  contract's "Applying changes"). Tested on fake Gmail (archived and trashed) and IMAP.
+- **Forgetting a removed thread wasn't atomic** (server, `forget.ts`; found by the same review, fixed 2026-12-05). The
+  thread was marked removed first and its words, records, search rows and corrections cleared after, statement by
+  statement, so a failure part way left a removed thread with words that nothing retried, and the deleted message
+  was never seen again. Now one batch, the thread's row last, with the last message's delete in it; tested with a
+  trigger that fails the thread's write.
+- **Briefs kept the highlights of a forgotten thread and the sections of a removed inbox** (server, `briefs.ts`; found
+  by the same review, fixed 2026-12-05). Now cleared with the thread, with the inbox, and at a settle; 0029's inbox
+  trigger marks a store whose briefs still name an inbox an older version removed.
+- **A Windows or Outlook zone label was converted as its offset** (server, `event-times.ts`; found by the same review,
+  fixed before any release): "(UTC+01:00) Amsterdam, Berlin…" on a summer invitation read an hour late; 0.2.0 dropped
+  it, and the offsets' conversion of 2026-12-05 had started converting it. Dropped again (`utc_offset`).
 
 - **A message sent from 10:00 to 11:59 UTC lost its own day** (server, `localDates` in `server/src/ai/payment-dates.ts`,
   from 2026-11-19; found by the Tasks live run and fixed 2026-12-05). The local days were the dates of the message's

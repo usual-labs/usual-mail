@@ -28,7 +28,9 @@ export function aiTaskFits(category: Category, task: AiTask | null | undefined):
 
 /**
  * The task served: none after "Not a task"; after "Add to Tasks", the details given, else the AI's, else a to-do with
- * no words or date, with the chooser as its source; with no choice, the AI's task, if any.
+ * no words or date, with the chooser as its source; with no choice, the AI's task, if any and not superseded by a newer
+ * thread of its notification group (`AiTask.superseded`). A choice keeps taking a superseded task's words, so a person's
+ * own task on an older thread stays as it was.
  */
 export function servedTask(ai: AiTask | null, choice: TaskChoice | null): Task | null {
   if (choice?.task === false) return null;
@@ -40,7 +42,7 @@ export function servedTask(ai: AiTask | null, choice: TaskChoice | null): Task |
       source: taskSourceOf(choice.by),
     };
   }
-  return ai ? { kind: ai.kind, action: ai.action, due: ai.due, source: "ai" } : null;
+  return ai && !ai.superseded ? { kind: ai.kind, action: ai.action, due: ai.due, source: "ai" } : null;
 }
 
 /** The choice a `task` or `not_task` action makes, keys always in the same order so choices compare by their JSON. */

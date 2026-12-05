@@ -22,6 +22,7 @@ import { serverTimeZone } from "./payment-dates.ts";
 import { checkDetails, combineDetails, fillDetails, senderParty, servedPayment, settleDetails, type DatedText } from "./payment.ts";
 import { acceptCategory, acceptSummary, boundaryId, categorizeRequest, conversationRequest, detailsRequest, eventRequest, summarizeRequest, summarizeSender, type CategorizeInput, type SummarizeMessage } from "./prompt.ts";
 import { checkTask, TASK_CHANGED, type CheckedTask } from "./task.ts";
+import { supersedeGroupTasks } from "./task-groups.ts";
 import { TASK_PROMPT_VERSION } from "./task-prompt.ts";
 import { effectiveModels, loadState } from "./state.ts";
 import { recordAnswer, recordFailure } from "./status.ts";
@@ -417,6 +418,8 @@ async function applyEvent(ctx: Ctx, threadId: string, planned: PlannedDetails, v
     // The task changed and nothing else did: its own event.
     const saved = (await getThread(ctx, threadId))!;
     if (taskChanged && saved.version === thread.version) emitThread(ctx, saved);
+    // Only its group's newest thread keeps the AI's task: this one's, if a newer one is there, or the older ones'.
+    await supersedeGroupTasks(ctx, saved);
   }
   await askedAgain(ctx, threadId);
   // A thread that left `notification` meanwhile now needs a summary: that stays due.

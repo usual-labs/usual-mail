@@ -172,7 +172,7 @@ export function checkMoment(raw: Pick<RawEvent, "time" | "endTime">, status: str
   const marks = { time: time !== null ? markOf(time, written) : null, endTime: endTime !== null ? markOf(endTime, written) : null };
   for (const field of ["time", "endTime"] as const) {
     const mark = marks[field];
-    if (mark === null || (mark !== "offset" && seasonFits(mark, date))) continue;
+    if (mark === null || (mark !== "offset" && seasonFits(mark, date, (field === "time" ? time : endTime)!))) continue;
     // A zone not read, or Central European time named out of its season ("18:00 CET" in July): the time goes.
     drops.push({ field, reason: mark === "offset" ? "utc_offset" : "zone_season" });
     if (field === "time") time = null;

@@ -245,7 +245,8 @@ The contract is split by subject. This page is the entry point.
   since 2026-12-05) is the shown thread's. The group counts as unread when any of its threads is. An action on the
   collapsed row (done, read, unread, a category, a stack, trash) applies to every thread in the group, each recorded
   and undoable as usual; on one thread opened behind it, to that thread alone. A thread without a group is its own
-  row. Threads stay separate everywhere else (search, counts, the API).
+  row. Threads stay separate everywhere else (search, counts, the API). Only a group's newest thread carries the AI's
+  task ([tasks](#tasks)), so an older one opened behind it shows none unless someone chose one.
 - **Task** (`Thread.task`, `Task` in `core/src/tasks.ts`; the owner's request of 2026-12-05): what needs doing or when to
   be somewhere, a mark beside the category, never an eighth one: `kind` (`todo`: a notification asks the reader to act,
   such as giving a required consent, picking up a parcel, renewing, confirming by a date; never a service's automatic
@@ -382,8 +383,19 @@ mark on a thread ([Words](#words)); its shapes and the rules below are in `core/
   wins over the AI's reading, also when mail joins the thread, until changed or undone; "Add to Tasks" takes what it
   doesn't give from the AI's reading (else a `todo` with no words or date) and says who chose as `source`.
 - **What the check does.** The apps' check button is `done` (archived in Gmail): a done thread is in no list, so it
-  leaves Tasks. Nothing else ends a task by itself but the AI's newer answer on its own task, and an appointment's day
-  passing (below).
+  leaves Tasks. Nothing else ends a task by itself but the AI's newer answer on its own task, a newer thread joining its
+  notification group (the AI's task only, below), and an appointment's day passing (below).
+- **One AI task per notification group** (the coordinator's rule of 2026-12-05): within a group (`event.group`), only
+  the newest thread by mail (`lastMessageAt`, equal times by id; a come-back time passing joins nothing) carries the
+  AI's task. When a newer thread joins the group, the older threads' AI tasks are superseded: not served (`Thread.task`
+  absent), not in the Tasks list or `counts.tasks`, and their "Usual Mail/Tasks" label taken off. A person's, agent's
+  or rule's own choice on an older thread stays as it is (an "Add to Tasks" still takes the AI's words it read there).
+  An older thread without a task is an ordinary notification, in Updates under its group while it isn't done. So
+  checking, trashing or snoozing the newest alone never brings an older thread's stale task back (a check-up moved to
+  09:40 doesn't come back at 12:00), and a "parcel collected" newest ends the pickup's task. Nothing brings a superseded
+  task back: when the newest thread's mail is gone, or it leaves the group, the server can't tell whether that mail had
+  changed the older one's, so precision first; mail joining the older thread has it read anew. Superseding is no
+  correction ([the server's AI](contract-ai.md#corrections)), nor is a choice made on a superseded thread.
 - **What the server serves and lists** (time-independent, as every list): `Thread.task`, the Tasks list
   ([Lists](#lists)), `counts.tasks`, `ServerInfo.tasks: true` (a server that leaves it out has no Tasks: an app shows its
   Notifications tab as before). The category lists, Home and every count are unchanged, so an older app keeps working.
@@ -407,7 +419,9 @@ mark on a thread ([Words](#words)); its shapes and the rules below are in `core/
     AI guess is riskier). Adding `conversation` to `TASKS_TAKE_FROM` (core and the apps' copy) would take it out of Home.
   - **Groups:** both tabs show one row per `event.group`, as Notifications did ([Words](#words)); the group's newest
     thread decides: a Tasks row when it has an open task, else an Updates row. So a move or a cancellation joined to an
-    appointment's group replaces the older task. The row's check is `done` on every thread of the group.
+    appointment's group replaces the older task, and since the server serves the AI's task on the group's newest thread
+    only (above), an older thread left in the lists once the newest is checked, trashed or snoozed is an Updates row.
+    The row's check is `done` on every thread of the group.
 - **At the provider:** Gmail's "Usual Mail/Tasks" label on a thread while its task is open, beside its category's label;
   IMAP has none ([providers](contract-sync.md#providers)).
 - **Not built:** a teach prompt after "Not a task", bookings filed as receipts read as appointments, an appointment

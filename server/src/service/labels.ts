@@ -6,33 +6,44 @@
 // inbox id and outcome only.
 
 import { ServiceError, type Caller, type NotificationLabelChoice, type NotificationLabelFound, type NotificationLabelResult } from "@usualmail/core";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { inboxes, serverState } from "../db/index.ts";
 import type { MailProvider } from "@usualmail/core";
 import { requirePerson } from "./access.ts";
 import type { Ctx } from "./context.ts";
 
-/** Refusals already logged in this process, so each inbox's is logged once. */
+/** Refusals and failed writes already logged in this process, so each inbox's is logged once. */
 const loggedRefusals = new WeakMap<Ctx, Set<string>>();
+const loggedFailures = new WeakMap<Ctx, Set<string>>();
+
+function once(logged: WeakMap<Ctx, Set<string>>, ctx: Ctx, inboxId: string, line: string): void {
+  const seen = logged.get(ctx) ?? new Set<string>();
+  logged.set(ctx, seen);
+  if (!seen.has(inboxId)) ctx.host.log.info(line);
+  seen.add(inboxId);
+}
 
 /**
- * What a provider found for an undecided inbox: kept (`updates`: the label is the server's own; `notifications`: a
- * `Usual Mail/Updates` was already there, so the old name stays), each logged once; a refused rename logged once per
- * inbox and process, and tried again when the provider next opens. Awaited by the provider before it uses the label
- * (the review of 24be613: a stop right after a rename would otherwise leave a label the server doesn't know it renamed,
- * which it would then take for the person's). One statement, outside `ctx.lock`: the provider may be asked inside it.
- * A failed write isn't swallowed: it fails the lookup, and a rename is undone (mail's `LabelBook`).
+ * What a provider found for an undecided inbox: kept (`updates`: the label is the server's own, reported before Gmail
+ * renames or makes it; `notifications`: a `Usual Mail/Updates` was already there, so the old name stays), each logged
+ * once; a rename Gmail refused after it was reported takes the `updates` back (the inbox undecided again, tried again
+ * when the provider next opens), logged once per inbox and process. Awaited by the provider before it changes Gmail
+ * (the review of 24be613 and the narrow review of 7b8d1a6). One statement, outside `ctx.lock`: the provider may be
+ * asked inside it. A failed write is logged once per inbox and process and thrown: the provider then changes nothing
+ * in Gmail and uses the old name until it next opens (mail's `LabelBook`).
  */
 export async function notificationLabelFound(ctx: Ctx, inboxId: string, found: NotificationLabelFound): Promise<void> {
   if ("refused" in found) {
-    const logged = loggedRefusals.get(ctx) ?? new Set<string>();
-    loggedRefusals.set(ctx, logged);
-    if (!logged.has(inboxId)) ctx.host.log.info(`Gmail refused to rename Usual Mail/Notifications to Usual Mail/Updates for ${inboxId}; the old name is kept for now`);
-    logged.add(inboxId);
+    await ctx.db.update(inboxes).set({ notificationLabel: null }).where(and(eq(inboxes.id, inboxId), eq(inboxes.notificationLabel, "updates")));
+    once(loggedRefusals, ctx, inboxId, `Gmail refused to rename Usual Mail/Notifications to Usual Mail/Updates for ${inboxId}; the old name is kept for now`);
     return;
   }
-  // A write that fails fails the provider's lookup, which undoes a rename first (the narrow review of 58da52d).
-  await ctx.db.update(inboxes).set({ notificationLabel: found.label }).where(eq(inboxes.id, inboxId));
+  try {
+    await ctx.db.update(inboxes).set({ notificationLabel: found.label }).where(eq(inboxes.id, inboxId));
+  } catch (error) {
+    once(loggedFailures, ctx, inboxId, `Couldn't keep which label holds the notifications of ${inboxId}; Usual Mail/Notifications is used until the inbox next opens`);
+    throw error;
+  }
   ctx.host.log.info(found.label === "notifications"
     ? `Inbox ${inboxId} keeps Usual Mail/Notifications: a label Usual Mail/Updates was already there`
     : `Inbox ${inboxId} holds its notifications under Usual Mail/Updates (${found.how})`);

@@ -10,6 +10,7 @@ import { and, eq, isNotNull, sql } from "drizzle-orm";
 import { loadState, saveState } from "../ai/state.ts";
 import { aiCorrections, inboxes, messages, threads } from "../db/index.ts";
 import { forgetThread, NOT_FORGOTTEN_SQL } from "../sync/forget.ts";
+import { settleBriefs } from "./briefs.ts";
 import { clearCorrectionWords } from "./corrections.ts";
 import type { Ctx } from "./context.ts";
 import { emitThread, getThread } from "./store.ts";
@@ -23,15 +24,16 @@ import { aiTaskFits, servedTask } from "./tasks.ts";
  * event); a thread whose category no longer allows the AI's task loses it, and the task served is worked out again. A
  * Gmail message of a thread whose task went this way, whose placement an older version stored (no `task`), is marked as
  * carrying the Tasks label, which this version may have put there, so the repair takes it off (taking off a label that
- * isn't there changes nothing). Corrections whose thread is gone or removed lose their words. Returns how many threads
- * changed. Runs under `ctx.lock`.
+ * isn't there changes nothing). Corrections whose thread is gone or removed lose their words, and briefs the highlights
+ * of such threads and the sections of inboxes gone. Returns how many threads changed. Runs under `ctx.lock`.
  */
 export async function settleTasksAtStart(ctx: Ctx): Promise<number> {
   if (!(await loadState(ctx)).tasksUnsettled) return 0;
   let changed = 0;
   const removed = await ctx.db.select().from(threads).where(and(eq(threads.removed, true), sql.raw(NOT_FORGOTTEN_SQL)));
+  // Each in its own batch; the briefs once for all of them, below.
   for (const row of removed) {
-    await forgetThread(ctx, row);
+    await forgetThread(ctx, row, { briefs: false });
     changed += 1;
   }
   const rows = await ctx.db.select({ thread: threads, provider: inboxes.provider }).from(threads)
@@ -57,6 +59,8 @@ export async function settleTasksAtStart(ctx: Ctx): Promise<number> {
     sql`NOT EXISTS (SELECT 1 FROM ${threads} WHERE ${threads.id} = ${aiCorrections.threadId} AND ${threads.removed} = 0)`,
   ));
   for (const { threadId } of orphaned) await clearCorrectionWords(ctx, { threadId });
+  // Briefs' highlights of threads removed or gone, and sections of inboxes gone: what 0.2.0 kept of them.
+  await settleBriefs(ctx);
   await saveState(ctx, { tasksUnsettled: false });
   if (changed) ctx.host.log.info(`Tasks settled at start: ${changed} threads changed`);
   return changed;

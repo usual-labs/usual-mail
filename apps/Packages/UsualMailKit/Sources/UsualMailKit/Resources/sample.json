@@ -735,16 +735,6 @@
           "endTime": null
         },
         "group": "a8f3d6b2e1c094a7d5e2b8c13"
-      },
-      "task": {
-        "kind": "appointment",
-        "action": "Check-up with Dr. Moor",
-        "due": {
-          "date": "2026-11-23",
-          "time": "12:00",
-          "endTime": null
-        },
-        "source": "ai"
       }
     },
     {
@@ -2810,7 +2800,7 @@
       },
       "waiting": 1,
       "screened": 1,
-      "tasks": 5
+      "tasks": 4
     },
     "inboxes": [
       {
@@ -2874,7 +2864,7 @@
         },
         "waiting": 0,
         "screened": 0,
-        "tasks": 4
+        "tasks": 3
       }
     ],
     "version": 214

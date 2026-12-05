@@ -57,11 +57,13 @@ struct TasksModelTests {
         #expect(counts.subtracting(ThreadCounts(tasks: 1)).tasks == 3)
         #expect(counts.subtracting(ThreadCounts()).tasks == 4)
         #expect(older.subtracting(ThreadCounts(tasks: 1)).tasks == nil)
-        // Core's sample counts its five open tasks: four in the personal inbox, Harbor & Pine's in Northwind's.
+        // Core's sample counts its four open tasks: three in the personal inbox, Harbor & Pine's in Northwind's. Since
+        // the server gives a notification group's AI task to its newest thread only, the check-up's first confirmation
+        // (thr_20) has none of its own.
         let sample = SampleData.bundled.counts
-        #expect(sample.all.tasks == 5)
+        #expect(sample.all.tasks == 4)
         let byInbox = Dictionary(uniqueKeysWithValues: sample.inboxes.map { ($0.inboxId, $0.counts.tasks) })
-        #expect(byInbox == ["inb_northwind": 1, "inb_harbor": 0, "inb_personal": 4])
+        #expect(byInbox == ["inb_northwind": 1, "inb_harbor": 0, "inb_personal": 3])
         let info = try MailJSON.decoder().decode(
             ServerInfo.self, from: Data(#"{"name":"usual-mail","version":"0.3.0","apiVersion":1,"tasks":true}"#.utf8))
         #expect(info.tasks == true)
