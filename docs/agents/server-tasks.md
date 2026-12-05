@@ -5,8 +5,11 @@ Updates, notifications' Gmail label renamed to `Usual Mail/Updates` and a new `U
 people change of the AI's decisions. The contract is [contract.md, "Tasks"](../contract.md#tasks),
 [contract-ai.md, "Tasks" and "Corrections"](../contract-ai.md#tasks) and
 [contract-sync.md, "Providers"](../contract-sync.md#providers). **Built and tested with fake models and mail's fake of
-Gmail** (released in 0.3.0); two live runs of the task words on samples and real mail (2026-12-05; changes below), no
-real Gmail account has had its label renamed yet, and the apps show it (Tasks, Updates, the menus and the mail page).
+Gmail** (released in 0.3.0); two live runs of the task words on samples and real mail (2026-12-05; changes below), and
+the apps show it (Tasks, Updates, the menus and the mail page). **The label's rename seen on real Gmail accounts** at a
+server's update to 0.3.0 (2026-12-05): each inbox logged that it holds its notifications under `Usual Mail/Updates`
+(renamed), with no refusal or conflict and every later sync ending ok; read from the server's own logs, not from
+Gmail. Renaming back hasn't been tried on a real mailbox.
 
 ## The task on a thread
 

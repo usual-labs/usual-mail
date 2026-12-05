@@ -62,6 +62,9 @@ hold the files, preview, deploy, design and copy rules.
 
 ## Deployed
 
+**0.3.0 (2026-12-05):** deployed from `site/` of the release's tree (`3ddbf3d`). Checked: all 38 files served byte
+for byte as the tag's, and the privacy policy says "Effective 5 December 2026".
+
 **0.2.0 (2026-12-03):** `npx wrangler@4 deploy` (Wrangler 4.158) from `site/` of the release's tree (`8c616cb`), with
 `CLOUDFLARE_ACCOUNT_ID` set to the account that holds the zone, since the deployer's login sees two. Seven new or
 changed files uploaded, 31 already there; the custom domain `mail.usual.dev` kept. Checked with curl: `/`, `/privacy/`

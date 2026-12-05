@@ -431,6 +431,11 @@ Welcome, its copy untouched (seen 2026-11-24). Signed again, it opens on Home; d
   before a server, pairing links, the four AI services with the cost, IMAP in the first run, the set-up code when
   claiming, and the licences in About. Version 0.2.0. The Mac app is also a notarized download since this release
   ([apps.md](apps.md)).
+- **The builds with 0.3.0** (2026-12-05, the owner's approval of the release), from `3ddbf3d`, the commit tagged
+  `v0.3.0`, with the clean tree checked first: the iPhone's `--check` (202612052016) and iPhone 202612052018, then the
+  Mac's `--check` (202612052020, its signature check passed) and Mac 202612052022; both uploaded builds valid in App
+  Store Connect. They carry the Tasks tab, Updates, "Add to Tasks" and "Not a task" in the menus, the task on the
+  mail page, who a message went to, and the welcome tour's Tasks slide. Version 0.3.0.
 
 ## How to check
 

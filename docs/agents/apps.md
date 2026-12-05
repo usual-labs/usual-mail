@@ -461,7 +461,11 @@ stapled, Gatekeeper "accepted, source=Notarized Developer ID"; a 17 MB zip of a 
 sandboxed, hardened runtime, macOS 26 or later), on the release with its checksum. The cask `usual-mail` in
 `usual-labs/homebrew-tap` installs it (`brew install --cask usual-labs/tap/usual-mail`); its address and checksum were
 checked with curl, `brew style` passed, and nothing was installed on this Mac. Not yet opened on a Mac that downloaded
-it.
+it. For 0.3.0 (2026-12-05) from `3ddbf3d`, the commit tagged `v0.3.0`: build 202612052014, notarization accepted, the
+ticket stapled, Gatekeeper "accepted, source=Notarized Developer ID"; the same kind of 17 MB universal zip, on the
+release with its checksum (SHA-256 `cd16175367e55420d72270ec36560f2813108aa9cfe4b44130334078fb6e0b46`). The cask
+moved to 0.3.0 in `usual-labs/homebrew-tap` (`23b44c3`): the release's address checked with curl, the downloaded zip
+matching the checksum, `brew style` passed; nothing installed on this Mac.
 
 Earlier check runs are in [apps-tests.md](apps-tests.md).
 
