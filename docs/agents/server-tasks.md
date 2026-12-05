@@ -34,7 +34,8 @@ renamed, and the apps don't show any of it yet.
   first-word lists (`NOTIFICATION_NOT_TASKS`, `CONVERSATION_NOT_TASKS`, `SURVEY_ACTION`), the notification's own event
   (`DELIVERY_STATUS`, `DELIVERY_ACTION` unless `PICKUP_ACTION`, `SECURITY_STATUS`, `SECURITY_ACTION`), the due date by
   `checkDate` and the moment by the exported `checkMoment` (event.ts), an appointment's date from its event, a past
-  appointment dropped. Logged as `AI task for <id> dropped <field>: <reason>` and `AI task for <id> <change>`.
+  appointment dropped, and an appointment with no date at all (none written, none from its event) dropped as `no_date`
+  (the review of 1972de6). Logged as `AI task for <id> dropped <field>: <reason>` and `AI task for <id> <change>`.
 - **Combined:** a usable answer replaces the AI's task whole; an unusable one keeps it. A person's choice is never
   touched by the AI.
 - **Only new mail** (the owner's choice of 2026-12-05): nothing asks stored mail for its task; a one-off built first
@@ -50,48 +51,73 @@ renamed, and the apps don't show any of it yet.
 ## The corrections log (`src/service/corrections.ts`)
 
 - `taskCorrection` and `categoryCorrection` (pure) decide a row from the state before and after and who changed it
-  (`correctorOf`: a person, an agent, or null for the mailbox; rules, the AI and the system make none);
-  `recordCorrections` writes and prunes (a year, the newest 20,000).
+  (`correctorOf`: a person, an agent, or null for the mailbox; rules, the AI and the system make none). No task row
+  for a screened thread (before or after), so a Tasks label added in Gmail to a stranger's thread makes none.
+  `task_changed` notes which parts differ (`changed`). `recordCorrections(ctx, drafts, actionId)` writes and prunes (a
+  year, the newest 20,000).
 - **Hooks:** `commit` in `service/actions.ts` (a person's or agent's `categorize`, `task`, `not_task`, also an approved
-  proposal and a triage decision), `undoRecord` (undoing the AI's categorize), `movedAtProvider` in `sync/placement.ts`
-  (a category label changed in the mailbox, the Tasks label added or taken off).
-- **Reading:** `readCorrections` (person only), `GET /v1/corrections` (`since`, `until` both included, 30 days by
-  default, at most 1,000 a page), the summary over the whole period, the sender's domain joined from `threads.sender`
+  proposal and a triage decision) collects the drafts and writes them after the record, with its id (`action_id`);
+  `undoRecord` deletes the undone record's rows (`dropCorrectionsOf`), and failing records drop theirs; undoing the AI's
+  categorize writes a row with no action id; `movedAtProvider` in `sync/placement.ts` (a category label changed in the
+  mailbox, the Tasks label added or taken off; `followTaskLabel` runs after the done rules, so archiving with the label
+  off is done only).
+- **Clearing the words** (`clearCorrectionWords`): a thread removed in sync (`sync/rows.ts`) or an inbox removed
+  (`service/inboxes.ts`) nulls the tasks' `action` and `due` on both sides and sets `cleared`. `ai_corrections` has no
+  foreign key to `inboxes`, so rows outlive their inbox, cleared.
+- **Reading:** `readCorrections` (person only; every row, a removed inbox's too, `inboxId` filters),
+  `GET /v1/corrections` (`since`, `until` both included, 30 days by default, at most 1,000 a page), the summary over the
+  whole period (`bySource` too), the sender's domain joined from `threads.sender`
   while the thread is held. `usual-mail corrections` in the CLI. Not in the connector (agents only).
 - **Prompt versions:** `TASK_PROMPT_VERSION` (task-prompt.ts) and `CATEGORY_PROMPT_VERSION` (prompt.ts). Change them with
   their words.
 
 ## The labels (mail's `names.ts`, `gmail/labels.ts`, `gmail/apply.ts`; the server's `sync/writeback.ts`, `sync/placement.ts`)
 
-- **Rename:** `LabelBook.#renameOnce` on its first listing: the old name and not the new → `PATCH /labels/{id}`; both →
-  adopt the new, read the old as notifications (`notification_old`, a later state bit); refused → the old stays
-  notifications' label for writes and reads (`ids().notification` is the old id; `ensure` makes no new one); 409 → list
-  again and adopt. Only with the default names. A write to a message under the old name moves it to the new one. IMAP
-  keeps `Usual Mail/Notifications` (`IMAP_NAMES`).
+- **Which name, per inbox:** `inboxes.notification_label` (`updates`, `notifications`, or null while undecided) goes
+  to the provider as `ProviderOptions.notificationLabel`; the provider reports what it decided through
+  `onNotificationLabel` (`service/labels.ts`'s `notificationLabelFound` keeps it and logs it once; a refusal is logged
+  once per inbox and process, by id only). `LabelBook.#settle`, at an undecided book's first listing: only the old name →
+  `PATCH /labels/{id}` (`renamed`); `Updates` beside the old name or with none of our other labels → the person's,
+  never adopted, the old name kept (`not_ours`); `Updates` alone beside our labels → ours (`found`); neither → made
+  when needed (`created`, from `ensure`); refused → the old name for writes and reads until the provider next opens;
+  409 → list again. `notification_old` (state bit 16384) reads an older server's remade old label as notifications
+  only while the inbox holds `updates`. Only with the default names. IMAP keeps `Usual Mail/Notifications`
+  (`IMAP_NAMES`).
+- **Rename back and forward** (`renameNotificationLabels`, `PUT /v1/labels/notifications`, CLI `usual-mail labels
+  rename-back` / `rename-forward`): `GmailProvider.renameNotificationLabel(to, { merge })` → `LabelBook`'s: in place
+  (`renamed`), merged onto an existing target (`messages.list` by label, 500 a page, `messages.batchModify` 1,000 at a
+  time, then `DELETE /labels/{id}`; back only), `taken` (forward onto an existing name), `nothing`. The server then
+  keeps the asked name and reopens the provider. Back only where the inbox holds `updates`; forward only where it
+  doesn't. The fake Gmail gained `batchModify`, label `DELETE` and a refusable `PATCH`.
 - **Tasks label:** `labelledTask` (served task, not done, not screened, not an appointment past where the server runs)
   in `belongsAt`; `placedRight` compares it in Gmail; `recordResults` stores it unless `withoutTask`;
   `labelledPastAppointments` after each sync writes back appointments whose day has passed. Read back by
   `followTaskLabel`, only as a move; the label added also files a done thread (`filedThere`). The memory provider keeps
   it for Gmail.
-- **Rolling back** to 0.2.0: rename `Usual Mail/Updates` back in Gmail first (contract-sync.md says why).
+- **Going back** to 0.2.0: `usual-mail labels rename-back` first, while this build runs (the steps:
+  known-issues.md).
+- **A screened thread** keeps a Tasks label the person put there: `labelledTask` leaves off only the AI's task on a
+  screened thread.
 
 ## Evaluation (`server/eval/tasks/`, `src/ai/task-eval.ts`, `scripts/eval-tasks.ts`)
 
-- 47 synthetic mails (21 tasks; to-dos, a failed payment's card and an expiring one among them, appointments, requests,
-  and hard negatives by kind, a plain bill with a deadline among them), `recorded/hand-written.json`
-  (answers written by hand with typical mistakes on purpose). `node scripts/eval-tasks.ts` prints the report;
-  `test/tasks-eval.test.ts` holds it. On 2026-12-05: as recorded precision 55.6% recall 95.2%; after the checks precision
-  90.9% recall 95.2%; kind and action words 100%, due dates 94.4%; the two false tasks left (`terms-update`, an
+- 48 synthetic mails (21 tasks; to-dos, a failed payment's card and an expiring one among them, appointments, requests,
+  and hard negatives by kind, a plain bill with a deadline and a booking with no date among them),
+  `recorded/hand-written.json` (answers written by hand with typical mistakes on purpose). `node scripts/eval-tasks.ts`
+  prints the report; `test/tasks-eval.test.ts` holds it. On 2026-12-05 (after the review of 1972de6): as recorded
+  precision 54.1% recall 95.2% (TP 20, FP 17, FN 1, TN 10); after the checks precision 90.9% recall 95.2% (TP 20, FP 2,
+  FN 1, TN 25; `booking-no-date` stopped as `no_date`); kind and action words 100%, due dates 94.4%; the two false tasks left (`terms-update`, an
   invitation) are mistakes no word list catches, kept to show the checks' limits. **These measure the checks, not a model.**
 - `--record <service>:<model> --out recorded/<name>.json` with `USUAL_MAIL_EVAL_KEY` records a real model through
   `sdkModelAccess` (never run; needs the owner's OK); `recordAnswers` is tested with the fake models.
 
 ## Checks (2026-12-05, this Mac, Node 22.23.2)
 
-Core's check; server both type checks and `npm test` (1,637 tests, 1,631 pass, 6 skipped, 0 fail; `ai-payment-pipeline`'s
-"nothing of the mail in the log" failed once by chance, when a random thread id held "59": known-issues.md); Cloudflare's
-two type checks (`check:cloudflare`'s workerd tests not run: they build with wrangler); mail 729 (701 pass, 28 skipped);
-connector 138; dashboard 226; CLI 194. `npm run check` (the bundle and its smoke) wasn't run. Each new suite:
+After the review of 1972de6 (`2dbd0ec`): core's check; server both type checks and `npm test` (1,646 tests, 1,640
+pass, 6 skipped, 0 fail; `ai-payment-pipeline`'s "nothing of the mail in the log" can fail by chance: known-issues.md);
+Cloudflare's two type checks (`check:cloudflare`'s workerd tests not run: they build with wrangler); mail 735 (707 pass,
+28 skipped); connector 138; dashboard 226; CLI 193. The going-back simulation (0.2.0's server and this one on one store
+and one fake Gmail, with and without the rename back, and a late one) was a scratch script, not kept. `npm run check` (the bundle and its smoke) wasn't run. Each new suite:
 `tasks-rules`, `tasks-checks`, `tasks-pipeline`, `tasks-actions`, `tasks-eval`, `corrections`, `migration-0026`,
 `e2e-gmail-tasks` (server), `labels-rename` (mail), `corrections` (CLI), and cases in the connector's read and write
 tests.

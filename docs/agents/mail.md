@@ -305,7 +305,7 @@ Folders, keywords and placement, the cursor, sync, sending, watching and connect
 | Usual Mail | Gmail |
 |---|---|
 | In the inbox | `INBOX` |
-| A filed category | Labels `Usual Mail/Newsletters`, `/Invoices`, `/Receipts`, `/Updates` (notifications; renamed in place from `/Notifications` since 2026-12-05, both read while both exist; IMAP keeps the folder `/Notifications`), `/One-Time Codes`, created on demand |
+| A filed category | Labels `Usual Mail/Newsletters`, `/Invoices`, `/Receipts`, `/Updates` (notifications; renamed in place from `/Notifications` since 2026-12-05, per inbox: `ProviderOptions.notificationLabel` gives the server's choice, `onNotificationLabel` reports a decision, a person's own `/Updates` is never adopted and the old name kept, `renameNotificationLabel` renames back or forward on request, merging back onto a remade old label; both read while the inbox holds `updates`; IMAP keeps the folder `/Notifications`; server-tasks.md), `/One-Time Codes`, created on demand |
 | Screened | Label `Usual Mail/Screening`, together with the category's label when it has one (Gmail keeps both) |
 | Stack | Labels `Usual Mail/Reply Later`, `/Set Aside` |
 | Waiting to come back (`snoozed`) | Label `Usual Mail/Snoozed` (since 2026-12-01; IMAP keeps no snooze) |

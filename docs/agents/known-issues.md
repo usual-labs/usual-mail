@@ -4,11 +4,28 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
 
 ## Open
 
-- **Rolling back below the Tasks build after notifications' label was renamed** (server and mail, 2026-12-05; open,
-  by design). A newer server renames Gmail's `Usual Mail/Notifications` to `Usual Mail/Updates` in place. An older one
-  knows only the old name: it makes it anew for new notifications, and a full relisting (a lost history cursor) reads
-  mail under `Updates` as having lost its category's label, turning those threads into conversations. Workaround: rename
-  the label back in Gmail before starting an older server (contract-sync.md, "Providers"). Not seen on a real mailbox.
+- **Going back below the Tasks build after notifications' label was renamed** (server and mail, 2026-12-05; corrected
+  after the review of 1972de6; open, by design, with a fix in the build). The Tasks build renames Gmail's `Usual
+  Mail/Notifications` to `Usual Mail/Updates` in place. 0.2.0 knows only the old name: it reads a notification as having
+  lost its label **at the next change Gmail reports on that thread** (read, a label, a new message), turning it into a
+  conversation, and makes the old label anew for new notifications. Renaming forward later doesn't repair those. Fixed
+  by the rename back (contract-sync.md, "Providers"); simulated with 0.2.0's server and this one taking turns on one
+  store and one fake Gmail (a scratch script, not in the repository): without the rename back the flip happens; with it
+  nothing changes category, through 0.2.0, the return and the rename forward. 0.2.0 ran on the store the Tasks build had
+  migrated (0026) without trouble. Not seen on a real mailbox. **The steps, for the release notes:**
+  1. **Before stopping the Tasks build,** rename the label back: `usual-mail labels rename-back` (or, as the owner,
+     `PUT /v1/labels/notifications` with `{ "use": "notifications" }`).
+  2. Read its answer: each Gmail inbox should say `renamed`, `merged` (with the messages moved) or `nothing`; IMAP
+     inboxes say `not_gmail`. If any says `failed`, run it again, and don't go on until none does.
+  3. Only then stop the Tasks build and start 0.2.0 on the same store. Gmail has `Usual Mail/Notifications` again, which
+     0.2.0 reads and writes as before. Tasks and the corrections log stay in the store, unused; a thread's `Usual
+     Mail/Tasks` label stays in Gmail, which 0.2.0 ignores.
+  4. **Coming back:** start the Tasks build. It keeps `Usual Mail/Notifications` and renames nothing by itself; run
+     `usual-mail labels rename-forward` when Updates should return.
+  5. **If 0.2.0 already ran against `Usual Mail/Updates`:** stop it, start the Tasks build, rename back at once, and
+     only then return to 0.2.0. Notifications 0.2.0 turned into conversations meanwhile may stay conversations (a rename
+     back that had to merge put them back in the simulation; one renamed in place didn't): look through Conversations
+     and move them back.
 - **`ai-payment-pipeline`'s "nothing of the mail or the answer in the log" can fail by chance** (server tests, seen
   2026-12-05; open, pre-existing). It asserts that no log line holds "59" (from the answer's amount), but log lines
   hold random thread ids, which can contain "59". Seen once in a full run; passed on every rerun. Fix later: assert on

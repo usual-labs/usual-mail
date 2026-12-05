@@ -595,7 +595,8 @@ unsure, null". **Nothing the model says is kept unchecked** (`server/src/ai/task
   day, or day-first without a year), its times as an event's (written, HH:MM, a window's order, a time marked UTC
   converted, one with no date given its message's day by a relative word); a dropped date leaves the task undated. **An
   appointment with no usable date takes its event's checked moment** (logged: `took the appointment's date from its
-  event`);
+  event`); **one with none at all is none** (`no_date`, logged as that code only: an undated appointment could never
+  leave Tasks; the review of 1972de6);
 - **a past appointment** (dated before both local days of the newest message: a follow-up, a bill for a visit) is none
   (`past`); a to-do's deadline before its message stays (overdue);
 - **the answer as a whole:** unusable (`no_answer`, `shape`) keeps the task the thread had; any other answer replaces it
@@ -628,18 +629,29 @@ a retrospective look"). `ai_corrections` (migration 0026; `server/src/service/co
 
 **No row** when the change agrees with the AI ("Add to Tasks" on the AI's own task; the same category), when the AI
 changes its own mind (its newer answer, its own categorize), for a rule's doing, for an undo of a person's own choice, or
-for a person changing their own earlier decision. **Each row** keeps when, who (`by`: person, agent or mailbox, with the
-actor but for the mailbox), the thread and inbox ids, the thread's category then, what the AI had said (`ai`: its task,
-or `{ task: null }` for a miss, or its category), what it became (`to`), and the model and prompt version that said it
-(`TASK_PROMPT_VERSION` from the AI's stored task; for a category, its record's model and `CATEGORY_PROMPT_VERSION`, the
-categorize words of the build that recorded it). **Ids and the AI's own values only, never mail:** a review reads the
-mail from the store by id while it is still held. **Kept** a year (`CORRECTIONS_KEPT_DAYS`), at most the newest 20,000
-(`CORRECTIONS_KEPT_MAX`), pruned at a start and after each write.
+for a person changing their own earlier decision; **nor on a screened thread** (a stranger's, whose task is never
+served: a Tasks label added there in Gmail is kept as the person's choice and shows once the sender is let in, but isn't
+a correction); **nor when the mailbox archives a thread and takes its Tasks label off at once** (read as done, which ends
+the task; no "Not a task"). A two-step change (the label off in one sync, archived in a later one) can still record a
+mailbox `task_false`: `bySource` keeps the mailbox's rows apart. **An undo takes its rows away:** each row a person's or
+agent's action made keeps that record's id (`action_id`), and undoing the record deletes them, so "Not a task" then Undo
+leaves no row (a row from undoing the AI's own record has none). **Each row** keeps when, who (`by`: person, agent or
+mailbox, with the actor but for the mailbox), the thread and inbox ids, the thread's category then, what the AI had said
+(`ai`: its task, or `{ task: null }` for a miss, or its category), what it became (`to`), for `task_changed` which parts
+differ (`changed`: kind, action, due), and the model and prompt version that said it (`TASK_PROMPT_VERSION` from the
+AI's stored task; for a category, its record's model and `CATEGORY_PROMPT_VERSION`, the categorize words of the build
+that recorded it). **Ids and the AI's own values only, never mail text:** the AI's short task line and date (and the
+person's) are kept while the thread is held; **once the thread or its inbox is gone from the server** (a thread removed
+in the mailbox, an inbox removed) the tasks' `action` and `due` on both sides are cleared and the row marked `cleared`,
+keeping its kind, who, `changed`, the categories, model and prompt version. Rows outlive their inbox for that reason (no
+foreign key). A review reads the mail from the store by id while it is still held. **Kept** a year
+(`CORRECTIONS_KEPT_DAYS`), at most the newest 20,000 (`CORRECTIONS_KEPT_MAX`), pruned at a start and after each write.
 
 **Reading it** (`corrections`, `GET /v1/corrections?since=&until=&inboxId=&cursor=&limit=`, a person only, `needs_person`
 for an agent): the period's rows newest first (since 30 days back and until now by default, both included; at most 1,000
-a page) and the period's `summary`: counts by kind, by category pair (the AI's → the new), by the thread's sender's
-domain (while the thread is held, else "unknown") and by model and prompt version. `usual-mail corrections` prints it or
+a page) and the period's `summary`: counts by kind, by kind and who corrected it (`bySource`: person, agent,
+mailbox), by category pair (the AI's → the new), by the thread's sender's domain (while the thread is held, else
+"unknown") and by model and prompt version. `usual-mail corrections` prints it or
 its JSON. The connector doesn't offer it: it takes agents' tokens only.
 
 ## Mail is untrusted input to a model

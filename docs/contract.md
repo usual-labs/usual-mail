@@ -267,7 +267,8 @@ A token belongs to a person's device or to an agent.
 - **Person only:** connecting and removing inboxes (signing in with Google included), giving the server its Google
   client and reading its set-up, changing any inbox field except `guide` (credentials, `icon`,
   and `position` included), the AI's settings and testing it, approving and rejecting proposals,
-  answering a teach prompt, reading the corrections log ([the server's AI](contract-ai.md#corrections)), sending a
+  answering a teach prompt, reading the corrections log ([the server's AI](contract-ai.md#corrections)), renaming
+  Gmail's notifications label back or forward ([providers](contract-sync.md#providers)), sending a
   draft, turning a rule on, changing or deleting a rule a person made, making
   pairing codes, loading a picture from the web a message shows, searching the mailbox itself and opening what it finds
   ([search](contract-search.md#older-mail-in-the-mailbox)), asking search in a sentence
@@ -817,6 +818,7 @@ version rises.**
 | `POST /v1/threads/:id/unsubscribe` | none | `Unsubscribe`, `working`: asking the thread's sender to stop, in the background ([unsubscribing](#unsubscribing)) |
 | `GET /v1/tasks` | none (`inboxId`, `cursor`, `limit`) | `Page<Thread>`: the Tasks list ([tasks](#tasks)) |
 | `GET /v1/corrections` | none (`since`, `until` as ISO times; `inboxId`, `cursor`, `limit`) | `CorrectionsAnswer`: the corrections in the period, newest first, and its summary; a person only ([the server's AI](contract-ai.md#corrections)) |
+| `PUT /v1/labels/notifications` | `NotificationLabelInput` (`{ "use": "notifications" \| "updates" }`) | `NotificationLabelResult`: each inbox's outcome (`renamed`, `merged`, `taken`, `nothing`, `not_gmail`, `failed`) and messages moved; renames every Gmail inbox's notifications label back to `Usual Mail/Notifications` (before going back to 0.2.0) or forward to `Usual Mail/Updates`; a person only ([providers](contract-sync.md#providers)) |
 | `GET /v1/codes/recent` | none | `RecentCodeAnswer`: the newest one-time code whose mail arrived in the last five minutes, or `null`, the newest sign-in link's host and kind (never the link), or `null`, and the server's `now`; a person only ([the newest one-time code](contract-ai.md#the-newest-one-time-code), [the newest sign-in link](contract-ai.md#the-newest-sign-in-link-2026-12-01)) |
 | `GET /healthz` | none | `{ "ok": true }` |
 | `POST /v1/google/sign-ins` | `GoogleSignInInput` | `GoogleSignInStart` |
