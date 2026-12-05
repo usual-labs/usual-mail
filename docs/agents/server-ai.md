@@ -4,6 +4,9 @@ The server's own AI (`server/src/ai/`), split from [server.md](server.md) on 202
 about 500 lines. The contract is [contract-ai.md](../contract-ai.md); what runs where, the flags and the rest of the
 server are in server.md.
 
+Tasks (a task read with a notification's event or a conversation's summary, its checks, the one-off asking) and the
+corrections log are in [server-tasks.md](server-tasks.md) (2026-12-05).
+
 ## How it reaches models
 
 `AiModels` is the server's own seam: `choose` (one value among labelled options) and `write` (plain text), each given

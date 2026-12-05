@@ -324,3 +324,28 @@ reads fractions of seconds, numeric zero offsets after seconds and a mark before
 here, so which of these the alert used is not confirmed), and hyphen windows; the reset rule for limit statuses only,
 dropping the date too unless it is the mail's own day, and the stored thread fixed by the same pass, from its stored
 text. No migration (the pass shares the rule-pass marker after the snippets').
+
+## 2026-12-05, tasks read with the summary, precision first
+
+The owner asked for a Tasks tab: to-dos in notifications, appointments and bookings, and requests from people; bills,
+deliveries only on their way, terms, security notices, newsletters and receipts are not tasks.
+
+- **No new request.** The task is five more fields of the request the summarize job already makes: a notification's
+  event request, and a conversation's summary request, which became an object request for it. Cost: a few output tokens.
+  Why: one request per message was the owner's cost rule since 2026-11-17.
+- **Asked in its own fields, beside the event.** The event's "Consent needed … by" and "Appointment confirmed" overlap a
+  task but don't decide one ("Ready for pickup" dated the day it arrived, "Reminder", "Payment failed"), and
+  conversations have no event. The event is used only to drop deliveries and security notices and as an appointment's
+  date when its own fails.
+- **Precision first.** A false task hides a notification from Updates, so the words say "only when clearly", name the
+  hard negatives, end with "when unsure, null", and the server drops what words alone don't stop (first-word lists, the
+  event's status, past appointments). The lists are short on purpose: each word was chosen for mail where it never marks
+  a real task in the evaluation's set; a word that blocks real tasks (review, book, check in) is left out.
+- **The person's choice wins and stays.** "Not a task" and "Add to Tasks" hold when mail joins, as a person's category
+  does; the AI's own task is replaced whole by each usable answer.
+- **Never on a screened thread**, as sender pictures aren't: a stranger's "Action required" gets no task mark in
+  Screening.
+- **A one-off for existing mail**, 90 days, task only: Tasks would otherwise start empty; the window bounds the cost
+  (the owner may change it).
+- **A version for each prompt** (`TASK_PROMPT_VERSION`, `CATEGORY_PROMPT_VERSION`), named by the corrections log, so a
+  review can tell which words made which mistake.

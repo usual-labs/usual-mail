@@ -324,16 +324,44 @@ filed category does, out of the inbox in its folder, so making it done changes n
 | Read or unread | Seen flag |
 | Trashed | The mailbox's trash |
 
-- **Labels and folders** live under `Usual Mail/`: `Newsletters`, `Invoices`, `Receipts`, `Notifications`,
-  `One-Time Codes`, `Screening`, `Reply Later`, `Set Aside`, and in Gmail `Snoozed`. `conversation` and `unknown` have
-  none.
+- **Labels and folders** live under `Usual Mail/`: `Newsletters`, `Invoices`, `Receipts`, notifications' (`Updates` in
+  Gmail since 2026-12-05, `Notifications` in IMAP and before), `One-Time Codes`, `Screening`, `Reply Later`, `Set
+  Aside`, and in Gmail `Snoozed` and `Tasks`. `conversation` and `unknown` have none.
+- **Notifications' label renamed to `Usual Mail/Updates`** (the owner's "rename label", 2026-12-05, with the tab's new
+  name; the category stays `notification`). In Gmail the provider renames the old `Usual Mail/Notifications` label **in
+  place** (`labels.patch` on its id) the first time it lists labels after a start, so every message keeps it and nothing
+  is relabelled; a later start finds it done. **Both names read as notifications** while both exist, so mail a person
+  moves under the old name is never misread. When the person already has a `Usual Mail/Updates` label, that one is
+  adopted and the old one kept (never deleted) and still read; a message written moves from the old name to the new.
+  When Gmail refuses the rename, the old name stays in use, written and read, and no second label is made; the next
+  start tries again. A label the person deleted is made anew under the new name when needed. Each inbox (each Gmail
+  account) is renamed on its own. A host that named the label itself (`ProviderOptions.names`) isn't renamed. **IMAP
+  keeps the folder `Usual Mail/Notifications`:** renaming a folder gives every message in it a new ref and may give the
+  folder a new UIDVALIDITY, so the provider would read all of them as moved, a full rescan on servers this hasn't been
+  tried against, for a name no tab shows. **Rolling back** to 0.2.0 or older after the rename: an older server knows
+  only `Usual Mail/Notifications`; it makes that label anew for new notifications, and while nothing re-reports the old
+  mail nothing changes, but a full relisting (a lost history cursor) reads mail under `Updates` as having lost its
+  category's label, which makes those threads conversations. **So rename `Usual Mail/Updates` back to `Usual
+  Mail/Notifications` in Gmail before starting an older server** (one rename per account); the newer server renames it
+  again when it comes back.
+- **`Usual Mail/Tasks`** (Gmail only, since 2026-12-05): on a thread's messages while it has an open task: a task served,
+  not done, not screened, and not an appointment whose day has passed where the server runs (dropped after each sync).
+  It sits beside the category's label, so a notification that is a task keeps `Usual Mail/Updates` too. Checking a task
+  (done, archived) or "Not a task" takes it off; never a move, never a trash. **Read back as a move**, like the
+  categories' labels: added there by the person to a thread with no task, the thread becomes the person's task (`source:
+  "person"`, the AI's words and date if any, else none; a done thread comes back, kept out of the inbox, as a stack's
+  label brings it); taken off a thread with a task that stays not done, it is "Not a task"; both logged as corrections by
+  the mailbox ([the server's AI](contract-ai.md#corrections)). The server's own writes are in what it compares with, so
+  they never read back. A `Tasks` label Gmail refuses to make (an invalid or reserved name, 400) leaves the task in Usual
+  Mail alone, with no note. **IMAP has no Tasks label:** a message there is in one folder (a known gap).
 - **No label means `conversation` or `unknown`,** so the mailbox can't tell them apart: a new server reads a thread in
   the inbox under no label as `unknown`, and its AI decides it again (about two requests for each thread in the
   inbox); an archived one stays `unknown` until new mail brings it back. So a person's correction to `conversation`
   is the one decision not written back, and it is lost with the server (why: see
   [the mailbox is the main database](contract.md#the-mailbox-is-the-main-database)).
-- **Known only to the server, and lost with it:** come-back times, summaries, whether a thread in a filed category is
-  done (a new server reads those its first sync takes as not done), and whether a sender is
+- **Known only to the server, and lost with it:** come-back times, summaries, tasks (a new server reads the AI's
+  again as it summarizes, and a `Tasks` label as the person's; other choices are lost), the corrections log, whether a
+  thread in a filed category is done (a new server reads those its first sync takes as not done), and whether a sender is
   let in or blocked (a new server lets in the senders of its first sync's history, except those filed under
   Screening, and knows no block). In an IMAP mailbox a waiting `conversation` thread looks done, and so does a stacked
   one in a mailbox that can't keep stacks. In Gmail a snoozed thread carries `Snoozed`, but a new server reads no

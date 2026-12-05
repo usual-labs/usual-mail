@@ -57,7 +57,13 @@ confirmations, security alerts, password resets and account changes, receipts an
 alerts. The server's AI names the kind, the server's own check must also hold, and `Thread.skippedScreening` says why
 ([rules and learning](#rules-and-learning)). **The same day two kinds of sender came to be let in without the AI:**
 another inbox on this server and a colleague (a person) at the inbox's own domain, both only when the mailbox provider
-proved the From domain ([letting a sender in](#rules-and-learning)). Which parts follow it is in
+proved the From domain ([letting a sender in](#rules-and-learning)). **On 2026-12-05 the owner asked for Tasks, and for
+Notifications sorted by arrival as Updates:** a thread may carry a task (`Thread.task`: a to-do, an appointment or a
+request, with what to do and when), read by the server's AI in the one summarize request it already makes, or added or
+ended by a person, an agent or a rule (`task`, `not_task`), listed in its own list (`GET /v1/tasks`) beside the category
+lists, with Gmail labels "Usual Mail/Updates" (notifications' label renamed) and "Usual Mail/Tasks"
+([tasks](#tasks), [the server's AI](contract-ai.md#tasks), [providers](contract-sync.md#providers)); and a corrections log
+of what people changed of the AI's decisions ([the server's AI](contract-ai.md#corrections)). Which parts follow it is in
 [agents/01-overview.md](agents/01-overview.md); open questions in [agents/contract-questions.md](agents/contract-questions.md).
 
 ## Pages
@@ -66,7 +72,7 @@ The contract is split by subject. This page is the entry point.
 
 | Page | Holds |
 |---|---|
-| `docs/contract.md` (this page) | The mailbox as the main database, parts, words, who may do what, trust, lists and counts, actions and undo, rules and learning (how a new thread is sorted), triage by an outside agent, inboxes, drafts, briefs, REST, pairing and sign-in, changing the contract |
+| `docs/contract.md` (this page) | The mailbox as the main database, parts, words, who may do what, trust, lists and counts, tasks, actions and undo, rules and learning (how a new thread is sorted), triage by an outside agent, inboxes, drafts, briefs, REST, pairing and sign-in, changing the contract |
 | [`docs/contract-ai.md`](contract-ai.md) | The server's AI: jobs and settings, status, what it processes and when, first sync and history, what leaves the server, mail as untrusted input, records and correcting |
 | [`docs/contract-sync.md`](contract-sync.md) | Sync (noticing new mail, Gmail's push, the first sync, spam, changes made at the provider, paused inboxes), providers (what is written to the mailbox, labels, what a provider must do), and connecting Gmail by signing in with Google |
 | [`docs/contract-pictures.md`](contract-pictures.md) | Pictures from the web: how a message's HTML shows them through the server, trackers taken out, pictures held back, the picture route, what is fetched and how, and what it hides and doesn't |
@@ -85,7 +91,9 @@ The contract is split by subject. This page is the entry point.
   person's mailbox doesn't carry a label on every conversation. So the mailbox can't tell a conversation from a
   thread nobody has decided yet: a new server reads both as `unknown`, its AI decides them again, and a person's
   correction to `conversation` is lost with the old server.
-- **What lives only on the server:** summaries and other text the AI writes (a new server writes them again),
+- **What lives only on the server:** summaries and other text the AI writes (a new server writes them again), tasks
+  (the AI's are read again as a new server summarizes; a person's choices are lost, though Gmail's Tasks label added by
+  hand reads back as one), the corrections log,
   come-back times, whether a thread in a filed category is done (a new server reads those its first sync takes as not
   done), whether a sender is let in or blocked (a new server lets in the senders of its
   first sync's history, except those filed under Screening, and knows no block), Handled's history, rules, drafts,
@@ -235,6 +243,16 @@ The contract is split by subject. This page is the entry point.
   of its threads is. An action on the collapsed row (done, read, unread, a category, a stack, trash) applies to
   every thread in the group, each recorded and undoable as usual; on one thread opened behind it, to that thread
   alone. A thread without a group is its own row. Threads stay separate everywhere else (search, counts, the API).
+- **Task** (`Thread.task`, `Task` in `core/src/tasks.ts`; the owner's request of 2026-12-05): what needs doing or when to
+  be somewhere, a mark beside the category, never an eighth one: `kind` (`todo`: a notification asks the reader to act,
+  such as giving consent, picking up a parcel, renewing, confirming by a date; `appointment`: the reader is booked to
+  attend or do something on a date; `request`: a person asks the reader to do something other than answer), `action`
+  (a short plain line in English, at most 60 characters; null when a person or agent added it without words and the AI
+  has none: show the summary, else the subject), `due` (a date with optional `time` and `endTime`, the mail's own local
+  reading; a to-do's or request's deadline, an appointment's moment; null for none) and `source` (who decided it is a
+  task: `ai`, `person`, `agent` or `rule`). Never on a screened thread. See [tasks](#tasks).
+- **Updates:** the apps' name since 2026-12-05 for the Notifications tab: the `notification` (and `otp`) category list,
+  by arrival, less what Tasks takes ([tasks](#tasks)). The category is still `notification`.
 - **Version:** a counter on every inbox, thread, action record, draft and rule, and on the counts and the AI's
   settings and status. It rises with every change and may rise by more than one. Of two copies of the same thing,
   keep the higher. An inbox's `lastSyncedAt` moving alone is not a change.
@@ -249,7 +267,8 @@ A token belongs to a person's device or to an agent.
 - **Person only:** connecting and removing inboxes (signing in with Google included), giving the server its Google
   client and reading its set-up, changing any inbox field except `guide` (credentials, `icon`,
   and `position` included), the AI's settings and testing it, approving and rejecting proposals,
-  answering a teach prompt, sending a draft, turning a rule on, changing or deleting a rule a person made, making
+  answering a teach prompt, reading the corrections log ([the server's AI](contract-ai.md#corrections)), sending a
+  draft, turning a rule on, changing or deleting a rule a person made, making
   pairing codes, loading a picture from the web a message shows, searching the mailbox itself and opening what it finds
   ([search](contract-search.md#older-mail-in-the-mailbox)), asking search in a sentence
   ([search](contract-search.md#asking-in-a-sentence)), listing the blocked senders and letting one in by address
@@ -313,6 +332,7 @@ of the one before: a page boundary skips and repeats nothing. `limit` defaults t
 | A stack (`stack`) | Threads on that stack | `lastMessageAt` |
 | Waiting (`waiting`) | Threads with a come-back time in the future that aren't done | The come-back time, soonest first, equal times by id, ascending |
 | Screening (`screening`) | Screened threads that aren't done | `lastMessageAt` |
+| Tasks (`tasks`, since 2026-12-05) | Threads with a task (`Thread.task`) that aren't screened, done or waiting to come back, stacked ones included, whatever their category; past appointments too (apps leave them out by the person's date: [tasks](#tasks)) | `lastMessageAt` |
 | Handled | Records made by rules, agents and the server's AI, in the states asked for (default `proposed` and `applied`), without silent ones unless `includeSilent` is set. A record that failed or carries a note is never silent, so it is always included. With `attentionOnly`, only records that failed or carry an `error` or a `note`, whoever made them (a person's own refused write-back too), from every state unless `states` is given. Each row carries its thread, trashed or not | The record's `at` |
 | Triage queue | Threads in `unknown` that nobody has decided, that aren't done, and that the server's AI won't process: the AI's state isn't `working`, or the AI's answer for them was dropped (until incoming mail joins them). Age is no reason: the AI's history is all synced mail. Each with its newest message a person sees | `lastMessageAt`, oldest first: the default order reversed, so equal times by id, ascending |
 | Search | Threads the text and filters find ([search](contract-search.md)): full text over the subject, who wrote and who else is in it, every message's text, the summary, the AI's facts and attachment names; done, screened, waiting and blocked senders' threads included | With text, relevance first with recency a strong tie-break ([how results rank](contract-search.md#how-results-rank)); filters alone, `lastMessageAt` |
@@ -327,7 +347,8 @@ of the one before: a page boundary skips and repeats nothing. `limit` defaults t
   `GET /v1/categories/invoice,receipt`) and answers one merged page in the normal order, whose `nextCursor` runs across
   all of them. A category named twice counts once. Its count is the sum of the categories' counts.
 - **Counts.** `counts` answers, for every inbox the caller may see and for all of them together: Home, Home's unread
-  threads, each category's list, each stack's list, the waiting list and the screening list. Each count is the length
+  threads, each category's list, each stack's list, the waiting list, the screening list and, since 2026-12-05, the
+  Tasks list (`tasks`; an older server leaves it out). Each count is the length
   of that list. The counts carry a `version`. When any count changes, the server sends `counts.changed` with the
   latest counts, at most once a second, each receiver getting the inboxes it may see.
 - **Handled keeps the records of trashed threads,** so a trash can be undone from there. A client that keeps its
@@ -340,6 +361,44 @@ of the one before: a page boundary skips and repeats nothing. `limit` defaults t
   stays rules', agents' and the AI's records. An agent sees what needs a look only in the inboxes it may see. What
   needs a look doesn't shrink by itself yet: a failed record stays failed, and nothing lets a person mark one seen
   (an open question).
+
+## Tasks
+
+The owner's request of 2026-12-05: "notifications don't need a due date… but tasks need a check button". A task is a
+mark on a thread ([Words](#words)); its shapes and the rules below are in `core/src/tasks.ts`.
+
+- **Where a task comes from.** The server's AI reads one in a `notification` (a `todo` or an `appointment`) or a
+  `conversation` (a `request`) with the summarize request it already makes, checked by the server
+  ([the server's AI](contract-ai.md#tasks)); never in a receipt, an invoice (bills stay in Receipts), a newsletter or a
+  code. A person, an agent or a rule chooses with two actions ([actions](#actions-and-undo)): **"Add to Tasks"**
+  (`{ kind: "task", task?: { kind?, action?, due? } }`) and **"Not a task"** (`{ kind: "not_task" }`). The newest choice
+  wins over the AI's reading, also when mail joins the thread, until changed or undone; "Add to Tasks" takes what it
+  doesn't give from the AI's reading (else a `todo` with no words or date) and says who chose as `source`.
+- **What the check does.** The apps' check button is `done` (archived in Gmail): a done thread is in no list, so it
+  leaves Tasks. Nothing else ends a task by itself but the AI's newer answer on its own task, and an appointment's day
+  passing (below).
+- **What the server serves and lists** (time-independent, as every list): `Thread.task`, the Tasks list
+  ([Lists](#lists)), `counts.tasks`, `ServerInfo.tasks: true` (a server that leaves it out has no Tasks: an app shows its
+  Notifications tab as before). The category lists, Home and every count are unchanged, so an older app keeps working.
+- **The rules every app follows**, with the person's own local date `today` (core's `taskOpen`, `taskSection`,
+  `takenByTasks`, `tabRows`, `compareTasks`):
+  - **Open:** every task, except an `appointment` whose `due.date` is before today: it leaves Tasks by itself and is back
+    in Updates at its arrival time. A `todo` or `request` past its date stays open, overdue, until checked.
+  - **The Tasks tab:** the Tasks list's open tasks in sections: **Overdue** (a to-do or request dated before today),
+    **Today**, **Tomorrow**, **This week** (today + 2 to today + 6), **Later**, **No date**; within a dated section by
+    date, then time (none first), then newest mail; No date newest mail first.
+  - **The Updates tab:** the `notification` and `otp` category list by `lastMessageAt`, newest first (sections, if any,
+    by arrival day, never by an event's date), leaving out a thread taken by Tasks: one whose category is in
+    `TASKS_TAKE_FROM` (`notification`) with an open task.
+  - **Home** keeps a conversation with a task, with a task mark (the coordinator's default: hiding a person's mail on an
+    AI guess is riskier). Adding `conversation` to `TASKS_TAKE_FROM` (core and the apps' copy) would take it out of Home.
+  - **Groups:** both tabs show one row per `event.group`, as Notifications did ([Words](#words)); the group's newest
+    thread decides: a Tasks row when it has an open task, else an Updates row. So a move or a cancellation joined to an
+    appointment's group replaces the older task. The row's check is `done` on every thread of the group.
+- **At the provider:** Gmail's "Usual Mail/Tasks" label on a thread while its task is open, beside its category's label;
+  IMAP has none ([providers](contract-sync.md#providers)).
+- **Not built:** a teach prompt after "Not a task", bookings filed as receipts read as appointments, an appointment
+  moved by a thread outside its group, adding to a calendar.
 
 ## Blocked senders
 
@@ -471,6 +530,11 @@ token is answered `needs_person`.
     thread, changes nothing a person sees (see [Sync](contract-sync.md#sync)).
   - `trash` sets `trashed`. Until the trash is undone, any other action on the thread answers `conflict`.
     `thread(id)` still returns it.
+  - `task` (since 2026-12-05) makes the thread a task whatever the AI reads, with any details given (`kind`, `action` as
+    one line of at most 60 characters, `due` with a real date, HH:MM times and an end after its start; their own words,
+    never checked against the mail; anything else is `invalid`), and clears `done`, since a task is open. `not_task`
+    makes it no task whatever the AI reads. Both are recorded, undoable (undo puts back the earlier choice, and `done`
+    for `task`), under the trust table for agents, and may be a rule's ([tasks](#tasks)).
 - **Undo** puts the thread back exactly as the action found it: category, screened, done, stack, come-back time,
   unread and trashed. It sets the record to `undone`; it doesn't add a second record. A record stays undoable until a
   later action changes the same part of the thread, or the provider can no longer reverse it.
@@ -573,7 +637,8 @@ token is answered `needs_person`.
   Then rules an agent made, newest first. The first match wins. So the latest thing a person taught always
   beats what came before, and a person's rule always beats an agent's.
 - A rule's `domain` also matches subdomains. Its `listId` matches a message's `listId`. A rule holds only the
-  action kinds in `RULE_ACTIONS`, `categorize` among them. Rules run only for new threads, never for mail joining
+  action kinds in `RULE_ACTIONS`, `categorize` among them, and since 2026-12-05 `task` and `not_task` ("mail from my
+  landlord is a task"). Rules run only for new threads, never for mail joining
   one.
 - **A rule an agent creates** has source `agent` and starts disabled. Only a person turns a rule on. When an
   agent changes the `match` or `then` of an enabled rule an agent made, the rule is switched off until a person
@@ -750,6 +815,8 @@ version rises.**
 | `GET /v1/senders` | none (`state=blocked`, `inboxId`, `limit`, `cursor`) | `Page<BlockedSender>`: the blocked senders, newest block first ([blocked senders](#blocked-senders)) |
 | `POST /v1/senders/allow` | `{ inboxId, address }` | `ActResult`: the `allow_sender` record, if one was made, and the threads it changed |
 | `POST /v1/threads/:id/unsubscribe` | none | `Unsubscribe`, `working`: asking the thread's sender to stop, in the background ([unsubscribing](#unsubscribing)) |
+| `GET /v1/tasks` | none (`inboxId`, `cursor`, `limit`) | `Page<Thread>`: the Tasks list ([tasks](#tasks)) |
+| `GET /v1/corrections` | none (`since`, `until` as ISO times; `inboxId`, `cursor`, `limit`) | `CorrectionsAnswer`: the corrections in the period, newest first, and its summary; a person only ([the server's AI](contract-ai.md#corrections)) |
 | `GET /v1/codes/recent` | none | `RecentCodeAnswer`: the newest one-time code whose mail arrived in the last five minutes, or `null`, the newest sign-in link's host and kind (never the link), or `null`, and the server's `now`; a person only ([the newest one-time code](contract-ai.md#the-newest-one-time-code), [the newest sign-in link](contract-ai.md#the-newest-sign-in-link-2026-12-01)) |
 | `GET /healthz` | none | `{ "ok": true }` |
 | `POST /v1/google/sign-ins` | `GoogleSignInInput` | `GoogleSignInStart` |
