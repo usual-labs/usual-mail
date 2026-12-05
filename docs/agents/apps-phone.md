@@ -449,7 +449,10 @@ the test depended on the Mac's memory pressure, not on the iPhone work, and was 
 
 - **Never on a device;** other screen sizes unseen; of the actions, only pin and its undo were tried on a server.
 - **Narrow screens:** at 44 points (since 2026-11-25) the row has 343 points on a 375-point screen, 361 on a 393 and
-  370 on a 402 (seen). By `BarFit`'s sums (Geist at 14 points as CoreText measures it, `PhoneTests`), "Updates" (the
+  370 on a 402 (seen). With Tasks (2026-12-05, five tabs in the first set, `TasksTests`) the chosen tab is named only
+  where short and the phone wide: Feed needs 358 with Screening empty, Tasks 363, Home 364, Updates 380 and Receipts
+  383, so on a 402 Feed, Tasks or Home with at most a one-digit count, on a 393 Feed alone with none, else the lit icon.
+  Without Tasks: by `BarFit`'s sums (Geist at 14 points as CoreText measures it, `PhoneTests`), "Updates" (the
   tab's name since 2026-12-05, 54 points) needs 328 with Screening empty, 334, 340 and 346 with one to three digits, so
   it shows on every screen but a 375 with a three-digit count. Before it, "Notifications" (81 points) named needed 355 with Screening empty, 361 with a one-digit count, 367 with two and 373 with three: so on a 393-point
   phone its name shows with at most one digit, on a 402 with at most two, and never on a 375, where the chosen tab is

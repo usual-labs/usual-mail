@@ -82,7 +82,10 @@
                             kept: kept,
                             search: search, searchFocus: searchFocus, read: read, leaveSearch: leaveSearch,
                             openAISettings: openAISettings, fixSync: fixSync,
-                            accountsSignInStarted: { nav.accountsSignInStarted() }, swipeBack: { nav.back() })
+                            accountsSignInStarted: { nav.accountsSignInStarted() }, swipeBack: { nav.back() }
+                        )
+                        // The mail page's task check acts as the bar's buttons do (`TaskLine`).
+                        .environment(\.actOnOpenMail, OpenMailAction { action, threadID in act(action, on: threadID) })
                     }
                 }
                 // At the card's foot, over it: the lists scroll under the row and end above it.
@@ -94,7 +97,7 @@
                             nav: $nav, screeningCount: screeningCount, namesSettingsTabs: false, compact: true,
                             dots: news.dots(
                                 in: store.lists, inbox: nav.profile, now: store.now,
-                                except: nav.showsTabs ? nav.mailPlace.tab : nil),
+                                except: nav.showsTabs ? nav.mailPlace.tab : nil, tasks: store.hasTasks),
                             tabSet: tabSets.shown(on: nav), turn: { tabSets.turn(on: nav) },
                             back: back, act: { action, threadID in act(action, on: threadID) })
                     }
@@ -125,7 +128,8 @@
             .onChange(of: newsLook, initial: true) { _, look in
                 guard look.loaded else { return }
                 news.update(
-                    lists: look.lists, inbox: look.inbox, now: store.now, looking: look.looking, keeps: !store.isSample)
+                    lists: look.lists, inbox: look.inbox, now: store.now, looking: look.looking, keeps: !store.isSample,
+                    tasks: look.tasks)
             }
         }
 
@@ -134,7 +138,8 @@
         private var newsLook: TabNews.Look {
             let looking = nav.showsTabs && scenePhase == .active ? nav.mailPlace.tab : nil
             return TabNews.Look(
-                lists: store.lists, inbox: nav.profile, looking: looking, loaded: store.hasLoadedFromDisk)
+                lists: store.lists, inbox: nav.profile, looking: looking, loaded: store.hasLoadedFromDisk,
+                tasks: store.hasTasks)
         }
 
         /// Reads a thread in the card.

@@ -86,9 +86,12 @@ struct CategoryListTests {
     // MARK: Notifications
 
     @Test func theTabsInOrderWithTheCategoryTabsTogether() {
-        // Notifications right after Receipts, so Feed, Receipts and Notifications sit together; the person's lists
-        // are the rail's since 2026-11-19.
-        #expect(Tab.allCases == [.home, .reads, .receipts, .notifications])
+        // Since Tasks came (2026-12-05): what needs doing first, then Updates, the Feed and Receipts; the person's lists
+        // are the rail's since 2026-11-19. Tasks only on a server with it.
+        #expect(Tab.allCases == [.home, .tasks, .notifications, .reads, .receipts])
+        #expect(Tab.shown(tasks: false) == [.home, .notifications, .reads, .receipts])
+        #expect(Tab.shown(tasks: true) == Tab.allCases)
+        #expect(Tab.tasks.title == "Tasks" && Tab.tasks.icon == .tasks && Tab.tasks.categories.isEmpty)
     }
 
     @Test func theNotificationsTab() {

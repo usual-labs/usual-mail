@@ -16,32 +16,36 @@ extension TopBar {
     /// The row's items: on the iPhone's row of tabs the drum's (`setItems`), else the Mac's (`items`).
     var rowItems: [Item] {
         tabSet == nil
-            ? TopBar.items(place: place, reading: reading, compact: compact)
-            : TopBar.setItems(place: place, reading: reading)
+            ? TopBar.items(place: place, reading: reading, compact: compact, tasks: tasks)
+            : TopBar.setItems(place: place, reading: reading, tasks: tasks)
     }
 
     /// The iPhone's row of tabs: the drum, a gap and the screening capsule; with a mail open from a tab, the drum with
     /// only that tab, as the back, a gap and the mail's five buttons; from Screening, as on the Mac. Elsewhere (search,
     /// Settings), the compact row's own items.
-    static func setItems(place: Place, reading: Bool) -> [Item] {
+    static func setItems(place: Place, reading: Bool, tasks: Bool = false) -> [Item] {
         if place == .screening {
             guard reading else { return [.drum, .gap, .screening] }
             return [.screening, .gap] + BarAction.screeningActions.map(Item.action)
         }
-        guard TabSet.holding(place) != nil else { return items(place: place, reading: reading, compact: true) }
+        guard TabSet.holding(place) != nil else {
+            return items(place: place, reading: reading, compact: true, tasks: tasks)
+        }
         return reading ? [.drum, .gap] + BarAction.mailActions.map(Item.action) : [.drum, .gap, .screening]
     }
 
     /// What `set` holds on the drum: its tabs; with a mail open, only the tab it was opened from, if it is this set's.
-    static func drumItems(_ set: TabSet, place: Place, reading: Bool) -> [Item] {
-        let items = set.places.map(item(for:))
+    static func drumItems(_ set: TabSet, place: Place, reading: Bool, tasks: Bool = false) -> [Item] {
+        let items = set.places(tasks: tasks).map(item(for:))
         return reading ? items.filter { $0 == item(for: place) } : items
     }
 
     /// What is drawn of `set` on the drum: what it holds while it is in `front` or the drum is `turning`; nothing for the
     /// set behind at rest (`setsDrum`).
-    static func drawnItems(_ set: TabSet, front: TabSet, turning: Bool, place: Place, reading: Bool) -> [Item] {
-        set == front || turning ? drumItems(set, place: place, reading: reading) : []
+    static func drawnItems(
+        _ set: TabSet, front: TabSet, turning: Bool, place: Place, reading: Bool, tasks: Bool = false
+    ) -> [Item] {
+        set == front || turning ? drumItems(set, place: place, reading: reading, tasks: tasks) : []
     }
 
     /// A page as a tab: one of the mail stack's, or one of the second set's.
@@ -58,7 +62,9 @@ extension TopBar {
 
     /// Whether the row fits with `set` on the drum and its chosen tab named (`BarFit`).
     func fits(_ items: [Item], set: TabSet, room: CGFloat) -> Bool {
-        let row = items.flatMap { $0 == .drum ? TopBar.drumItems(set, place: place, reading: reading) : [$0] }
+        let row = items.flatMap {
+            $0 == .drum ? TopBar.drumItems(set, place: place, reading: reading, tasks: tasks) : [$0]
+        }
         return BarFit.fits(row, room: room, title: { title(of: $0, names: true) })
     }
 
@@ -85,7 +91,7 @@ extension TopBar {
                 GlassEffectContainer(spacing: ControlSize.spacing) {
                     HStack(spacing: ControlSize.spacing) {
                         let drawn = TopBar.drawnItems(
-                            set, front: front, turning: turning, place: place, reading: reading)
+                            set, front: front, turning: turning, place: place, reading: reading, tasks: tasks)
                         ForEach(drawn) { item in
                             Group {
                                 switch item {
@@ -188,13 +194,13 @@ extension TopBar {
     func turnByVoiceOver() {
         let next = front.other
         turn()
-        let first = TopBar.drumItems(next, place: place, reading: reading).first
+        let first = TopBar.drumItems(next, place: place, reading: reading, tasks: tasks).first
         Task { @MainActor in
             // Once the turn has drawn it.
             try? await Task.sleep(for: .milliseconds(100))
             focusedTab = first
             try? await Task.sleep(for: .milliseconds(100))
-            AccessibilityNotification.Announcement(next.announcement).post()
+            AccessibilityNotification.Announcement(next.announcement(tasks: tasks)).post()
         }
     }
 
@@ -224,7 +230,7 @@ extension TopBar {
             .accessibilityLabel(page.title)
             .accessibilityValue(count > 0 ? "\(count)" : "")
             .accessibilityAddTraits(selected ? .isSelected : [])
-            .modifier(TurnAction(from: .pages, turn: turnByVoiceOver))
+            .modifier(TurnAction(from: .pages, tasks: tasks, turn: turnByVoiceOver))
             .modifier(Behind(behind))
         }
     }
@@ -242,11 +248,13 @@ extension TopBar {
 /// Notifications"); nothing for a tab that is in no set (`from` nil, the Mac's).
 struct TurnAction: ViewModifier {
     let from: TabSet?
+    /// Whether the first set holds Tasks (`TopBar.tasks`).
+    var tasks = false
     let turn: () -> Void
 
     func body(content: Content) -> some View {
         if let from {
-            content.accessibilityAction(named: Text(verbatim: from.other.showWords), turn)
+            content.accessibilityAction(named: Text(verbatim: from.other.showWords(tasks: tasks)), turn)
         } else {
             content
         }

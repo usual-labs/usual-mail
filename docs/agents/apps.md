@@ -76,7 +76,8 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   from the copy): open, at the name's right in the time colour; narrow, a 14-high white capsule at the top-right with a
   9-point number, drawn above the rail's glass container (`railBadges()`; see known-issues); none hidden, "99+" above
   99. The all-inboxes circle, picked, has a dot in it (`radio-button`, `.allInboxesChosen`).
-- **Tabs** (`Shell/TopBar.swift`, `Shell/Place.swift`): Home, Feed (newsletters; the design's name, frame 8:71, so
+- **Tabs** (`Shell/TopBar.swift`, `Shell/Place.swift`; since 2026-12-05 in the order Home, Tasks, Updates, Feed,
+  Receipts, Tasks only on a server with it, apps-lists.md): Home, Feed (newsletters; the design's name, frame 8:71, so
   the raw value and launch option stay `reads`), Receipts (invoices and receipts; the design says "Fax", kept
   Receipts), Updates (named Notifications until 2026-12-05, apps-lists.md; owner's request of 2026-11-19; icon
   `notification-square` from the Hugeicons free set,

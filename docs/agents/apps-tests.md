@@ -241,6 +241,15 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
   unchanged. Ten mutations of the sorting and the words, all caught (two by a test trapping on a part left empty).
   `SeenTickTests`, `PhoneTests` ("Updates" named on every screen but the narrowest with a three-digit count),
   `TabSetTests`, `RowMenuTests`, `CategoryListTests` and the Kit's `OnboardingTests` say the new words.
+- `TasksTests` (UI) and `TasksModelTests` (Kit), 2026-12-05, Tasks against the design: each task's section on the
+  person's date (a past appointment not open, a past to-do or request overdue, a date that isn't one as none), the order
+  within a section, a notification with an open task only in Tasks and a conversation's in Tasks and Home, a group's
+  newest thread deciding (a moved check-up one Tasks row; a cancelled booking one Updates row), Tasks rows by section,
+  the rows' words, the undo strip's and the menus' choices with and without Tasks, Updates without what Tasks takes only
+  on a server with it, the Tasks tab's dot, and the iPhone's row with five tabs; in the Kit, the task decoding (an
+  unknown kind and source kept), the counts and the server's word, "Add to Tasks" and "Not a task" as shown at once and
+  as undo puts them back, the Tasks list from the copy, and a refresh reading `GET /v1/tasks` from a server with Tasks
+  and going on without it from an older one (the bundled sample's).
 - `LongListTests` (UI, 2026-11-27, the owner's lag on changing tabs): Home, Receipts, Notifications, Screening and
   Pinned laid out in an offscreen window as tall as an iPhone show about as fast with 3,000 threads as with 300 (under
   3 times; about 1 to 1.5 now, 8 to 10 when they were built whole, which it was seen to catch). The fastest of five

@@ -156,6 +156,13 @@ extension APIClient {
         try await send(request(.get, "/v1/waiting", query: Self.listQuery(query)))
     }
 
+    /// `GET /v1/tasks`: threads with a task that are let in, not done and not waiting, stacked ones included, newest mail
+    /// first; past appointments too (the apps leave them out by the person's date). A server older than Tasks answers
+    /// `not_found`.
+    public func tasks(_ query: ListQuery = ListQuery()) async throws -> Page<MailThread> {
+        try await send(request(.get, "/v1/tasks", query: Self.listQuery(query)))
+    }
+
     /// `GET /v1/screening`: screened threads that are not done.
     public func screening(_ query: ListQuery = ListQuery()) async throws -> Page<MailThread> {
         try await send(request(.get, "/v1/screening", query: Self.listQuery(query)))

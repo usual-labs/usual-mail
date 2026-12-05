@@ -30,6 +30,11 @@ enum Icon: String, CaseIterable, Sendable {
     case receipts = "invoice-01"
     /// A square with a badge dot, not a bell, so it isn't taken for Snoozed's.
     case notifications = "notification-square"
+    /// Tasks (2026-12-05), and the task mark on a row, drawn from the same free set (`TaskDone01Icon`).
+    case tasks = "task-done-01"
+    /// "Add to Tasks" and "Not a task" in the mail's menus (`TaskAdd01Icon`, `TaskRemove01Icon`).
+    case addTask = "task-add-01"
+    case notTask = "task-remove-01"
     case toReply = "message-circle-reply"
     case pinned = "pin"
     case snoozed = "notification-snooze-01"

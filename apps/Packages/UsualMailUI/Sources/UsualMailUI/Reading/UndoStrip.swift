@@ -76,6 +76,8 @@ enum ActionWords {
         case .categorize(.receipt): "Moved to the paper trail as a receipt."
         case .categorize(.conversation): "Moved to Home."
         case .categorize(.notification): "Moved to updates."
+        case .task: "Added to Tasks."
+        case .notTask: "Not a task."
         case .trash: "Removed."
         case .allowSender: "Let in."
         case .blockSender: "Blocked."

@@ -81,14 +81,16 @@ enum SwipeAction: String, CaseIterable, Identifiable, Sendable {
 /// theirs archived, now and later) and Receipts (left seen, right archive: the owner's words of 2026-11-28, "I also want
 /// the swipe right to swipe left gesture in receipts step", naming no actions; seen as every list's left but the
 /// Feed's, archive as filing a receipt away). Each list offers every action. Home's keys are the ones it had before the
-/// others came. In the card's order of tabs, as Settings lists them.
+/// others came. Tasks (2026-12-05): left snooze, right archive, which is its check. In the card's order of tabs, as
+/// Settings lists them.
 enum SwipeList: String, CaseIterable, Identifiable, Sendable {
-    case home, feed, receipts, notifications
+    case home, tasks, notifications, feed, receipts
 
     /// The list a tab's rows swipe as: each tab its own, so a new tab needs its own choice here.
     init(_ tab: Tab) {
         switch tab {
         case .home: self = .home
+        case .tasks: self = .tasks
         case .reads: self = .feed
         case .receipts: self = .receipts
         case .notifications: self = .notifications
@@ -103,6 +105,7 @@ enum SwipeList: String, CaseIterable, Identifiable, Sendable {
     private var keyName: String {
         switch self {
         case .home: "Home"
+        case .tasks: "Tasks"
         case .receipts: "Receipts"
         // The key the setting is stored under, kept since the tab became Updates (2026-12-05).
         case .notifications: "Notifications"
@@ -113,6 +116,7 @@ enum SwipeList: String, CaseIterable, Identifiable, Sendable {
     var leftDefault: SwipeAction {
         switch self {
         case .home, .receipts, .notifications: .seen
+        case .tasks: .snooze
         case .feed: .unsubscribe
         }
     }
@@ -120,7 +124,7 @@ enum SwipeList: String, CaseIterable, Identifiable, Sendable {
     var rightDefault: SwipeAction {
         switch self {
         case .home: .snooze
-        case .receipts, .notifications, .feed: .archive
+        case .tasks, .receipts, .notifications, .feed: .archive
         }
     }
 
@@ -128,6 +132,7 @@ enum SwipeList: String, CaseIterable, Identifiable, Sendable {
     var title: String {
         switch self {
         case .home: "Swiping on Home"
+        case .tasks: "Swiping on Tasks"
         case .receipts: "Swiping on Receipts"
         case .notifications: "Swiping on Updates"
         case .feed: "Swiping on Feed"
@@ -138,6 +143,7 @@ enum SwipeList: String, CaseIterable, Identifiable, Sendable {
     var footer: String {
         switch self {
         case .home: "What a swipe on a mail on Home does."
+        case .tasks: "What a swipe on a task does. Archive is the same as its check: done."
         case .receipts: "What a swipe on a receipt or an invoice does."
         case .notifications:
             "What a swipe on an update does. On a row of several updates, it does it to all of them."

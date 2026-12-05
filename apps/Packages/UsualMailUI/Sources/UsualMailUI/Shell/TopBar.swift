@@ -46,6 +46,8 @@ struct TopBar: View {
     var namesSettingsTabs = true
     /// The iPhone's row, at the foot of the card.
     var compact = false
+    /// Whether the server has Tasks, so the mail stack's tabs include it (`Tab.shown`, `MailStore.hasTasks`).
+    var tasks = false
     /// On the iPhone, the row's width, so a chosen tab is named only when it fits (`BarFit`); nil names it always.
     var room: CGFloat? = nil
     /// The moment the mail's buttons are drawn for: whether it still waits to come back (`BarAction.button`).
@@ -184,7 +186,7 @@ struct TopBar: View {
     /// it. On Settings: a gap, then its five tabs, at the right. On search: its capsule back, and with a mail open, the
     /// five mail actions after it. `compact`, the iPhone's: no title capsule until a mail is open, and Settings' tabs
     /// with no gap, as the row centres them (`centres`).
-    static func items(place: Place, reading: Bool, compact: Bool = false) -> [Item] {
+    static func items(place: Place, reading: Bool, compact: Bool = false, tasks: Bool = false) -> [Item] {
         let actions = reading ? BarAction.mailActions.map(Item.action) : []
         if compact, !reading, [.toReply, .pinned, .snoozed, .inbox].contains(place) { return [] }
         switch place {
@@ -200,7 +202,7 @@ struct TopBar: View {
         case .screening where reading:
             return [.screening, .gap] + BarAction.screeningActions.map(Item.action)
         case .tab, .screening:
-            return Tab.allCases.map(Item.tab) + [.gap, .screening]
+            return Tab.shown(tasks: tasks).map(Item.tab) + [.gap, .screening]
         }
     }
 
@@ -238,7 +240,7 @@ struct TopBar: View {
             .accessibilityLabel(tab.title)
             .accessibilityValue(dot ? "New mail" : "")
             .accessibilityAddTraits(selected ? .isSelected : [])
-            .modifier(TurnAction(from: tabSet == nil ? nil : .tabs, turn: turnByVoiceOver))
+            .modifier(TurnAction(from: tabSet == nil ? nil : .tabs, tasks: tasks, turn: turnByVoiceOver))
             .modifier(Behind(behind))
         }
     }

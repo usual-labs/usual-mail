@@ -41,8 +41,8 @@ struct WindowBar: View {
         ZStack(alignment: .leading) {
             TopBar(
                 place: tabSet == nil ? $nav.mailPlace : rowPlace, screeningCount: screeningCount,
-                mail: tabs ? open : nil, hidden: !tabs, compact: compact, room: room, now: store.now, dots: dots,
-                tabSet: tabSet, counts: store.counts, turn: turn, back: back, act: act)
+                mail: tabs ? open : nil, hidden: !tabs, compact: compact, tasks: store.hasTasks, room: room,
+                now: store.now, dots: dots, tabSet: tabSet, counts: store.counts, turn: turn, back: back, act: act)
             TopBar(
                 place: .constant(tabs ? .inbox : nav.place), screeningCount: 0,
                 mail: tabs ? nil : open, returnTitle: nav.searchReturnTitle, hidden: tabs,

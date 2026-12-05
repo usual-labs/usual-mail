@@ -226,6 +226,8 @@
                 search: search, searchFocus: searchFocus, read: read, leaveSearch: leaveSearch,
                 openAISettings: openAISettings, fixSync: fixSync, accountsSignInStarted: { nav.accountsSignInStarted() }
             )
+            // The mail page's task check acts as the bar's buttons do (`TaskLine`).
+            .environment(\.actOnOpenMail, OpenMailAction { action, threadID in act(action, on: threadID) })
         }
 
         /// The sync notice's button: Settings' Accounts tab, signing a Gmail inbox in again at once.

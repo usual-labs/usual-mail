@@ -15,10 +15,13 @@ public struct ThreadCounts: Codable, Hashable, Sendable {
     public var waiting: Int
     /// The screening list.
     public var screened: Int
+    /// The Tasks list: threads with a task, past appointments included (the apps leave those out by the person's date).
+    /// Nil from a server older than Tasks, which counts none.
+    public var tasks: Int?
 
     public init(
         home: Int = 0, unread: Int = 0, categories: [Category: Int] = [:], stacks: [Stack: Int] = [:], waiting: Int = 0,
-        screened: Int = 0
+        screened: Int = 0, tasks: Int? = nil
     ) {
         self.home = home
         self.unread = unread
@@ -26,6 +29,7 @@ public struct ThreadCounts: Codable, Hashable, Sendable {
         self.stacks = stacks
         self.waiting = waiting
         self.screened = screened
+        self.tasks = tasks
     }
 
     /// The length of a category's list; 0 when the server doesn't count it.
@@ -44,7 +48,8 @@ public struct ThreadCounts: Codable, Hashable, Sendable {
             home: home - other.home, unread: unread - other.unread,
             categories: categories.merging(other.categories.mapValues { -$0 }, uniquingKeysWith: +),
             stacks: stacks.merging(other.stacks.mapValues { -$0 }, uniquingKeysWith: +),
-            waiting: waiting - other.waiting, screened: screened - other.screened)
+            waiting: waiting - other.waiting, screened: screened - other.screened,
+            tasks: tasks.map { $0 - (other.tasks ?? 0) })
     }
 }
 

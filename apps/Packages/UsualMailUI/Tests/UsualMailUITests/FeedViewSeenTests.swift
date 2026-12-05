@@ -5,7 +5,6 @@ import SwiftUI
 import Testing
 
 @testable import UsualMailKit
-
 @testable import UsualMailUI
 
 /// The real `FeedView`, laid out in an offscreen window as tall as an iPhone, and `FeedSeen` together: the feed says

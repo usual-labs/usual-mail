@@ -154,6 +154,15 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
   - `Address.parseList` reads To, Cc and Bcc fields. `DraftInput.reply(to:)` and `replyAll(to:ownAddress:)` build
     replies in the thread's inbox.
   - Times go out as whole seconds in UTC (`2026-11-16T09:30:00Z`). Times coming in may have fractions or offsets.
+- **Tasks** (2026-12-05, against the design in the private `usual-mail-tasks.md` while the server's `tasks` branch is
+  being built): `MailTask` (core's `Task`; Swift's concurrency has a `Task`), `TaskKind` and `TaskSource` (open enums),
+  `TaskDue` and `TaskInput` (`Models/Task.swift`); `MailThread.task`, `ThreadCounts.tasks` (nil from an older server)
+  and `ServerInfo.tasks`; the actions `.task(TaskInput?)` ("Add to Tasks", which also clears done) and `.notTask`, each
+  applied at once as `ThreadPlacement.applying` guesses (the person's to-do, or the AI's reading kept as theirs; none)
+  and put back by undo, as the task is part of the placement now; `APIClient.tasks` (`GET /v1/tasks`), which a refresh
+  reads with Home, the stacks and waiting, an older server's `not_found` leaving it out; `MailLists.tasks(inbox:now:)`
+  from the copy's category lists; `MailStore.hasTasks` (`ServerInfo.tasks`, or counts that count tasks). Tested in
+  `TasksModelTests` and `ModelTests`' action cases.
 - **`APIClient`**: one method per route in `core/src/api.ts`, the fifth revision's `home`, `category(_:_:)`, `stack`,
   `waiting`, `screening`, `counts`, `aiSettings`, `updateAiSettings(_:)`, `aiStatus` and `testAi` included; `/v1/now`
   and `/v1/piles` are gone. `handled` sends `includeSilent=true` and

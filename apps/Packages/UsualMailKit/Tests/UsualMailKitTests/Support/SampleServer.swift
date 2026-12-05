@@ -267,6 +267,12 @@ final class SampleServer: HTTPTransport {
         } else if route("GET v1/waiting") != nil {
             let waiting = threads(query) { $0.isWaiting(at: data.now) && !$0.done && !$0.screened && !$0.trashed }
             return .json(page(waiting.sorted { ($0.comeBackAt!, $0.id) < ($1.comeBackAt!, $1.id) }, query))
+        } else if route("GET v1/tasks") != nil, data.counts.all.tasks != nil {
+            // Only a server with Tasks, which counts them; an older one answers `not_found`, as the bundled sample does.
+            let tasks = threads(query) {
+                $0.task != nil && !$0.screened && !$0.done && !$0.trashed && !$0.isWaiting(at: data.now)
+            }
+            return .json(page(listed(tasks), query))
         } else if route("GET v1/screening") != nil {
             return .json(page(listed(threads(query) { $0.screened && !$0.done }), query))
         } else if route("GET v1/counts") != nil {

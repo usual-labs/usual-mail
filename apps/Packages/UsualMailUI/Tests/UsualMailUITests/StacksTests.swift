@@ -22,7 +22,7 @@ struct StacksTests {
 
     @Test func eachStacksTopRow() {
         // The mail stack: the four tabs and the screening capsule, as before.
-        let mail = Tab.allCases.map(TopBar.Item.tab) + [.gap, .screening]
+        let mail = Tab.shown(tasks: false).map(TopBar.Item.tab) + [.gap, .screening]
         #expect(TopBar.items(place: Navigation().place, reading: false) == mail)
         #expect(TopBar.items(place: .screening, reading: false) == mail)
         // Settings: only its five tabs, no capsule back.

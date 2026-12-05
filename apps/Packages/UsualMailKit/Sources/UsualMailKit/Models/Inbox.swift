@@ -146,10 +146,13 @@ public struct ServerInfo: Codable, Hashable, Sendable {
     /// The kinds of mailbox this server connects (since 0.2.0): IMAP and Gmail on Node, Gmail alone on Cloudflare. Nil
     /// from an older server, which takes both (`connects`).
     public var providers: [ProviderKind]?
+    /// True: this server has Tasks (`MailThread.task`, the Tasks list, the `task` and `not_task` actions). Nil from an
+    /// older server, which has none: the apps show Updates alone there.
+    public var tasks: Bool?
 
     public init(
         name: String, version: String, apiVersion: Int, googleSignIn: GoogleSignInInfo? = nil, owner: OwnerInfo? = nil,
-        providers: [ProviderKind]? = nil
+        providers: [ProviderKind]? = nil, tasks: Bool? = nil
     ) {
         self.name = name
         self.version = version
@@ -157,6 +160,7 @@ public struct ServerInfo: Codable, Hashable, Sendable {
         self.googleSignIn = googleSignIn
         self.owner = owner
         self.providers = providers
+        self.tasks = tasks
     }
 
     /// Whether this server connects mailboxes of `kind`: listed, or any of the two a server that sends no list takes.

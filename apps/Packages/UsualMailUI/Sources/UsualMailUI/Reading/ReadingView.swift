@@ -43,6 +43,11 @@ struct ReadingView: View {
                     MessageDetails(message: latest, inbox: inbox)
                         .transition(.blurReveal)
                 }
+                if let thread {
+                    // Its task, while open, with its check (`TaskLine`).
+                    TaskLine(thread: thread, inbox: inbox)
+                        .revealOnAppear(delay: Motion.delay(at: 1))
+                }
                 if let thread, let summary = MailPage.summaryLine(thread, inbox: inbox, now: store.now) {
                     // A model's plain text: shown as text, never as markup.
                     Text(verbatim: summary)

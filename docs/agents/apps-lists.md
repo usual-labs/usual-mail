@@ -163,6 +163,32 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
   avatar at 50%, the count in `Theme.quietTime`, fading with `Motion.reveal`; it keeps its place (the sections ignore
   read state). The menu's Mark as read/unread agrees. The tick only on Notifications (`HomeItem`'s opt-in `seen:`);
   Receipts dims its read rows the same way, without it (`dimsWhenRead`).
+- **Tasks** (`Lists/TasksView.swift`, `TaskRules.swift`, `TaskCheck.swift`; the owner's request of 2026-12-05, "tasks
+  need a check button"; the design in the private `usual-mail-tasks.md`, its "What the apps need"): only on a server
+  with Tasks (`MailStore.hasTasks`: `ServerInfo.tasks`, or counts that count tasks, which the copy keeps, so it shows
+  offline too); an older server has Updates alone, by arrival as everywhere. The tab is after Home (Home, Tasks,
+  Updates, Feed, Receipts, the coordinator's suggestion; Updates moved before the Feed for every server). Its threads
+  are the copy's Tasks list (`MailLists.tasks`: a task, let in, not done, not waiting, stacked ones kept; a refresh also
+  reads `GET /v1/tasks`) with the notifications list, as core's `tabRows` (`TabRows`, ported): one row per notification
+  group, the group's newest thread deciding where it goes, to Tasks with an open task and then out of Updates (a
+  notification; `TaskRules.takeFrom`), else to Updates, so a cancellation joined to an appointment's group replaces its
+  task. A conversation with a task is a Tasks row and stays in Home with a small task mark (`Icon.tasks` beside the
+  title, only while the task is open; not on the Tasks row itself). Sections Overdue (a to-do or request past its date),
+  Today, Tomorrow, This week (two to six days on), Later and No date, against the person's date, re-sorted each minute
+  (`TimelineView`), so an appointment whose day has passed goes back to Updates at midnight; within a section by date,
+  then time with all day first, then newest mail; Overdue oldest first. A row is Home's row with `TaskWords` (what to
+  do, else the summary, else the subject, " · " when in the Updates rows' words: "Give consent · tomorrow, 09:30",
+  "Check-up · Thu, 09:40–10:10"; under it Home's line, or "Sender - subject" when the summary is the title) and
+  `TaskCheck` at its right end, a ring that shows its tick under the pointer: done on every thread of the row, with the
+  undo strip ("Archived."). A group's row opens its newest and marks the group read. Swipes as Settings says
+  (`SwipeList.tasks`: left snooze, right archive). Empty: "Nothing to do." The mail page shows an open task above the
+  summary in a white box (`TaskLine`): the mark, the words and the check, which acts as the bar's archive does (back to
+  the list, the undo strip; `actOnOpenMail`). "Add to Tasks" (`.task()`, no details) and "Not a task" (`.notTask`) are
+  in the row's menu and the mail's More on the Mac and the iPhone, through `act` as every action (undo strip "Added to
+  Tasks." and "Not a task."; shown at once and put back by undo, the task being part of `ThreadPlacement`). The Tasks
+  tab's dot on the iPhone counts its rows' threads; Updates' leaves out what Tasks takes. Not built: a count on the tab,
+  a teach prompt after "Not a task", editing a task's words or date. Not run against a server with Tasks: built against
+  the design while the `tasks` branch is being built, the sample has no tasks until it is merged.
 - **To reply, Pinned and Snoozed** (`Lists/RailList.swift`, `RailListView.swift`, `SnoozeWords.swift`, owner's request of
   2026-11-20: "when I set something manually to snooze, reply or pin, it should appear in those lists"): the copy's
   `replyLater` and `setAside` stacks (newest first) and `waiting` (soonest come-back first);

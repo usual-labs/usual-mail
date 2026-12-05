@@ -1,16 +1,25 @@
 import UsualMailKit
 
-/// The tabs across the top: Home, the default, then Feed, Receipts and Updates, which list their categories.
-/// The person's own lists (To reply, Pinned, Snoozed) are the rail's, not tabs (owner's request of 2026-11-19).
+/// The tabs across the top: Home, the default, then Tasks (on a server with Tasks; the owner's request of 2026-12-05),
+/// Updates, Feed and Receipts, the last three listing their categories, in that order since Tasks came (the
+/// coordinator's suggestion: what needs doing first). The person's own lists (To reply, Pinned, Snoozed) are the rail's,
+/// not tabs (owner's request of 2026-11-19).
 public enum Tab: String, CaseIterable, Hashable, Sendable {
     case home
+    case tasks
+    case notifications
     case reads
     case receipts
-    case notifications
+
+    /// The tabs a server shows: every one with Tasks, every one but Tasks on an older server (`MailStore.hasTasks`).
+    static func shown(tasks: Bool) -> [Tab] {
+        tasks ? allCases : allCases.filter { $0 != .tasks }
+    }
 
     var title: String {
         switch self {
         case .home: "Home"
+        case .tasks: "Tasks"
         // The design's name (Figma frame "MacBook Pro 14" - 2"). The raw value and launch option stay `reads`.
         case .reads: "Feed"
         case .receipts: "Receipts"
@@ -27,13 +36,14 @@ public enum Tab: String, CaseIterable, Hashable, Sendable {
         case .reads: [.newsletter]
         case .receipts: [.invoice, .receipt]
         case .notifications: [.notification, .otp]
-        case .home: []
+        case .home, .tasks: []
         }
     }
 
     var icon: Icon {
         switch self {
         case .home: .home
+        case .tasks: .tasks
         case .reads: .reads
         case .receipts: .receipts
         case .notifications: .notifications

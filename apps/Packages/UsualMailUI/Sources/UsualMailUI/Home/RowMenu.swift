@@ -29,7 +29,10 @@ enum RowMenu {
     /// The menu for `thread`; `unread` is whether the row reads as unread, the thread's own state unless given (a
     /// group's row: any of its threads). A thread that waits to come back at `now` can be unsnoozed, and snoozed again
     /// to change its time.
-    static func items(for thread: MailThread, unread: Bool? = nil, now: Date, calendar: Calendar = .current) -> [Item] {
+    /// On a server with Tasks (`tasks`), "Add to Tasks" for a mail without a task, "Not a task" for one with it.
+    static func items(
+        for thread: MailThread, unread: Bool? = nil, now: Date, calendar: Calendar = .current, tasks: Bool = false
+    ) -> [Item] {
         let read: Item = (unread ?? thread.unread) ? .act("Mark as read", .read) : .act("Mark as unread", .unread)
         // Reply later and pin as the mail page's buttons say them: "Remove from To reply" and "Unpin" for a mail
         // already there.
@@ -50,20 +53,38 @@ enum RowMenu {
         last.append(.act("Move to Trash", .trash, destructive: true))
         // Archive, or for a mail already done (only search finds one), "Move to Inbox", as the mail page says it.
         let archive = BarAction.archive.button(for: thread, now: now)
+        let task: [Item] =
+            tasks ? [thread.task == nil ? .act("Add to Tasks", .task()) : .act("Not a task", .notTask)] : []
         let groups: [[Item]] = [
             [.open],
             [read],
             [.act(archive.title, archive.input ?? .done)],
             later,
+            task,
             [.menu("Move to", moveTo)],
             last,
-        ]
+        ].filter { !$0.isEmpty }
         return Array(groups.joined(separator: [.divider]))
     }
 
     /// A mail page button as a menu item: its words and its action. None for a button that opens a menu instead.
     private static func item(_ button: BarButton) -> Item? {
         button.input.map { .act(button.title, $0) }
+    }
+}
+
+/// The menu for a row, with the task's choice on a server with Tasks (`MailStore.hasTasks`).
+private struct RowMenuContent: View {
+    let thread: MailThread
+    let unread: Bool?
+    let now: Date
+    let open: () -> Void
+    let act: (ActionInput) -> Void
+    @Environment(MailStore.self) private var store
+
+    var body: some View {
+        RowMenuItems(
+            items: RowMenu.items(for: thread, unread: unread, now: now, tasks: store.hasTasks), open: open, act: act)
     }
 }
 
@@ -100,7 +121,7 @@ extension View {
         act: @escaping (ActionInput) -> Void
     ) -> some View {
         contextMenu {
-            RowMenuItems(items: RowMenu.items(for: thread, unread: unread, now: now), open: open, act: act)
+            RowMenuContent(thread: thread, unread: unread, now: now, open: open, act: act)
         }
     }
 }

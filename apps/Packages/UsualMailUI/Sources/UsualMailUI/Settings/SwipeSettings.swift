@@ -1,4 +1,5 @@
 import SwiftUI
+import UsualMailKit
 
 /// Settings' choice of what swiping does on Home, Receipts, Notifications and the Feed, each way (`SwipeList`,
 /// `SwipeAction`; the owner's words of 2026-11-25, "these settings should be changable in settings", and of
@@ -6,9 +7,13 @@ import SwiftUI
 /// card's order of tabs, a row a way, the system's menu at its right. On the iPhone and, since the owner's words of
 /// 2026-12-01 ("user can swipe with trackpad"), on the Mac, each kept on its own device.
 struct SwipeSettings: View {
+    @Environment(MailStore.self) private var store
+
     var body: some View {
-        ForEach(SwipeList.allCases) { list in
-            let last = list == SwipeList.allCases.last
+        // Tasks only on a server that has them.
+        let lists = SwipeList.allCases.filter { $0 != .tasks || store.hasTasks }
+        ForEach(lists) { list in
+            let last = list == lists.last
             SettingsView.group(
                 list.title,
                 footer: [list.footer]

@@ -93,6 +93,20 @@ public struct MailLists: Hashable, Sendable {
         waiting.filter { inboxId == nil || $0.inboxId == inboxId }
     }
 
+    /// The Tasks list at `now`, in one inbox or all (`GET /v1/tasks`, worked out from the copy as every list is): threads
+    /// with a task that are let in, not done and not waiting, stacked ones included, newest mail first; past
+    /// appointments too, which the apps leave out by the person's date. Every such thread is in a category's list,
+    /// and a refresh also reads the server's Tasks list, so the copy holds it whole.
+    public func tasks(inbox inboxId: String?, now: Date) -> [MailThread] {
+        var seen = Set<String>()
+        return categories.values.joined()
+            .filter { thread in
+                thread.task != nil && !thread.isWaiting(at: now) && (inboxId == nil || thread.inboxId == inboxId)
+                    && seen.insert(thread.id).inserted
+            }
+            .sorted { $0.lastMessageAt != $1.lastMessageAt ? $0.lastMessageAt > $1.lastMessageAt : $0.id > $1.id }
+    }
+
     /// The screening list in one inbox or all.
     public func screening(inbox inboxId: String?) -> [MailThread] {
         screening.filter { inboxId == nil || $0.inboxId == inboxId }

@@ -9,12 +9,16 @@ import UsualMailKit
 struct TopBarTests {
     @Test func onAPageTheTabsThenTheScreeningQueue() {
         let items = TopBar.items(place: .tab(.home), reading: false)
-        #expect(items == Tab.allCases.map(TopBar.Item.tab) + [.gap, .screening])
+        #expect(items == Tab.shown(tasks: false).map(TopBar.Item.tab) + [.gap, .screening])
+        // With Tasks, after Home.
+        #expect(
+            TopBar.items(place: .tab(.home), reading: false, tasks: true)
+                == Tab.allCases.map(TopBar.Item.tab) + [.gap, .screening])
     }
 
     @Test func theTabsAreExactlyTheFour() {
         // To reply, Pinned and Snoozed are the rail's (owner's request of 2026-11-19).
-        let four: [TopBar.Item] = [.tab(.home), .tab(.reads), .tab(.receipts), .tab(.notifications), .gap, .screening]
+        let four: [TopBar.Item] = [.tab(.home), .tab(.notifications), .tab(.reads), .tab(.receipts), .gap, .screening]
         #expect(TopBar.items(place: .tab(.receipts), reading: false) == four)
         // The rail's lists and the classic inbox are stacks of their own, their title in the tabs' place (owner's words
         // of 2026-11-20); search has its capsule back; Settings its own tabs (`SettingsTabsTests`).
@@ -60,7 +64,8 @@ struct TopBarTests {
             TopBar.items(place: .screening, reading: true)
                 == [.screening, .gap, .action(.letIn), .action(.block), .action(.more)])
         #expect(
-            TopBar.items(place: .screening, reading: false) == Tab.allCases.map(TopBar.Item.tab) + [.gap, .screening])
+            TopBar.items(place: .screening, reading: false)
+                == Tab.shown(tasks: false).map(TopBar.Item.tab) + [.gap, .screening])
         #expect(BarAction.letIn.input == .allowSender && BarAction.block.input == .blockSender)
     }
 

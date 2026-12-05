@@ -74,7 +74,8 @@ struct ServerFetch: Sendable {
         return (threads + screened, complete && done)
     }
 
-    /// Home, each stack and waiting.
+    /// Home, each stack, waiting and, from a server with Tasks, the Tasks list (an older one refuses it, which leaves it
+    /// out).
     private func listedThreads() async throws -> [MailThread] {
         var threads = try await all { cursor in try await client.home(ListQuery(cursor: cursor, limit: pageSize)) }.0
         for stack in Stack.known {
@@ -83,6 +84,8 @@ struct ServerFetch: Sendable {
             }.0
         }
         threads += try await all { cursor in try await client.waiting(ListQuery(cursor: cursor, limit: pageSize)) }.0
+        threads +=
+            (try? await all { cursor in try await client.tasks(ListQuery(cursor: cursor, limit: pageSize)) })?.0 ?? []
         return threads
     }
 

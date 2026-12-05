@@ -40,13 +40,15 @@ struct TabChosenTests {
     @Test func theChosenMailTabStandsOutOverTheSkyAndTheHills() throws {
         Theme.registerFonts()
         for (name, ground) in Self.grounds {
-            for (index, tab) in Tab.allCases.enumerated() {
+            for (index, tab) in Tab.shown(tasks: false).enumerated() {
                 let picture = try Picture(of: bar(.tab(tab), ground: ground))
                 // The four tabs, then the screening capsule at the right.
                 let capsules = Self.capsules(in: picture)
-                try #require(capsules.count == Tab.allCases.count + 1, "\(tab) over the \(name): \(capsules)")
+                try #require(
+                    capsules.count == Tab.shown(tasks: false).count + 1, "\(tab) over the \(name): \(capsules)")
                 check(
-                    picture, capsules: Array(capsules.prefix(Tab.allCases.count)), chosen: index, named: false,
+                    picture, capsules: Array(capsules.prefix(Tab.shown(tasks: false).count)), chosen: index,
+                    named: false,
                     "\(tab) over the \(name)")
             }
         }

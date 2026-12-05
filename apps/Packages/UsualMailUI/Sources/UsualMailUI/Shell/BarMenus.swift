@@ -33,6 +33,13 @@ struct MoreMenu: View {
                 }
             }
             Divider().padding(.vertical, 2)
+            if store.hasTasks {
+                if mail.task == nil {
+                    MenuRow(icon: .addTask, title: "Add to Tasks") { choose(.task()) }
+                } else {
+                    MenuRow(icon: .notTask, title: "Not a task") { choose(.notTask) }
+                }
+            }
             if mail.category != .newsletter {
                 MenuRow(icon: .reads, title: "Move to feed") { choose(.categorize(.newsletter)) }
             }
@@ -124,8 +131,16 @@ struct SnoozeMenu: View {
             }
         }
 
-        /// Moving it to the feed or the paper trail; forward and label, not yet.
+        /// On a server with Tasks, adding it or taking it off; moving it to the feed or the paper trail; forward and
+        /// label, not yet.
         @ViewBuilder private var moves: some View {
+            if store.hasTasks {
+                if mail.task == nil {
+                    item("Add to Tasks", icon: .addTask) { choose(.task()) }
+                } else {
+                    item("Not a task", icon: .notTask) { choose(.notTask) }
+                }
+            }
             if mail.category != .newsletter {
                 item("Move to feed", icon: .reads) { choose(.categorize(.newsletter)) }
             }

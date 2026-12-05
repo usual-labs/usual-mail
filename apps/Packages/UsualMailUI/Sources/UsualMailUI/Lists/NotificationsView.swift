@@ -54,7 +54,9 @@ private struct NotificationList: View {
     @Environment(MailStore.self) private var store
 
     var body: some View {
-        let sections = NotificationSections(store.lists, inbox: inboxId, today: today, now: now)
+        // On a server with Tasks, what the Tasks tab takes is left out (`TabRows`).
+        let sections = NotificationSections(
+            store.lists, inbox: inboxId, today: today, now: now, tasks: store.hasTasks)
         let rows = sections.rows
         let items = TitledRows(sections.parts.map { (title: $0.title, rows: $0.rows) })
         ScrollView {

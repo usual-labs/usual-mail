@@ -12,25 +12,32 @@ struct TabSetTests {
     // MARK: The sets
 
     @Test func theSetsAreTheTabsAndTheSwitchersPages() {
-        #expect(TabSet.tabs.places == [.tab(.home), .tab(.reads), .tab(.receipts), .tab(.notifications)])
-        #expect(TabSet.pages.places == [.toReply, .pinned, .snoozed, .inbox])
-        #expect(TabSet.pages.places == PhoneSwitch.pages)
+        // Home, Updates, Feed and Receipts on a server without Tasks; Tasks after Home on one with it (2026-12-05).
+        #expect(
+            TabSet.tabs.places(tasks: false) == [.tab(.home), .tab(.notifications), .tab(.reads), .tab(.receipts)])
+        #expect(
+            TabSet.tabs.places(tasks: true)
+                == [.tab(.home), .tab(.tasks), .tab(.notifications), .tab(.reads), .tab(.receipts)])
+        #expect(TabSet.pages.places(tasks: false) == [.toReply, .pinned, .snoozed, .inbox])
+        #expect(TabSet.pages.places(tasks: true) == PhoneSwitch.pages)
         #expect(TabSet.tabs.other == .pages && TabSet.pages.other == .tabs)
-        for place in TabSet.tabs.places { #expect(TabSet.holding(place) == .tabs) }
-        for place in TabSet.pages.places { #expect(TabSet.holding(place) == .pages) }
+        for place in TabSet.tabs.places(tasks: true) { #expect(TabSet.holding(place) == .tabs) }
+        for place in TabSet.pages.places(tasks: true) { #expect(TabSet.holding(place) == .pages) }
         // Screening's capsule is in both; search and Settings have rows of their own.
         for place in [Place.screening, .search, .settings] { #expect(TabSet.holding(place) == nil) }
     }
 
     @Test func voiceOverNamesTheSetATurnShows() {
-        #expect(TabSet.pages.showWords == "Show To reply, Pinned, Snoozed and Inbox")
-        #expect(TabSet.tabs.showWords == "Show Home, Feed, Receipts and Updates")
+        #expect(TabSet.pages.showWords(tasks: true) == "Show To reply, Pinned, Snoozed and Inbox")
+        #expect(TabSet.tabs.showWords(tasks: false) == "Show Home, Updates, Feed and Receipts")
+        #expect(TabSet.tabs.showWords(tasks: true) == "Show Home, Tasks, Updates, Feed and Receipts")
         // Said as the set comes round by VoiceOver's action (the review of 0.1.9).
-        #expect(TabSet.pages.names == "To reply, Pinned, Snoozed, Inbox")
-        #expect(TabSet.tabs.names == "Home, Feed, Receipts, Updates")
+        #expect(TabSet.pages.names(tasks: false) == "To reply, Pinned, Snoozed, Inbox")
+        #expect(TabSet.tabs.names(tasks: false) == "Home, Updates, Feed, Receipts")
+        #expect(TabSet.tabs.names(tasks: true) == "Home, Tasks, Updates, Feed, Receipts")
         // And waits its turn after what the focus moving says (the review of 0.1.10).
-        #expect(String(TabSet.pages.announcement.characters) == TabSet.pages.names)
-        #expect(TabSet.pages.announcement.accessibilitySpeechAnnouncementPriority == .low)
+        #expect(String(TabSet.pages.announcement(tasks: true).characters) == TabSet.pages.names(tasks: true))
+        #expect(TabSet.pages.announcement(tasks: true).accessibilitySpeechAnnouncementPriority == .low)
     }
 
     // MARK: Which set shows
@@ -277,10 +284,10 @@ struct TabSetTests {
     // MARK: The row
 
     @Test func theRowHoldsTheDrumTheGapAndScreening() {
-        for place in TabSet.allCases.flatMap(\.places) + [.screening] {
+        for place in TabSet.allCases.flatMap { $0.places(tasks: true) } + [.screening] {
             #expect(TopBar.setItems(place: place, reading: false) == [.drum, .gap, .screening])
         }
-        for place in TabSet.allCases.flatMap(\.places) {
+        for place in TabSet.allCases.flatMap { $0.places(tasks: true) } {
             #expect(
                 TopBar.setItems(place: place, reading: true)
                     == [.drum, .gap] + BarAction.mailActions.map(TopBar.Item.action))
@@ -299,7 +306,10 @@ struct TabSetTests {
 
     @Test func theDrumHoldsEachSetsTabsAndWithAMailOnlyTheOneItCameFrom() {
         #expect(
-            TopBar.drumItems(.tabs, place: .toReply, reading: false) == Tab.allCases.map(TopBar.Item.tab))
+            TopBar.drumItems(.tabs, place: .toReply, reading: false)
+                == Tab.shown(tasks: false).map(TopBar.Item.tab))
+        #expect(
+            TopBar.drumItems(.tabs, place: .toReply, reading: false, tasks: true) == Tab.allCases.map(TopBar.Item.tab))
         #expect(
             TopBar.drumItems(.pages, place: .tab(.home), reading: false) == PhoneSwitch.pages.map(TopBar.Item.page))
         #expect(TopBar.drumItems(.pages, place: .pinned, reading: true) == [.page(.pinned)])
@@ -339,7 +349,8 @@ struct TabSetTests {
     @Test func theSecondSetIsMeasuredAsTheFirst() {
         // Its tabs are capsules as the first set's: "To reply" named where "Home" would be.
         let words: (String) -> CGFloat = { CGFloat($0.count) * 7 }
-        let first: [TopBar.Item] = Tab.allCases.map(TopBar.Item.tab) + [.gap, .screening]
+        // As many as an older server's four tabs.
+        let first: [TopBar.Item] = Tab.shown(tasks: false).map(TopBar.Item.tab) + [.gap, .screening]
         let second: [TopBar.Item] = PhoneSwitch.pages.map(TopBar.Item.page) + [.gap, .screening]
         let name: [TopBar.Item: String] = [.tab(.receipts): "To reply", .page(.toReply): "To reply"]
         #expect(

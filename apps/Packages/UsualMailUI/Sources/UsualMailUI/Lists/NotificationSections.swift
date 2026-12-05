@@ -52,9 +52,13 @@ struct NotificationSections: Equatable {
 
     /// Groups `threads` (any order) into rows and sorts them into the four parts against the person's `today`.
     init(_ threads: [MailThread], today: CalendarDay, timeZone: TimeZone = .current) {
+        self.init(rows: NotificationRow.rows(threads), today: today, timeZone: timeZone)
+    }
+
+    /// Sorts `rows`, in the order of each row's newest mail, into the four parts against the person's `today`.
+    init(rows: [NotificationRow], today: CalendarDay, timeZone: TimeZone = .current) {
         var parts: [When: [NotificationRow]] = [:]
-        // In the order of each row's newest mail.
-        for row in NotificationRow.rows(threads) {
+        for row in rows {
             parts[When(arrived: row.shown.lastMessageAt, today: today, in: timeZone), default: []].append(row)
         }
         self.today = parts[.today] ?? []
@@ -65,11 +69,19 @@ struct NotificationSections: Equatable {
 
     /// The notifications the copy lists at `now`, in one inbox or all, sorted against the person's `today`. A snoozed
     /// thread is left out until it comes back (`CategoryList`), so a group whose newest mail is snoozed shows its next,
-    /// counts only the threads shown, and a group whose every thread is snoozed has no row.
-    init(_ lists: MailLists, inbox inboxId: String?, today: CalendarDay, now: Date, timeZone: TimeZone = .current) {
-        self.init(
-            CategoryList(lists, tab: .notifications, inbox: inboxId, now: now).threads, today: today, timeZone: timeZone
-        )
+    /// counts only the threads shown, and a group whose every thread is snoozed has no row. On a server with Tasks
+    /// (`tasks`), what the Tasks tab takes is left out (`TabRows`): a group whose newest mail has an open task.
+    init(
+        _ lists: MailLists, inbox inboxId: String?, today: CalendarDay, now: Date, timeZone: TimeZone = .current,
+        tasks: Bool = false
+    ) {
+        let threads = CategoryList(lists, tab: .notifications, inbox: inboxId, now: now).threads
+        guard tasks else {
+            self.init(threads, today: today, timeZone: timeZone)
+            return
+        }
+        let rows = TabRows(updates: threads, tasks: lists.tasks(inbox: inboxId, now: now), today: today).updates
+        self.init(rows: rows, today: today, timeZone: timeZone)
     }
 
     /// The parts that have mail, in order; an empty part isn't shown.

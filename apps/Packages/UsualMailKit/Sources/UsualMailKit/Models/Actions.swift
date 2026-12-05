@@ -84,11 +84,16 @@ public enum ActionInput: Codable, Hashable, Sendable {
     /// Screening answer: never show this sender again.
     case blockSender
     case trash
+    /// "Add to Tasks": the thread is a task, whatever the AI reads, with any details given (the rest from the AI's
+    /// reading). It also clears `done`, as a task is open (docs/contract.md, "Tasks"; since the server's Tasks).
+    case task(TaskInput? = nil)
+    /// "Not a task": the thread is no task, whatever the AI reads.
+    case notTask
     /// A kind a newer server sends. Kept whole so it encodes back unchanged.
     case unknown(kind: String, payload: JSONValue)
 
     private enum Key: String, CodingKey {
-        case kind, category, stack, at, ifNoReply
+        case kind, category, stack, at, ifNoReply, task
     }
 
     /// The `kind` in the JSON, for example `come_back`.
@@ -106,6 +111,8 @@ public enum ActionInput: Codable, Hashable, Sendable {
         case .allowSender: "allow_sender"
         case .blockSender: "block_sender"
         case .trash: "trash"
+        case .task: "task"
+        case .notTask: "not_task"
         case .unknown(let kind, _): kind
         }
     }
@@ -137,6 +144,8 @@ public enum ActionInput: Codable, Hashable, Sendable {
         case "allow_sender": self = .allowSender
         case "block_sender": self = .blockSender
         case "trash": self = .trash
+        case "task": self = .task(try container.decodeIfPresent(TaskInput.self, forKey: .task))
+        case "not_task": self = .notTask
         default: self = .unknown(kind: kind, payload: try JSONValue(from: decoder))
         }
     }
@@ -154,6 +163,7 @@ public enum ActionInput: Codable, Hashable, Sendable {
         case .comeBack(let at, let ifNoReply):
             try container.encode(at, forKey: .at)
             try container.encodeIfPresent(ifNoReply, forKey: .ifNoReply)
+        case .task(let details): try container.encodeIfPresent(details, forKey: .task)
         default: break
         }
     }
@@ -212,7 +222,7 @@ public struct ActionRecord: Codable, Hashable, Sendable, Identifiable, Versioned
 }
 
 /// The part of a thread that actions change and undo puts back: category, screened, done, stack, come-back time,
-/// unread and trashed (docs/contract.md, "Actions and undo").
+/// unread, trashed and, since Tasks, the task (docs/contract.md, "Actions and undo").
 public struct ThreadPlacement: Hashable, Sendable {
     public var category: Category
     public var screened: Bool
@@ -222,6 +232,7 @@ public struct ThreadPlacement: Hashable, Sendable {
     public var comeBackIfNoReply: Bool?
     public var unread: Bool
     public var trashed: Bool
+    public var task: MailTask? = nil
 
     /// What the thread is expected to look like once the server has applied `action`, as the contract describes
     /// each action. The app shows this straight away; the server's own copy of the thread replaces it.
@@ -256,6 +267,13 @@ public struct ThreadPlacement: Hashable, Sendable {
             next.comeBackIfNoReply = nil
         case .allowSender: next.screened = false
         case .trash: next.trashed = true
+        case .task(let details):
+            // The person's task, with what they gave and the AI's reading for the rest, as the server serves it.
+            next.done = false
+            next.task = MailTask(
+                kind: details?.kind ?? task?.kind ?? .todo, action: details?.action ?? task?.action,
+                due: details?.due ?? task?.due, source: .person)
+        case .notTask: next.task = nil
         case .unknown: break
         }
         return next
@@ -267,7 +285,7 @@ extension MailThread {
         get {
             ThreadPlacement(
                 category: category, screened: screened, done: done, stack: stack, comeBackAt: comeBackAt,
-                comeBackIfNoReply: comeBackIfNoReply, unread: unread, trashed: trashed)
+                comeBackIfNoReply: comeBackIfNoReply, unread: unread, trashed: trashed, task: task)
         }
         set {
             category = newValue.category
@@ -278,6 +296,7 @@ extension MailThread {
             comeBackIfNoReply = newValue.comeBackIfNoReply
             unread = newValue.unread
             trashed = newValue.trashed
+            task = newValue.task
         }
     }
 

@@ -111,6 +111,12 @@ struct Pages: View {
                     // A pull shows the feed afresh, what was read meanwhile under the marker.
                     .checksForMail(inboxId) { feedSeen.newShowing() }
             }
+        case .tab(.tasks):
+            stacked {
+                TasksView(inboxId: inboxId, open: read)
+                    .environment(\.keptScroll, kept)
+                    .checksForMail(inboxId)
+            }
         case .tab(.notifications):
             stacked {
                 NotificationsView(inboxId: inboxId, expanded: $expandedGroups, open: read)

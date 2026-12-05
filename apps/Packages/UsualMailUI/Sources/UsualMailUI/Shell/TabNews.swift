@@ -35,19 +35,29 @@ final class TabNews {
         "\(thread.id)\u{0}\(thread.lastMessageAt.timeIntervalSince1970)"
     }
 
-    /// What `tab` lists at `now`, in one inbox or all: Home's list, or the tab's categories without what is snoozed
-    /// (`CategoryList`).
-    static func threads(on tab: Tab, in lists: MailLists, inbox: String?, now: Date) -> [MailThread] {
-        tab == .home ? lists.home(inbox: inbox) : CategoryList(lists, tab: tab, inbox: inbox, now: now).threads
+    /// What `tab` lists at `now`, in one inbox or all: Home's list, the tab's categories without what is snoozed
+    /// (`CategoryList`), and on a server with Tasks (`tasks`) Tasks' rows' threads, Updates without what Tasks takes.
+    static func threads(on tab: Tab, in lists: MailLists, inbox: String?, now: Date, tasks: Bool = false)
+        -> [MailThread]
+    {
+        let today = CalendarDay(now, in: .current)
+        switch tab {
+        case .home: return lists.home(inbox: inbox)
+        case .tasks:
+            return tasks ? TaskSections(lists, inbox: inbox, today: today, now: now).rows.flatMap(\.threads) : []
+        case .notifications where tasks:
+            return NotificationSections(lists, inbox: inbox, today: today, now: now, tasks: true).all
+        default: return CategoryList(lists, tab: tab, inbox: inbox, now: now).threads
+        }
     }
 
     /// The tabs with a dot: each but `shown` (the one chosen, which needs none) that lists an unread thread not seen
     /// there.
-    func dots(in lists: MailLists, inbox: String?, now: Date, except shown: Tab?) -> Set<Tab> {
+    func dots(in lists: MailLists, inbox: String?, now: Date, except shown: Tab?, tasks: Bool = false) -> Set<Tab> {
         Set(
-            Tab.allCases.filter { tab in
+            Tab.shown(tasks: tasks).filter { tab in
                 guard tab != shown, let seen = seen[tab] else { return false }
-                return Self.threads(on: tab, in: lists, inbox: inbox, now: now).contains {
+                return Self.threads(on: tab, in: lists, inbox: inbox, now: now, tasks: tasks).contains {
                     $0.unread && !seen.contains(Self.mark(of: $0))
                 }
             })
@@ -59,17 +69,17 @@ final class TabNews {
     /// as small as the copy. Saved when it changed, unless `keeps` is false: the sample's threads never reach what a
     /// paired server's lists are later compared with (they would count as seen, and the paired copy's unread mail as
     /// new).
-    func update(lists: MailLists, inbox: String?, now: Date, looking: Tab?, keeps: Bool = true) {
+    func update(lists: MailLists, inbox: String?, now: Date, looking: Tab?, keeps: Bool = true, tasks: Bool = false) {
         let every = lists.everyThread
         guard !every.isEmpty else { return }
         let held = Set(every.map(Self.mark(of:)))
         var next = seen
-        for tab in Tab.allCases where next[tab] == nil {
-            next[tab] = Set(Self.threads(on: tab, in: lists, inbox: nil, now: now).map(Self.mark(of:)))
+        for tab in Tab.shown(tasks: tasks) where next[tab] == nil {
+            next[tab] = Set(Self.threads(on: tab, in: lists, inbox: nil, now: now, tasks: tasks).map(Self.mark(of:)))
         }
         if let looking {
             next[looking, default: []].formUnion(
-                Self.threads(on: looking, in: lists, inbox: inbox, now: now).map(Self.mark(of:)))
+                Self.threads(on: looking, in: lists, inbox: inbox, now: now, tasks: tasks).map(Self.mark(of:)))
         }
         for tab in Tab.allCases {
             next[tab]?.formIntersection(held)
@@ -88,5 +98,7 @@ final class TabNews {
         let inbox: String?
         let looking: Tab?
         let loaded: Bool
+        /// Whether the server has Tasks (`MailStore.hasTasks`).
+        var tasks = false
     }
 }

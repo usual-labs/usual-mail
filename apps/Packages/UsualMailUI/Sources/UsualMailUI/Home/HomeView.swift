@@ -90,6 +90,9 @@ struct HomeItem: View {
     /// On a Notifications row, its seen tick at the right end, which marks the row seen or unseen without opening it,
     /// and a seen row drawn dimmed (`RowLook`). Nil keeps today's look, as every other list does.
     var seen: SeenTick? = nil
+    /// On a Tasks row, its check at the right end, which marks it done (`TaskCheck`). Elsewhere a row whose thread has
+    /// an open task shows the task mark beside its title instead.
+    var check: TaskCheck? = nil
     /// On Receipts, a read row drawn dimmed as a seen Notifications row is, without the tick (the owner's words of
     /// 2026-11-29: "reduce the opacity of the ones which are seen or read already, just like how we do it in
     /// notifications").
@@ -118,6 +121,11 @@ struct HomeItem: View {
                             .font(Theme.sans(12))
                             .foregroundStyle(look.title)
                             .lineLimit(1)
+                        if showsTaskMark {
+                            // A conversation with a task stays in Home, with this mark (the coordinator's default).
+                            Icon.tasks.view(size: 12, tint: Theme.secondary)
+                                .help("On your Tasks")
+                        }
                         Spacer(minLength: 12)
                         if let when {
                             Text(verbatim: when)
@@ -145,8 +153,8 @@ struct HomeItem: View {
                         if let updates { updates.room }
                     }
                 }
-                // Room for the seen tick, its own button over the row as the count is.
-                if seen != nil { SeenTick.room }
+                // Room for the seen tick or the check, each its own button over the row as the count is.
+                if seen != nil || check != nil { SeenTick.room }
             }
             .contentShape(Rectangle())
             .rowHover()
@@ -171,15 +179,23 @@ struct HomeItem: View {
             }
         }
         .overlay(alignment: .bottomTrailing) {
-            if let updates { updates.padding(.trailing, seen == nil ? 0 : SeenTick.side + 8) }
+            if let updates { updates.padding(.trailing, seen == nil && check == nil ? 0 : SeenTick.side + 8) }
         }
         .overlay(alignment: .trailing) { seen?.hovered(hovering) }
+        .overlay(alignment: .trailing) { check }
     }
 
     /// How the row is drawn: a Notifications row by its seen tick's state; on Receipts, dimmed once read; else as
     /// usual.
     static func look(seen: SeenState?, dimsWhenRead: Bool, unread: Bool) -> RowLook {
         seen?.look ?? (dimsWhenRead && !unread ? .seen : .normal)
+    }
+
+    /// Whether the row shows the task mark: its thread has a task that is open on the person's date, and the row isn't a
+    /// Tasks row, which has its check instead.
+    private var showsTaskMark: Bool {
+        guard check == nil, let task = thread.task else { return false }
+        return TaskRules.isOpen(task, today: CalendarDay(store.now, in: .current))
     }
 
     /// The row reads as unread when its thread is, or on a group's row, when any of the group's threads is.
@@ -212,7 +228,7 @@ struct HomeItem: View {
     }
 
     private var accessibilityText: String {
-        let state = unread ? "New. " : ""
+        let state = (unread ? "New. " : "") + (showsTaskMark ? "Task. " : "")
         let comesBack = when.map { ". \($0.prefix(1).uppercased())\($0.dropFirst())" } ?? ""
         return "\(state)\(words?.title ?? thread.subject). \(line)\(comesBack)"
     }

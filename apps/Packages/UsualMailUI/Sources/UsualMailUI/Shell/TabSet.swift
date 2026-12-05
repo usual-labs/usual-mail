@@ -7,15 +7,15 @@ import UsualMailKit
 /// menu's four pages, each with the screening capsule at its right. A swipe up or down on the tabs turns from one to
 /// the other (`TabSwipe`); a tap opens a page. Here rather than in the iPhone's window, so the Mac's test run tests it.
 enum TabSet: CaseIterable, Hashable, Sendable {
-    /// Home, Feed, Receipts and Notifications.
+    /// Home, Tasks (on a server with Tasks), Updates, Feed and Receipts.
     case tabs
     /// To reply, Pinned, Snoozed and the Inbox page, as the switcher's menu lists them (`PhoneSwitch.pages`).
     case pages
 
-    /// Its pages, in the row's order.
-    var places: [Place] {
+    /// Its pages, in the row's order; the mail stack's tabs as the server shows them (`Tab.shown`, `tasks`).
+    func places(tasks: Bool) -> [Place] {
         switch self {
-        case .tabs: Tab.allCases.map(Place.tab)
+        case .tabs: Tab.shown(tasks: tasks).map(Place.tab)
         case .pages: PhoneSwitch.pages
         }
     }
@@ -23,27 +23,28 @@ enum TabSet: CaseIterable, Hashable, Sendable {
     /// The other set.
     var other: TabSet { self == .tabs ? .pages : .tabs }
 
-    /// The set with `place` among its tabs; nil for Screening (its capsule is in both), search and Settings.
+    /// The set with `place` among its tabs; nil for Screening (its capsule is in both), search and Settings. Tasks is the
+    /// first set's, even where it doesn't show.
     static func holding(_ place: Place) -> TabSet? {
-        allCases.first { $0.places.contains(place) }
+        allCases.first { $0.places(tasks: true).contains(place) }
     }
 
     /// What VoiceOver says when the set comes round: its tabs' names, "To reply, Pinned, Snoozed, Inbox".
-    var names: String {
-        places.map(\.title).joined(separator: ", ")
+    func names(tasks: Bool) -> String {
+        places(tasks: tasks).map(\.title).joined(separator: ", ")
     }
 
     /// `names` as an announcement that waits until VoiceOver has said what it is saying (the newly focused tab), rather
     /// than cutting it off or being cut off by it.
-    var announcement: AttributedString {
-        var words = AttributedString(names)
+    func announcement(tasks: Bool) -> AttributedString {
+        var words = AttributedString(names(tasks: tasks))
         words.accessibilitySpeechAnnouncementPriority = .low
         return words
     }
 
     /// VoiceOver's custom action on a tab that shows this set: "Show To reply, Pinned, Snoozed and Inbox".
-    var showWords: String {
-        let names = places.map(\.title)
+    func showWords(tasks: Bool) -> String {
+        let names = places(tasks: tasks).map(\.title)
         return "Show " + names.dropLast().joined(separator: ", ") + " and " + (names.last ?? "")
     }
 

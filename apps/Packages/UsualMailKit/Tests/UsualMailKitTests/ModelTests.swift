@@ -282,6 +282,12 @@ struct ActionInputEncodingTests {
         (.allowSender, #"{"kind":"allow_sender"}"#),
         (.blockSender, #"{"kind":"block_sender"}"#),
         (.trash, #"{"kind":"trash"}"#),
+        (.task(), #"{"kind":"task"}"#),
+        (
+            .task(TaskInput(kind: .appointment, action: "Dentist", due: TaskDue(date: "2026-11-20", time: "09:30"))),
+            #"{"kind":"task","task":{"action":"Dentist","due":{"date":"2026-11-20","time":"09:30"},"kind":"appointment"}}"#
+        ),
+        (.notTask, #"{"kind":"not_task"}"#),
     ]
 
     @Test(arguments: cases)

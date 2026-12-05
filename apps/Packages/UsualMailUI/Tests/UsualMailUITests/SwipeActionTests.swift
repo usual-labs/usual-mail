@@ -34,15 +34,19 @@ struct SwipeActionTests {
         #expect(SwipeAction.allCases.contains(.block) && SwipeAction.unsubscribe.title == "Unsubscribe")
         // Each list and way has its own setting; Home keeps the keys it had.
         let keys = SwipeList.allCases.flatMap { [$0.leftKey, $0.rightKey] }
-        #expect(Set(keys).count == 8)
+        #expect(Set(keys).count == 10)
         #expect(SwipeList.home.leftKey == "UsualMailSwipeLeft" && SwipeList.home.rightKey == "UsualMailSwipeRight")
         // The others keep theirs, so a choice made before Receipts came stays.
         #expect(SwipeList.notifications.leftKey == "UsualMailSwipeNotificationsLeft")
         #expect(SwipeList.feed.rightKey == "UsualMailSwipeFeedRight")
         #expect(SwipeList.receipts.leftKey == "UsualMailSwipeReceiptsLeft")
-        #expect(Set(SwipeList.allCases.map(\.title)).count == 4)
-        // Settings lists them in the card's order of tabs.
-        #expect(SwipeList.allCases == [.home, .feed, .receipts, .notifications])
+        #expect(Set(SwipeList.allCases.map(\.title)).count == 5)
+        // Settings lists them in the card's order of tabs, Tasks after Home since 2026-12-05.
+        #expect(SwipeList.allCases == [.home, .tasks, .notifications, .feed, .receipts])
+        // Tasks: left snooze, right archive, its check; its own keys.
+        #expect(SwipeList.tasks.leftDefault == .snooze && SwipeList.tasks.rightDefault == .archive)
+        #expect(SwipeList.tasks.leftKey == "UsualMailSwipeTasksLeft" && SwipeList(.tasks) == .tasks)
+        #expect(SwipeList.tasks.title == "Swiping on Tasks")
     }
 
     @Test func seenMovesAMailBetweenNewAndSeen() throws {

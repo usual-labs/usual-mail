@@ -40,8 +40,8 @@ struct NotificationRow: Equatable, Identifiable {
         return order.compactMap { key in byKey[key].map { NotificationRow(threads: $0, id: key) } }
     }
 
-    /// The row a thread belongs to: its inbox and group, else the thread alone.
-    private static func key(of thread: MailThread) -> String {
+    /// The row a thread belongs to: its inbox and group, else the thread alone. The Tasks tab's rows too (`TabRows`).
+    static func key(of thread: MailThread) -> String {
         guard let group = thread.event?.group, !group.isEmpty else { return "thread\u{0}\(thread.id)" }
         return "group\u{0}\(thread.inboxId)\u{0}\(group)"
     }
