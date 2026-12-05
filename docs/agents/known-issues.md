@@ -5,27 +5,50 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
 ## Open
 
 - **Going back below the Tasks build after notifications' label was renamed** (server and mail, 2026-12-05; corrected
-  after the review of 1972de6; open, by design, with a fix in the build). The Tasks build renames Gmail's `Usual
-  Mail/Notifications` to `Usual Mail/Updates` in place. 0.2.0 knows only the old name: it reads a notification as having
-  lost its label **at the next change Gmail reports on that thread** (read, a label, a new message), turning it into a
-  conversation, and makes the old label anew for new notifications. Renaming forward later doesn't repair those. Fixed
-  by the rename back (contract-sync.md, "Providers"); simulated with 0.2.0's server and this one taking turns on one
-  store and one fake Gmail (a scratch script, not in the repository): without the rename back the flip happens; with it
-  nothing changes category, through 0.2.0, the return and the rename forward. 0.2.0 ran on the store the Tasks build had
-  migrated (0026) without trouble. Not seen on a real mailbox. **The steps, for the release notes:**
+  after the reviews of 1972de6 and 24be613; open, by design, with a fix in the build). The Tasks build renames Gmail's
+  `Usual Mail/Notifications` to `Usual Mail/Updates` in place. 0.2.0 knows only the old name: it reads a notification
+  as having lost its label **at the next change Gmail reports on that thread** (read, a label, a new message), turning
+  it into a conversation, and makes the old label anew for new notifications. Renaming forward later doesn't repair
+  those. Fixed by the rename back (contract-sync.md, "Providers"). 0.2.0 also knows no tasks: it checks threads off and
+  re-files them without touching a task or `Usual Mail/Tasks`; the build puts that in step on return. Simulated with
+  0.2.0's server and this one taking turns on one store and one fake Gmail, one process each (the reviewer's script,
+  not in the repository; last run 2026-12-05 after the review of 24be613): rename back → 0.2.0 checks one task off,
+  re-files another as a receipt, reads a notice → this build: the first stays done and loses its label, the second
+  loses its task and its label, nothing changes category, no corrections, no rename forward by itself; a later read in
+  Gmail reopens nothing; rename forward works. 0.2.0 ran on the store the Tasks build had migrated (0026, 0027) without
+  trouble. Not seen on a real mailbox. **The steps, for the release notes:**
   1. **Before stopping the Tasks build,** rename the label back: `usual-mail labels rename-back` (or, as the owner,
-     `PUT /v1/labels/notifications` with `{ "use": "notifications" }`).
+     `PUT /v1/labels/notifications` with `{ "use": "notifications" }`). It works inbox by inbox, each inbox's sync
+     waiting meanwhile, and the command waits up to 30 minutes.
   2. Read its answer: each Gmail inbox should say `renamed`, `merged` (with the messages moved) or `nothing`; IMAP
-     inboxes say `not_gmail`. If any says `failed`, run it again, and don't go on until none does.
+     inboxes say `not_gmail`. Reconnect any inbox that needs it first: one that needs reconnecting will say `failed`.
+     If any says `failed`, run it again (it is safe to, and redoes only what is left), and don't go on until none does.
   3. Only then stop the Tasks build and start 0.2.0 on the same store. Gmail has `Usual Mail/Notifications` again, which
      0.2.0 reads and writes as before. Tasks and the corrections log stay in the store, unused; a thread's `Usual
-     Mail/Tasks` label stays in Gmail, which 0.2.0 ignores.
-  4. **Coming back:** start the Tasks build. It keeps `Usual Mail/Notifications` and renames nothing by itself; run
-     `usual-mail labels rename-forward` when Updates should return.
+     Mail/Tasks` label stays in Gmail, which 0.2.0 ignores, even on a thread checked off there.
+  4. **Coming back:** start the Tasks build. It keeps `Usual Mail/Notifications` for every inbox, one connected while
+     0.2.0 ran too, and renames nothing by itself. At its start it settles what 0.2.0 did: a thread checked off there
+     stays done and loses its Tasks label; one re-filed to a category without tasks (a receipt, say) loses the AI's task
+     and the label; one whose mail went keeps no task, and its corrections lose their words. None of it counts as a
+     correction. On a thread that has or had a task, a Tasks label added or taken off in Gmail while 0.2.0 ran isn't
+     read as the person's: the thread's task decides, and the label follows it. On any other thread, one added there is
+     read as the person's task at that mail's next change in Gmail. Run `usual-mail labels rename-forward` when Updates
+     should return.
   5. **If 0.2.0 already ran against `Usual Mail/Updates`:** stop it, start the Tasks build, rename back at once, and
      only then return to 0.2.0. Notifications 0.2.0 turned into conversations meanwhile may stay conversations (a rename
      back that had to merge put them back in the simulation; one renamed in place didn't): look through Conversations
      and move them back.
+- **A new server on a mailbox an earlier one renamed doesn't take `Usual Mail/Updates` back** (mail, since the review
+  of 24be613; open, by design). Only this server's own state says a `Usual Mail/Updates` is its own, so a new server,
+  or one reinstalled on a fresh store, reading a mailbox an earlier server renamed treats that label as the person's:
+  it keeps notifications under `Usual Mail/Notifications` (making it anew) and the mail under `Updates` reads as
+  unfiled, so the AI decides it again. Workaround: before setting up the new server, rename `Usual Mail/Updates` back
+  to `Usual Mail/Notifications` in Gmail (or with `rename-back` on the old server); the new server then renames it in
+  place.
+- **A thread whose mail is gone keeps its subject, snippet, participants and summary** (server, pre-existing, recorded
+  after the review of 24be613; open). `refreshThread` marks a thread with no messages left `removed` and, since then,
+  clears its task and its corrections' words, but the thread row keeps what it showed until its inbox is removed. The
+  privacy pages say so. Fix: improvement-ideas.md, "Forget a removed thread's words".
 - **`ai-payment-pipeline`'s "nothing of the mail or the answer in the log" can fail by chance** (server tests, seen
   2026-12-05; open, pre-existing). It asserts that no log line holds "59" (from the answer's amount), but log lines
   hold random thread ids, which can contain "59". Seen once in a full run; passed on every rerun. Fix later: assert on

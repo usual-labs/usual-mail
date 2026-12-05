@@ -581,7 +581,9 @@ present and null when the mail doesn't say: `task` (`todo` or `appointment` for 
 owner's decision after the live run of 2026-12-05), `action`, `dueDate`, `dueTime`, `dueEndTime`. What leaves the server is unchanged: the same data block.
 The wording is `notificationTaskWords` and `conversationTaskWords` in `server/src/ai/task-prompt.ts`, versioned by
 `TASK_PROMPT_VERSION` ("2026-12-05.2" since the live run's changes; "2026-12-05" before). Receipts, invoices,
-newsletters, undecided threads and codes are asked no task.
+newsletters, undecided threads and codes are asked no task. When a thread's category changes, an AI task the new
+category doesn't allow goes (a person's stays); each start does the same for threads an older server re-filed
+(`settleTasksAtStart`, the review of 24be613), and Gmail's Tasks label follows.
 
 **Precision before recall:** a false task hides a notification from Updates. So the words ask for a task "only when the
 mail clearly asks the reader to act" or to attend (updating a payment card after a failed payment or before it expires
@@ -682,15 +684,15 @@ AI's stored task; for a category, its record's model and `CATEGORY_PROMPT_VERSIO
 that recorded it). **Ids and the AI's own values only, never mail text:** the AI's short task line and date (and the
 person's) are kept while the thread is held; **once the thread or its inbox is gone from the server** (a thread removed
 in the mailbox, an inbox removed) the tasks' `action` and `due` on both sides are cleared and the row marked `cleared`,
-keeping its kind, who, `changed`, the categories, model and prompt version. Rows outlive their inbox for that reason (no
-foreign key). A review reads the mail from the store by id while it is still held. **Kept** a year
+keeping its kind, who, `changed`, the categories, model and prompt version; a start clears any an older server left
+(`settleTasksAtStart`). Rows outlive their inbox for that reason (no foreign key). A review reads the mail from the store by id while it is still held. **Kept** a year
 (`CORRECTIONS_KEPT_DAYS`), at most the newest 20,000 (`CORRECTIONS_KEPT_MAX`), pruned at a start and after each write.
 
 **Reading it** (`corrections`, `GET /v1/corrections?since=&until=&inboxId=&cursor=&limit=`, a person only, `needs_person`
 for an agent): the period's rows newest first (since 30 days back and until now by default, both included; at most 1,000
-a page) and the period's `summary`: counts by kind, by kind and who corrected it (`bySource`: person, agent,
-mailbox), by category pair (the AI's → the new), by the thread's sender's domain (while the thread is held, else
-"unknown") and by model and prompt version. `usual-mail corrections` prints it or
+a page; `usual-mail corrections --until <day>` sends that day's last millisecond) and the period's `summary`: counts by kind, by kind and who corrected it (`bySource`: person, agent,
+mailbox), by category pair (the AI's → the new), by the thread's sender's domain (while the thread is held and not
+removed, else "unknown") and by model and prompt version. `usual-mail corrections` prints it or
 its JSON. The connector doesn't offer it: it takes agents' tokens only.
 
 ## Mail is untrusted input to a model

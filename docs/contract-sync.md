@@ -206,7 +206,9 @@ new mail are on the contract's main page.
   does.
 - A message with a ref the server doesn't know is matched by its bytes, or its Message-ID and content, before it counts
   as new, because a move gives a message a new ref (see "Which stored message new mail is" above).
-- A thread whose messages are all gone at the provider is removed, with `thread.removed`.
+- A thread whose messages are all gone at the provider is removed, with `thread.removed`. Its task, the AI's and a
+  person's, goes with it, and its corrections lose their words ([the server's AI](contract-ai.md#corrections)); its
+  subject, snippet, participants and summary stay until its inbox is removed (known-issues.md).
 - A failed sync may set the inbox to `needs_attention`, with words in `statusDetail` and why in `statusReason`
   (below).
 
@@ -329,14 +331,19 @@ filed category does, out of the inbox in its folder, so making it done changes n
   Aside`, and in Gmail `Snoozed` and `Tasks`. `conversation` and `unknown` have none.
 - **Notifications' label renamed to `Usual Mail/Updates`** (the owner's "rename label", 2026-12-05, with the tab's new
   name; the category stays `notification`; settled per inbox since the review of 1972de6). Each Gmail inbox keeps which
-  name holds its notifications (`inboxes.notification_label`: none yet, `updates` or `notifications`). An inbox with
-  none is settled the first time its provider lists labels after a start (`mail/src/gmail/labels.ts`): **only the old
-  `Usual Mail/Notifications` there** → renamed **in place** (`labels.patch` on its id), so every message keeps it and
-  nothing is relabelled (`updates`); **a `Usual Mail/Updates` beside the old name, or with none of the server's other
-  `Usual Mail/` labels** → the person's own, **never adopted**: the inbox keeps `Usual Mail/Notifications` and the
-  server never touches that `Updates` (`notifications`, logged once by inbox id); **`Usual Mail/Updates` alone beside
-  the server's other labels** → one of its servers renamed or made it, as when a new server reads a mailbox back
-  (`updates`); **neither** → `Updates` made when first needed (`updates`). When Gmail refuses the rename, the old name
+  name holds its notifications (`inboxes.notification_label`: none yet, `updates` or `notifications`), saved before the
+  provider goes on (`onNotificationLabel` is awaited). An inbox with none is settled the first time its provider lists
+  labels after a start (`mail/src/gmail/labels.ts`): **only the old `Usual Mail/Notifications` there** → renamed **in
+  place** (`labels.patch` on its id), so every message keeps it and nothing is relabelled (`updates`, `renamed`);
+  **any `Usual Mail/Updates` there** → the person's own, **never adopted** (since the review of 24be613: only this
+  server's own state, an inbox holding `updates` because it renamed or made the label, says a `Updates` is the
+  server's): the inbox keeps or makes `Usual Mail/Notifications` and the server never touches that `Updates`
+  (`notifications`, logged once by inbox id); **neither** → `Updates` made when first needed (`updates`, `created`). So
+  a new server, or one reinstalled on a fresh store, reading a mailbox an earlier one renamed keeps notifications under
+  `Usual Mail/Notifications` and leaves `Updates` as a plain label (its mail reads as unfiled: the AI decides it
+  again). **After a rename back** (`server_state.notifications_renamed_back`, server-wide, since the review of 24be613)
+  an inbox with none, such as one an older server added meanwhile, is given `notifications` and not settled forward,
+  until a rename forward clears it. When Gmail refuses the rename, the old name
   stays in use, written and read, and no second label is made; logged once per inbox and process (the inbox id only),
   tried again when the provider next opens. Once settled, this build never renames by itself. While an inbox holds
   `updates`, a `Usual Mail/Notifications` that an older server made again reads as notifications too (writes go to
@@ -350,10 +357,15 @@ filed category does, out of the inbox in its folder, so making it done changes n
   Mail/Notifications` in place (`renamed`); where an older server already made `Usual Mail/Notifications` again,
   `Updates`' messages are moved onto it (`messages.batchModify`: the old label added and `Updates` removed, no other
   label touched) and the emptied `Updates` deleted (`merged`, with the count moved); with neither there, `nothing`.
-  An inbox that kept the old name, or a person's own `Updates`, is left alone (`nothing`). **Forward:** `Usual
+  An inbox that kept the old name, or a person's own `Updates`, is left alone (`nothing`). **Each inbox's rename runs in
+  its sync queue** (`SyncEngine.exclusive`, since the review of 24be613): its sync and write-back wait, so no new mail is
+  labelled `Updates` meanwhile; a merge also lists `Updates` again until nothing is left (at most 5 rounds, else it
+  stops without deleting and answers `failed`, to run again). Inbox by inbox, so the CLI waits up to 30 minutes.
+  **Forward:** `Usual
   Mail/Notifications` renamed to `Usual Mail/Updates` in place, never merged onto a label already called that (`taken`:
   the inbox keeps the old name). The inbox keeps the asked name from then on (but for `taken`); IMAP inboxes answer
-  `not_gmail`; an inbox that fails answers `failed` (the CLI exits with an error) and can be run again.
+  `not_gmail`; an inbox that fails (one that needs reconnecting does) answers `failed` (the CLI exits with an error),
+  and running it again redoes only what is left.
 - **Going back to 0.2.0 or older** (the review of 1972de6; simulated with 0.2.0's server and this one taking turns on one
   store and one fake Gmail): an older server knows only `Usual Mail/Notifications`. With `Usual Mail/Updates` in Gmail it
   reads a notification as having lost its category's label **at the next change Gmail reports on that thread** (marked
@@ -364,8 +376,17 @@ filed category does, out of the inbox in its folder, so making it done changes n
   late rename back that has to merge (an older server made the old label again) labels each thread still carrying
   `Updates` with `Notifications`, which this build reads as moved there: in the simulation that put the flipped thread
   back; a late one renamed in place repairs nothing, and a former notification moved to another category in the older
-  version meanwhile may be pulled back too (not tried). The steps for release notes are in
-  [known issues](agents/known-issues.md).
+  version meanwhile may be pulled back too (not tried). **Coming back** (the review of 24be613): an older server knows
+  no tasks; it checks threads off (archiving them) and re-files them without touching a task or `Usual Mail/Tasks`, and
+  stores Gmail placements without `task`. This build stores every Gmail placement with `task: true|false`
+  (`withTaskKnown` at ingest, `recordResults`), so a placement without it is an older server's. On a thread with task
+  data here it says nothing of the label, which is then the baseline, never the person's move (no choice, no reopen, no
+  correction); on a thread with none this build never labelled it, so the label wasn't there (`knownTask`) and one the
+  person adds is their move, as after the first upgrade from 0.2.0. At each start,
+  before syncing (`settleTasksAtStart`), a task the thread's category no longer allows goes, a removed thread keeps
+  none, and corrections whose thread is gone lose their words; the repair after each inbox's first sync then writes
+  every thread with task data whose placement says nothing of the label, so a done thread loses it. The steps for
+  release notes are in [known issues](agents/known-issues.md).
 - **`Usual Mail/Tasks`** (Gmail only, since 2026-12-05): on a thread's messages while it has an open task: a task served,
   not done, not screened, and not an appointment whose day has passed where the server runs (dropped after each sync).
   It sits beside the category's label, so a notification that is a task keeps `Usual Mail/Updates` too. Checking a task
@@ -373,7 +394,8 @@ filed category does, out of the inbox in its folder, so making it done changes n
   categories' labels: added there by the person to a thread with no task, the thread becomes the person's task (`source:
   "person"`, the AI's words and date if any, else none; a done thread comes back, kept out of the inbox, as a stack's
   label brings it); taken off a thread with a task that stays not done, it is "Not a task"; both logged as corrections by
-  the mailbox ([the server's AI](contract-ai.md#corrections)). **Done comes first:** a thread archived with its Tasks label
+  the mailbox ([the server's AI](contract-ai.md#corrections)); on a thread with task data, only against a placement this
+  build stored (with `task`), never an older server's (see "Coming back" above). **Done comes first:** a thread archived with its Tasks label
   taken off in the same change is done, which ends its task, never "Not a task" and no correction. **A screened
   stranger's thread** keeps a Tasks label the person adds there: the choice is kept (the label isn't taken off; no
   correction) and its task shows once the sender is let in, never served while screened. The server's own writes are in
