@@ -7,7 +7,7 @@ import { notSyncingAfterMs, type MailProvider, type ProviderOpResult, type SyncP
 import { eq, inArray } from "drizzle-orm";
 import { mayProcess } from "../ai/state.ts";
 import { providerCredentials } from "../google/credentials.ts";
-import { actions, inboxes, type InboxRow } from "../db/index.ts";
+import { actions, inboxes, serverState, type InboxRow } from "../db/index.ts";
 import { failRecords, failUndo } from "../service/actions.ts";
 import { expireSentDrafts, nextSentExpiry } from "../service/drafts.ts";
 import type { Ctx, Hooks, WriteBackTask } from "../service/context.ts";
@@ -162,8 +162,10 @@ export class SyncEngine {
     // With sender pictures on, a provider whose checker the server trusts says what it proved about each From domain.
     const suffixes = this.#ctx.avatars?.suffixes;
     const authentication = suffixes && { organisationalDomain: (domain: string) => suffixes.registrableDomain(domain) };
-    // Which Gmail label holds its notifications, as kept for it; undecided until the provider says (labels.ts).
-    const notificationLabel = inbox.notificationLabel ?? undefined;
+    // Which Gmail label holds its notifications, as kept for it; undecided until the provider says (labels.ts). After a
+    // rename back, the old name for every inbox that hasn't one kept, so none renames forward by itself.
+    const state = await this.#ctx.db.select({ renamedBack: serverState.notificationsRenamedBack }).from(serverState).get();
+    const notificationLabel = inbox.notificationLabel ?? (state?.renamedBack ? "notifications" : undefined);
     return factory(await providerCredentials(this.#ctx, inbox), {
       since,
       ...(authentication && { authentication }),
@@ -175,6 +177,24 @@ export class SyncEngine {
   /** Opens the inbox's provider afresh at its next use: after its notifications label changed (service/labels.ts). */
   async reopen(inboxId: string): Promise<void> {
     await this.#dropProvider(inboxId);
+  }
+
+  /**
+   * Runs `work` in the inbox's own queue, so no sync or write-back of that inbox runs meanwhile; those asked for wait and
+   * run after it, whatever it ends in. For a rename or merge of its notifications label (the review of 24be613: a
+   * write-back between the merge's listing and its delete put the label being deleted on new mail).
+   */
+  async exclusive<T>(inboxId: string, work: () => Promise<T>): Promise<T> {
+    let outcome = { ok: false, error: new Error("Not run") } as { ok: true; value: T } | { ok: false; error: unknown };
+    await this.#queues.enqueue(inboxId, async () => {
+      try {
+        outcome = { ok: true, value: await work() };
+      } catch (error) {
+        outcome = { ok: false, error };
+      }
+    });
+    if (!outcome.ok) throw outcome.error;
+    return outcome.value;
   }
 
   // --- Sync ----------------------------------------------------------------------------------------------

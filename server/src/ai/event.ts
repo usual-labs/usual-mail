@@ -2,7 +2,8 @@
 // owner's request of 2026-11-19, and its audit). Nothing it says is kept unless the server can check it against the
 // text the model was given: a status and what it is about as safe plain lines (a status without relative words, a
 // dispatch with a later date read as arriving: event-lines.ts), a date only when the mail supports it (event-dates.ts),
-// and times only when written, a time marked UTC converted to the server's time zone (event-times.ts). A time with no
+// and times only when written, a time marked UTC, with an offset or with a zone that has one converted to the server's
+// time zone (event-times.ts). A time with no
 // date takes the day its message was sent, moved by a relative word the same message has ("today"); else it is
 // dropped. The reference the mail prints is kept only when written and shaped like one (event-reference.ts), to join
 // notifications about the same thing. A fact that fails is dropped with a reason code, never anything of the mail. Pure.
@@ -11,7 +12,7 @@ import { EVENT_ABOUT_LIMIT, EVENT_STATUS_LIMIT, type NotificationEvent } from "@
 import { checkDate, dateOfTime } from "./event-dates.ts";
 import { arrivingWhenLater, withoutRelativeWords, withoutSender } from "./event-lines.ts";
 import { checkReference } from "./event-reference.ts";
-import { fromUtc, markOf, readTimes, resetTimes } from "./event-times.ts";
+import { fromUtc, markOf, offsetMinutes, readTimes, resetTimes } from "./event-times.ts";
 import { zonedDate, type DatedText } from "./payment-dates.ts";
 import { plainLine } from "./payment.ts";
 import { acceptSummary } from "./prompt.ts";
@@ -27,10 +28,10 @@ export interface EventDrop {
 
 /**
  * What the server changed in an answer, logged by code: it gave a time its date (`dated`), took a relative word out of
- * the status (`relative_word`), named a dispatch with a later date "Arriving" (`arriving`), or converted a time marked
- * UTC to its time zone (`from_utc`).
+ * the status (`relative_word`), named a dispatch with a later date "Arriving" (`arriving`), converted a time marked
+ * UTC to its time zone (`from_utc`), or one marked with another offset or a zone that has one (`from_offset`).
  */
-export type EventChange = "dated" | "relative_word" | "arriving" | "from_utc";
+export type EventChange = "dated" | "relative_word" | "arriving" | "from_utc" | "from_offset";
 
 /** What `checkEvent` keeps, drops and changes; `reference` as the server keeps it (event-reference.ts), never served. */
 export interface CheckedEvent {
@@ -132,10 +133,10 @@ export function checkEvent(value: unknown, text: string, sources: readonly Dated
 
 /**
  * The moment an answer gives, from its checked `date` (an event's, or a task's due date: task.ts): its times when
- * written; with no date, a time takes
- * `dateOfTime`'s or goes; a time marked UTC is converted to `timeZone` on that date, which may move the date (an end
- * that lands on another day goes); one marked with another offset goes and the date stays. Drops and changes are
- * added to the lists given.
+ * written; with no date, a time takes `dateOfTime`'s or goes; a time marked UTC, or with an offset or a zone that has
+ * one ("GMT+1", "+01:00", "CET"), is converted to `timeZone` on that date, which may move the date (an end that lands
+ * on another day goes); one marked with a zone not read goes and the date stays. Drops and changes are added to the
+ * lists given.
  */
 export function checkMoment(raw: Pick<RawEvent, "time" | "endTime">, status: string | null, checkedDate: string | null, text: string, sources: readonly DatedText[], timeZone: string, drops: EventDrop[], changes: EventChange[]): NotificationEvent["when"] {
   const written = readTimes(text);
@@ -176,13 +177,21 @@ export function checkMoment(raw: Pick<RawEvent, "time" | "endTime">, status: str
     else endTime = null;
   }
   const day = date;
-  if (time !== null && marks.time === "utc") {
-    ({ date, time } = fromUtc(day, time, timeZone));
-    changes.push("from_utc");
+  // Minutes east of UTC for a time to convert, or null for one kept as written.
+  const offsetOf = (mark: string | null): number | null => (mark === "utc" ? 0 : mark ? offsetMinutes(mark as never) : null);
+  const changed = (mark: string | null) => {
+    const change: EventChange = mark === "utc" ? "from_utc" : "from_offset";
+    if (!changes.includes(change)) changes.push(change);
+  };
+  const startOffset = time !== null ? offsetOf(marks.time) : null;
+  if (time !== null && startOffset !== null) {
+    ({ date, time } = fromUtc(day, time, timeZone, startOffset));
+    changed(marks.time);
   }
-  if (endTime !== null && marks.endTime === "utc") {
-    const end = fromUtc(day, endTime, timeZone);
-    if (!changes.includes("from_utc")) changes.push("from_utc");
+  const endOffset = endTime !== null ? offsetOf(marks.endTime) : null;
+  if (endTime !== null && endOffset !== null) {
+    const end = fromUtc(day, endTime, timeZone, endOffset);
+    changed(marks.endTime);
     if (end.date === date) endTime = end.time;
     else {
       drops.push({ field: "endTime", reason: "two_days" });

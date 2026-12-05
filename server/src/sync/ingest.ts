@@ -10,7 +10,8 @@ import { sentByServer } from "../service/drafts.ts";
 import { blockedMailArrived } from "../service/senders.ts";
 import { blockedSenders, emitThread, getThread, markKnown, skippedWhileUnknown } from "../service/store.ts";
 import { settleThreadAvatars } from "../avatars/settle.ts";
-import { takeProviderState } from "./placement.ts";
+import { takeProviderState, withTaskKnown } from "./placement.ts";
+import { labelsOnly } from "./writeback.ts";
 import { fitMessage } from "./fit.ts";
 import { becameOwn, changeHeldCopy, contentFingerprint, dropHeldCopy, holdCopy, sameMessage, sentKey, takeHeldCopy } from "./identity.ts";
 import { createThread, dateOf, deleteMessage, findByRef, insertMessage, refreshThread } from "./rows.ts";
@@ -41,11 +42,13 @@ export interface IngestResult {
 export async function ingest(
   ctx: Ctx,
   inbox: InboxRow,
-  batch: SyncBatch,
+  reportedBatch: SyncBatch,
   history: boolean,
   aiNow: boolean,
   options: { imported?: boolean } = {},
 ): Promise<IngestResult> {
+  // Gmail's placements are stored saying whether the Tasks label is there, so one an older version stored is told apart.
+  const batch = labelsOnly(inbox.provider) ? withTaskKnown(reportedBatch) : reportedBatch;
   // An old conversation a person opened from a search of the mailbox (docs/contract-search.md): history, placed as the
   // mailbox has it, but its senders aren't let in by being opened, and the sync's cursor isn't touched.
   const imported = options.imported === true;

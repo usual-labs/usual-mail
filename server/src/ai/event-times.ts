@@ -1,7 +1,9 @@
 // The times a notification writes, for the server's checks on an event (docs/contract-ai.md, "Notification events"):
 // every time the text writes, each with how it is marked: plain (local, kept as written), UTC or GMT (converted to the
-// server's time zone on the event's date), or with another UTC offset (dropped, since the date is kept); and which
-// times follow a word for resetting (a limit's reset is not its event's moment). Pure.
+// server's time zone on the event's date), with a UTC offset it states or a zone it names that has one ("GMT+1",
+// "UTC+01:00", "+01:00", "CET": converted the same way, since the review of the live run of 2026-12-05), or with a zone
+// it can't read ("EST", "IST": dropped, since the date is kept); and which times follow a word for resetting (a limit's
+// reset is not its event's moment). Pure.
 
 import { calendarDate } from "./payment-dates.ts";
 
@@ -19,8 +21,22 @@ const SECONDS = String.raw`(?::\d{2}(?:[.,]\d{1,9})?)?`;
 const UTC_MARK = new RegExp(String.raw`^\s*${SECONDS}\s*\(?(?:utc|gmt)(?:\s*[+±]\s*0{1,2}(?::?00)?)?(?![\p{L}\d+\-−±:])`, "iu");
 /** ... or a "Z" against it, or a numeric offset of zero after its seconds, as ISO 8601 writes them ("T14:30:00.000Z", "T00:00:00+00:00"). */
 const ZULU_MARK = new RegExp(String.raw`^${SECONDS}Z(?![\p{L}\d])|^:\d{2}(?:[.,]\d{1,9})?[+\-−]00:?00(?!\d)`, "u");
-/** ... or UTC or GMT with another offset ("UTC+1", "GMT-05:00"): its sign is written both ways, so it isn't read; or another numeric ISO offset after seconds ("T09:30:00+01:00"). */
-const OFFSET_MARK = new RegExp(String.raw`^\s*${SECONDS}\s*\(?(?:utc|gmt)\s*[+\-−±]\s*\d|^:\d{2}(?:[.,]\d{1,9})?[+\-−]\d{2}:?\d{2}(?!\d)`, "iu");
+/**
+ * ... or UTC or GMT with another offset, read as written ("GMT+1" is an hour ahead of UTC, as mail means it, not as the
+ * tz database's reversed "Etc/GMT+1"): "UTC+1", "GMT-05:00", "(GMT+5:30)".
+ */
+const GMT_OFFSET = new RegExp(String.raw`^\s*${SECONDS}\s*\(?(?:utc|gmt)\s*([+\-−])\s*(\d{1,2})(?::?(\d{2}))?(?![\d:])`, "iu");
+/** ... or a numeric offset: against its seconds, as ISO 8601 writes it ("T09:30:00+01:00"), or after a space, with a plus ("18:30 +01:00"), or with a minus after seconds, as a mail's date line writes it ("09:30:00 -0500"). */
+const NUMERIC_OFFSET = new RegExp(String.raw`^(?::\d{2}(?:[.,]\d{1,9})?\s*\(?|\s*\(?(?=\+))([+\-−])(\d{2}):?(\d{2})(?![\d:])`, "u");
+/** ... or a zone named by a letters-only name with one offset: Central European time in English and German. */
+const NAMED_ZONES: Record<string, number> = { CET: 60, MEZ: 60, CEST: 120, MESZ: 120 };
+const NAMED_ZONE = new RegExp(String.raw`^\s*${SECONDS}\s*\(?(${Object.keys(NAMED_ZONES).join("|")})(?![\p{L}])`, "u");
+/**
+ * ... or a zone name it doesn't read: one that names more than one offset ("IST", "CST", "BST") or one this reader
+ * leaves alone (North American, Australian and Asian ones, in capitals as mail writes them). Such a time is dropped, not
+ * read as local.
+ */
+const UNREAD_ZONE = /^\s*(?::\d{2})?\s*\(?(?:[ECMP][SD]T|ET|PT|CT|MT|AK[SD]T|HST|BST|IST|A[ECW][SD]?T|JST|KST|HKT|SGT|WIB|NZ[SD]T|MSK|WES?T|EES?T)(?![\p{L}])/u;
 /** Right before a time: "UTC" or "GMT" ("resets daily at UTC 00:00"). */
 const UTC_BEFORE = /(?<![\p{L}])(?:utc|gmt)\s*$/iu;
 /**
@@ -29,8 +45,37 @@ const UTC_BEFORE = /(?<![\p{L}])(?:utc|gmt)\s*$/iu;
  */
 const RESET_BEFORE = /(?<![\p{L}])(?:resets?|resetting|renews?|renewal|refresh(?:es)?|zurückgesetzt|erneuert|réinitialis\p{L}*|renouvel\p{L}*)(?![\p{L}])[^.\n]{0,30}$/iu;
 
-/** How a written time is marked. */
-export type TimeMark = "local" | "utc" | "offset";
+/**
+ * How a written time is marked: plain, UTC, a UTC offset it states or a zone's ("+01:00", "-05:30"), or a zone it
+ * doesn't read (`offset`).
+ */
+export type TimeMark = "local" | "utc" | "offset" | `${"+" | "-"}${string}`;
+
+/** An offset as a mark: zero is UTC; one beyond ±14 hours, or not in quarter hours, is no offset there is. */
+function offsetMark(sign: string, hours: string, minutes: string | undefined): TimeMark {
+  const [h, m] = [Number(hours), Number(minutes ?? 0)];
+  if (h > 14 || m % 15 !== 0 || m > 45) return "offset";
+  if (h === 0 && m === 0) return "utc";
+  return `${sign === "+" ? "+" : "-"}${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+
+/** How the text right after a time (and the few characters before it) mark its zone. */
+function zoneOf(after: string, before: string): TimeMark {
+  if (UTC_MARK.test(after) || ZULU_MARK.test(after) || UTC_BEFORE.test(before)) return "utc";
+  const gmt = GMT_OFFSET.exec(after) ?? NUMERIC_OFFSET.exec(after);
+  if (gmt) return offsetMark(gmt[1]!, gmt[2]!, gmt[3]);
+  const named = NAMED_ZONE.exec(after);
+  if (named) return offsetMark("+", String(Math.floor(NAMED_ZONES[named[1]!]! / 60)), String(NAMED_ZONES[named[1]!]! % 60));
+  return UNREAD_ZONE.test(after) ? "offset" : "local";
+}
+
+/** The minutes east of UTC a known offset mark stands for; null for any other mark. */
+export function offsetMinutes(mark: TimeMark): number | null {
+  const known = /^([+-])(\d{2}):(\d{2})$/.exec(mark);
+  if (!known) return null;
+  const minutes = Number(known[2]) * 60 + Number(known[3]);
+  return known[1] === "+" ? minutes : -minutes;
+}
 
 interface Token {
   time: string;
@@ -57,8 +102,7 @@ function tokensOf(text: string): Token[] {
       minute: Number(minutes ?? frenchMinutes ?? 0),
       meridiem: meridiem ? (meridiem.toLowerCase().startsWith("a") ? "am" : "pm") : null,
       marked: Boolean(meridiem || mark || hasMinutes),
-      zone: UTC_MARK.test(after) || ZULU_MARK.test(after) || UTC_BEFORE.test(text.slice(Math.max(0, match.index - 8), match.index)) ? "utc"
-        : OFFSET_MARK.test(after) ? "offset" : "local",
+      zone: zoneOf(after, text.slice(Math.max(0, match.index - 8), match.index)),
       start: match.index,
       end,
     });
@@ -100,18 +144,24 @@ export function timesIn(text: string): Set<string> {
   return new Set(readTimes(text).keys());
 }
 
-/** How a time the text writes reads: UTC when any writing of it is so marked, else as written, else another offset. */
+/**
+ * How a time the text writes reads: UTC when any writing of it is so marked, else as written, else the one offset its
+ * writings state, else a zone not read (`offset`: two offsets, or a zone name it doesn't read).
+ */
 export function markOf(time: string, times: Map<string, Set<TimeMark>>): TimeMark {
   const marks = times.get(time);
-  return marks?.has("utc") ? "utc" : marks?.has("local") || !marks ? "local" : "offset";
+  if (!marks || marks.has("local")) return marks?.has("utc") ? "utc" : "local";
+  if (marks.has("utc")) return "utc";
+  const known = [...marks].filter((mark) => offsetMinutes(mark) !== null);
+  return known.length === 1 && marks.size === 1 ? known[0]! : "offset";
 }
 
-/** A time in UTC on a date, as the date and time it is in `timeZone`. */
-export function fromUtc(date: string, time: string, timeZone: string): { date: string; time: string } {
+/** A time at `offset` minutes east of UTC (UTC by default) on a date, as the date and time it is in `timeZone`. */
+export function fromUtc(date: string, time: string, timeZone: string, offset = 0): { date: string; time: string } {
   const day = calendarDate(date)!;
   const [hour, minute] = time.split(":").map(Number) as [number, number];
   const parts = new Intl.DateTimeFormat("en-US", { timeZone, year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
-    .formatToParts(new Date(Date.UTC(day.year, day.month - 1, day.day, hour, minute)));
+    .formatToParts(new Date(Date.UTC(day.year, day.month - 1, day.day, hour, minute) - offset * 60_000));
   const part = (type: string) => parts.find((each) => each.type === type)!.value;
   return { date: `${part("year")}-${part("month")}-${part("day")}`, time: `${part("hour")}:${part("minute")}` };
 }

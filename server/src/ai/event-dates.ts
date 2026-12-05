@@ -59,7 +59,7 @@ const WEEKDAYS: RegExp[] = Array.from({ length: 7 }, (_, weekday) => {
 
 /**
  * The dates the mail says relative to its own date, in any of its parts: for each word, each local date its message
- * may have (`localDates`: two days, since the server keeps the time in UTC and not the sender's offset) moved by the
+ * may have (`localDates`: two or three days, since the server keeps the time in UTC and not the sender's offset) moved by the
  * word; for "in N days", moved by N; for a weekday's name, the days with that name from that date to a week after it,
  * that date included.
  */

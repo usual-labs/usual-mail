@@ -155,7 +155,9 @@ test("Gmail with the AI: categorized, summarized, labelled, corrected and taught
   assert.deepEqual(await read("Invoice 8"), ["invoice", "mailbox", false, false]);
   assert.deepEqual(await read("Your sign-in code"), ["otp", "mailbox", false, false]);
   assert.deepEqual(await read("Pricing?"), ["unknown", undefined, true, false], "still screened; a conversation has no label");
-  assert.deepEqual(await read("Invoice 9"), ["notification", "mailbox", true, false], "screened, in the category its label names");
+  // "Usual Mail/Updates" with nothing in the new store saying the server made it is the person's (the review of 24be613):
+  // the new server keeps "Usual Mail/Notifications" for its own and reads Updates as no category of ours.
+  assert.deepEqual(await read("Invoice 9"), ["unknown", undefined, true, false], "screened; its Updates label read as the person's");
   assert.deepEqual(await read("Earlier conversation"), ["unknown", undefined, false, false], "a conversation reads back as undecided");
   assert.equal((await w.thread("November cupping notes")).summary, undefined, "summaries lived only on the old server");
   assert.equal(w.models.requests.length, 0);

@@ -10,19 +10,19 @@ import { UsageError } from "../errors.ts";
 import { table } from "../format.ts";
 
 /**
- * A day (2026-11-01) in this machine's time zone: `--since` from its start, `--until` to its end (the whole day, its last
- * second); a full ISO time as it is.
+ * A day (2026-11-01) in this machine's time zone: `--since` from its start, `--until` to its end (its last millisecond,
+ * which the server includes, so the whole day: the review of 24be613); a full ISO time as it is.
  */
 function timeArg(value: string | undefined, name: "since" | "until"): string | undefined {
   if (value === undefined) return undefined;
   const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
   const ms = day
-    ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]) + (name === "until" ? 1 : 0)).getTime() - (name === "until" ? 1000 : 0)
+    ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]) + (name === "until" ? 1 : 0)).getTime() - (name === "until" ? 1 : 0)
     : Date.parse(value);
   if (Number.isNaN(ms) || (day && new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])).getDate() !== Number(day[3]))) {
     throw new UsageError(`--${name} takes a day such as 2026-11-01, or an ISO time.`);
   }
-  return new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
+  return new Date(ms).toISOString().replace(/\.000Z$/, "Z");
 }
 
 export const corrections: Command = {

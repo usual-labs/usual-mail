@@ -362,7 +362,7 @@ function placementFor(thread: Thread, now: number, kind: "imap" | "gmail"): Part
   }, now, kind);
   const placement: Partial<ProviderPlacement> = { inInbox: belongs.inInbox, category: belongs.category, screened: belongs.screened, stack: thread.stack ?? null };
   if (belongs.snoozed) placement.snoozed = true;
-  if (belongs.task) placement.task = true;
+  if (kind === "gmail") placement.task = Boolean(belongs.task);
   if (belongs.screened && kind === "imap") delete placement.category;
   if (thread.trashed) placement.trashed = true;
   return placement;

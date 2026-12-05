@@ -21,7 +21,7 @@ describe("a time marked UTC", () => {
     assert.deepEqual(marks("Resets 2026-11-20 00:00:00.123 UTC."), { "00:00": "utc" });
     assert.deepEqual(marks("Resets daily at UTC 00:00."), { "00:00": "utc" });
     assert.deepEqual(marks("Window GMT 14:00–16:00."), { "14:00": "utc", "16:00": "utc" });
-    assert.deepEqual(marks("Starts 2026-11-20T09:30:00+01:00."), { "09:30": "offset" });
+    assert.deepEqual(marks("Starts 2026-11-20T09:30:00+01:00."), { "09:30": "+01:00" }, "a numeric ISO offset: read and converted since the live run of 2026-12-05");
     assert.deepEqual(marks("Open 14:00-15:00 daily."), { "14:00": "local", "15:00": "local" }, "a window with a plain hyphen: two times, no offset");
     assert.deepEqual(marks("Order of 07.11.2026, sent 2026-11-19."), {}, "dates are no times");
     assert.deepEqual(check({ status: "Build finished", date: "2026-11-20", time: "00:00" }, "Finished 2026-11-20T00:00:00.000Z.", undefined, "Europe/Berlin").event.when,

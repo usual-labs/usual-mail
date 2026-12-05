@@ -669,6 +669,12 @@ export const serverState = sqliteTable("server_state", {
   /** How the browser agent's service last answered (`BrowserAgentState`), and why when it isn't working. */
   browserAgentState: text("browser_agent_state").$type<BrowserAgentState>(),
   browserAgentDetail: text("browser_agent_detail"),
+  /**
+   * True after a person renamed every Gmail inbox's notifications label back to `Usual Mail/Notifications` (`usual-mail
+   * labels rename-back`), until they rename it forward: meanwhile no inbox renames it to `Usual Mail/Updates` by itself,
+   * one added since included (the review of 24be613: an inbox added while 0.2.0 ran would have).
+   */
+  notificationsRenamedBack: bool("notifications_renamed_back").notNull().default(false),
 });
 
 /**

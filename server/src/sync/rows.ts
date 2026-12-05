@@ -156,8 +156,11 @@ export async function refreshThread(ctx: Ctx, threadId: string): Promise<void> {
     .orderBy(asc(messages.date), asc(messages.id));
   if (list.length === 0) {
     if (!row.removed) {
-      await ctx.db.update(threads).set({ removed: true, version: sql`${threads.version} + 1` }).where(eq(threads.id, threadId));
-      // Its mail is gone: its corrections keep what changed, without the words and dates of its tasks.
+      // Its mail is gone: so are its task's words and date, the AI's and a person's (the review of 24be613: the privacy
+      // pages say so), and its corrections keep what changed without them. Its subject, snippet, participants and
+      // summary stay, as before Tasks (known-issues.md).
+      await ctx.db.update(threads).set({ removed: true, task: null, taskAi: null, taskChoice: null, version: sql`${threads.version} + 1` })
+        .where(eq(threads.id, threadId));
       await clearCorrectionWords(ctx, { threadId });
     }
     return;

@@ -475,6 +475,7 @@ const CHANGED: Record<EventChange, string> = {
   relative_word: "took a relative word out of the status",
   arriving: "named a dispatch with a later date Arriving",
   from_utc: "converted a time marked UTC to the server's time zone",
+  from_offset: "converted a time marked with its offset or zone to the server's time zone",
 };
 
 /** Asked again once (ask-again.ts), whatever came of it: from now on mail joining asks as before. */

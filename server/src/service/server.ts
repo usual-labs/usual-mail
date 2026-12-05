@@ -77,6 +77,7 @@ import {
 import { and, eq } from "drizzle-orm";
 import { pruneCorrections, readCorrections } from "./corrections.ts";
 import { renameNotificationLabels } from "./labels.ts";
+import { settleTasksAtStart } from "./tasks-settle.ts";
 import { check, NotificationLabelSchema } from "./schemas.ts";
 import { applyPaymentRulesOnce, ASK_AGAIN, askAgainOnce, askDetailsAgainOnce, askEventsAgainOnce, regroupEventsOnce, remakeSnippetsOnce, type AskAgain } from "../ai/ask-again.ts";
 import type { AiModelAccess } from "../ai/models.ts";
@@ -207,6 +208,8 @@ export class MailServer implements MailService {
     await this.#ctx.lock.run(async () => {
       await startUsage(this.#ctx);
       await pruneCorrections(this.#ctx);
+      // What an older version (0.2.0) left of tasks while it ran on this store (the review of 24be613).
+      await settleTasksAtStart(this.#ctx);
     });
     await this.#changes.start();
     if (signal?.aborted) return;
@@ -400,6 +403,7 @@ export class MailServer implements MailService {
     return renameNotificationLabels(this.#ctx, caller, body.use, {
       open: (inboxId) => this.#engine.provider(inboxId),
       reopen: (inboxId) => this.#engine.reopen(inboxId),
+      exclusive: (inboxId, work) => this.#engine.exclusive(inboxId, work),
     });
   }
 

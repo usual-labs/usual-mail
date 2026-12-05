@@ -324,11 +324,16 @@ contract-ai.md). Built:
   `readingThatFits` with `nearItsMessage`, `EVENT_RANGE_DAYS` 365; `writtenWithoutYear`, "dd.mm." or "dd/mm" day
   first, `yearlessYear` with `YEARLESS_PAST_DAYS` 92 per `localDates` day; `relativeDates`: `RELATIVE`, `IN_DAYS` per
   language in digits, weekday names; `dateOfTime`), `event-times.ts` (`readTimes`: each time with its marks, `local`,
-  `utc` from `UTC_MARK`/`ZULU_MARK`, `offset` from `OFFSET_MARK`, a window's start taking its end's mark like am/pm;
-  `markOf`, UTC first; `fromUtc` via `Intl` with `hourCycle: "h23"`; `timesIn`). `checkMoment` order: times written,
-  the date or `dateOfTime`, `no_date`, `utc_offset` drops, UTC conversion of the start (may move the date) and the end
-  (`two_days` when its date differs), `time_order`. `CheckedEvent.changes` (`dated`, `relative_word`, `arriving`,
-  `from_utc`) replaced `dated`; `applyEvent` logs each by `CHANGED`.
+  `utc` from `UTC_MARK`/`ZULU_MARK`/`UTC_BEFORE`, a known offset `"+HH:MM"` from `GMT_OFFSET`, `NUMERIC_OFFSET` or
+  `NAMED_ZONE` (`NAMED_ZONES`: CET, MEZ, CEST, MESZ) through `offsetMark` (zero is `utc`; beyond ±14 h or not in quarter
+  hours is `offset`), `offset` for `UNREAD_ZONE` (other capitalised zone names, case-sensitive so German "ist" isn't
+  one), a window's start taking its end's mark like am/pm; `markOf`, UTC first, then one known offset, else `offset`;
+  `offsetMinutes`; `fromUtc(date, time, zone, offset)` via `Intl` with `hourCycle: "h23"`; `timesIn`). `checkMoment`
+  order: times written, the date or `dateOfTime`, `no_date`, `utc_offset` drops (`offset` marks), conversion of the
+  start from UTC or its offset (may move the date) and the end (`two_days` when its date differs), `time_order`.
+  `CheckedEvent.changes` (`dated`, `relative_word`, `arriving`, `from_utc`, `from_offset` since the Tasks live run of
+  2026-12-05) replaced `dated`; `applyEvent` logs each by `CHANGED`. `localDates` (payment-dates.ts) gives the dates
+  from 12 hours before to 14 hours after, its UTC day included since 2026-12-05 (three days from 10:00 to 11:59 UTC).
 - **Groups** (the owner's "Yes, build it", 2026-11-19; the contract's "Notification groups"). `EVENT_SCHEMA` asks
   `reference`; `checkReference` (`event-reference.ts`: `plainLine`, then `URL`, a leading "+", `AMOUNT`, `DATE`,
   `LABEL` taken off in seven languages with a separator after it, `SEPARATOR` out, `[\p{L}\p{N}]` only, 5 to 40,
@@ -353,8 +358,8 @@ contract-ai.md). Built:
   [date, time])` or `groupKey("a", …, [about, date])`); `eventKey` queries the inbox's keyed notifications for it.
   `groupFor(key, dates)` is the guard, shared by `settleGroup` and the pass; the log says "a reference" or "a moment".
   `event-times.ts`: `tokensOf` (one token list for `readTimes` and `resetTimes`), `SECONDS` with a fraction,
-  `ZULU_MARK` with a numeric zero offset after seconds, `OFFSET_MARK` with other numeric offsets after seconds,
-  `UTC_BEFORE`, window marks both ways; `TOKEN` no longer reads an offset's digits and reads "14:00-15:00" as two
+  `ZULU_MARK` with a numeric zero offset after seconds, other numeric offsets after seconds (`NUMERIC_OFFSET` since
+  2026-12-05, converted), `UTC_BEFORE`, window marks both ways; `TOKEN` no longer reads an offset's digits and reads "14:00-15:00" as two
   times (`(?<!(?<![:.]\d{2})-)` and `(?!-\d(?!\d?[:.]\d{2}))`). `checkMoment` drops a `resetTimes` time for a
   `limitLike` status, and the date unless it is the newest mail's day (`reset_time`). `regroupEventsOnce`
   (`event-regroup.ts`, `MOMENT_PASS` in `passes.ts`, after `SNIPPET_PASS`; re-exported from `ask-again.ts`, run in

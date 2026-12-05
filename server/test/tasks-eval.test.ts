@@ -19,7 +19,7 @@ describe("the sample mails", () => {
     assert.ok(set.mails.length >= 40);
     assert.equal(new Set(set.mails.map((mail) => mail.id)).size, set.mails.length, "ids are unique");
     const hard = new Set(set.mails.flatMap((mail) => (mail.hard ? [mail.hard] : [])));
-    for (const kind of ["terms", "statement", "security", "marketing", "delivery", "bill", "past", "reply"]) assert.ok(hard.has(kind), kind);
+    for (const kind of ["terms", "statement", "security", "marketing", "delivery", "bill", "past", "reply", "service_alert", "optional_consent"]) assert.ok(hard.has(kind), kind);
     assert.deepEqual(Object.keys(handWritten.answers).sort(), set.mails.map((mail) => mail.id).sort(), "one answer per mail");
   });
 });
@@ -28,11 +28,11 @@ describe("scored against the hand-written answers", () => {
   const report = scoreRecording(set, handWritten);
 
   test("the server's checks lift precision without costing recall", () => {
-    assert.deepEqual([report.mails, report.positives], [48, 21]);
-    assert.deepEqual(report.raw, { truePositives: 20, falsePositives: 17, falseNegatives: 1, trueNegatives: 10, precision: 20 / 37, recall: 20 / 21 });
-    assert.deepEqual(report.checked, { truePositives: 20, falsePositives: 2, falseNegatives: 1, trueNegatives: 25, precision: 20 / 22, recall: 20 / 21 });
+    assert.deepEqual([report.mails, report.positives], [62, 26]);
+    assert.deepEqual(report.raw, { truePositives: 25, falsePositives: 26, falseNegatives: 1, trueNegatives: 10, precision: 25 / 51, recall: 25 / 26 });
+    assert.deepEqual(report.checked, { truePositives: 25, falsePositives: 2, falseNegatives: 1, trueNegatives: 34, precision: 25 / 27, recall: 25 / 26 });
     assert.deepEqual([report.kindAccuracy, report.actionAccuracy], [1, 1]);
-    assert.equal(report.dueAccuracy, 17 / 18, "the wrong date dropped, the task kept undated");
+    assert.equal(report.dueAccuracy, 22 / 23, "the wrong date dropped, the task kept undated");
   });
 
   test("what still gets through is named: the checks' limits, shown honestly", () => {
@@ -47,6 +47,23 @@ describe("scored against the hand-written answers", () => {
     assert.deepEqual(kept("payment-failed"), { kind: "todo", action: "Update payment card", due: null }, "a failed payment's card: a to-do");
     assert.deepEqual(kept("card-expiring"), { kind: "todo", action: "Update card details", due: { date: "2026-12-31", time: null } });
     assert.ok(!lines.join("\n").includes("Kastanienallee"), "the report never quotes mail");
+  });
+
+  test("the live run's patterns (2026-12-05), as made-up look-alikes with stand-in answers", () => {
+    const outcome = (id: string) => report.outcomes.find((each) => each.id === id)!;
+    for (const id of ["alert-patches", "alert-backup", "alert-permissions", "alert-pull-request", "alert-build", "alert-domains"]) {
+      assert.equal(outcome(id).kept, null, id);
+      assert.ok(outcome(id).drops.some((drop) => drop.reason === "service_alert"), id);
+    }
+    assert.ok(outcome("alert-signin").drops.some((drop) => drop.reason === "security"), "a sign-in is a security notice first");
+    assert.deepEqual(outcome("alert-deadline").kept, { kind: "todo", action: "Approve the domain transfer", due: { date: "2026-11-29", time: null } }, "a date to act by makes it a task");
+    assert.ok(outcome("consent-optional").drops.some((drop) => drop.reason === "optional_consent"));
+    assert.deepEqual(outcome("consent-required").kept?.due, { date: "2026-12-15", time: null });
+    assert.deepEqual(outcome("fitting-ahead").kept, { kind: "appointment", action: "Suit fitting", due: { date: "2026-12-10", time: "16:30" } }, "a person's confirmed fitting");
+    assert.equal(outcome("fitting-past").kept, null);
+    assert.deepEqual(outcome("meetup-offset").kept?.due, { date: "2026-12-03", time: "18:30" }, "GMT+1 is Berlin's own time in winter");
+    assert.deepEqual(outcome("locker-1030").kept?.due, { date: "2026-12-09", time: null }, "within 7 days of a mail sent at 10:30 UTC");
+    assert.deepEqual(outcome("passport-renewal").kept?.due, { date: "2027-01-15", time: null }, "no dueDate in the answer: taken from its event");
   });
 });
 
