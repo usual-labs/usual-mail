@@ -68,8 +68,8 @@ coordinator; changes below), no real Gmail account has had its label renamed, an
   unmarks: a newest whose mail goes (`forgetThread` drops its key) or that leaves the group brings nothing back. The
   sample (`core/fixtures/sample.json`) follows it (thr_20, the check-up's confirmation, has no task; `check-sample.mjs`
   checks that only a group's newest carries the AI's task). Tests: `tasks-groups` (the check-up archived, trashed or
-  snoozed alone, either reading order, a person's task kept, "Not a task" no correction, a parcel collected, a removed
-  newest).
+  snoozed alone, the confirmation snoozed and back with core's rows, either reading order, a person's task kept, "Not a
+  task" no correction, a parcel collected, a removed newest).
 - **Write-back when the task served ends** (`saveThreadState`): the comparison read `columns.task ?? row.task`, so a
   task going to null (the AI's newer answer, superseding) looked unchanged and the Tasks label stayed until another
   write; it now tells a state that names no task (the row's stands) from one that ends it. Test: `e2e-gmail-tasks`'s
@@ -82,7 +82,13 @@ coordinator; changes below), no real Gmail account has had its label renamed, an
   `ServerInfo.tasks: true`. Time-independent: the apps apply the date rules (core's `tasks.ts`). Core's `compareTasks` and
   `tabRows` order by `threadArrival` (the later of `lastMessageAt` and a passed `comeBackAt`), as the apps do since
   the Updates review of 2026-12-05, so a snoozed update that came back is new again; tested in `tasks-rules`. The
-  server's own lists stay by `lastMessageAt`.
+  server's own lists stay by `lastMessageAt`. **A group is a Tasks row when any of its threads has an open task** (the
+  coordinator's rule after the narrow review of 7b8d1a6): `tabRows` gives a Tasks row a `carrier` (the latest arrival
+  with an open task: its task line, date, section and place, by `compareTasks` on it), keeps `shown` as the latest
+  arrival, and leaves the group out of Updates when any of its threads is `takenByTasks`. Tests: `tasks-rules` (an
+  older thread snoozed and back, a done older thread, "Not a task" on the live one, two open tasks) and `tasks-groups`
+  (core's rows over the server's lists equal `counts.tasks`). No server code changed: the server serves one AI task per
+  group already.
 - **The sample's tasks** (`core/fixtures/sample.json`, the coordinator's request after the review of 1972de6): all
   three kinds as the AI would read them, and no bill: the renewal terms (a request, This week), Moor Dental's check-up
   (an appointment, its moved group), the walking boots at a locker ("Pick up the walking boots", Tomorrow) and a meter
@@ -211,6 +217,11 @@ coordinator; changes below), no real Gmail account has had its label renamed, an
   `sdkModelAccess` (never run; needs the owner's OK); `recordAnswers` is tested with the fake models.
 
 ## Checks (2026-12-05, this Mac, Node 22.23.2)
+
+After a group with any open task became a Tasks row (core's `tabRows`): core's check (the sample's rows unchanged on
+every day tried); server both type checks and `npm test` (1,703 tests, 1,697 pass, 6 skipped, 0 fail); dashboard 226,
+connector 138, CLI 193; `check:cloudflare` (30 migrations, workerd 94 of 94); the offline evaluation unchanged. The new
+tests fail on the old `tabRows`. The apps' random parity fixture changes in 18 of its 210 cases.
 
 After the narrow review of 7b8d1a6 (Windows zone labels dropped, the season at the stated time, mail joining a removed
 thread starts it anew, forgetting in one batch, briefs and the privacy pages, `secure-delete`, the service alerts

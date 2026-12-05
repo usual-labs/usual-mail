@@ -188,23 +188,35 @@ export interface TabThread {
 
 /** One row of the Updates or Tasks tab: a notification group's threads, or one thread; the latest arrival first. */
 export interface TabRow<T extends TabThread> {
-  /** The thread the row shows and its place follows: the latest arrival (`threadArrival`, equal times by id). */
+  /**
+   * The thread the row shows: the latest arrival (`threadArrival`, equal times by id). An Updates row's place follows
+   * it; a Tasks row's follows its `carrier`.
+   */
   shown: T;
   /** Every thread the row stands for, latest arrival first (one, unless a notification group). */
   threads: T[];
-  /** With a Tasks row: its section. */
+  /**
+   * With a Tasks row: the thread whose task the row shows (its task line, due date and section) and whose task places
+   * the row in its section, the row's latest arrival with an open task. It is `shown` unless an older thread of a group
+   * arrived again (a snoozed thread came back) or `shown` has no open task.
+   */
+  carrier?: T;
+  /** With a Tasks row: its section, the carrier's. */
   section?: TaskSection;
 }
 
 /**
  * The Updates and Tasks tabs from the threads an app holds, on `today` (the person's local date): `updates`, the
  * category list the Updates tab shows (`notification` and `otp`), and `tasks`, the Tasks list. Notifications of one
- * `event.group` make one row, as the Notifications tab did, and the group's latest arrival decides where the row goes: to
- * Tasks when it has an open task, and out of Updates when its category is one Tasks takes from (`TASKS_TAKE_FROM`); so a
- * move or a cancellation that joined an appointment's group replaces its older task. A thread of another category with
- * an open task (a conversation, a code a person added) is a Tasks row and stays in its own list too. Updates rows are
- * latest arrival first (`threadArrival`: a snoozed thread that came back is new again); Tasks rows by section, then
- * `compareTasks`. A thread in both lists counts once.
+ * `event.group` make one row, as the Notifications tab did. A row is a Tasks row when **any** of its threads has an open
+ * task (the coordinator's rule after the narrow review of 7b8d1a6: a snoozed older thread that came back hid the
+ * newest's task), its task line, due date and section the `carrier`'s, the latest arrival with an open task; it leaves
+ * Updates when one of its threads is taken by Tasks (`takenByTasks`), and is an Updates row otherwise. The server serves
+ * the AI's task on a group's newest thread only, so a move or a cancellation that joined an appointment's group replaces
+ * or ends its older task there. A thread of another category with an open task (a conversation, a code a person added)
+ * is a Tasks row and stays in its own list too. Updates rows are latest arrival first (`threadArrival`: a snoozed thread
+ * that came back is new again); Tasks rows by section, then `compareTasks` on the carrier. Inside a row, threads are
+ * latest arrival first. A thread in both lists counts once.
  */
 export function tabRows<T extends TabThread>(updates: readonly T[], tasks: readonly T[], today: string): { updates: TabRow<T>[]; tasks: TabRow<T>[] } {
   const byId = new Map<string, T>();
@@ -220,18 +232,16 @@ export function tabRows<T extends TabThread>(updates: readonly T[], tasks: reado
   const taskRows: TabRow<T>[] = [];
   for (const members of groups.values()) {
     const threads = [...members].sort(arrivedLater);
-    const shown = threads[0]!;
-    const takes = (TASKS_TAKE_FROM as readonly Category[]).includes(shown.category);
-    const section = shown.task ? taskSection(shown.task, today) : null;
-    if (section !== null) taskRows.push({ shown, threads, section });
-    if (!(section !== null && takes) && threads.some((thread) => listedInUpdates.has(thread.id))) {
+    const carrier = threads.find((thread) => thread.task !== undefined && taskOpen(thread.task, today));
+    if (carrier) taskRows.push({ shown: threads[0]!, threads, carrier, section: taskSection(carrier.task!, today)! });
+    if (!threads.some((thread) => takenByTasks(thread, today)) && threads.some((thread) => listedInUpdates.has(thread.id))) {
       const listed = threads.filter((thread) => listedInUpdates.has(thread.id));
       updateRows.push({ shown: listed[0]!, threads: listed });
     }
   }
   updateRows.sort((a, b) => arrivedLater(a.shown, b.shown));
   const order = (section: TaskSection | undefined) => TASK_SECTIONS.indexOf(section ?? "no_date");
-  taskRows.sort((a, b) => order(a.section) - order(b.section)
-    || compareTasks({ ...a.shown, task: a.shown.task! }, { ...b.shown, task: b.shown.task! }));
+  const placed = (row: TabRow<T>) => ({ ...row.carrier!, task: row.carrier!.task! });
+  taskRows.sort((a, b) => order(a.section) - order(b.section) || compareTasks(placed(a), placed(b)));
   return { updates: updateRows, tasks: taskRows };
 }

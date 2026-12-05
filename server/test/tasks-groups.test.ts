@@ -1,7 +1,8 @@
 // Only a notification group's newest thread carries the AI's task (the coordinator's rule of 2026-12-05; docs/contract.md,
 // "Tasks"): the real server and Gmail provider against mail's fake of Gmail. A check-up confirmed at 12:00, then moved
 // to 09:40: the confirmation's task is superseded (not served, out of the Tasks list and its count, its Tasks label
-// taken off), and archiving, trashing or snoozing the move alone doesn't bring it back. A person's own task on the older
+// taken off), and archiving, trashing or snoozing the move alone doesn't bring it back; the confirmation snoozed and
+// back leaves the group's row in Tasks by core's rules, as counts.tasks says. A person's own task on the older
 // thread stays. A "parcel collected" ends the pickup's task. The order the AI reads them in doesn't matter, a removed
 // newest brings nothing back, and nothing about a superseded task is a correction.
 
@@ -9,7 +10,7 @@ import assert from "node:assert/strict";
 import { afterEach, beforeEach, describe, test } from "node:test";
 import { createGmailProvider } from "@usualmail/mail";
 import { FakeGmail } from "@usualmail/mail/testing";
-import type { ActionInput } from "@usualmail/core";
+import { tabRows, type ActionInput, type TabThread } from "@usualmail/core";
 import { eq } from "drizzle-orm";
 import { threads } from "../src/db/index.ts";
 import { subjectOf } from "./e2e/ai.ts";
@@ -128,6 +129,26 @@ describe("only a notification group's newest thread carries the AI's task", () =
       assert.deepEqual((await w.ok("GET", "/v1/corrections")).items, [], "superseding is no correction");
     });
   }
+
+  test("the older thread snoozed and back: core's rows over the server's lists show the move's task, as counts.tasks says", async () => {
+    const inbox = await connect();
+    await deliver(inbox, CONFIRMED, 3);
+    await deliver(inbox, MOVED, 1);
+    const [confirmed, moved] = [await w.thread(CONFIRMED), await w.thread(MOVED)];
+    await act(confirmed.id, { kind: "come_back", at: new Date(w.clock.now() + 2 * HOUR).toISOString() });
+    await w.idle();
+    w.clock.advance(3 * HOUR);
+    await w.idle();
+    const updates: TabThread[] = (await w.ok("GET", "/v1/categories/notification")).items.filter((item: Json) => item.inboxId === inbox.id);
+    const tasks: TabThread[] = (await w.ok("GET", "/v1/tasks")).items;
+    assert.ok(updates.some((item) => item.id === confirmed.id && item.comeBackAt), "back in Updates' list, its come-back time passed");
+    const rows = tabRows(updates, tasks, new Date(w.clock.now()).toISOString().slice(0, 10));
+    const group = rows.tasks.find((row) => row.threads.some((thread) => thread.id === moved.id));
+    assert.deepEqual([group?.threads.map((thread) => thread.id), group?.carrier?.id, group?.carrier?.task?.due?.time], [[confirmed.id, moved.id], moved.id, "09:40"],
+      "the group in Tasks, its mails by arrival, its task the move's");
+    assert.ok(!rows.updates.some((row) => row.threads.some((thread) => thread.id === confirmed.id || thread.id === moved.id)), "and out of Updates");
+    assert.equal(rows.tasks.length, await tasksCount(), "counts.tasks equals the rows the tab shows");
+  });
 
   test("read in either order: whichever the AI reads last, only the newest keeps its task", async () => {
     const inbox = await connect();

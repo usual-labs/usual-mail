@@ -417,11 +417,18 @@ mark on a thread ([Words](#words)); its shapes and the rules below are in `core/
     `lastMessageAt` alone.
   - **Home** keeps a conversation with a task, with a task mark (the coordinator's default: hiding a person's mail on an
     AI guess is riskier). Adding `conversation` to `TASKS_TAKE_FROM` (core and the apps' copy) would take it out of Home.
-  - **Groups:** both tabs show one row per `event.group`, as Notifications did ([Words](#words)); the group's newest
-    thread decides: a Tasks row when it has an open task, else an Updates row. So a move or a cancellation joined to an
-    appointment's group replaces the older task, and since the server serves the AI's task on the group's newest thread
-    only (above), an older thread left in the lists once the newest is checked, trashed or snoozed is an Updates row.
-    The row's check is `done` on every thread of the group.
+  - **Groups:** both tabs show one row per `event.group`, as Notifications did ([Words](#words)). A group is a Tasks row
+    when **any** of its threads has an open task (the coordinator's rule after the narrow review of 7b8d1a6: a snoozed
+    older thread that came back, the group's latest arrival, hid the newest's task from Tasks while `counts.tasks`
+    counted it), and leaves Updates then (one of its threads is taken by Tasks); else it is an Updates row. The row's
+    task line, due date and section are those of the thread carrying the task (core's `TabRow.carrier`: the group's
+    latest arrival with an open task), and its place in the section follows that task, as for any task row (by date,
+    then time, then the carrier's arrival). Arrival still orders the group's mails inside the row (the row shows its
+    latest arrival) and places an Updates row. Since the server serves the AI's task on the group's newest thread only
+    (above), a move or a cancellation joined to an appointment's group replaces or ends the older task, and an older
+    thread left in the lists once the newest is checked, trashed, snoozed or marked "Not a task" is an Updates row. Two
+    open tasks in one group (a person's, an agent's or a rule's own on an older thread) are one row, carried by the
+    latest arrival's. The row's check is `done` on every thread of the group.
 - **At the provider:** Gmail's "Usual Mail/Tasks" label on a thread while its task is open, beside its category's label;
   IMAP has none ([providers](contract-sync.md#providers)).
 - **Not built:** a teach prompt after "Not a task", bookings filed as receipts read as appointments, an appointment
