@@ -2,10 +2,11 @@ import SwiftUI
 import UsualMailKit
 
 /// The Updates tab ("Notifications" until 2026-12-05; owner's request of 2026-11-19, "Yes, build both"): its
-/// notifications in Today, Yesterday, This week and Earlier by when their newest mail arrived, newest first, as an
-/// inbox sorts (`NotificationSections`, the owner's decision of 2026-12-05), each row Home's row leading with the event
-/// and when it matters ("Out for delivery · today, 3:15–6:15 pm") over the sender and what it is about (`EventWords`);
-/// a notification without an event status keeps Home's words. An unread row is in ink and a seen one in grey, so the
+/// notifications in Today, Yesterday, Previous 7 days and Earlier by when they arrived, latest first, as an inbox sorts
+/// (`NotificationSections`, the owner's decision of 2026-12-05), each row Home's row leading with the event and when it
+/// matters ("Out for delivery · today, 3:15–6:15 pm") over the sender and what it is about (`EventWords`); a
+/// notification without an event status keeps Home's words. At the title's right, always shown on both devices, when
+/// the mail arrived ("14:30", "Yesterday", "Tue", "19 Nov"; `NotificationSections.arrivalWords`). An unread row is in ink and a seen one in grey, so the
 /// new ones stand out where they arrived. The section titles are Home's; an empty section isn't shown. Clicking a row
 /// opens the mail page.
 ///
@@ -132,7 +133,9 @@ private struct NotificationList: View {
         return HomeItem(
             thread: thread, inbox: inbox,
             words: EventWords(thread, inbox: inbox, today: today, twelveHour: twelveHour, timeZone: .current),
-            group: group, updates: updates, seen: SeenTick(state: SeenState(group ?? [thread])), open: open)
+            group: group, updates: updates,
+            when: NotificationSections.arrivalWords(thread.arrival, today: today, in: .current, twelveHour: twelveHour),
+            seen: SeenTick(state: SeenState(group ?? [thread])), open: open)
     }
 
     /// Opens a row's mail. A group's row opens its newest and marks every unread thread in the group read, as one

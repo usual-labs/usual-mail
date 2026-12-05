@@ -6,12 +6,12 @@ import UsualMailKit
 /// the newest mail, or a thread without a group on its own. The group is the server's `event.group`, only ever
 /// compared.
 struct NotificationRow: Equatable, Identifiable {
-    /// Newest mail first (`lastMessageAt`, equal times by id descending); never empty.
+    /// Latest arrival first (`MailThread.arrival`, equal times by id descending); never empty.
     let threads: [MailThread]
     /// The group's, so a row stays the same row as its threads come and go; a thread's own without a group.
     let id: String
 
-    /// The thread the row shows: the one with the newest mail.
+    /// The thread the row shows: the one that arrived last.
     var shown: MailThread { threads[0] }
     /// The threads behind it, newest first: what its count expands.
     var older: [MailThread] { Array(threads.dropFirst()) }
@@ -28,7 +28,7 @@ struct NotificationRow: Equatable, Identifiable {
     var readOnOpening: [String] { isGroup ? threads.filter(\.unread).map(\.id) : [] }
 
     /// `threads` (any order) as rows: one per group in an inbox, one per thread without a group, each in the order of
-    /// the row's newest mail. An empty group counts as none.
+    /// the row's latest arrival. An empty group counts as none.
     static func rows(_ threads: [MailThread]) -> [NotificationRow] {
         var order: [String] = []
         var byKey: [String: [MailThread]] = [:]
@@ -46,10 +46,20 @@ struct NotificationRow: Equatable, Identifiable {
         return "group\u{0}\(thread.inboxId)\u{0}\(group)"
     }
 
-    /// Newest mail first, equal times by id descending, as the lists sort.
+    /// Latest arrival first (`MailThread.arrival`), equal times by id descending, as Home sorts. The category lists
+    /// sort by the newest mail alone, so a snoozed notification that came back would stay where it first arrived.
     static func newest(_ lhs: MailThread, _ rhs: MailThread) -> Bool {
-        lhs.lastMessageAt != rhs.lastMessageAt ? lhs.lastMessageAt > rhs.lastMessageAt : lhs.id > rhs.id
+        let (left, right) = (lhs.arrival, rhs.arrival)
+        return left != right ? left > right : lhs.id > rhs.id
     }
+}
+
+extension MailThread {
+    /// When the thread last came in, as Home sorts it (the review of 2026-12-05): the later of its newest mail and its
+    /// come-back time, so a snoozed thread that has come back is new mail again. Only for a thread that isn't waiting
+    /// (`isWaiting(at:)`), which is all the Updates and Tasks lists hold (`CategoryList`, `MailLists.tasks`): their
+    /// come-back times have passed.
+    var arrival: Date { max(lastMessageAt, comeBackAt ?? lastMessageAt) }
 }
 
 /// Which notification groups show their older rows, kept by the window for the session (coordinator's decision of

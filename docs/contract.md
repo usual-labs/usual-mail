@@ -230,9 +230,10 @@ The contract is split by subject. This page is the entry point.
   absent or null when the server found nothing to join a thread by. A client only compares it (same string, same thing)
   and never reads anything into it; how the server finds it is in [the server's AI](contract-ai.md#notification-groups).
   **How a client shows a group** in the Notifications list: one row for the group, taken from its thread with the newest
-  mail (`lastMessageAt`, equal times by id); the others reachable behind it (expanded in place or on the row's page),
-  newest first; the row says how many threads it stands for. Its section (Today, Yesterday, This week, Earlier, by its
-  newest mail's arrival since 2026-12-05) is the shown thread's. The group counts as unread when any of its threads is.
+  mail (`lastMessageAt`, equal times by id; in the apps since 2026-12-05 the thread that arrived last, a come-back time
+  that has passed counting as an arrival, as Home sorts); the others reachable behind it (expanded in place or on the
+  row's page), newest first; the row says how many threads it stands for. Its section (in the apps Today, Yesterday,
+  Previous 7 days, Earlier, by its arrival since 2026-12-05) is the shown thread's. The group counts as unread when any of its threads is.
   An action on the collapsed row (done, read, unread, a category, a stack, trash) applies to every thread in the group,
   each recorded and undoable as usual; on one thread opened behind it, to that thread alone. A thread without a group is
   its own row. Threads stay separate everywhere else (search, counts, the API).

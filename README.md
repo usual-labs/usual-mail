@@ -8,7 +8,8 @@ to Home, and gives the rest of your mail a place of its own.
 - **Your inboxes together.** Connect Gmail, or any mailbox with IMAP and SMTP, switch between them or see them all at
   once. Your server keeps a synced copy of each; the mailbox stays the main copy.
 - **The important things in view.** Home holds your conversations. Newsletters go to Feed, receipts and invoices
-  have their own list, and notifications are grouped by when they happen.
+  have their own list, and Updates lists deliveries, bookings and alerts as they arrive. Tasks keeps what your mail
+  asks you to do, by when it's due, with a check to mark it done.
 - **Know what a message is about.** Your server uses your own AI key (Vercel's AI Gateway, OpenRouter, OpenAI or
   Anthropic) to sort mail and write a line about each message. One-time codes are never summarized.
 - **Choose who gets through.** First mail from new senders waits in Screening for you to let them in or block them.

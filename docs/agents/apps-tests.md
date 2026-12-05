@@ -240,12 +240,22 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
   unknown state saying nothing) and the AI tab's Unsubscribing words (the state's word, the server's detail or a
   line of its own, where a key is made).
 - `NotificationSectionsTests`, `NotificationGroupsTests` (UI; rewritten 2026-12-05 when the tab became Updates, sorted
-  by arrival): the sample's Monday in Today, Yesterday and This week; each part by the day the newest mail arrived,
-  newest first (00:30 today, 23:30 the night before yesterday, two to six days this week, seven earlier); an event's
+  by arrival): the sample's Monday in Today, Yesterday and Previous 7 days (This week until the review that day); each
+  part by the day the newest mail arrived, newest first (00:30 today, 23:30 the night before yesterday, two to seven
+  days the previous 7, eight earlier); an event's
   date, or none, never placing a row; read and unread mixed where they arrived; a code placed as any row; a mail from a
   clock ahead today; midnight and the week's edge in Berlin; one moment a day apart in Berlin and Los Angeles; a group
   placed by its newest mail and an update arriving moving it to the top, its count with it; the rows' event words
   unchanged. Ten mutations of the sorting and the words, all caught (two by a test trapping on a part left empty).
+  After the review of 2026-12-05: a snoozed update that has come back arrives then (at the top of Today, ahead of mail
+  that came since, and in a group standing for the row), but one back before its newest mail came is placed by its mail;
+  the row's arrival words (today's time in 24 and 12 hours, a clock ahead, "Yesterday", the weekday to six days, the
+  date at seven, Berlin and Los Angeles) and the sample's ("10:12", "08:05", "Yesterday" three times, "Sat"); Berlin's
+  25-hour Sunday (25 Oct 2026): 00:30, both 02:30s and 23:30 today with their own words, 23:59 the night before
+  yesterday, the whole day yesterday on Monday, in the previous 7 days a week on and earlier the day after. `TasksTests`:
+  with no date, one that came back first; on a day, ahead of an older arrival. The groups' tests take a row with
+  `try #require(….first)` rather than `[0]`. Five mutations (arrival as the mail alone, the sections by the mail, the
+  week back to six days, the weekday to seven, the time in GMT), all caught.
   `SeenTickTests`, `PhoneTests` ("Updates" named on every screen but the narrowest with a three-digit count),
   `TabSetTests`, `RowMenuTests`, `CategoryListTests` and the Kit's `OnboardingTests` say the new words.
 - `TasksTests` (UI) and `TasksModelTests` (Kit), 2026-12-05, Tasks against the design: each task's section on the

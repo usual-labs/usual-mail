@@ -74,6 +74,14 @@ struct TasksTests {
         // With no date, newest mail first.
         let undated = [thread("old", hoursAgo: 9, task: todo()), thread("new", hoursAgo: 1, task: todo())]
         #expect(undated.sorted(by: TaskRules.comesFirst).map(\.id) == ["new", "old"])
+        // One snoozed that has come back arrived again then, as in Home (the review of 2026-12-05): first, though its
+        // mail is the oldest; and on a day, ahead of an older arrival.
+        var cameBack = thread("came_back", hoursAgo: 30, task: todo())
+        cameBack.comeBackAt = now.addingTimeInterval(-1_800)
+        #expect(([cameBack] + undated).sorted(by: TaskRules.comesFirst).map(\.id) == ["came_back", "new", "old"])
+        var dated = cameBack
+        dated.task = todo("2026-11-19")
+        #expect(TaskRules.comesFirst(dated, thread("thursday", hoursAgo: 1, task: todo("2026-11-19"))))
     }
 
     // MARK: The two tabs' rows

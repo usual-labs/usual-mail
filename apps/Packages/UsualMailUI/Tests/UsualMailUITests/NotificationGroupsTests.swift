@@ -85,14 +85,14 @@ struct NotificationGroupsTests {
             // Its newest came yesterday: yesterday.
             thread("yesterday_new", group: "b", hoursAgo: 26),
             thread("older", group: "b", hoursAgo: 40),
-            // Both came days ago: this week.
+            // Both came days ago: the previous 7 days.
             thread("three_days", group: "c", hoursAgo: 3 * 24, date: "2027-01-16"),
             thread("five_days", group: "c", hoursAgo: 5 * 24, date: "2027-01-16"),
         ]
         let sections = NotificationSections(threads, today: friday, timeZone: berlin)
         #expect(sections.today.map(\.threadIDs) == [["today_new", "last_week_old"]])
         #expect(sections.yesterday.map(\.threadIDs) == [["yesterday_new", "older"]])
-        #expect(sections.thisWeek.map(\.threadIDs) == [["three_days", "five_days"]])
+        #expect(sections.previousWeek.map(\.threadIDs) == [["three_days", "five_days"]])
         // An update arriving in the week's group moves its row to the top, with its count.
         let arrived = NotificationSections(
             threads + [thread("just_now", group: "c", hoursAgo: 0)], today: friday, timeZone: berlin)
@@ -101,7 +101,7 @@ struct NotificationGroupsTests {
                 ["just_now", "three_days", "five_days"], ["today_new", "last_week_old"],
             ])
         #expect(arrived.today.first?.count == "3 updates")
-        #expect(arrived.thisWeek.isEmpty)
+        #expect(arrived.previousWeek.isEmpty)
     }
 
     @Test func aGroupIsUnreadWhenAnyOfItsThreadsIs() {
@@ -186,14 +186,21 @@ struct NotificationGroupsTests {
             shown(sections.yesterday) == [
                 "Appointment moved · Mon 23 Nov, 09:40 | 2 updates", "Your order has shipped", "Your weekly digest",
             ])
-        #expect(shown(sections.thisWeek) == ["Delivered · Fri 13 Nov | 3 updates"])
+        #expect(shown(sections.previousWeek) == ["Delivered · Fri 13 Nov | 3 updates"])
         // Behind the rows, newest first.
-        #expect(sections.yesterday[0].older.map(words) == ["Appointment confirmed · Mon 23 Nov, 12:00"])
+        let moved = try #require(sections.yesterday.first)
+        #expect(moved.older.map(words) == ["Appointment confirmed · Mon 23 Nov, 12:00"])
+        let delivered = try #require(sections.previousWeek.first)
         #expect(
-            sections.thisWeek[0].older.map(words) == [
+            delivered.older.map(words) == [
                 "Out for delivery · Fri 13 Nov, 09:00–12:00", "Arriving · Fri 13 Nov",
             ])
         // Only the code and today's parcel are unread; the groups' mails are all read.
         #expect(sections.rows.map(\.unread) == [true, true, false, false, false, false])
+        // When each row arrived, at its right: today's times in Berlin, then yesterday, then the boots' Saturday.
+        #expect(
+            sections.rows.map {
+                NotificationSections.arrivalWords($0.shown.arrival, today: today, in: berlin, twelveHour: false)
+            } == ["10:12", "08:05", "Yesterday", "Yesterday", "Yesterday", "Sat"])
     }
 }

@@ -67,7 +67,7 @@ protocol RowWords {
 /// in two lines at most, cut with an ellipsis; the AI aims for one (owner's direction of 2026-11-18). The time shows
 /// on hover. Receipts, Notifications, To reply, Pinned and Snoozed list their mail with it too, each with its own words
 /// in place of the subject and that line when it has them (`RowWords`); Snoozed puts when the mail comes back in the
-/// time's place, always shown. A right click shows its menu (`RowMenu`), whose choices are the person's own actions;
+/// time's place, and Updates when it arrived, always shown. A right click shows its menu (`RowMenu`), whose choices are the person's own actions;
 /// dragged onto the rail's To reply, Pinned or Snoozed, it moves there (`RailDrop`). On a notification group's row it
 /// stands for every thread in the group: unread when any is, the menu and a drag acting on all of them, and the group's
 /// count at the right end of the line under the title. Only on Notifications, a seen tick at its right end, and a seen
@@ -84,8 +84,8 @@ struct HomeItem: View {
     var group: [MailThread]? = nil
     /// On a group's row, its "3 updates" button.
     var updates: UpdatesCount? = nil
-    /// Words in the time's place, always shown: on Snoozed, when the mail comes back ("until Mon 09:00"). Nil shows
-    /// the time on hover.
+    /// Words in the time's place, always shown: on Snoozed, when the mail comes back ("until Mon 09:00"); on Updates,
+    /// when it arrived ("14:30", "Yesterday", "Tue", "19 Nov"). Nil shows the time on hover.
     var when: String? = nil
     /// On a Notifications row, its seen tick at the right end, which marks the row seen or unseen without opening it,
     /// and a seen row drawn dimmed (`RowLook`). Nil keeps today's look, as every other list does.
@@ -208,8 +208,9 @@ struct HomeItem: View {
     }
 
     /// Whether the time shows at the title's right (on the Mac under the pointer). On the iPhone a notification's row
-    /// leaves it out, as its title already says when ("Out for delivery · today, 15:15–18:15"; the owner's words of
-    /// 2026-11-25: "remove the duplicate date").
+    /// on the rail's lists leaves it out, as its title already says when ("Out for delivery · today, 15:15–18:15"; the
+    /// owner's words of 2026-11-25: "remove the duplicate date"). Updates' rows say when they arrived instead (`when`),
+    /// on both devices since the review of 2026-12-05, as the tab is sorted by it.
     private var showsTime: Bool {
         Pointer.exists || !(words is EventWords)
     }

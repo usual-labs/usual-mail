@@ -1727,6 +1727,22 @@ Seen at the same time, on the Mac: a mail page whose window isn't key draws the 
 header) even with nothing scrolled under it. Pressing a control through accessibility from another app leaves the window
 inactive; bring it forward before capturing.
 
+## An update's arrival is its Date header, not when the mailbox received it (2026-12-05, not fixed)
+
+Updates sorts by arrival and says it ("14:30", "Yesterday"), but a message's time is its `Date` header whenever that
+parses and is no more than a day ahead of the provider's received time (`messageDate` in `mail/src/message/parse.ts`,
+`FUTURE_SLACK_MS`); the received time is only the fallback. So a mail that sat in a sender's queue, or came from a clock
+behind, lands where its header says: received this morning but dated yesterday evening, it shows under Yesterday and
+below today's mail. Found in the review of 2026-12-05; left as it is, as every list and the server share that time.
+
+## A reply into a group's older thread makes its row show the older status (2026-12-05, not fixed)
+
+A notification group's row shows the thread that arrived last (`NotificationRow`). When the person replies into an older
+thread of the group (answering the first booking confirmation after the move came), that thread's `lastMessageAt`
+moves past the newer one's, so the row shows the older status ("Appointment confirmed" over "Appointment moved") and,
+on a server with Tasks, the older thread's task decides where the row goes. Found in the review of 2026-12-05; left as
+it is.
+
 ## zsh skips its EXIT trap when `set -e` stops a function, and `status` is read-only (2026-11-25)
 
 Found by the review of the tour script (`apps/scripts/make-tour.sh phone`, which sets the simulator's status bar to

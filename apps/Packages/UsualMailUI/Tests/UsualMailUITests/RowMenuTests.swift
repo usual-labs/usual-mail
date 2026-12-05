@@ -144,7 +144,7 @@ struct RowMenuTests {
         #expect(ActionWords.done(.unstack) == "Taken off its list.")
         #expect(ActionWords.done(.categorize(.conversation)) == "Moved to Home.")
         #expect(ActionWords.done(.categorize(.invoice)) == "Moved to the paper trail as an invoice.")
-        #expect(ActionWords.done(.categorize(.notification)) == "Moved to updates.")
+        #expect(ActionWords.done(.categorize(.notification)) == "Moved to Updates.")
         #expect(ActionWords.done(.blockSender) == "Blocked.")
         #expect(ActionWords.done(.trash) == "Removed.")
         // Nothing in the menu falls to the strip's catch-all.

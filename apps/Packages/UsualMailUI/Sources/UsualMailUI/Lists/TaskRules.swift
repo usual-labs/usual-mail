@@ -59,8 +59,9 @@ enum TaskRules {
         return takeFrom.contains(thread.category) && isOpen(task, today: today)
     }
 
-    /// The order within a section: by date, then time (none first, as all day), then newest mail first, then id; with
-    /// no date, newest mail first.
+    /// The order within a section: by date, then time (none first, as all day), then latest arrival first, then id;
+    /// with no date, latest arrival first (`NotificationRow.newest`: a snoozed task that came back is new again, as in
+    /// Home; core's `compareTasks` takes the newest mail alone).
     static func comesFirst(_ lhs: MailThread, _ rhs: MailThread) -> Bool {
         let (left, right) = (lhs.task.flatMap(day(of:)), rhs.task.flatMap(day(of:)))
         switch (left, right) {
@@ -76,10 +77,10 @@ enum TaskRules {
     }
 }
 
-/// One row of the Tasks tab: a notification group's threads, newest first, or one thread; its section and words those
-/// of the newest, the thread it shows.
+/// One row of the Tasks tab: a notification group's threads, latest arrival first, or one thread; its section and words
+/// those of the first, the thread it shows.
 struct TaskRow: Equatable, Identifiable {
-    /// Newest mail first; never empty.
+    /// Latest arrival first (`MailThread.arrival`); never empty.
     let threads: [MailThread]
     /// The group's, so a row stays the same row as its threads come and go; a thread's own without a group.
     let id: String
@@ -97,7 +98,7 @@ struct TaskRow: Equatable, Identifiable {
 /// group replaces its older task. A thread of another category with an open task (a conversation, a code a person
 /// added) is a Tasks row and stays in its own list too. A thread in both lists counts once.
 struct TabRows: Equatable {
-    /// Newest mail first.
+    /// Latest arrival first.
     let updates: [NotificationRow]
     /// By section, then `TaskRules.comesFirst`.
     let tasks: [TaskRow]

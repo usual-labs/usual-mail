@@ -141,8 +141,17 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
   2026-11-19): `notification` threads, and since 2026-12-01 `otp` ones (one-time codes and sign-in links, which no tab
   listed before; the owner's "show the notification tab": `Tab.notifications.categories`). **Sorted by arrival, as an
   inbox is** (the owner's decision of 2026-12-05; mail with no date of its own fell under Earlier and new mail was
-  missed): sections Today, Yesterday, This week (two to six days ago, a rolling week) and Earlier by the day each row's
-  newest mail arrived where the person is, newest first; a mail from a clock ahead is today. Until then the sections
+  missed): sections Today, Yesterday, Previous 7 days (two to seven days ago, a rolling week; "This week" until the
+  review of 2026-12-05, as it wasn't the calendar's week) and Earlier by the day each row arrived where the person is,
+  latest first; a mail from a clock ahead is today. A row arrives when its newest mail does, or when it comes back from
+  a snooze if that is later (`MailThread.arrival`, as Home sorts; the review of 2026-12-05: a snoozed update came back
+  at its old arrival time, far down). The category lists, and so the Feed and Receipts, still sort by the newest mail
+  alone. Every row says when it arrived at its title's right, always shown on the Mac and the iPhone (the same review):
+  its time today ("14:30", "2:30 pm"), "Yesterday", the weekday two to six days ago ("Tue"), else the day and month
+  ("19 Nov"), a week ago included, whose weekday would be today's (`NotificationSections.arrivalWords`, where the
+  person is). On the iPhone that is new for an event's row, which showed no time since the owner's "remove the
+  duplicate date" of 2026-11-25; its title says when the event matters, these words when the mail came. Tasks' rows
+  don't take them: beside a due date ("Pay · tomorrow") a time reads as the time it's due. Until 2026-12-05 the sections
   came from the event's date: Today (by time), Coming up (soonest date) and Earlier (no date or a past one). Headings
   like Home's "New", an empty section not shown, re-sorted each minute (`TimelineView`), so at midnight. An unread row
   is in ink and a seen one grey with its picture at half, so the new ones stand out where they arrived. A row with an
@@ -183,7 +192,9 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
   title, only while the task is open; not on the Tasks row itself). Sections Overdue (a to-do or request past its date),
   Today, Tomorrow, This week (two to six days on), Later and No date, against the person's date, re-sorted each minute
   (`TimelineView`), so an appointment whose day has passed goes back to Updates at midnight; within a section by date,
-  then time with all day first, then newest mail; Overdue oldest first. A row is Home's row with `TaskWords` (what to
+  then time with all day first, then latest arrival (a snoozed task that came back counts from then, as in Home and
+  Updates, since the review of 2026-12-05; core's `compareTasks` still takes the newest mail alone); Overdue oldest
+  first. A row is Home's row with `TaskWords` (what to
   do, else the summary, else the subject, " · " when in the Updates rows' words: "Give consent · tomorrow, 09:30",
   "Check-up · Thu, 09:40–10:10"; under it Home's line, or "Sender - subject" when the summary is the title) and
   `TaskCheck` at its right end, a ring that shows its tick under the pointer: done on every thread of the row, with the

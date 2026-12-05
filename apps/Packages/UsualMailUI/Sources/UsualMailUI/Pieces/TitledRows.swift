@@ -1,9 +1,9 @@
 import SwiftUI
 
-/// Titled sections laid flat (Home's New and Seen, Notifications' Today, Coming up and Earlier): each section's title,
-/// then its rows, one item after another, so one lazy stack holds them all and the list's kept place is a row
-/// (`keepsTopRow`). An empty section isn't there. An item's place in `items` is its place for the reveal's stagger
-/// (`Motion.delay(at:)`), as each title and row was one place further in than the last.
+/// Titled sections laid flat (Home's New and Seen; Updates' Today, Yesterday, Previous 7 days and Earlier; Tasks'
+/// Overdue to No date): each section's title, then its rows, one item after another, so one lazy stack holds them all
+/// and the list's kept place is a row (`keepsTopRow`). An empty section isn't there. An item's place in `items` is its
+/// place for the reveal's stagger (`Motion.delay(at:)`), as each title and row was one place further in than the last.
 struct TitledRows<Row: Identifiable> where Row.ID == String {
     enum Item: Identifiable {
         /// A section's title; `first` when nothing is above it.
