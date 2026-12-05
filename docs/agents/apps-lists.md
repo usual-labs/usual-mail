@@ -222,10 +222,12 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
   Tasks row's check does, so the moved check-up's first confirmation doesn't stay behind as a Later row at the old time,
   and tells VoiceOver how many it archives ("Archives these 3 mails"); refused with the server's conflict because one of
   them was removed or trashed elsewhere, it says "Couldn't archive: one of these mails changed. Try again." rather than
-  the server's words, which name an internal id, and the copy is fetched again; any other error keeps its own words.
-  "Not a task" on a mail in a Tasks row also acts on the row: from the page's More menu (`TaskRules.together`, in the
-  windows' `act`) and from every row's menu, Home's, the Inbox page's, the Feed's and Search's alike, which now does
-  what is chosen itself on the threads `RowMenu.targets` names (the final review of 2026-12-05: Search's, the Inbox
+  the server's words, which name an internal id, and the copy is fetched again; any other error keeps its own words. The
+  same goes for every action on several threads at once, from a row's menu, the mail page or the Tasks row
+  (`MailStore.perform(_:together:)`, one helper; the independent check of 2026-12-05: the row menu's showed the server's
+  words). "Not a task" on a mail in a Tasks row also acts on the row: from the page's More menu (`TaskRules.together`,
+  in the windows' `act`) and from every row's menu, Home's, the Inbox page's, the Feed's and Search's alike, which now
+  does what is chosen itself on the threads `RowMenu.targets` names (the final review of 2026-12-05: Search's, the Inbox
   page's and the Feed's menus had taken the task off the one mail, leaving the row). The bar's Archive acts on the open
   mail alone, everywhere (for a few hours it took the whole row, until the last check: archiving the boots' first mail
   found by search also archived the walking boots' task, contrary to the contract); a group's older mail surfacing its

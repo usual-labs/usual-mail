@@ -218,11 +218,7 @@
         /// (a task's check, "Not a task" on its row), a refusal because one of them changed elsewhere says so plainly.
         private func act(_ action: ActionInput, on threadIDs: [String]) {
             back()
-            guard threadIDs.count > 1 else {
-                Task { await store.perform(action, on: threadIDs) }
-                return
-            }
-            Task { await store.perform(action, on: threadIDs, refusedWords: TaskCheck.refusedWords(for: action)) }
+            Task { await store.perform(action, together: threadIDs) }
         }
 
         /// The server's count when the Mac has one, else what the copy holds, in the mail stack's profile.

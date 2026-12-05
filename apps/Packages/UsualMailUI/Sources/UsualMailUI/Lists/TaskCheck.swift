@@ -36,13 +36,7 @@ struct TaskCheck: View {
             if let done {
                 done()
             } else {
-                Task {
-                    if threadIDs.count > 1 {
-                        await store.perform(.done, on: threadIDs, refusedWords: Self.refusedWords(for: .done))
-                    } else {
-                        await store.perform(.done, on: threadIDs)
-                    }
-                }
+                Task { await store.perform(.done, together: threadIDs) }
             }
         } label: {
             TaskCheckLabel()
@@ -98,6 +92,21 @@ struct TaskWords: Equatable, RowWords {
             subtitle = HomeWords.shownSender(of: thread, inbox: inbox).name.map { "\($0) - \(subject)" } ?? subject
         } else {
             subtitle = HomeWords.line(for: thread, inbox: inbox)
+        }
+    }
+}
+
+extension MailStore {
+    /// The person's action on the threads a row, its menu, the mail page or a task's check names: on more than one (a
+    /// Tasks row's, a notification group's), the server's conflict because one of them was trashed or removed elsewhere
+    /// shows plain words and refreshes (`TaskCheck.refusedWords`), rather than the server's words naming an internal
+    /// id; on one, as any action. One place for the row menu, the windows and the Tasks row's check (the independent
+    /// check of 2026-12-05: the row menu's had none).
+    func perform(_ action: ActionInput, together threadIDs: [String]) async {
+        if threadIDs.count > 1 {
+            await perform(action, on: threadIDs, refusedWords: TaskCheck.refusedWords(for: action))
+        } else {
+            await perform(action, on: threadIDs)
         }
     }
 }

@@ -298,6 +298,10 @@ test of its own.
   undo leaving out a record undone on another device, and a refused action on several threads showing the plain words
   given and asking for a refresh. The windows' and `HomeItem`'s wiring (the cache, the row menu's target) has no test of
   its own.
+- **The independent check of 2026-12-05**: `TogetherRefusedTests` (a server refusing every action with its conflict, a
+  thread in the trash): an action on a row's threads (`MailStore.perform(_:together:)`, the one helper the row menu, the
+  windows and the Tasks row's check use) shows the plain words for "Not a task" and for the check and puts the threads
+  back; one thread alone keeps the server's words. It fails with the helper's plain words taken out.
 - **The final review of 2026-12-05**: `TasksReviewTests.everyRowMenusNotATaskTakesTheWholeRowOff` (`RowMenu.targets`:
   the older confirmation's "Not a task" from a one-thread row, as Search's and the Inbox page's are, takes the move's
   task off too; other actions keep the row's own threads; fails with the widening taken out). Kit: `MailStoreTests

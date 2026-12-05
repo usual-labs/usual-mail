@@ -107,7 +107,7 @@ private struct RowMenuContent: View {
         ) { action in
             let ids = RowMenu.targets(of: action, for: thread, threads: threads, index: taskRows)
             Task {
-                await store.perform(action, on: ids)
+                await store.perform(action, together: ids)
                 acted?()
             }
         }

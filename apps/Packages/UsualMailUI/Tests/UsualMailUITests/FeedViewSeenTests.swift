@@ -189,7 +189,9 @@ struct FeedViewSeenTests {
             return seen.place(of: "long_0") != .ahead
         }
         seen.inFront(true)
-        try await Task.sleep(for: .seconds(FeedSeenWatch.glimpse) + .milliseconds(100))
+        // The first post on screen for more than the glimpse before the scroll, with room for a loaded machine (the
+        // full suite once ran out of 100 ms, and the first post never counted).
+        try await Task.sleep(for: .seconds(FeedSeenWatch.glimpse) + .milliseconds(500))
         // Down the whole feed in one gesture, a step every 20 ms; a bigger step no faster than 3,000 points a second, the
         // 60-point step's pace, as a frame's hitch in a moderate scroll (faster still, a post is on screen for less than
         // the glimpse and never counts, which the rule wants).
