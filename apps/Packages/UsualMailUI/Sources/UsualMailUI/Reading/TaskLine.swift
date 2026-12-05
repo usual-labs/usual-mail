@@ -18,12 +18,13 @@ extension EnvironmentValues {
 }
 
 /// The open mail's task on the mail page (2026-12-05, docs/contract.md "Tasks"): the task mark, what to do and when
-/// (`TaskWords`), and its check at the right end, which marks it done as the bar's Archive does (back to the list, the
-/// undo strip). In a white box like the summary's, above it. Only while the mail is in a Tasks row (`TaskRowIndex`):
-/// its task open on the person's date and the mail in a live list, so not a done mail opened from search, whose check
-/// would do nothing, nor a snoozed one while it waits (the final review of 2026-12-05). The words are the row's, its
-/// group's latest arrival's, and the check marks every thread of the group done as the Tasks row's does, so the older
-/// mail of a moved appointment doesn't stay behind as a row of its own; Undo puts them all back.
+/// (`TaskWords`), and its check at the right end, which goes back to the list with the undo strip as the bar's buttons
+/// do. In a white box like the summary's, above it. Only while the mail is in a Tasks row (`TaskRowIndex`): a task in
+/// its group open on the person's date and the mail in a live list, so not a done mail opened from search, whose check
+/// would do nothing, nor a snoozed one while it waits (the final review of 2026-12-05). The words are the row's
+/// carrier's (`TaskRow.carrier`, its latest arrival with an open task), and the check marks every thread of the row
+/// done as the Tasks row's does, so the older mail of a moved appointment doesn't stay behind as a row of its own; Undo
+/// puts them all back.
 struct TaskLine: View {
     let thread: MailThread
     let inbox: Inbox?
@@ -35,7 +36,7 @@ struct TaskLine: View {
         let today = CalendarDay(store.now, in: .current)
         if let row = taskRows.row(of: thread.id) {
             let words = TaskWords(
-                row.shown, inbox: store.lists.inbox(id: row.shown.inboxId) ?? inbox, today: today,
+                row.carrier, inbox: store.lists.inbox(id: row.carrier.inboxId) ?? inbox, today: today,
                 twelveHour: EventWords.usesTwelveHours(.current))
             HStack(spacing: 8) {
                 Icon.tasks.view(size: 16, tint: Theme.secondary)

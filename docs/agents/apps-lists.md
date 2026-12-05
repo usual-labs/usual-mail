@@ -191,20 +191,24 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
   Updates, Feed, Receipts, the coordinator's suggestion; Updates moved before the Feed for every server). Its threads
   are the copy's Tasks list (`MailLists.tasks`: a task, let in, not done, not waiting, stacked ones kept; a refresh also
   reads `GET /v1/tasks`) with the notifications list, as core's `tabRows` (`TabRows`, ported): one row per notification
-  group, the group's newest thread deciding where it goes, to Tasks with an open task and then out of Updates (a
-  notification; `TaskRules.takeFrom`), else to Updates, so a cancellation joined to an appointment's group replaces its
-  task. A conversation with a task is a Tasks row and stays in Home with a small task mark (`Icon.tasks` beside the
-  title, only while the mail is in a Tasks row, `TaskRowIndex`, as every task control is: its task or its group's open
-  on the person's date, the mail in a live list, so not on a done mail search found nor on Snoozed's rows while they
-  wait, and on a server with Tasks; not on the Tasks row itself). Home's list goes through `TaskRules.leavingTaken`, so
-  adding `.conversation` to `takeFrom` (and to core's `TASKS_TAKE_FROM`) would take such mail out of Home, as documented
-  (the final review of 2026-12-05). Sections Overdue (a to-do or request past its date), Today, Tomorrow, This week (two
-  to six days on), Later and No date, against the person's date, re-sorted each minute (`TimelineView`), so an
-  appointment whose day has passed goes back to Updates at midnight; within a section by date, then time with all day
-  first, then latest arrival (a snoozed task that came back counts from then, as in Home and Updates, since the review
-  of 2026-12-05; core's `compareTasks` and `tabRows` the same, by `threadArrival`); Overdue oldest first. A row is
-  Home's row with `TaskWords` (what to do, else the summary, else the subject, " · " when in the Updates rows' words:
-  "Give consent · tomorrow, 09:30", "Check-up · Thu, 09:40–10:10"; under it Home's line, or "Sender - subject" when the
+  group. Since the group rule of 29b37f6 a group is a Tasks row when any of its threads has an open task (a snoozed
+  older thread that came back hid the newest's task before), its task words, due date, section and place its carrier's
+  (`TaskRow.carrier`: the latest arrival with an open task), while its lead mail, the one it opens and shows, stays its
+  latest arrival (`shown`); it leaves Updates when any of its threads is taken (a notification with an open task;
+  `TaskRules.takeFrom`), and is an Updates row otherwise. The server gives a group's AI task to its newest thread only
+  (`5b865a4`), so a move or a cancellation that joined an appointment's group replaces or ends its task there. A
+  conversation with a task is a Tasks row and stays in Home with a small task mark (`Icon.tasks` beside the title, only
+  while the mail is in a Tasks row, `TaskRowIndex`, as every task control is: its task or its group's open on the
+  person's date, the mail in a live list, so not on a done mail search found nor on Snoozed's rows while they wait, and
+  on a server with Tasks; not on the Tasks row itself). Home's list goes through `TaskRules.leavingTaken`, so adding
+  `.conversation` to `takeFrom` (and to core's `TASKS_TAKE_FROM`) would take such mail out of Home, as documented (the
+  final review of 2026-12-05). Sections Overdue (a to-do or request past its date), Today, Tomorrow, This week (two to
+  six days on), Later and No date, against the person's date, re-sorted each minute (`TimelineView`), so an appointment
+  whose day has passed goes back to Updates at midnight; within a section by date, then time with all day first, then
+  latest arrival (a snoozed task that came back counts from then, as in Home and Updates, since the review of
+  2026-12-05; core's `compareTasks` and `tabRows` the same, by `threadArrival`); Overdue oldest first. A row is Home's
+  row with `TaskWords` (what to do, else the summary, else the subject, " · " when in the Updates rows' words: "Give
+  consent · tomorrow, 09:30", "Check-up · Thu, 09:40–10:10"; under it Home's line, or "Sender - subject" when the
   summary is the title) and `TaskCheck` at its right end, a ring that shows its tick under the pointer: done on every
   thread of the row, with the undo strip ("Archived."). A group's row opens its newest and marks the group read. Swipes
   as Settings says (`SwipeList.tasks`: left snooze, right archive). Empty: "Nothing to do." The mail page shows an open
@@ -241,8 +245,8 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
   Tomorrow, the walking boots to pick up from the locker (thr_21's group); This week, Harbor & Pine's renewal (thr_1, a
   conversation's request, which stays in Home); Later, the check-up group's appointment next Monday. No bill is a task
   any more, and since the server gives a notification group's AI task to its newest thread only (`5b865a4`), the
-  check-up's first confirmation (thr_20) has no task of its own: four open tasks, one a row, though it still shows in the
-  move's row. Not yet run against a real server with Tasks.
+  check-up's first confirmation (thr_20) has no task of its own: four open tasks, one a row, though it still shows in
+  the move's row. Not yet run against a real server with Tasks.
 - **To reply, Pinned and Snoozed** (`Lists/RailList.swift`, `RailListView.swift`, `SnoozeWords.swift`, owner's request of
   2026-11-20: "when I set something manually to snooze, reply or pin, it should appear in those lists"): the copy's
   `replyLater` and `setAside` stacks (newest first) and `waiting` (soonest come-back first);

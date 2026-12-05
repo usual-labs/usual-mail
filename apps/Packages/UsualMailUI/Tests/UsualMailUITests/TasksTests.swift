@@ -103,21 +103,36 @@ struct TasksTests {
         #expect(!TaskRules.isTaken(past, today: monday) && !TaskRules.isTaken(parcel, today: monday))
     }
 
-    @Test func aGroupsNewestThreadDecidesWhereItsRowGoes() {
-        // A check-up confirmed, then moved: the newest has the task, so one Tasks row with both, none in Updates.
+    @Test func aGroupWithAnyOpenTaskIsATasksRowItsLatestArrivalWithOneCarryingIt() {
+        // The group rule of 29b37f6 (core's `tabRows` and `TabRow.carrier`). A check-up confirmed, then moved, both with
+        // a task: the move, the latest arrival with an open task, carries the row; none in Updates.
         let confirmed = thread(
             "confirmed", hoursAgo: 30, group: "checkup", task: appointment("2026-11-20", time: "12:00"))
         let moved = thread("moved", hoursAgo: 2, group: "checkup", task: appointment("2026-11-23", time: "09:40"))
-        // A booking with a task, then cancelled: the newest has none, so one Updates row with both, none in Tasks.
+        // A booking with a task, then a mail without one (on a cancellation the server ends the older task; the copy
+        // shows what it holds): still a Tasks row, the booking carrying it and the newer mail shown; out of Updates.
         let booked = thread("booked", hoursAgo: 40, group: "table", task: appointment("2026-11-21", time: "19:00"))
         let cancelled = thread("cancelled", hoursAgo: 1, group: "table")
         let rows = TabRows(
             updates: [confirmed, moved, booked, cancelled], tasks: [confirmed, moved, booked], today: monday)
-        #expect(rows.tasks.map(\.threadIDs) == [["moved", "confirmed"]])
-        #expect(rows.tasks.first?.section == .later && rows.tasks.first?.isGroup == true)
-        #expect(rows.updates.map(\.threadIDs) == [["cancelled", "booked"]])
+        #expect(rows.tasks.map(\.threadIDs) == [["cancelled", "booked"], ["moved", "confirmed"]])
+        #expect(
+            rows.tasks.map(\.carrier.id) == ["booked", "moved"] && rows.tasks.map(\.shown.id) == ["cancelled", "moved"])
+        // Each row's section and place are its carrier's: the booking on Saturday this week, the move next Monday.
+        #expect(rows.tasks.map(\.section) == [.thisWeek, .later])
+        #expect(rows.updates.isEmpty)
         // A thread in both lists counts once.
         #expect(rows.tasks.flatMap(\.threadIDs).count == Set(rows.tasks.flatMap(\.threadIDs)).count)
+        // A group with no open task is an Updates row: a newer past appointment and an older mail without a task.
+        let past = thread("past", hoursAgo: 3, group: "dentist", task: appointment("2026-11-10"))
+        let note = thread("note", hoursAgo: 50, group: "dentist")
+        let quiet = TabRows(updates: [past, note], tasks: [past], today: monday)
+        #expect(quiet.tasks.isEmpty && quiet.updates.map(\.threadIDs) == [["past", "note"]])
+        // An older open to-do under that newer past appointment carries the row, tomorrow's.
+        let older = thread("older", hoursAgo: 60, group: "dentist", task: todo("2026-11-17"))
+        let carried = TabRows(updates: [past, older], tasks: [past, older], today: monday)
+        #expect(carried.tasks.first?.carrier.id == "older" && carried.tasks.first?.shown.id == "past")
+        #expect(carried.tasks.first?.section == .tomorrow && carried.updates.isEmpty)
     }
 
     @Test func theTasksRowsAreBySectionThenByDate() {

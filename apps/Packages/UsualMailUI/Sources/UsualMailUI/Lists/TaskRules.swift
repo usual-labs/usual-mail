@@ -125,14 +125,19 @@ enum TaskRules {
     }
 }
 
-/// One row of the Tasks tab: a notification group's threads, latest arrival first, or one thread; its section and words
-/// those of the first, the thread it shows.
+/// One row of the Tasks tab: a notification group's threads, latest arrival first, or one thread. It shows its first
+/// thread (`shown`: the mail it opens, its picture, its mark); its task line, due date and section are its carrier's,
+/// the latest arrival with an open task (core's `TabRow.carrier`, the group rule of 29b37f6).
 struct TaskRow: Equatable, Identifiable {
     /// Latest arrival first (`MailThread.arrival`); never empty.
     let threads: [MailThread]
     /// The group's, so a row stays the same row as its threads come and go; a thread's own without a group.
     let id: String
+    /// The carrier's.
     let section: TaskSection
+    /// The thread whose task the row shows and is placed by: `shown`, unless an older thread of a group arrived again (a
+    /// snoozed thread came back) or `shown` has no open task.
+    let carrier: MailThread
 
     var shown: MailThread { threads[0] }
     var isGroup: Bool { threads.count > 1 }
@@ -141,14 +146,17 @@ struct TaskRow: Equatable, Identifiable {
 
 /// The Updates and Tasks tabs from the copy's two lists on the person's `today` (core's `tabRows`): `updates`, the
 /// notifications list the Updates tab shows (notifications and codes), and `tasks`, the Tasks list. Notifications of one
-/// group make one row, and the group's newest thread decides where the row goes: to Tasks when it has an open task, and
-/// out of Updates when its category is one Tasks takes from, so a move or a cancellation that joined an appointment's
-/// group replaces its older task. A thread of another category with an open task (a conversation, a code a person
-/// added) is a Tasks row and stays in its own list too. A thread in both lists counts once.
+/// group make one row. Since the group rule of 29b37f6 a row is a Tasks row when any of its threads has an open task
+/// (a snoozed older thread that came back hid the newest's task before), its words, section and place its carrier's,
+/// the latest arrival with an open task; it leaves Updates when one of its threads is taken by Tasks
+/// (`TaskRules.isTaken`), and is an Updates row otherwise. The server gives a group's AI task to its newest thread only,
+/// so a move or a cancellation that joined an appointment's group replaces or ends its older task there. A thread of
+/// another category with an open task (a conversation, a code a person added) is a Tasks row and stays in its own list
+/// too. A thread in both lists counts once.
 struct TabRows: Equatable {
     /// Latest arrival first.
     let updates: [NotificationRow]
-    /// By section, then `TaskRules.comesFirst`.
+    /// By section, then `TaskRules.comesFirst` on their carriers.
     let tasks: [TaskRow]
 
     init(updates: [MailThread], tasks: [MailThread], today: CalendarDay) {
@@ -165,17 +173,21 @@ struct TabRows: Equatable {
         var taskRows: [TaskRow] = []
         for key in order {
             let threads = (groups[key] ?? []).sorted(by: NotificationRow.newest)
-            guard let shown = threads.first else { continue }
-            let section = shown.task.flatMap { TaskRules.section($0, today: today) }
-            if let section { taskRows.append(TaskRow(threads: threads, id: key, section: section)) }
-            let takenAway = section != nil && TaskRules.takeFrom.contains(shown.category)
+            guard !threads.isEmpty else { continue }
+            // The latest arrival with an open task carries the row's task.
+            if let carrier = threads.first(where: { $0.task.map { TaskRules.isOpen($0, today: today) } ?? false }),
+                let section = carrier.task.flatMap({ TaskRules.section($0, today: today) })
+            {
+                taskRows.append(TaskRow(threads: threads, id: key, section: section, carrier: carrier))
+            }
+            let takenAway = threads.contains { TaskRules.isTaken($0, today: today) }
             let inUpdates = threads.filter { listed.contains($0.id) }
             if !takenAway, !inUpdates.isEmpty { updateRows.append(NotificationRow(threads: inUpdates, id: key)) }
         }
         self.updates = updateRows.sorted { NotificationRow.newest($0.shown, $1.shown) }
         self.tasks = taskRows.sorted {
             $0.section != $1.section
-                ? $0.section.rawValue < $1.section.rawValue : TaskRules.comesFirst($0.shown, $1.shown)
+                ? $0.section.rawValue < $1.section.rawValue : TaskRules.comesFirst($0.carrier, $1.carrier)
         }
     }
 }

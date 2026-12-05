@@ -72,30 +72,367 @@ function threadsFor(today: string, count: number, prefix: string): FixtureThread
   return threads;
 }
 
-const cases = [];
+// Named cases for a notification group with more than one open task or a snoozed older thread back (the group rule of
+// 29b37f6: a group is a Tasks row when any of its threads has an open task, its task line, section and place the
+// carrier's, the latest arrival with an open task), written by the Tasks agent and kept here so regeneration keeps them.
+const NAMED_CASES: { name: string; today: string; threads: FixtureThread[]; updates: string[]; tasks: string[] }[] = [
+  {
+    "name": "snoozed older back; the move carries the task",
+    "today": "2026-12-05",
+    "threads": [
+      {
+        "id": "moved",
+        "inboxId": "inb_a",
+        "category": "notification",
+        "lastMessageAt": "2026-12-03T09:00:00Z",
+        "event": {
+          "group": "checkup"
+        },
+        "task": {
+          "kind": "appointment",
+          "due": {
+            "date": "2026-12-10",
+            "time": "09:40",
+            "endTime": null
+          }
+        }
+      },
+      {
+        "id": "confirmed",
+        "inboxId": "inb_a",
+        "category": "notification",
+        "lastMessageAt": "2026-12-01T09:00:00Z",
+        "event": {
+          "group": "checkup"
+        },
+        "comeBackAt": "2026-12-05T08:00:00Z"
+      },
+      {
+        "id": "renewal",
+        "inboxId": "inb_a",
+        "category": "notification",
+        "lastMessageAt": "2026-12-04T18:00:00Z",
+        "task": {
+          "kind": "todo",
+          "due": {
+            "date": "2026-12-10",
+            "time": "10:00",
+            "endTime": null
+          }
+        }
+      }
+    ],
+    "updates": [
+      "moved",
+      "confirmed",
+      "renewal"
+    ],
+    "tasks": [
+      "moved",
+      "renewal"
+    ]
+  },
+  {
+    "name": "undated: placed by the carrier's arrival",
+    "today": "2026-12-05",
+    "threads": [
+      {
+        "id": "moved",
+        "inboxId": "inb_a",
+        "category": "notification",
+        "lastMessageAt": "2026-12-03T09:00:00Z",
+        "event": {
+          "group": "checkup"
+        },
+        "task": {
+          "kind": "todo",
+          "due": null
+        }
+      },
+      {
+        "id": "confirmed",
+        "inboxId": "inb_a",
+        "category": "notification",
+        "lastMessageAt": "2026-12-01T09:00:00Z",
+        "event": {
+          "group": "checkup"
+        },
+        "comeBackAt": "2026-12-05T08:00:00Z"
+      },
+      {
+        "id": "other",
+        "inboxId": "inb_a",
+        "category": "notification",
+        "lastMessageAt": "2026-12-04T09:00:00Z",
+        "task": {
+          "kind": "todo",
+          "due": null
+        }
+      }
+    ],
+    "updates": [
+      "moved",
+      "confirmed",
+      "other"
+    ],
+    "tasks": [
+      "moved",
+      "other"
+    ]
+  },
+  {
+    "name": "a done older thread (not listed)",
+    "today": "2026-12-05",
+    "threads": [
+      {
+        "id": "moved",
+        "inboxId": "inb_a",
+        "category": "notification",
+        "lastMessageAt": "2026-12-03T09:00:00Z",
+        "event": {
+          "group": "checkup"
+        },
+        "task": {
+          "kind": "appointment",
+          "due": {
+            "date": "2026-12-10",
+            "time": "09:40",
+            "endTime": null
+          }
+        }
+      }
+    ],
+    "updates": [
+      "moved"
+    ],
+    "tasks": [
+      "moved"
+    ]
+  },
+  {
+    "name": "the newest done: the older is an Updates row",
+    "today": "2026-12-05",
+    "threads": [
+      {
+        "id": "confirmed",
+        "inboxId": "inb_a",
+        "category": "notification",
+        "lastMessageAt": "2026-12-01T09:00:00Z",
+        "event": {
+          "group": "checkup"
+        },
+        "comeBackAt": "2026-12-05T08:00:00Z"
+      }
+    ],
+    "updates": [
+      "confirmed"
+    ],
+    "tasks": []
+  },
+  {
+    "name": "Not a task on the live one",
+    "today": "2026-12-05",
+    "threads": [
+      {
+        "id": "moved",
+        "inboxId": "inb_a",
+        "category": "notification",
+        "lastMessageAt": "2026-12-03T09:00:00Z",
+        "event": {
+          "group": "checkup"
+        }
+      },
+      {
+        "id": "confirmed",
+        "inboxId": "inb_a",
+        "category": "notification",
+        "lastMessageAt": "2026-12-01T09:00:00Z",
+        "event": {
+          "group": "checkup"
+        },
+        "comeBackAt": "2026-12-05T08:00:00Z"
+      }
+    ],
+    "updates": [
+      "moved",
+      "confirmed"
+    ],
+    "tasks": []
+  },
+  {
+    "name": "two open tasks: the latest arrival's carries",
+    "today": "2026-12-05",
+    "threads": [
+      {
+        "id": "moved",
+        "inboxId": "inb_a",
+        "category": "notification",
+        "lastMessageAt": "2026-12-03T09:00:00Z",
+        "event": {
+          "group": "checkup"
+        },
+        "task": {
+          "kind": "appointment",
+          "due": {
+            "date": "2026-12-10",
+            "time": "09:40",
+            "endTime": null
+          }
+        }
+      },
+      {
+        "id": "confirmed",
+        "inboxId": "inb_a",
+        "category": "notification",
+        "lastMessageAt": "2026-12-01T09:00:00Z",
+        "event": {
+          "group": "checkup"
+        },
+        "task": {
+          "kind": "appointment",
+          "due": {
+            "date": "2026-12-10",
+            "time": "12:00",
+            "endTime": null
+          }
+        }
+      }
+    ],
+    "updates": [
+      "moved",
+      "confirmed"
+    ],
+    "tasks": [
+      "moved",
+      "confirmed"
+    ]
+  },
+  {
+    "name": "two open tasks, the person's came back",
+    "today": "2026-12-05",
+    "threads": [
+      {
+        "id": "moved",
+        "inboxId": "inb_a",
+        "category": "notification",
+        "lastMessageAt": "2026-12-03T09:00:00Z",
+        "event": {
+          "group": "checkup"
+        },
+        "task": {
+          "kind": "appointment",
+          "due": {
+            "date": "2026-12-10",
+            "time": "09:40",
+            "endTime": null
+          }
+        }
+      },
+      {
+        "id": "confirmed",
+        "inboxId": "inb_a",
+        "category": "notification",
+        "lastMessageAt": "2026-12-01T09:00:00Z",
+        "event": {
+          "group": "checkup"
+        },
+        "task": {
+          "kind": "appointment",
+          "due": {
+            "date": "2026-12-10",
+            "time": "12:00",
+            "endTime": null
+          }
+        },
+        "comeBackAt": "2026-12-05T08:00:00Z"
+      }
+    ],
+    "updates": [
+      "moved",
+      "confirmed"
+    ],
+    "tasks": [
+      "moved",
+      "confirmed"
+    ]
+  },
+  {
+    "name": "a newer past appointment carries nothing",
+    "today": "2026-12-05",
+    "threads": [
+      {
+        "id": "past",
+        "inboxId": "inb_a",
+        "category": "notification",
+        "lastMessageAt": "2026-12-04T09:00:00Z",
+        "event": {
+          "group": "checkup"
+        },
+        "task": {
+          "kind": "appointment",
+          "due": {
+            "date": "2026-12-04",
+            "time": null,
+            "endTime": null
+          }
+        }
+      },
+      {
+        "id": "moved",
+        "inboxId": "inb_a",
+        "category": "notification",
+        "lastMessageAt": "2026-12-03T09:00:00Z",
+        "event": {
+          "group": "checkup"
+        },
+        "task": {
+          "kind": "appointment",
+          "due": {
+            "date": "2026-12-10",
+            "time": "09:40",
+            "endTime": null
+          }
+        }
+      }
+    ],
+    "updates": [
+      "past",
+      "moved"
+    ],
+    "tasks": [
+      "past",
+      "moved"
+    ]
+  }
+];
+
+/** Core's answers for one case. */
+function expected(today: string, threads: FixtureThread[], updateIds: string[], taskIds: string[]) {
+  const byId = new Map(threads.map((thread) => [thread.id, thread]));
+  const updates = updateIds.map((id) => byId.get(id)!);
+  const tasks = taskIds.map((id) => byId.get(id)!);
+  const rows = tabRows(updates, tasks, today);
+  return {
+    updates: rows.updates.map((row) => row.threads.map((thread) => thread.id)),
+    tasks: rows.tasks.map((row) => ({ threads: row.threads.map((thread) => thread.id), section: row.section, carrier: row.carrier?.id })),
+    sections: Object.fromEntries(tasks.map((thread) => [thread.id, taskSection(thread.task!, today)])),
+    taken: Object.fromEntries(threads.map((thread) => [thread.id, takenByTasks(thread, today)])),
+    arrival: Object.fromEntries(threads.map((thread) => [thread.id, threadArrival(thread)])),
+  };
+}
+
+const cases: object[] = NAMED_CASES.map((item) => ({ ...item, expected: expected(item.today, item.threads, item.updates, item.tasks) }));
 for (const [dayIndex, today] of TODAYS.entries()) {
   for (let round = 0; round < 30; round += 1) {
     const threads = threadsFor(today, 1 + Math.floor(random() * 12), `t${dayIndex}${String(round).padStart(2, "0")}`);
-    const updates = threads.filter((thread) => thread.category === "notification" || thread.category === "otp");
-    const tasks = threads.filter((thread) => thread.task !== undefined);
-    const rows = tabRows(updates, tasks, today);
-    cases.push({
-      today,
-      threads,
-      updates: updates.map((thread) => thread.id),
-      tasks: tasks.map((thread) => thread.id),
-      expected: {
-        updates: rows.updates.map((row) => row.threads.map((thread) => thread.id)),
-        tasks: rows.tasks.map((row) => ({ threads: row.threads.map((thread) => thread.id), section: row.section })),
-        sections: Object.fromEntries(tasks.map((thread) => [thread.id, taskSection(thread.task!, today)])),
-        taken: Object.fromEntries(threads.map((thread) => [thread.id, takenByTasks(thread, today)])),
-        arrival: Object.fromEntries(threads.map((thread) => [thread.id, threadArrival(thread)])),
-      },
-    });
+    const updates = threads.filter((thread) => thread.category === "notification" || thread.category === "otp").map((thread) => thread.id);
+    const tasks = threads.filter((thread) => thread.task !== undefined).map((thread) => thread.id);
+    cases.push({ today, threads, updates, tasks, expected: expected(today, threads, updates, tasks) });
   }
 }
 
 // One case a line, so a change to the rules shows as the cases it changed.
 const note = JSON.stringify("Written by apps/scripts/tasks-parity.ts from core/src/tasks.ts; don't edit.");
 writeFileSync(out, `{"note":${note},"cases":[\n${cases.map((item) => JSON.stringify(item)).join(",\n")}\n]}\n`);
-console.log(`Wrote ${cases.length} cases (${cases.reduce((sum, item) => sum + item.threads.length, 0)} threads) to ${out}`);
+const threadCount = cases.reduce<number>((sum, item) => sum + (item as { threads: unknown[] }).threads.length, 0);
+console.log(`Wrote ${cases.length} cases (${NAMED_CASES.length} named, ${threadCount} threads) to ${out}`);

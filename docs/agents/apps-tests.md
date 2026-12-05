@@ -298,6 +298,15 @@ test of its own.
   undo leaving out a record undone on another device, and a refused action on several threads showing the plain words
   given and asking for a refresh. The windows' and `HomeItem`'s wiring (the cache, the row menu's target) has no test of
   its own.
+- **The group rule of 29b37f6** (core's `tabRows`: a notification group with any open task is a Tasks row, its task
+  line, section and place its carrier's, the latest arrival with an open task; out of Updates when any of its threads
+  is taken): the parity fixture now holds 218 cases, the 210 seeded ones (18 of which change under the rule) and the
+  Tasks agent's 8 named ones, kept in `apps/scripts/tasks-parity.ts` (`NAMED_CASES`) so regeneration keeps them, each
+  expected Tasks row with its `carrier`; the named ones came out as the agent wrote them. `TasksTests
+  .aGroupWithAnyOpenTaskIsATasksRowItsLatestArrivalWithOneCarryingIt` and `TasksReviewTests` (an older thread's own
+  task left alone carrying the row at its own time, "Not a task" acting on the row). Planted breaks, all caught by the
+  parity test: the section from `shown` rather than the carrier, the group left in Updates when only an older thread
+  is taken, the rows placed by `shown`. The sample's rows are unchanged.
 - After the merge of `tasks` (2026-12-05): `ModelTests.modelsEncodeBackToTheSampleJSON` failed on core's new sample
   (the task models left nulls out) and passes with `MailTask` and `TaskDue` writing them; `TasksTests` checks Updates
   beside Tasks against the sample's own tasks (since the second merge, five: Overdue, Tomorrow, This week, Later; the
@@ -311,7 +320,9 @@ test of its own.
 - `TasksTests` (UI) and `TasksModelTests` (Kit), 2026-12-05, Tasks against the design: each task's section on the
   person's date (a past appointment not open, a past to-do or request overdue, a date that isn't one as none), the order
   within a section, a notification with an open task only in Tasks and a conversation's in Tasks and Home, a group's
-  newest thread deciding (a moved check-up one Tasks row; a cancelled booking one Updates row), Tasks rows by section,
+  newest thread deciding (a moved check-up one Tasks row; a cancelled booking one Updates row; since the group rule of
+  29b37f6 any open task makes a group a Tasks row, its carrier's, `aGroupWithAnyOpenTaskIsATasksRow…`), Tasks rows by
+  section,
   the rows' words, the undo strip's and the menus' choices with and without Tasks, Updates without what Tasks takes only
   on a server with it, the Tasks tab's dot, and the iPhone's row with five tabs; in the Kit, the task decoding (an
   unknown kind and source kept), the counts and the server's word, "Add to Tasks" and "Not a task" as shown at once and

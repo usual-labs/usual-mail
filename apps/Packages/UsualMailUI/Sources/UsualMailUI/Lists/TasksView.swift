@@ -92,11 +92,13 @@ private struct TaskList: View {
         .keepsTopRow(items.ids)
     }
 
+    /// A row: its lead mail (`shown`) with its carrier's task words, what to do and when (`TaskRow.carrier`).
     private func rowView(_ row: TaskRow) -> some View {
         let inbox = store.lists.inbox(id: row.shown.inboxId)
         return HomeItem(
             thread: row.shown, inbox: inbox,
-            words: TaskWords(row.shown, inbox: inbox, today: today, twelveHour: twelveHour),
+            words: TaskWords(
+                row.carrier, inbox: store.lists.inbox(id: row.carrier.inboxId), today: today, twelveHour: twelveHour),
             group: row.isGroup ? row.threads : nil, check: TaskCheck(threadIDs: row.threadIDs)
         ) { openRow(row) }
         // A swipe either way (iPhone or trackpad) does what Settings says (`SwipeList.tasks`), to every thread of it.

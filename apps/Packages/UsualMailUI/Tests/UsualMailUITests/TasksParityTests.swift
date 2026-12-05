@@ -4,7 +4,8 @@ import UsualMailKit
 
 @testable import UsualMailUI
 
-/// The Swift port of core's Tasks rules checked against core itself (the final review of 2026-12-05): 210 seeded cases
+/// The Swift port of core's Tasks rules checked against core itself (the final review of 2026-12-05): 210 seeded cases,
+/// with 8 named ones for the group rule of 29b37f6 (a group with any open task a Tasks row, its carrier's task shown),
 /// that `apps/scripts/tasks-parity.ts` ran through core's `tabRows`, `taskSection`, `takenByTasks` and `threadArrival`
 /// (`Resources/tasks-parity.json`), with notification groups, codes, conversations and invoices, every task kind,
 /// snoozed threads that came back, equal times, Berlin's daylight saving days, a year's end and a leap day. Run the
@@ -53,6 +54,8 @@ struct TasksParityTests {
     private struct Row: Decodable, Equatable {
         let threads: [String]
         let section: String
+        /// The thread whose task the row shows and is placed by (core's `TabRow.carrier`).
+        let carrier: String
     }
 
     /// Read beside this file, not as the test target's resource: a test target with resources of its own makes
@@ -90,7 +93,8 @@ struct TasksParityTests {
 
     @Test func thePortAnswersAsCoreDoes() throws {
         let cases = try fixture().cases
-        #expect(cases.count == 210)
+        // 8 named cases (a group with more than one open task, a snoozed older thread back) and 210 seeded ones.
+        #expect(cases.count == 218)
         var differences: [String] = []
         for item in cases {
             let today = try #require(CalendarDay(item.today))
@@ -99,7 +103,9 @@ struct TasksParityTests {
                 updates: item.updates.compactMap { threads[$0] }, tasks: item.tasks.compactMap { threads[$0] },
                 today: today)
             let updates = rows.updates.map(\.threadIDs)
-            let tasks = rows.tasks.map { Row(threads: $0.threadIDs, section: name($0.section) ?? "") }
+            let tasks = rows.tasks.map {
+                Row(threads: $0.threadIDs, section: name($0.section) ?? "", carrier: $0.carrier.id)
+            }
             if updates != item.expected.updates { differences.append("\(item.today) updates \(updates)") }
             if tasks != item.expected.tasks { differences.append("\(item.today) tasks \(tasks)") }
             for (id, thread) in threads {
