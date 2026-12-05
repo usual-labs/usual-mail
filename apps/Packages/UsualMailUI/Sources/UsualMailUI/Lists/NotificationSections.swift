@@ -1,21 +1,22 @@
 import Foundation
 import UsualMailKit
 
-/// The Notifications tab in three parts, in this order (owner's "Yes, build both" of 2026-11-19; docs/contract-ai.md,
-/// "Notification events": the server sends none, each client works them out): **Today**, an event on the person's
-/// current local date; **Coming up**, a later date; **Earlier**, a past date or no date at all (no event, no status,
-/// a digest). The date is the mail's own local reading, compared with the person's local date as it is, never
-/// converted. The tab's mail is the notifications list (`CategoryList`): let in, not done, never trashed, not snoozed;
-/// since 2026-12-01 with one-time codes and sign-in links (`otp`), which have no event: such a mail counts on the day and
-/// at the time it arrived where the person is, so a code that just came is under Today, at its time.
+/// The Updates tab (the `notification` category's list; "Notifications" until the owner's word of 2026-12-05: "change
+/// the notifications tab to 'Updates'") in four parts by when the newest mail of each row arrived where the person is,
+/// newest first, as an inbox sorts (the owner's decision of 2026-12-05: mail with no date of its own fell under Earlier
+/// and new mail was missed): **Today**, **Yesterday**, **This week** (two to six days ago, a rolling week, so no
+/// locale's first weekday empties it on a Monday), **Earlier**. A newest mail dated after the person's clock (a sender's
+/// clock ahead) counts as today. The date a mail is about (`event.when`) no longer places it; the row's words still say
+/// it ("Arriving · Tue", `EventWords`). The tab's mail is the notifications list (`CategoryList`): let in, not done,
+/// never trashed, not snoozed; since 2026-12-01 with one-time codes and sign-in links (`otp`), placed by arrival too.
 /// Each part holds rows (`NotificationRow`): one per notification group and one per thread without a group; a row's
-/// part and place are those of the thread it shows, the group's newest mail.
+/// part and place are those of the thread it shows, the group's newest mail, so an update arriving in a group moves
+/// its row to the top.
 struct NotificationSections: Equatable {
-    /// By time, a missing time last, then the newest mail.
+    /// Each part's rows, newest mail first.
     let today: [NotificationRow]
-    /// Soonest date first, then by time, a missing time last, then the newest mail.
-    let comingUp: [NotificationRow]
-    /// Newest mail first.
+    let yesterday: [NotificationRow]
+    let thisWeek: [NotificationRow]
     let earlier: [NotificationRow]
 
     /// A titled part of the tab.
@@ -25,29 +26,41 @@ struct NotificationSections: Equatable {
         var id: String { title }
     }
 
-    /// Groups `threads` (any order) into rows and sorts them into the three parts against the person's `today`.
-    init(_ threads: [MailThread], today: CalendarDay, timeZone: TimeZone = .current) {
-        var now: [NotificationRow] = []
-        var later: [NotificationRow] = []
-        var before: [NotificationRow] = []
-        let day = { Self.day(of: $0, in: timeZone) }
-        let soonest = { Self.soonest($0, $1, in: timeZone) }
-        for row in NotificationRow.rows(threads) {
-            guard let day = day(row.shown) else {
-                before.append(row)
-                continue
-            }
-            if day == today {
-                now.append(row)
-            } else if day > today {
-                later.append(row)
-            } else {
-                before.append(row)
+    /// Which part a row is in, by how many days before the person's today its newest mail arrived.
+    enum When: CaseIterable, Equatable {
+        case today, yesterday, thisWeek, earlier
+
+        var title: String {
+            switch self {
+            case .today: "Today"
+            case .yesterday: "Yesterday"
+            case .thisWeek: "This week"
+            case .earlier: "Earlier"
             }
         }
-        self.today = now.sorted { soonest($0.shown, $1.shown) }
-        comingUp = later.sorted { soonest($0.shown, $1.shown) }
-        earlier = before.sorted { NotificationRow.newest($0.shown, $1.shown) }
+
+        /// A mail that arrived at `moment`, for someone in `timeZone` whose date is `today`.
+        init(arrived moment: Date, today: CalendarDay, in timeZone: TimeZone) {
+            switch today.days(from: CalendarDay(moment, in: timeZone)) {
+            case ...0: self = .today
+            case 1: self = .yesterday
+            case 2...6: self = .thisWeek
+            default: self = .earlier
+            }
+        }
+    }
+
+    /// Groups `threads` (any order) into rows and sorts them into the four parts against the person's `today`.
+    init(_ threads: [MailThread], today: CalendarDay, timeZone: TimeZone = .current) {
+        var parts: [When: [NotificationRow]] = [:]
+        // In the order of each row's newest mail.
+        for row in NotificationRow.rows(threads) {
+            parts[When(arrived: row.shown.lastMessageAt, today: today, in: timeZone), default: []].append(row)
+        }
+        self.today = parts[.today] ?? []
+        yesterday = parts[.yesterday] ?? []
+        thisWeek = parts[.thisWeek] ?? []
+        earlier = parts[.earlier] ?? []
     }
 
     /// The notifications the copy lists at `now`, in one inbox or all, sorted against the person's `today`. A snoozed
@@ -61,43 +74,16 @@ struct NotificationSections: Equatable {
 
     /// The parts that have mail, in order; an empty part isn't shown.
     var parts: [Part] {
-        [
-            Part(title: "Today", rows: today), Part(title: "Coming up", rows: comingUp),
-            Part(title: "Earlier", rows: earlier),
-        ]
-        .filter { !$0.rows.isEmpty }
+        zip(When.allCases, [today, yesterday, thisWeek, earlier])
+            .map { Part(title: $0.title, rows: $1) }
+            .filter { !$0.rows.isEmpty }
     }
 
-    var isEmpty: Bool { today.isEmpty && comingUp.isEmpty && earlier.isEmpty }
+    var isEmpty: Bool { rows.isEmpty }
 
-    /// Every row, in the order shown.
-    var rows: [NotificationRow] { today + comingUp + earlier }
+    /// Every row, in the order shown: newest mail first.
+    var rows: [NotificationRow] { today + yesterday + thisWeek + earlier }
 
     /// Every thread, row by row in the order shown, each row's newest first.
     var all: [MailThread] { rows.flatMap(\.threads) }
-
-    /// The date a thread's event matters on; nil without one, or when it isn't a real date. A one-time code's, the
-    /// day its newest mail arrived in `timeZone`.
-    static func day(of thread: MailThread, in timeZone: TimeZone) -> CalendarDay? {
-        if thread.category.listed == .otp { return CalendarDay(thread.lastMessageAt, in: timeZone) }
-        return thread.event?.when.flatMap { CalendarDay($0.date) }
-    }
-
-    /// The time a thread's event starts at; nil without one. A one-time code's, when its newest mail arrived.
-    private static func time(of thread: MailThread, in timeZone: TimeZone) -> ClockTime? {
-        if thread.category.listed == .otp { return ClockTime(thread.lastMessageAt, in: timeZone) }
-        return thread.event?.when?.time.flatMap(ClockTime.init)
-    }
-
-    /// Soonest first: by date, then time with a missing time last, then the newest mail.
-    private static func soonest(_ lhs: MailThread, _ rhs: MailThread, in timeZone: TimeZone) -> Bool {
-        let (leftDay, rightDay) = (day(of: lhs, in: timeZone), day(of: rhs, in: timeZone))
-        if leftDay != rightDay, let leftDay, let rightDay { return leftDay < rightDay }
-        switch (time(of: lhs, in: timeZone), time(of: rhs, in: timeZone)) {
-        case (let left?, let right?) where left != right: return left < right
-        case (.some, nil): return true
-        case (nil, .some): return false
-        default: return NotificationRow.newest(lhs, rhs)
-        }
-    }
 }

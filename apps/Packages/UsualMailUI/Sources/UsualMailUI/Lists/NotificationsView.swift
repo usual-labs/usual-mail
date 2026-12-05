@@ -1,11 +1,13 @@
 import SwiftUI
 import UsualMailKit
 
-/// The Notifications tab (owner's request of 2026-11-19, "Yes, build both"): its notifications in Today, Coming up and
-/// Earlier (`NotificationSections`), each row Home's row leading with the event and when it matters ("Out for
-/// delivery · today, 3:15–6:15 pm") over the sender and what it is about (`EventWords`); a notification without an
-/// event status keeps Home's words. The section titles are Home's; an empty section isn't shown. Clicking a row opens
-/// the mail page.
+/// The Updates tab ("Notifications" until 2026-12-05; owner's request of 2026-11-19, "Yes, build both"): its
+/// notifications in Today, Yesterday, This week and Earlier by when their newest mail arrived, newest first, as an
+/// inbox sorts (`NotificationSections`, the owner's decision of 2026-12-05), each row Home's row leading with the event
+/// and when it matters ("Out for delivery · today, 3:15–6:15 pm") over the sender and what it is about (`EventWords`);
+/// a notification without an event status keeps Home's words. An unread row is in ink and a seen one in grey, so the
+/// new ones stand out where they arrived. The section titles are Home's; an empty section isn't shown. Clicking a row
+/// opens the mail page.
 ///
 /// One row per parcel or appointment (owner's "Yes, build it" of 2026-11-19; docs/contract.md, "Notification groups"):
 /// a group's row shows its newest mail, says how many threads it stands for ("3 updates", a button that shows the

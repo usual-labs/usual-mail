@@ -232,6 +232,15 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
   Blocked tab's line by state and way (a page that isn't https as good as none, a failure in the server's words, an
   unknown state saying nothing) and the AI tab's Unsubscribing words (the state's word, the server's detail or a
   line of its own, where a key is made).
+- `NotificationSectionsTests`, `NotificationGroupsTests` (UI; rewritten 2026-12-05 when the tab became Updates, sorted
+  by arrival): the sample's Monday in Today, Yesterday and This week; each part by the day the newest mail arrived,
+  newest first (00:30 today, 23:30 the night before yesterday, two to six days this week, seven earlier); an event's
+  date, or none, never placing a row; read and unread mixed where they arrived; a code placed as any row; a mail from a
+  clock ahead today; midnight and the week's edge in Berlin; one moment a day apart in Berlin and Los Angeles; a group
+  placed by its newest mail and an update arriving moving it to the top, its count with it; the rows' event words
+  unchanged. Ten mutations of the sorting and the words, all caught (two by a test trapping on a part left empty).
+  `SeenTickTests`, `PhoneTests` ("Updates" named on every screen but the narrowest with a three-digit count),
+  `TabSetTests`, `RowMenuTests`, `CategoryListTests` and the Kit's `OnboardingTests` say the new words.
 - `LongListTests` (UI, 2026-11-27, the owner's lag on changing tabs): Home, Receipts, Notifications, Screening and
   Pinned laid out in an offscreen window as tall as an iPhone show about as fast with 3,000 threads as with 300 (under
   3 times; about 1 to 1.5 now, 8 to 10 when they were built whole, which it was seen to catch). The fastest of five

@@ -6,7 +6,7 @@ import UsualMailKit
 
 /// One row per parcel or appointment (owner's "Yes, build it" of 2026-11-19; docs/contract.md, "Notification groups"):
 /// grouped by the server's `event.group` within an inbox, the newest mail shown, the count, the section from the shown
-/// thread, unread if any, threads without a group on their own rows, the row's menu following the group, opening it,
+/// thread's arrival, unread if any, threads without a group on their own rows, the row's menu following the group, opening it,
 /// and which groups stay expanded.
 @MainActor
 struct NotificationGroupsTests {
@@ -75,22 +75,33 @@ struct NotificationGroupsTests {
         #expect(rows.allSatisfy { !$0.isGroup && $0.count == nil })
     }
 
-    @Test func theSectionIsTheShownThreads() {
-        let sections = NotificationSections(
-            [
-                // Newest says today, an older one said Thursday: Today.
-                thread("today_new", group: "a", hoursAgo: 1, date: "2026-11-16"),
-                thread("thursday_old", group: "a", hoursAgo: 30, date: "2026-11-19"),
-                // Newest has no date (delivered), an older one said tomorrow: Earlier, by its own mail.
-                thread("delivered", group: "b", hoursAgo: 2),
-                thread("tomorrow_old", group: "b", hoursAgo: 40, date: "2026-11-17"),
-                // Newest moved it to Friday, the older said today: Coming up.
-                thread("friday_new", group: "c", hoursAgo: 3, date: "2026-11-20"),
-                thread("today_old", group: "c", hoursAgo: 50, date: "2026-11-16"),
-            ], today: monday)
-        #expect(sections.today.map(\.threadIDs) == [["today_new", "thursday_old"]])
-        #expect(sections.comingUp.map(\.threadIDs) == [["friday_new", "today_old"]])
-        #expect(sections.earlier.map(\.threadIDs) == [["delivered", "tomorrow_old"]])
+    @Test func theSectionIsTheShownThreadsArrival() {
+        // 1_800_000_000 is 09:00 on Friday 15 Jan 2027 in Berlin.
+        let friday = CalendarDay(Date(timeIntervalSince1970: 1_800_000_000), in: berlin)
+        let threads = [
+            // Its newest came this morning, an older one last week: today, whatever their dates say.
+            thread("today_new", group: "a", hoursAgo: 1, date: "2027-01-20"),
+            thread("last_week_old", group: "a", hoursAgo: 8 * 24, date: "2027-01-08"),
+            // Its newest came yesterday: yesterday.
+            thread("yesterday_new", group: "b", hoursAgo: 26),
+            thread("older", group: "b", hoursAgo: 40),
+            // Both came days ago: this week.
+            thread("three_days", group: "c", hoursAgo: 3 * 24, date: "2027-01-16"),
+            thread("five_days", group: "c", hoursAgo: 5 * 24, date: "2027-01-16"),
+        ]
+        let sections = NotificationSections(threads, today: friday, timeZone: berlin)
+        #expect(sections.today.map(\.threadIDs) == [["today_new", "last_week_old"]])
+        #expect(sections.yesterday.map(\.threadIDs) == [["yesterday_new", "older"]])
+        #expect(sections.thisWeek.map(\.threadIDs) == [["three_days", "five_days"]])
+        // An update arriving in the week's group moves its row to the top, with its count.
+        let arrived = NotificationSections(
+            threads + [thread("just_now", group: "c", hoursAgo: 0)], today: friday, timeZone: berlin)
+        #expect(
+            arrived.today.map(\.threadIDs) == [
+                ["just_now", "three_days", "five_days"], ["today_new", "last_week_old"],
+            ])
+        #expect(arrived.today.first?.count == "3 updates")
+        #expect(arrived.thisWeek.isEmpty)
     }
 
     @Test func aGroupIsUnreadWhenAnyOfItsThreadsIs() {
@@ -170,15 +181,16 @@ struct NotificationGroupsTests {
         }
         // Quillpad's code first, which came at 10:12 (a code keeps its subject: it has no event).
         #expect(shown(sections.today) == ["Your Quillpad sign-in code", "Out for delivery · today, 15:15–18:15"])
-        #expect(shown(sections.comingUp) == ["Appointment moved · Mon 23 Nov, 09:40 | 2 updates"])
+        // Yesterday's arrivals, newest first, each row still saying when its event matters.
         #expect(
-            shown(sections.earlier) == [
-                "Your order has shipped", "Your weekly digest", "Delivered · Fri 13 Nov | 3 updates",
+            shown(sections.yesterday) == [
+                "Appointment moved · Mon 23 Nov, 09:40 | 2 updates", "Your order has shipped", "Your weekly digest",
             ])
+        #expect(shown(sections.thisWeek) == ["Delivered · Fri 13 Nov | 3 updates"])
         // Behind the rows, newest first.
-        #expect(sections.comingUp[0].older.map(words) == ["Appointment confirmed · Mon 23 Nov, 12:00"])
+        #expect(sections.yesterday[0].older.map(words) == ["Appointment confirmed · Mon 23 Nov, 12:00"])
         #expect(
-            sections.earlier[2].older.map(words) == [
+            sections.thisWeek[0].older.map(words) == [
                 "Out for delivery · Fri 13 Nov, 09:00–12:00", "Arriving · Fri 13 Nov",
             ])
         // Only the code and today's parcel are unread; the groups' mails are all read.

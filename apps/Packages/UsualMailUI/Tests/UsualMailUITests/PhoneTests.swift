@@ -117,7 +117,7 @@ struct PhoneTests {
     @Test func theIPhoneNamesTheChosenTabOnlyWhereItFits() {
         // The iPhone's measures, with Geist's widths at 14 points as CoreText measures them. The row has 343 points
         // on a 375-point screen, 361 on a 393 and 370 on a 402 (16 from each edge).
-        let geist: [String: CGFloat] = ["Home": 38, "Notifications": 81, "1": 6, "12": 12, "123": 18]
+        let geist: [String: CGFloat] = ["Home": 38, "Updates": 54, "1": 6, "12": 12, "123": 18]
         let words: (String) -> CGFloat = { geist[$0] ?? 0 }
         let items: [TopBar.Item] = [.tab(.home), .tab(.reads), .tab(.receipts), .tab(.notifications), .gap, .screening]
         func fits(_ chosen: Tab, count: String?, room: CGFloat) -> Bool {
@@ -127,13 +127,13 @@ struct PhoneTests {
                     item == .tab(chosen) ? chosen.title : item == .screening ? count : nil
                 }, words: words, measures: ControlSize.phone)
         }
-        // "Notifications" named: 355 points with Screening empty, 361 with one digit, 367 with two, 373 with three.
-        #expect(fits(.notifications, count: nil, room: 361))
-        #expect(fits(.notifications, count: "1", room: 361))
-        #expect(!fits(.notifications, count: "12", room: 361))
-        #expect(fits(.notifications, count: "12", room: 370))
-        #expect(!fits(.notifications, count: "123", room: 370))
-        #expect(!fits(.notifications, count: nil, room: 343))
+        // "Updates" named (27 points shorter than "Notifications" was, 2026-12-05): 328 points with Screening empty,
+        // 334 with one digit, 340 with two, 346 with three, so only the narrowest screen with three digits leaves it out.
+        #expect(fits(.notifications, count: nil, room: 343))
+        #expect(fits(.notifications, count: "1", room: 343))
+        #expect(fits(.notifications, count: "12", room: 343))
+        #expect(!fits(.notifications, count: "123", room: 343))
+        #expect(fits(.notifications, count: "123", room: 361))
         // "Home" fits the narrowest.
         #expect(fits(.home, count: "12", room: 343))
     }

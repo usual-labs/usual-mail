@@ -209,8 +209,9 @@ public enum Onboarding {
         Slide(title: "Feed.", line: "Newsletters, gathered to read through when you have time."),
         Slide(title: "Receipts.", line: "Invoices and what you paid for, out of the way and easy to find."),
         Slide(
-            title: "Notifications.",
-            line: "Deliveries, bookings and alerts, in order of when they happen: today, coming up, earlier."),
+            title: "Updates.",
+            line: "Deliveries, bookings and alerts, newest first, as they arrive: today, yesterday, this week, earlier."
+        ),
         Slide(
             title: "Reply later, pin, snooze.",
             line: "Put mail aside to answer, keep it at hand, or bring it back when it matters."),

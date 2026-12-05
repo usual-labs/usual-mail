@@ -1,6 +1,6 @@
 import UsualMailKit
 
-/// The tabs across the top: Home, the default, then Feed, Receipts and Notifications, which list their categories.
+/// The tabs across the top: Home, the default, then Feed, Receipts and Updates, which list their categories.
 /// The person's own lists (To reply, Pinned, Snoozed) are the rail's, not tabs (owner's request of 2026-11-19).
 public enum Tab: String, CaseIterable, Hashable, Sendable {
     case home
@@ -14,11 +14,13 @@ public enum Tab: String, CaseIterable, Hashable, Sendable {
         // The design's name (Figma frame "MacBook Pro 14" - 2"). The raw value and launch option stay `reads`.
         case .reads: "Feed"
         case .receipts: "Receipts"
-        case .notifications: "Notifications"
+        // "Notifications" until the owner's word of 2026-12-05: "change the notifications tab to 'Updates'". The raw
+        // value, the launch option, the category (`notification`) and the Gmail label stay as they were.
+        case .notifications: "Updates"
         }
     }
 
-    /// The categories a tab lists, for the tabs that list categories. Notifications lists one-time codes and sign-in
+    /// The categories a tab lists, for the tabs that list categories. Updates lists one-time codes and sign-in
     /// links too (the owner's answer of 2026-12-01: "show the notification tab"), which no tab listed before.
     var categories: [UsualMailKit.Category] {
         switch self {

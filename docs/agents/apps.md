@@ -78,7 +78,8 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   99. The all-inboxes circle, picked, has a dot in it (`radio-button`, `.allInboxesChosen`).
 - **Tabs** (`Shell/TopBar.swift`, `Shell/Place.swift`): Home, Feed (newsletters; the design's name, frame 8:71, so
   the raw value and launch option stay `reads`), Receipts (invoices and receipts; the design says "Fax", kept
-  Receipts), Notifications (owner's request of 2026-11-19; icon `notification-square` from the Hugeicons free set,
+  Receipts), Updates (named Notifications until 2026-12-05, apps-lists.md; owner's request of 2026-11-19; icon
+  `notification-square` from the Hugeicons free set,
   a square with a badge dot, so it isn't taken for Snoozed's bell), shown only in the mail stack (see Navigation);
   glass capsules 32 high, the selected one lit (see Navigation) and named, the others icons with the name on hover; at
   the right the screening queue with how many wait (`counts.screened`, or the copy's screening list before the first

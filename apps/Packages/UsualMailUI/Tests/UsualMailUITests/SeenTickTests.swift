@@ -89,8 +89,8 @@ struct SeenTickTests {
         let before = shown()
         #expect(
             before == [
-                ["Today", "thr_15", "thr_19"], ["Coming up", "thr_25 thr_20"],
-                ["Earlier", "thr_11", "thr_22", "thr_21 thr_24 thr_23"],
+                ["Today", "thr_15", "thr_19"], ["Yesterday", "thr_25 thr_20", "thr_11", "thr_22"],
+                ["This week", "thr_21 thr_24 thr_23"],
             ])
         // Today's parcel is unread; the boots' parcel is read, all three threads.
         let parcel = try #require(rows(store).first { $0.shown.id == "thr_19" })

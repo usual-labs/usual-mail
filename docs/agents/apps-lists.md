@@ -125,25 +125,31 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
   - The sample has three read newsletters since 2026-11-29 (thr_29 to thr_31), so thr_8 and thr_4 stand above the
     marker and the three under it; `-UsualMailRead thr_8,thr_4` opens it with nothing new, and `-UsualMailArrive thr_8`
     brings thr_8 three seconds after launch, for the capsule (apps.md, launch options).
-- **Notifications** (`Lists/NotificationsView.swift`, `NotificationSections.swift`, `EventWords.swift`, owner's "Yes,
-  build both" of 2026-11-19): `notification` threads, and since 2026-12-01 `otp` ones (one-time codes and sign-in
-  links, which no tab listed before; the owner's "show the notification tab": `Tab.notifications.categories`), in
-  sections Today (the event's date is the person's local
-  date; by time, a missing time last), Coming up (soonest date, then time) and Earlier (no date or a past one, newest
-  mail first), headings like Home's "New", an empty section not shown, re-sorted each minute (`TimelineView`), so at
-  midnight. A row with an event status reads "{status} · {when}" ("Out for delivery · today, 3:15–6:15 pm";
-  "tomorrow", "yesterday", a weekday within six days, else "Thu 19 Nov"; times per the person's 12- or 24-hour
-  setting, a window with an en dash) over "Sender - about"; a status without a date of its own takes the mail's day
-  in the same words ("Out for delivery · yesterday"), so it never reads as current; without a status, Home's row. The date is the mail's own
-  reading, never converted. The mail page's box shows the event line over `about`. Home doesn't list them.
-  **Code mail** has no event: it counts on the day and at the time its newest mail arrived where the person is, so a
-  code that just came is under Today at its time among the day's events, and an older one under Earlier; its row is
-  Home's (the subject over "Sender - opening words": a code is never summarized), and the AI's note under the list
-  doesn't count it as waiting for a summary (`AIWords.note`). The tab's dot, the row menu (Move to offers no
-  one-time code; choosing Notification moves it from `otp` to `notification`, still on the tab), the swipes, Mark as
-  read and Undo treat it as any row; search's "Codes" chip is unchanged.
-  One row per `event.group` (`Lists/NotificationRows.swift`): the group's newest thread, its section by that thread,
-  unread if any is; a 10 pt "N updates" button at the subtitle's right end expands the older threads inline, 22 pt in,
+- **Updates** (named Notifications until 2026-12-05, the owner's words: "change the notifications tab to 'Updates'"; the
+  raw `Tab.notifications`, the launch option `notifications`, the swipe setting's stored key, the category
+  `notification` and the Gmail label `Usual Mail/Notifications` stay; kind words stay too, as "Newsletter" does under
+  the Feed: Move to's "Notification", the Inbox page's and why it's here's, search's "Notifications" chip;
+  `Lists/NotificationsView.swift`, `NotificationSections.swift`, `EventWords.swift`, owner's "Yes, build both" of
+  2026-11-19): `notification` threads, and since 2026-12-01 `otp` ones (one-time codes and sign-in links, which no tab
+  listed before; the owner's "show the notification tab": `Tab.notifications.categories`). **Sorted by arrival, as an
+  inbox is** (the owner's decision of 2026-12-05; mail with no date of its own fell under Earlier and new mail was
+  missed): sections Today, Yesterday, This week (two to six days ago, a rolling week) and Earlier by the day each row's
+  newest mail arrived where the person is, newest first; a mail from a clock ahead is today. Until then the sections
+  came from the event's date: Today (by time), Coming up (soonest date) and Earlier (no date or a past one). Headings
+  like Home's "New", an empty section not shown, re-sorted each minute (`TimelineView`), so at midnight. An unread row
+  is in ink and a seen one grey with its picture at half, so the new ones stand out where they arrived. A row with an
+  event status reads "{status} · {when}" ("Out for delivery · today, 3:15–6:15 pm"; "tomorrow", "yesterday", a weekday
+  within six days, else "Thu 19 Nov"; times per the person's 12- or 24-hour setting, a window with an en dash) over
+  "Sender - about"; a status without a date of its own takes the mail's day in the same words ("Out for delivery ·
+  yesterday"), so it never reads as current; without a status, Home's row. The event's date is the mail's own reading,
+  never converted. The mail page's box shows the event line over `about`. Home doesn't list them. **Code mail** has no
+  event and is placed by its arrival as every row is; its row is Home's (the subject over "Sender - opening words": a
+  code is never summarized), and the AI's note under the list doesn't count it as waiting for a summary
+  (`AIWords.note`). The tab's dot, the row menu (Move to offers no one-time code; choosing Notification moves it from
+  `otp` to `notification`, still on the tab), the swipes, Mark as read and Undo treat it as any row; search's "Codes"
+  chip is unchanged.
+  One row per `event.group` (`Lists/NotificationRows.swift`): the group's newest thread, its section and place by that
+  thread's arrival (an update arriving moves the row to the top), unread if any is; a 10 pt "N updates" button at the subtitle's right end expands the older threads inline, 22 pt in,
   remembered per group for the session; opening the row marks every unread thread in the group read as one silent
   action (`MailStore.markRead(opening:)`), an older row only itself; the row's menu acts on the whole group with one
   undo. `MailStore.now` is the clock these use (fixed in sample mode).

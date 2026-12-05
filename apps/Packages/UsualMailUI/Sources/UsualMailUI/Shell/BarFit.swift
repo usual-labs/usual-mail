@@ -8,11 +8,12 @@ import UsualMailDesign
 #endif
 
 /// How wide the row of capsules is (`TopBar`), to see on the iPhone whether the chosen tab's name fits beside the other
-/// capsules: with the larger controls of 2026-11-25 (`ControlSize`), "Notifications" named no longer fits every
-/// screen. Each capsule is measured as `TopBar.capsule` draws it: with an icon alone, round; with words, its ends'
-/// insets, the icon, 6 and the words (the screening capsule's insets and gap its own, `TopBar.screeningInset` and
-/// `screeningSpacing`); a gap at its least, and the measures' spacing between the items. The measures are this
-/// platform's unless given, so the iPhone's are reasoned about on the Mac too.
+/// capsules: with the larger controls of 2026-11-25 (`ControlSize`), "Notifications" named no longer fit every
+/// screen ("Updates" since 2026-12-05 fits all but the narrowest with a three-digit Screening count). Each capsule is
+/// measured as `TopBar.capsule` draws it: with an icon alone, round; with words, its ends' insets, the icon, 6 and the
+/// words (the screening capsule's insets and gap its own, `TopBar.screeningInset` and `screeningSpacing`); a gap at its
+/// least, and the measures' spacing between the items. The measures are this platform's unless given, so the iPhone's
+/// are reasoned about on the Mac too.
 enum BarFit {
     /// Whether `items`, each showing `title(item)`, fit `room` points.
     static func fits(

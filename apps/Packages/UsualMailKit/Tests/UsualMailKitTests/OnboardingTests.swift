@@ -160,14 +160,15 @@ struct OnboardingStepTests {
         #expect(Onboarding.slides.count == 9)
         #expect(
             Onboarding.slides.map(\.title) == [
-                "Home is what needs you.", "A line on every message.", "Feed.", "Receipts.", "Notifications.",
+                "Home is what needs you.", "A line on every message.", "Feed.", "Receipts.", "Updates.",
                 "Reply later, pin, snooze.", "Screening.", "Your whole inbox.", "Your inboxes.",
             ])
         #expect(Onboarding.slides[3].line == "Invoices and what you paid for, out of the way and easy to find.")
-        // The two the owner added on 2026-11-20.
+        // The two the owner added on 2026-11-20; the tab's renamed and sorted as mail arrives since 2026-12-05.
         #expect(
             Onboarding.slides[4].line
-                == "Deliveries, bookings and alerts, in order of when they happen: today, coming up, earlier.")
+                == "Deliveries, bookings and alerts, newest first, as they arrive: today, yesterday, this week, earlier."
+        )
         #expect(Onboarding.slides[7].line == "Everything as Gmail has it, newest first, one press away.")
     }
 

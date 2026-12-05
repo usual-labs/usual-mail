@@ -108,7 +108,9 @@ applies only to inboxes connected after it is set.
    the chosen service that failed, an empty field offers "Test again" (`testAi`).
 7. **While your mail comes in:** nine slides (`Onboarding.slides`, title and line): Home is what needs you, A line on
    every message, Feed, Receipts, Notifications, Reply later / pin / snooze, Screening, Your whole inbox, Your inboxes
-   (Notifications and Your whole inbox added by the owner on 2026-11-20). Two lines name the iPhone's own way
+   (Notifications and Your whole inbox added by the owner on 2026-11-20; since 2026-12-05 "Updates.", "Deliveries,
+   bookings and alerts, newest first, as they arrive: today, yesterday, this week, earlier."; its clips, made before,
+   still show the tab as "Notifications" with Coming up until they are made again). Two lines name the iPhone's own way
    (2026-11-25, with its own clips): Your whole inbox is "one press away" on the Mac (the rail's button), "two taps
    away" on the iPhone (the switcher, then Inbox, as its clip shows; from the clip review), and the inboxes are
    switched "on the left" on the Mac (the rail), "from the menu at the top" on the iPhone (the switcher). Each slide plays its own clip (`TourClip`,

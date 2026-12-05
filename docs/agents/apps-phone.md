@@ -13,7 +13,8 @@ on top on left you would have the search. In middle, we would have a drop down s
 inboxes and also all the other pages like reply, pin, snooze, and the main inbox. And on the right would have the
 setting page. Everything else would be kinda the same." The picture shows Home: search, the switcher (a person icon,
 an inbox's address, a chevron) and settings as 32-point glass over the wallpaper (44 since 2026-11-25); the card as wide
-as the screen, rounded at the top, running to the foot; at its foot Home (named), Feed, Receipts, Notifications and the
+as the screen, rounded at the top, running to the foot; at its foot Home (named), Feed, Receipts, Notifications (Updates
+since 2026-12-05) and the
 screening capsule with its count. Text and controls are the Mac's sizes (12-point text, 32-point controls; the controls
 44 points since 2026-11-25, below).
 
@@ -84,8 +85,9 @@ screening capsule with its count. Text and controls are the Mac's sizes (12-poin
   capsules are 44 points high with 20-point icons and 14-point words, 8 apart, 16 from the screen's edges like the
   top row (`ControlSize`, `PhoneLayout.barMargin`; owner's words of 2026-11-25, "make the bottom glass tabs and
   controls bigger"). The chosen tab is named only when the row fits it (`BarFit`, measured in Geist at that size
-  against the row's width): on a 402-point screen "Notifications" fits beside a count of up to two digits (Not done,
-  "Narrow screens"); where it doesn't, the chosen tab is its lit
+  against the row's width): on a 402-point screen "Notifications" fit beside a count of up to two digits; "Updates",
+  its name since 2026-12-05, fits every screen but a 375-point one with a three-digit count (Not done, "Narrow
+  screens"); where it doesn't, the chosen tab is its lit
   icon alone. On Settings the five tabs sit in the middle of the row, not at its right as on the Mac (`TopBar.centres`;
   owner's words of 2026-11-24, "only in iphone"); for a while on 2026-11-25 a back button sat at the row's left with
   the tabs at its right, at the owner's word, then went at their next ("bring back the settings tabs to center and
@@ -120,7 +122,8 @@ screening capsule with its count. Text and controls are the Mac's sizes (12-poin
 - **Notifications' and the Feed's swipes** (owner's words of 2026-11-27: on Notifications "on one of them do the
   archive. So remove that notification from that list and then archive the email. And the other I don't know, choose
   something yourself, but they need to be changeable into the settings"; on the Feed, archive and unsubscribe): the
-  same swipe as Home's, with its own two settings per list ("Swiping on Notifications", "Swiping on Feed"; the same
+  same swipe as Home's, with its own two settings per list ("Swiping on Notifications", "Updates" since 2026-12-05 with
+  the stored key kept, "Swiping on Feed"; the same
   choices). Notifications: left seen or unseen (as Home's left and as the row's tick), right archive (done: the row
   leaves the tab and the mail is archived in its mailbox). A group's row does it to every thread it stands for (seen
   marks its unread ones read, or all unread again once none is); an older row shown under its group, to its own. The
@@ -446,8 +449,9 @@ the test depended on the Mac's memory pressure, not on the iPhone work, and was 
 
 - **Never on a device;** other screen sizes unseen; of the actions, only pin and its undo were tried on a server.
 - **Narrow screens:** at 44 points (since 2026-11-25) the row has 343 points on a 375-point screen, 361 on a 393 and
-  370 on a 402 (seen). By `BarFit`'s sums (Geist at 14 points as CoreText measures it, `PhoneTests`), "Notifications"
-  named needs 355 with Screening empty, 361 with a one-digit count, 367 with two and 373 with three: so on a 393-point
+  370 on a 402 (seen). By `BarFit`'s sums (Geist at 14 points as CoreText measures it, `PhoneTests`), "Updates" (the
+  tab's name since 2026-12-05, 54 points) needs 328 with Screening empty, 334, 340 and 346 with one to three digits, so
+  it shows on every screen but a 375 with a three-digit count. Before it, "Notifications" (81 points) named needed 355 with Screening empty, 361 with a one-digit count, 367 with two and 373 with three: so on a 393-point
   phone its name shows with at most one digit, on a 402 with at most two, and never on a 375, where the chosen tab is
   its lit icon. The review of 2026-11-25 measured a little more (364 for one digit), so on a 393 the edge is that close;
   not seen on those screens.

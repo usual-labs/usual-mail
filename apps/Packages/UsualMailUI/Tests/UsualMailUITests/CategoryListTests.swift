@@ -92,7 +92,7 @@ struct CategoryListTests {
     }
 
     @Test func theNotificationsTab() {
-        #expect(Tab.notifications.title == "Notifications")
+        #expect(Tab.notifications.title == "Updates")
         #expect(Tab.notifications.rawValue == "notifications")
         // One-time codes and sign-in links too, since 2026-12-01 (the owner's "show the notification tab").
         #expect(Tab.notifications.categories == [.notification, .otp])
@@ -100,7 +100,7 @@ struct CategoryListTests {
         #expect(Icon.notifications.rawValue == "notification-square")
         // Not Snoozed's bell.
         #expect(Tab.notifications.icon != Place.snoozed.icon)
-        #expect(CategoryList.emptyWords(for: .notifications) == "No notifications.")
+        #expect(CategoryList.emptyWords(for: .notifications) == "No updates.")
     }
 
     @Test func notificationsAreTheSamplesNotificationsAndItsCodeInTheirInbox() async throws {

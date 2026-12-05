@@ -24,10 +24,10 @@ struct TabSetTests {
 
     @Test func voiceOverNamesTheSetATurnShows() {
         #expect(TabSet.pages.showWords == "Show To reply, Pinned, Snoozed and Inbox")
-        #expect(TabSet.tabs.showWords == "Show Home, Feed, Receipts and Notifications")
+        #expect(TabSet.tabs.showWords == "Show Home, Feed, Receipts and Updates")
         // Said as the set comes round by VoiceOver's action (the review of 0.1.9).
         #expect(TabSet.pages.names == "To reply, Pinned, Snoozed, Inbox")
-        #expect(TabSet.tabs.names == "Home, Feed, Receipts, Notifications")
+        #expect(TabSet.tabs.names == "Home, Feed, Receipts, Updates")
         // And waits its turn after what the focus moving says (the review of 0.1.10).
         #expect(String(TabSet.pages.announcement.characters) == TabSet.pages.names)
         #expect(TabSet.pages.announcement.accessibilitySpeechAnnouncementPriority == .low)

@@ -41,7 +41,7 @@ struct CategoryList: Equatable {
     static func emptyWords(for tab: Tab) -> String {
         switch tab {
         case .receipts: "No receipts or invoices."
-        case .notifications: "No notifications."
+        case .notifications: "No updates."
         default: "Nothing to read."
         }
     }

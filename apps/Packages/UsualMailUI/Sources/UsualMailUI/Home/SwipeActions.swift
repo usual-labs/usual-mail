@@ -104,6 +104,7 @@ enum SwipeList: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .home: "Home"
         case .receipts: "Receipts"
+        // The key the setting is stored under, kept since the tab became Updates (2026-12-05).
         case .notifications: "Notifications"
         case .feed: "Feed"
         }
@@ -128,7 +129,7 @@ enum SwipeList: String, CaseIterable, Identifiable, Sendable {
         switch self {
         case .home: "Swiping on Home"
         case .receipts: "Swiping on Receipts"
-        case .notifications: "Swiping on Notifications"
+        case .notifications: "Swiping on Updates"
         case .feed: "Swiping on Feed"
         }
     }
@@ -139,7 +140,7 @@ enum SwipeList: String, CaseIterable, Identifiable, Sendable {
         case .home: "What a swipe on a mail on Home does."
         case .receipts: "What a swipe on a receipt or an invoice does."
         case .notifications:
-            "What a swipe on a notification does. On a row of several updates, it does it to all of them."
+            "What a swipe on an update does. On a row of several updates, it does it to all of them."
         case .feed:
             "What a swipe on a post does. Unsubscribing and blocking ask first; both archive the sender's mail, now and "
                 + "later, and unsubscribing also asks them to stop sending."

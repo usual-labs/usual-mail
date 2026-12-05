@@ -18,7 +18,8 @@ hold the files, preview, deploy, design and copy rules.
   and tree cut out, made by `site/scripts/layers.sh` from the app's `wallpaper.jpg`), so the sky drifts slowly behind
   the hills; Liquid-Glass-like controls and frosted cards in CSS; the Prociono wordmark and Geist. It says what Usual
   Mail is in the README's words, then shows the app drawn in HTML with made-up mail: the rail, the tabs, and the
-  700-wide card, whose places (Home, Feed, Receipts, Notifications, Screening) switch with radio inputs and CSS. Then
+  700-wide card, whose places (Home, Feed, Receipts, Updates, Screening; Notifications until 2026-12-05, when the
+  demo's Updates took the app's sections by arrival, Today and Yesterday) switch with radio inputs and CSS. Then
   what it does today, how it uses Gmail (`gmail.modify`, what it reads, writes and sends, how access stops), where it
   stands (early, nothing to download, IMAP not ready for real mail, Outlook and iPhone later), and a footer with the
   privacy policy, the terms, a contact address and Google's Limited Use statement.
