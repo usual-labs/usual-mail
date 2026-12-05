@@ -248,8 +248,10 @@ The contract is split by subject. This page is the entry point.
   row. Threads stay separate everywhere else (search, counts, the API).
 - **Task** (`Thread.task`, `Task` in `core/src/tasks.ts`; the owner's request of 2026-12-05): what needs doing or when to
   be somewhere, a mark beside the category, never an eighth one: `kind` (`todo`: a notification asks the reader to act,
-  such as giving consent, picking up a parcel, renewing, confirming by a date; `appointment`: the reader is booked to
-  attend or do something on a date; `request`: a person asks the reader to do something other than answer), `action`
+  such as giving a required consent, picking up a parcel, renewing, confirming by a date; never a service's automatic
+  alert without a date to act by; `appointment`: the reader is booked to attend or do something on a date, in a
+  notification or in a person's mail confirming it; `request`: a person asks the reader to do something other than
+  answer), `action`
   (a short plain line in English, at most 60 characters; null when a person or agent added it without words and the AI
   has none: show the summary, else the subject), `due` (a date with optional `time` and `endTime`, the mail's own local
   reading; a to-do's or request's deadline, an appointment's moment; null for none) and `source` (who decided it is a
@@ -372,7 +374,8 @@ The owner's request of 2026-12-05: "notifications don't need a due date… but t
 mark on a thread ([Words](#words)); its shapes and the rules below are in `core/src/tasks.ts`.
 
 - **Where a task comes from.** The server's AI reads one in a `notification` (a `todo` or an `appointment`) or a
-  `conversation` (a `request`) with the summarize request it already makes, checked by the server
+  `conversation` (a `request`, or an `appointment` when a person confirms a booked date still ahead: an exam, a meeting,
+  a visit; the owner's decision of 2026-12-05) with the summarize request it already makes, checked by the server
   ([the server's AI](contract-ai.md#tasks)); never in a receipt, an invoice (bills stay in Receipts), a newsletter or a
   code. A person, an agent or a rule chooses with two actions ([actions](#actions-and-undo)): **"Add to Tasks"**
   (`{ kind: "task", task?: { kind?, action?, due? } }`) and **"Not a task"** (`{ kind: "not_task" }`). The newest choice

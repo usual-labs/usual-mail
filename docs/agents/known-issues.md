@@ -34,6 +34,14 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   has no midnight pass: `labelledPastAppointments` runs after each sync (every poll), so the label goes within a poll of
   the day passing in the server's time zone, which may differ from the person's. The task stays on the thread; apps
   leave it out of Tasks by the person's own date.
+- **The task checks' word lists are English and literal** (server, 2026-12-05, after the live run; open, by design). A
+  service's alert is recognised by its to-do's action or status (`SERVICE_ALERT` in `server/src/ai/task.ts`), both asked
+  in English, so an alert worded otherwise ("Your nightly job broke") gets through as a to-do unless the words stop it.
+  The check runs only for a notification's to-do with no usable date; an alert that names a date (a domain move "by 29
+  November") stays a task, as the owner decided, and so does one where the model invents a date that the text happens
+  to hold. An optional consent is caught by its action ("Give consent", "Agree to …") with no date or with an optional
+  word; a consent action worded otherwise ("Allow email documents") isn't. Each check would rather keep a doubtful task
+  than drop a real one; the next live run measures what gets through.
 
 - **The sample's counts and Blocked list don't follow its actions** (apps, 2026-12-03; open, small). In the sample a
   person looks around in, actions stay (`MailStore.sample(keepsActions:)`), but the counts are the sample's server
@@ -803,8 +811,9 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
   than two days before it loses that date unless day and month read the other way round fit. Payment services are known
   by a label of the sender's domain, so all of apple.com's and google.com's mail counts as theirs: it only means their
   receipts aren't unified by name.
-- **A notification's relative date is one of two days** (2026-11-19): "today" in a message is checked against the two
-  dates its UTC time has from UTC−12 to UTC+14, so a model that says tomorrow for "today" can pass. "Next week", a
+- **A notification's relative date is one of two or three days** (2026-11-19; three since 2026-12-05): "today" in a
+  message is checked against the dates its UTC time has from UTC−12 to UTC+14 (three for a message sent from 10:00 to
+  11:59 UTC, two otherwise), so a model that says tomorrow for "today" can pass. "Next week", a
   past weekday ("on Monday" for last Monday), short weekday names, "in two weeks" and numbers of days in words ("within
   fourteen days") aren't read; such dates are dropped unless also written. A year-less date is read day first only
   ("05/12" is 5 December), so a US "12/05" for 5 December is dropped; and "24/7" reads as 24 July if a model gave it. An amount like "12.00" counts as a written time 12:00, and since the server dates a time said "today"
@@ -848,8 +857,12 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
   the sender's name before up to three capitalised words, so a title-case phrase ("Parcelway: Order Update") stays
   whole too.
 - **A time marked UTC is converted on the event's date** (2026-11-19): when the date came from a relative word, the
-  date is the server's day, not necessarily the UTC one, so a late-evening time can land a day off. Other zone names
-  ("CET", "PST") are kept as written, and a UTC offset other than zero drops the time.
+  date is the server's day, not necessarily the UTC one, so a late-evening time can land a day off. The same holds for
+  a time with an offset or a Central European zone, converted since 2026-12-05 ("GMT+1", "+01:00", "CET", "MESZ").
+  Other zone names in capitals right after the time ("PST", "EST", "IST", "BST"…) drop the time (before 2026-12-05 they
+  were kept as written, so a "9:00 PST" read as 9:00 in the server's zone); a zone written out ("Pacific Time", "Berlin
+  time") or in lower case is still read as local. "CET" in summer is read as +01:00 as written, though a sender may
+  mean the local time in Central Europe.
 - **No test can say how well a model sorts or reads a receipt** (2026-11-19): fake models only; audits on real mail
   measure it. The details' checks drop rather than guess, and `currencies.ts` is the server's copy of ISO 4217.
 - **Any asking-again can make a right label wrong** (2026-11-19). The model answers identical templates differently,
@@ -906,6 +919,19 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
   run). So that test runs only with `USUAL_MAIL_ONSCREEN_TESTS=1` (apps-tests.md); borderless windows stay offscreen.
 
 ## Fixed
+
+- **A message sent from 10:00 to 11:59 UTC lost its own day** (server, `localDates` in `server/src/ai/payment-dates.ts`,
+  from 2026-11-19; found by the Tasks live run and fixed 2026-12-05). The local days were the dates of the message's
+  time 12 hours earlier and 14 hours later; between 10:00 and 11:59 UTC those are the day before and the day after,
+  so the message's own day was missing, and "today", "tomorrow", "within N days" and year-less dates were read against
+  the wrong days for about one message in twelve (on real mail, a pickup "within 7 days" lost its correct date as
+  `not_in_text`). Now its UTC day is included (two or three days). Its users: an event's relative and year-less dates
+  (`event-dates.ts`) and a task's past-appointment and from-event checks (`task.ts`); payment due dates don't use it
+  (`checkDueDate` reads the due date against its message's day by its own rule). Tested at 09:59, 10:30, 11:59 and
+  12:00 UTC (`server/test/ai-event.test.ts`).
+- **A time written with a UTC offset was dropped, not converted** (server, `event-times.ts`; found by the Tasks live
+  run and fixed 2026-12-05): "6:30 PM – 9:30 PM GMT+1" lost its times on three of four events of one sender. Offsets
+  and the Central European zones are now converted as UTC is (`from_offset`; the contract's "Notification events").
 
 - **The IMAP items held before any inbox meets real mail: (a), (b), (c), (e), (f)** (server and mail, found by the
   pictures' fourth review, 2026-11-18; fixed 2026-12-03 for 0.2.0, the onboarding release; [contract](../contract-sync.md),

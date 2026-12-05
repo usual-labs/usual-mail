@@ -428,8 +428,10 @@ event for <thread id> dropped <field>: <reason>`, never with content:
   days", "in 3 Tagen", "innerhalb von 14 Tagen", "binnen 7 Tagen", "dans" or "sous 10 jours", "en" or "dentro de 4
   días", "tra", "fra" or "entro 5 giorni", "in", "binnen" or "over 7 dagen", "em" or "dentro de 2 dias"), which moves
   it by N. The server keeps a message's time in UTC, not the sender's offset, and offsets run from UTC−12 to UTC+14, so
-  a message's own local date is one of two days: the dates of its time 12 hours earlier and 14 hours later. The word
-  moves both; the model's date is kept only when it is one of them. Or **written without a year**, day first, as
+  a message's own local date is one of the days from its time 12 hours earlier to 14 hours later: two days, or three for
+  a message sent from 10:00 to 11:59 UTC, its UTC day between them (`localDates`; until the live run of 2026-12-05 that
+  middle day was left out, so a pickup "within 7 days" sent at 10:30 UTC lost its date). The word moves each; the
+  model's date is kept only when it is one of them. Or **written without a year**, day first, as
   "05.12." (the dot after the month needed, no digit after it) or "05/12" (no third part; never month first): in the
   message's year, or the next one when that day lies more than **92 days** before one of its local days
   (`YEARLESS_PAST_DAYS`): a notification tells of the recent past far more than of anything months ago, and a deadline
@@ -443,10 +445,16 @@ event for <thread id> dropped <field>: <reason>`, never with content:
   "2026-11-19T14:30:00Z"), the time is in UTC on the event's date and becomes the date and time it is in the server's
   time zone, which may move the date; a window's start takes its end's mark ("14:00–16:00 UTC"), and an end that lands
   on another day than its start is dropped (`two_days`). A time written both marked and plain counts as UTC when any
-  writing of it is so marked. One marked with another offset ("UTC+1", "GMT-05:00": the sign is written both ways) is
-  dropped and the date kept (`utc_offset`). Times in other zones are kept as written. Since the audit of the groups
+  writing of it is so marked. **A time with another offset is converted the same way** (since the live run of
+  2026-12-05, where "6:30 PM – 9:30 PM GMT+1" lost its times; logged `from_offset`): UTC or GMT with an offset ("GMT+1",
+  "UTC+01:00", "GMT-05:00", "(GMT+5:30)"; read as mail means it, an hour ahead of UTC, not as the tz database's reversed
+  "Etc/GMT+1"), a numeric offset against seconds ("T09:30:00+01:00", "09:30:00 -0500") or after a space with a plus
+  ("18:30 +01:00"), and the Central European zones by name ("CET" and "MEZ" +01:00, "CEST" and "MESZ" +02:00, in
+  capitals). An offset beyond ±14 hours or not in quarter hours, two offsets for one time, and any other zone name
+  written in capitals after the time ("EST", "PT", "IST", "BST", "JST"…, several naming more than one offset) drop the
+  time and keep the date (`utc_offset`). Plain times are kept as written. Since the audit of the groups
   (2026-11-19) the marks also read: seconds with a fraction ("00:00:00.000 UTC", "T00:00:00.000Z"), a numeric zero
-  offset after seconds ("T00:00:00+00:00"; another numeric offset after seconds is `utc_offset`), and "UTC" or "GMT"
+  offset after seconds ("T00:00:00+00:00"), and "UTC" or "GMT"
   right before the time ("at UTC 00:00"); a window's mark goes either way between its two times; a plain hyphen
   between two times is a window ("14:00-15:00", which before read as no time at all), while the digits of an offset
   ("+00:00") and of a date are never a time. **A limit's reset time is not its moment:** for a status about a limit
@@ -568,10 +576,12 @@ The owner's request of 2026-12-05 ([tasks](contract.md#tasks) on the main page h
 a task in the request it already makes for a thread, never in a request of its own: a `notification`'s event request
 (`EVENT_SCHEMA`) and a `conversation`'s summary request, which since then is an object request too
 (`CONVERSATION_SCHEMA`: `summary` and the task) and whose summary is checked as any summary. Five flat fields, every one
-present and null when the mail doesn't say: `task` (`todo` or `appointment` for a notification, `request` for a
-conversation), `action`, `dueDate`, `dueTime`, `dueEndTime`. What leaves the server is unchanged: the same data block.
+present and null when the mail doesn't say: `task` (`todo` or `appointment` for a notification, `request` or
+`appointment` for a conversation: a person confirming a booked date still ahead, an exam, a meeting or a visit, the
+owner's decision after the live run of 2026-12-05), `action`, `dueDate`, `dueTime`, `dueEndTime`. What leaves the server is unchanged: the same data block.
 The wording is `notificationTaskWords` and `conversationTaskWords` in `server/src/ai/task-prompt.ts`, versioned by
-`TASK_PROMPT_VERSION`. Receipts, invoices, newsletters, undecided threads and codes are asked no task.
+`TASK_PROMPT_VERSION` ("2026-12-05.2" since the live run's changes; "2026-12-05" before). Receipts, invoices,
+newsletters, undecided threads and codes are asked no task.
 
 **Precision before recall:** a false task hides a notification from Updates. So the words ask for a task "only when the
 mail clearly asks the reader to act" or to attend (updating a payment card after a failed payment or before it expires
@@ -579,9 +589,13 @@ among the to-dos, the owner's answer of 2026-12-05), name the hard negatives (a 
 due; a delivery only dispatched, on its way, arriving or delivered; a statement ready to view; a change to
 terms, prices or a policy; a security alert, new sign-in or password change; a newsletter, offer or sale even with "act
 now" or a deadline; a receipt or order confirmation; a nudge to finish setting up, come back or buy; a survey; anything
-already done; for a conversation: only a question, a request for an answer, an opinion or availability, an invitation,
-a time proposed, news or thanks, what "you" asked of someone else, what a later message shows done), and end with "when
-unsure, null". **Nothing the model says is kept unchecked** (`server/src/ai/task.ts`); a dropped fact is logged as
+already done; since the live run, an optional consent (to marketing, to documents or contact by email, a newsletter
+confirmation) and an automatic alert or report from a service the reader runs or builds (a failed job, build or backup,
+patches or updates available, a sign-in or re-authentication required, a usage or limit notice, configuration needed)
+or code activity (pull requests, reviews, an app's permission request), even marked "action required", unless it names
+a date by which the reader must act (the owner's decision); for a conversation: only a question, a request for an
+answer, an opinion or availability, an invitation, a time proposed, news or thanks, what "you" asked of someone else,
+what a later message shows done, a booked date already past), and end with "when unsure, null". **Nothing the model says is kept unchecked** (`server/src/ai/task.ts`); a dropped fact is logged as
 `AI task for <thread id> dropped <field>: <reason>`, never with content:
 
 - **the kind** must be one the category allows (`kind`); else no task;
@@ -599,11 +613,24 @@ unsure, null". **Nothing the model says is kept unchecked** (`server/src/ai/task
   wait for, be home), is none unless it picks up or collects (pick up, collect, retrieve, sign for, arrange a
   redelivery, reschedule) (`delivery`); one whose status or action is a security notice (a sign-in, a new device, a
   password, security, suspicious, two-factor) is none (`security`);
+- **a service's alert** (since the live run): a notification's to-do with no usable date whose action or status names
+  a service's alert or code activity (a failed or failing backup, build, deploy, pipeline, workflow, job or check; a
+  build with issues; patches or updates available; a pull or merge request, a review requested; permissions;
+  re-authenticating, a sign-in or log-in required, a session expired; usage, quota or limit notices; configuration
+  needed, domains or DNS to configure) is none (`service_alert`); one with a date to act by stays;
+- **a consent** (since the live run): a to-do whose action gives, grants, confirms or updates a consent, or agrees to
+  receive mail, electronic or paperless documents, is none when it has no usable date or names an optional kind
+  (optional, voluntary, marketing, newsletter, promotional, offers, electronic, email, paperless, digital, contact)
+  (`optional_consent`; "confirm subscription", "confirm newsletter" and "opt in" as first words too); a required
+  consent with a date stays;
 - **the due date** is checked as an event's date (written within a year of its message, said relative to a message's
   day, or day-first without a year), its times as an event's (written, HH:MM, a window's order, a time marked UTC
-  converted, one with no date given its message's day by a relative word); a dropped date leaves the task undated. **An
-  appointment with no usable date takes its event's checked moment** (logged: `took the appointment's date from its
-  event`); **one with none at all is none** (`no_date`, logged as that code only: an undated appointment could never
+  or with an offset converted, one with no date given its message's day by a relative word); a dropped date leaves the
+  task undated. **An appointment with no usable date takes its event's checked moment** (logged: `took its date from
+  its event`); **so does a to-do the model left undated** (since the live run: "Renew passport" with no `dueDate` beside
+  "Passport expiring" on 15 January) when its event's status names a deadline (expires, expiring, due, deadline, needed,
+  renewal, runs out, ends, and German "läuft ab", "Ablauf", "fällig") and its date is later than every local day of the
+  newest message, the date only; **an appointment with none at all is none** (`no_date`, logged as that code only: an undated appointment could never
   leave Tasks; the review of 1972de6);
 - **a past appointment** (dated before both local days of the newest message: a follow-up, a bill for a visit) is none
   (`past`); a to-do's deadline before its message stays (overdue);
@@ -618,8 +645,12 @@ when a server first has this build and fills as new mail arrives (and as mail jo
 notification or a conversation, or a person adds one).
 
 **What the evaluation measured** (offline, `server/eval/tasks/`, synthetic mails and hand-written answers standing in for
-a model; see `server/src/ai/task-eval.ts`): the checks' effect on typical mistakes, not a model's quality. No real model
-has read a task yet.
+a model; see `server/src/ai/task-eval.ts`): the checks' effect on typical mistakes, not a model's quality. Its 62 mails
+include, since the live run of 2026-12-05, made-up look-alikes of what that run found (services' alerts, an optional
+consent, a person's fitting confirmation, an event with "GMT+1" times, a pickup sent at 10:30 UTC, a renewal answered
+without its date). One live run has read tasks (2026-12-05, before these changes; its record is private): the samples
+were all right, and on real mail most mistakes were services' alerts called to-dos, which the words and checks above
+now stop.
 
 ## Corrections
 

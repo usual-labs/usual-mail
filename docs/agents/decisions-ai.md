@@ -351,3 +351,29 @@ deliveries only on their way, terms, security notices, newsletters and receipts 
   words say "a bill, invoice or charge to pay" and name the card update among to-dos.
 - **A version for each prompt** (`TASK_PROMPT_VERSION`, `CATEGORY_PROMPT_VERSION`), named by the corrections log, so a
   review can tell which words made which mistake.
+
+## 2026-12-05, after the Tasks live run: services' alerts, optional consents, a person's appointment
+
+The coordinator ran the task words on the samples and on the owner's last 30 days of mail (one model, read only; the
+record is private). The samples were all right; on real mail about a third of the tasks were developers' and services'
+automatic alerts called to-dos, one was an optional consent, and a person's appointment confirmation was missed, since
+conversations could only hold requests. Two old bugs took correct dates and times away.
+
+- **A service's automatic alert is no task** (the owner's decision): failed jobs, builds or backups, patches or updates
+  available, a sign-in or re-authentication required, usage or limit notices, configuration needed, and code activity
+  (pull requests, reviews, an app's permission request), even marked "action required"; **unless it names a date by
+  which the reader must act** ("approve the domain move by 29 November"). Why: they belong to the reader's work on a
+  service, are frequent, and leave Updates if called tasks; a deadline makes one worth holding. Both the words and a
+  check (`service_alert`, only with no usable date) say it.
+- **A person confirming a booked date still ahead is an `appointment`** (the owner's decision): an exam, a meeting, a
+  visit; in Tasks and still in Home (`TASKS_TAKE_FROM` is unchanged); none once the date has passed.
+- **An optional consent is no task** (the coordinator's decision): marketing, documents or contact by email, a newsletter
+  confirmation; a required consent with a date stays one (`optional_consent`).
+- **A to-do the model left undated takes its event's date** when the event's status names a deadline and the date lies
+  ahead (the coordinator's "if safe": only ahead, only with a deadline's word, the date only).
+- **Offsets are converted, not dropped** (the coordinator's decision): "GMT+1", "UTC+01:00", "+01:00" and the Central
+  European zones by name; any other zone name in capitals is dropped, since several name more than one offset and a
+  wrong time is worse than none.
+- **A message's own UTC day is one of its local days** (a fix: it was missing from 10:00 to 11:59 UTC).
+- **`TASK_PROMPT_VERSION` "2026-12-05.2":** unreleased, but a new version keeps the next live run comparable with the
+  first.
