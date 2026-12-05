@@ -45,6 +45,7 @@ the Worker without deploying; [server-cloudflare.md](server-cloudflare.md)).
 | `npm run dev` | Runs `src/node/main.ts` from source and restarts on changes. Data in `./data` |
 | `npm run demo` | Runs from source in demo mode |
 | `npm run build` | `scripts/build.mjs`: bundles `src/node/main.ts` with esbuild into `dist/server.mjs` (server, core, mail, dashboard, connector, the AI SDK and their dependencies; 7.6 MB, 7,973,470 bytes for 0.1.1 with the owner's password, 2026-11-24), with libSQL's local client (`src/node/db.ts` imports `@libsql/client/sqlite3` and `drizzle-orm/libsql/sqlite3`, never the main entries, which load the clients for remote databases). Only `libsql`, the native part, stays external. It also writes `dist/runtime.package.json`, naming only `libsql` at the version the server's lockfile holds, which the Docker image installs on its own (with `detect-libc`, `@neon-rs/load` and the platform's packages; since 2026-11-24 not `@libsql/client`, whose remote clients' packages, `promise-limit` among them, came with it), and `dist/THIRD_PARTY_LICENSES.txt`, the licence texts of every package and file the bundle holds (`scripts/licenses.mjs`; fails when a package has none; the repository's own code beside a `<name>.LICENSE` isn't listed, only its data files). `node scripts/build.mjs <folder>` builds into another folder, leaving `dist/` (which a running server may use) alone |
+| `node scripts/eval-tasks.ts` | The offline evaluation of tasks: scores `eval/tasks/mails.json` against a recording (default the hand-written one) and prints precision, recall and each miss; `--json`; `--record <service>:<model> --out <file>` records a real model with `USUAL_MAIL_EVAL_KEY` (never run: it needs the owner's say-so). See [server-tasks.md](server-tasks.md) |
 | `npm run smoke` | `scripts/smoke-bundle.mjs`: starts `dist/server.mjs` on a scratch data directory, waits for `/healthz`, pairs with the owner's code file, checks `GET /sign-in` (200), `POST /v1/search/ask` without an AI key (the sentence as typed, `not_set_up`, nothing sent), `POST /mcp` without a token (401), `GET /v1/ai/status` (`not_set_up`) and that the start line says the AI goes through the AI SDK, connects an IMAP inbox on an in-process test server, syncs (an HTML message whose picture must point at the picture route with its tracker taken out, and whose picture at a private address must be refused with 502 without any connection), sends a reply over SMTP, and stops it. Then it starts the bundle twice on another data directory (the second start keeps the owner's code without printing it and reads the first sync's days from `settings.json`), starts it with `--dev-fake-ai --host 0.0.0.0` and checks it refuses to start, and checks `dist/runtime.package.json`. `USUAL_MAIL_BUNDLE` names another bundle (the runtime file isn't checked then) |
 | `npm start` | Runs `dist/server.mjs`. It needs `node_modules` (for libSQL) and `migrations/` next to `dist/` |
 | `npm run db:generate` | Writes the next migration into `migrations/` after `src/db/schema.ts` changes. It asks questions when a column is both added and removed, so run it in a terminal. **A running server applies whatever `migrations/meta/_journal.json` lists at its next start, whatever bundle it runs**, so a file placed there is live: generate and test a new migration in a copy of `server/` (its own `migrations/`, `node_modules` linked), move it in as the last step, and treat it as frozen once there (a later change is a new migration) |
@@ -143,7 +144,10 @@ src/ai/              the server's AI
   work.ts            which threads need work and may be processed, pending, history batches
   usage.ts           the AI's usage by the hour: recording, pruning, GET /v1/ai/usage
   costs.ts           looking the cost of gateway requests up by generation id, apart from the mail work
-  process.ts         processing one thread: categorize, then summarize
+  process.ts         processing one thread: categorize, then summarize (a notification's event and a
+                     conversation's summary with its task)
+  task-prompt.ts, task.ts  a task's words and the server's checks on it; task-eval.ts: the offline evaluation
+                     (server-tasks.md)
   runner.ts          the queue: new mail first, then history; the screening gate let go when the AI can't answer
 src/service/         MailServer and the service logic, one file per area
   act.ts             act, undo, approve, reject, decide: each answers with an ActResult
@@ -155,6 +159,7 @@ src/service/         MailServer and the service logic, one file per area
   senders.ts         the blocked senders' list (GET /v1/senders), their items, `sender.changed`
   lists.ts, views.ts what each list holds (shared with counts), the lists, the triage queue
   counts.ts          counts per inbox and for a caller
+  tasks.ts           the task served from the AI's reading and a choice; corrections.ts: the corrections log
   changes.ts         ChangeNotifier: counts, status and triage numbers versioned, sent at most once a second; the
                      newest one-time code worked out with them and sent as `code.changed` when it differs
   inboxes.ts         connecting, changing (icon, position, credentials), removing (revoking a Google sign-in,
@@ -243,7 +248,9 @@ migrations/          SQL generated by drizzle-kit: 0000_init to 0003_fourth_revi
                      0022_skipped_screening (the kind a thread skipped Screening with; column only, server-screening.md),
                      0023 and 0024 (unsubscribing; Gmail's kept-out threads),
                      0025_source_hash (messages.source_hash and fingerprint, held_copies.source_hash, two partial
-                     indexes; the fingerprints of IMAP mail stored before are filled at start, db/upgrade.ts)
+                     indexes; the fingerprints of IMAP mail stored before are filled at start, db/upgrade.ts),
+                     0026_tasks (threads' task columns and a partial index, the ai_corrections table; adds only:
+                     server-tasks.md)
 test/                node:test suites; test/e2e/ holds what the end-to-end suites share; test/cloudflare/ the workerd
                      suites (Miniflare), run from the root
 ```

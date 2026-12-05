@@ -138,6 +138,10 @@ export function actionPhrase(action: ActionInput, proposed: boolean): string {
         return ["blocked the sender", "wants to block the sender"];
       case "trash":
         return ["moved it to the trash", "wants to move it to the trash"];
+      case "task":
+        return ["added it to Tasks", "wants to add it to Tasks"];
+      case "not_task":
+        return ["marked it not a task", "wants to mark it not a task"];
     }
   })();
   return proposed ? wants : did;
@@ -160,6 +164,10 @@ export function ruleAction(action: ActionInput): string {
       return "Block the sender";
     case "trash":
       return "Move to the trash";
+    case "task":
+      return "Add to Tasks";
+    case "not_task":
+      return "Mark as not a task";
     default:
       return actionPhrase(action, false);
   }

@@ -205,8 +205,10 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
   in the row's menu and the mail's More on the Mac and the iPhone, through `act` as every action (undo strip "Added to
   Tasks." and "Not a task."; shown at once and put back by undo, the task being part of `ThreadPlacement`). The Tasks
   tab's dot on the iPhone counts its rows' threads; Updates' leaves out what Tasks takes. Not built: a count on the tab,
-  a teach prompt after "Not a task", editing a task's words or date. Not run against a server with Tasks: built against
-  the design while the `tasks` branch is being built, the sample has no tasks until it is merged.
+  a teach prompt after "Not a task", editing a task's words or date. Built against the design while the `tasks` branch
+  was being built; merged into `swipe-back` on 2026-12-05 with core's sample, whose four tasks (thr_1's request due
+  Thursday, thr_6's undated to-do a person added, the check-up group's appointment next Monday) now show in the sample
+  mode. Not yet run against a real server with Tasks.
 - **To reply, Pinned and Snoozed** (`Lists/RailList.swift`, `RailListView.swift`, `SnoozeWords.swift`, owner's request of
   2026-11-20: "when I set something manually to snooze, reply or pin, it should appear in those lists"): the copy's
   `replyLater` and `setAside` stacks (newest first) and `waiting` (soonest come-back first);

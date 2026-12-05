@@ -33,9 +33,15 @@ export class FakeModels implements AiModelAccess {
     (request.options.some((option) => option.value === "none") ? guessPass(request) : guessCategory(request));
   /** What `write` answers. Default: the newest message's first sentence. */
   write: (request: TextRequest) => string | null | Promise<string | null> = firstSentence;
-  /** What `extract` answers (a receipt's details, a notification's event, a search sentence's filters). Default: a guess by rule. */
+  /**
+   * What `extract` answers (a receipt's details, a notification's event, a conversation's summary and task, a search
+   * sentence's filters). Default: a guess by rule; a conversation's summary is what `write` answers for the same data, so
+   * a test that sets `write` sets conversations' summaries too, with no task.
+   */
   extract: (request: ObjectRequest) => unknown = (request) =>
-    (request.name === "event" ? guessEvent(request) : request.name === "search" ? guessFilters(request) : guessDetails(request));
+    (request.name === "event" ? guessEvent(request)
+      : request.name === "conversation" ? this.#conversation(request)
+      : request.name === "search" ? guessFilters(request) : guessDetails(request));
   /** What each answered request reports using. Default: nothing reported, as a service that says nothing. */
   usage: (kind: FakeRequest["kind"], request: FakeRequest["request"]) => AiUsageReport = () => NO_USAGE;
   /** The generation id an answered request gives through the gateway. Default: none. A provider's own key gives none. */
@@ -94,6 +100,12 @@ export class FakeModels implements AiModelAccess {
         return connection.kind === "gateway" && kind !== undefined ? unfitWords(job, model, kind) : null;
       },
     };
+  }
+
+  /** A conversation's answer: `write`'s summary for the same data, and no task. */
+  async #conversation(request: ObjectRequest): Promise<unknown> {
+    const summary = await this.write({ model: request.model, instructions: request.instructions, data: request.data, maxCharacters: 200 });
+    return { summary, task: null, action: null, dueDate: null, dueTime: null, dueEndTime: null };
   }
 
   /** Requests of one kind, oldest first. */

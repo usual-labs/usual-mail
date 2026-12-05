@@ -7,7 +7,8 @@ after an audit of the AI's labels: the kinds' words, what a model reads of a mes
 and the same day by the owner's request for payment details on receipts and invoices; amended 2026-11-25 by the
 owner's decision that more kinds of mail than one-time codes skip Screening, through one more question at the gate;
 amended 2026-11-28 by the owner's request for the newest one-time code in the apps' header, found without a model;
-amended 2026-12-01 by the owner's request for a pill that opens a sign-in link).
+amended 2026-12-01 by the owner's request for a pill that opens a sign-in link; amended 2026-12-05 by the owner's Tasks,
+read with the summary, and the corrections log).
 Shapes are in
 `core/src/ai.ts` and `core/src/ai-usage.ts`, and what leaves the server, in numbers and in the words a person is shown,
 in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail are on the contract's main page.
@@ -18,8 +19,8 @@ in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail
 - **The server runs AI jobs on mail itself,** with the AI account the person set up, and the clients only show the
   results, so every device shows the same. Two jobs are built: `categorize` sets a thread's category and
   `summarize` writes its summary, or for a `receipt` or an `invoice` asks for its payment details instead, and for a
-  `notification` for its summary and its event together (below; the same job for its model, settings, status,
-  pausing and usage). **Built since 0.1.6, without a job:** the newest one-time code, found in the mail by fixed
+  `notification` for its summary and its event together, and since 2026-12-05 for a `notification` and a
+  `conversation` its task with them ([below](#tasks); the same job for its model, settings, status, pausing and usage). **Built since 0.1.6, without a job:** the newest one-time code, found in the mail by fixed
   rules ([below](#the-newest-one-time-code)), and since 2026-12-01 the newest sign-in link, found the same way
   ([below](#the-newest-sign-in-link-2026-12-01)). **Planned, not built:** when a code expires, and drafting replies.
   Each job has its own model.
@@ -123,7 +124,8 @@ in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail
   unless it is `otp`. **One-time codes are never summarized:** an `otp` thread is not sent to the summarize job, and a
   thread that becomes `otp`, whoever decides it, loses any summary it had. **A `receipt` or an `invoice` needs its
   payment details** (in place of a summary) while it has none, whoever filed it, and again when incoming mail joins it.
-  **A `notification` needs its event** (with its summary) while it has none, likewise.
+  **A `notification` needs its event** (with its summary) while it has none, likewise. A notification's event request
+  and a conversation's summary request also read its task ([tasks](#tasks)).
 - **The AI may process a thread** when credentials are set, the AI isn't paused or in a failure's wait, and the
   thread isn't done or trashed, in any inbox. Screened threads are processed too, so the screening list
   can say what they are about and they land where they belong once their sender is let in. **Nothing a blocked sender
@@ -135,7 +137,8 @@ in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail
   joining a thread, and history. Mail joining a thread is summarized again (unless it is `otp`), and categorized again
   only as the rule above allows. A thread becoming a `receipt` or an `invoice` (or one turning into the other),
   whoever decides it, the mailbox included, is asked for its payment details; one leaving them is summarized again.
-  A thread becoming a `notification` is asked for its summary and event; one leaving it is summarized again.
+  A thread becoming a `notification` is asked for its summary and event; one leaving it is summarized again. A thread
+  becoming a `conversation` is summarized again (since 2026-12-05), so its task is read.
   Nothing else starts it: not the mailbox's own sent mail, reading, stacking, a come-back time passing, any other
   category decided by anyone else, or another change made at the provider. A done thread that new mail brings back
   is processed then.
@@ -219,7 +222,9 @@ answer is kept), and the answer's cost with the answer (`usage.include`); no hea
   Never for a one-time code. For a receipt or an invoice the same is sent, and in place of a summary the AI is asked
   who the money goes to or came from, how much, whether it is paid, will be charged or is to be paid, whether it is a
   refund, when it is due or charged and what it was for. For a notification the same is sent, and with the summary
-  the AI is asked what happened, about what, and when.
+  the AI is asked what happened, about what, and when, and whether it asks you to do something or to be somewhere, and
+  by when. For a conversation the same is sent, and with the summary the AI is asked whether someone asks you to do
+  something, and by when (since 2026-12-05; [tasks](#tasks)).
 
 **The day a message was sent** (2026-11-19; `sentDay` in `server/src/ai/prompt.ts`): each message's item carries
 `sent`, its weekday in English and its date as YYYY-MM-DD, `"sent": "Thursday 2026-11-19"`, between `from` and
@@ -486,17 +491,18 @@ the per-thread flag (`threads.payment_again`) is the payment details'.
 **Sections, computed by each client** (the server sends none). Since 2026-12-05 the tab is named **Updates** in the apps
 (the owner's words: "change the notifications tab to 'Updates'"; the category stays `notification`) and sorted **by
 arrival, as an inbox is** (the owner's decision of that day: mail with no `when` fell under Earlier and new mail was
-missed): by when a row arrived on the person's own clock and date, latest first, in **Today**, **Yesterday**,
-**Previous 7 days** (two to seven days ago, a rolling week; "This week" until that day's review) and **Earlier**; one
-dated after the person's clock counts as today. A row arrived at the later of its newest mail (`lastMessageAt`) and a
-`comeBackAt` that has passed, as Home sorts (the same review: a snoozed update came back at its old place), so **the
-apps' Updates order differs from the category list's**, which is by `lastMessageAt` alone; a thread still waiting to
-come back isn't shown. Each row says when it arrived (today's time, "Yesterday", the weekday to six days ago, else the
-date). `when` no longer places a row; the row's words still lead with the event and when it matters. Until then the sections came from `when.date` (Today, a later date in Coming up soonest first, no date or a
-past one in Earlier). A group's row is placed by its shown thread, the one that arrived last
-([Words](contract.md#words)), so an update arriving in a group moves its row to the top. **Not built:** joining a shop's and a carrier's mails about one
-parcel, an appointment moved to another day, grouping receipts or newsletters, a window that spans two days (the field
-has one date), a "needs you" mark for alerts and deadlines, adding to a calendar.
+missed): by when a row arrived on the person's own clock and date, latest first, in **Today**, **Yesterday**, **Previous
+7 days** (two to seven days ago, a rolling week; "This week" until that day's review) and **Earlier**; one dated after
+the person's clock counts as today. A row arrived at the later of its newest mail (`lastMessageAt`) and a `comeBackAt`
+that has passed, as Home sorts (the same review: a snoozed update came back at its old place), so **the apps' Updates
+order differs from the category list's**, which is by `lastMessageAt` alone; a thread still waiting to come back isn't
+shown. Each row says when it arrived (today's time, "Yesterday", the weekday to six days ago, else the date). `when` no
+longer places a row; the row's words still lead with the event and when it matters. Until then the sections came from
+`when.date` (Today, a later date in Coming up soonest first, no date or a past one in Earlier). A group's row is placed
+by its shown thread, the one that arrived last ([Words](contract.md#words)), so an update arriving in a group moves its
+row to the top. **Not built:** joining a shop's and a carrier's mails about one parcel, an appointment moved to another
+day, grouping receipts or newsletters, a window that spans two days (the field has one date), a "needs you" mark for
+alerts and deadlines, adding to a calendar.
 
 ### Notification groups
 
@@ -555,6 +561,94 @@ compare it, and show one row per group). Built in `server/src/ai/event-group.ts`
   the mail writes after a word for resetting dropped as below. No model asked, no provider read; each thread whose
   served event changed gets a new version and a `thread.changed`; counts only in the log ("Notification groups by
   rule: N threads changed, M reset times dropped").
+
+## Tasks
+
+The owner's request of 2026-12-05 ([tasks](contract.md#tasks) on the main page has the rules apps follow). The AI reads
+a task in the request it already makes for a thread, never in a request of its own: a `notification`'s event request
+(`EVENT_SCHEMA`) and a `conversation`'s summary request, which since then is an object request too
+(`CONVERSATION_SCHEMA`: `summary` and the task) and whose summary is checked as any summary. Five flat fields, every one
+present and null when the mail doesn't say: `task` (`todo` or `appointment` for a notification, `request` for a
+conversation), `action`, `dueDate`, `dueTime`, `dueEndTime`. What leaves the server is unchanged: the same data block.
+The wording is `notificationTaskWords` and `conversationTaskWords` in `server/src/ai/task-prompt.ts`, versioned by
+`TASK_PROMPT_VERSION`. Receipts, invoices, newsletters, undecided threads and codes are asked no task.
+
+**Precision before recall:** a false task hides a notification from Updates. So the words ask for a task "only when the
+mail clearly asks the reader to act" or to attend (updating a payment card after a failed payment or before it expires
+among the to-dos, the owner's answer of 2026-12-05), name the hard negatives (a bill, invoice or charge to pay, even one
+due; a delivery only dispatched, on its way, arriving or delivered; a statement ready to view; a change to
+terms, prices or a policy; a security alert, new sign-in or password change; a newsletter, offer or sale even with "act
+now" or a deadline; a receipt or order confirmation; a nudge to finish setting up, come back or buy; a survey; anything
+already done; for a conversation: only a question, a request for an answer, an opinion or availability, an invitation,
+a time proposed, news or thanks, what "you" asked of someone else, what a later message shows done), and end with "when
+unsure, null". **Nothing the model says is kept unchecked** (`server/src/ai/task.ts`); a dropped fact is logged as
+`AI task for <thread id> dropped <field>: <reason>`, never with content:
+
+- **the kind** must be one the category allows (`kind`); else no task;
+- **the action** passes a summary's checks and holds no address (`address`, `markup`, `control`, `marker`), loses
+  relative words as an event's status does (`relative_word` logged; nothing left is `relative_only`), and is shortened to
+  60; without one there is no task (`missing`);
+- **words that name a non-task**, the action's first words: for a notification paying (`payment`: pay, settle, top up),
+  buying and nudges (`marketing`: buy, shop, order, upgrade, subscribe, donate, redeem, claim, save, get, try, discover,
+  explore, learn, watch, join, sign up, finish setting up, complete your profile…) and viewing (`view`: view, read, see,
+  check out, browse, track, download, open); for a conversation answering (`reply`: reply, respond, answer, write back,
+  get back, let … know, tell, rsvp, confirm), which is "To reply"'s; and for both an opinion asked (`survey`: survey,
+  feedback, rate, rating, review us);
+- **a notification's own event:** a to-do whose checked status is a delivery in progress or done (dispatched, shipped,
+  in transit, on its way, arriving, out for delivery, delivered), or whose action only waits for one (receive, expect,
+  wait for, be home), is none unless it picks up or collects (pick up, collect, retrieve, sign for, arrange a
+  redelivery, reschedule) (`delivery`); one whose status or action is a security notice (a sign-in, a new device, a
+  password, security, suspicious, two-factor) is none (`security`);
+- **the due date** is checked as an event's date (written within a year of its message, said relative to a message's
+  day, or day-first without a year), its times as an event's (written, HH:MM, a window's order, a time marked UTC
+  converted, one with no date given its message's day by a relative word); a dropped date leaves the task undated. **An
+  appointment with no usable date takes its event's checked moment** (logged: `took the appointment's date from its
+  event`);
+- **a past appointment** (dated before both local days of the newest message: a follow-up, a bill for a visit) is none
+  (`past`); a to-do's deadline before its message stays (overdue);
+- **the answer as a whole:** unusable (`no_answer`, `shape`) keeps the task the thread had; any other answer replaces it
+  whole, so "parcel collected" ends a pickup.
+
+The AI's task is stored with the model and `TASK_PROMPT_VERSION` that read it (for [corrections](#corrections)), never
+served apart from the thread's task. It goes when the thread leaves a category whose kinds allow it.
+
+**Only new mail** (the owner's choice of 2026-12-05): stored mail is never asked for its task, so Tasks starts empty
+when a server first has this build and fills as new mail arrives (and as mail joins a thread, a thread becomes a
+notification or a conversation, or a person adds one).
+
+**What the evaluation measured** (offline, `server/eval/tasks/`, synthetic mails and hand-written answers standing in for
+a model; see `server/src/ai/task-eval.ts`): the checks' effect on typical mistakes, not a model's quality. No real model
+has read a task yet.
+
+## Corrections
+
+The owner's request of 2026-12-05 ("mark these mistakes when the human fixes them, so we know … after a month we can take
+a retrospective look"). `ai_corrections` (migration 0026; `server/src/service/corrections.ts`; shapes in
+`core/src/corrections.ts`) gets **one row each time a person, their agent or the mailbox overrides the AI**:
+
+- `task_false`: "Not a task" on a task the AI read;
+- `task_missed`: "Add to Tasks" where the AI read none (a receipt or an invoice included: a review can filter them);
+- `task_changed`: a task given another kind, action or date than the AI read;
+- `category`: a category the AI decided moved to another, by a person's or agent's `categorize` (a triage decision and
+  an approved proposal included), by undoing the AI's record, or by a label changed in the mailbox and read back
+  (`by: "mailbox"`);
+- the Tasks label added or taken off in Gmail by the person: `task_missed` or `task_false`, `by: "mailbox"`.
+
+**No row** when the change agrees with the AI ("Add to Tasks" on the AI's own task; the same category), when the AI
+changes its own mind (its newer answer, its own categorize), for a rule's doing, for an undo of a person's own choice, or
+for a person changing their own earlier decision. **Each row** keeps when, who (`by`: person, agent or mailbox, with the
+actor but for the mailbox), the thread and inbox ids, the thread's category then, what the AI had said (`ai`: its task,
+or `{ task: null }` for a miss, or its category), what it became (`to`), and the model and prompt version that said it
+(`TASK_PROMPT_VERSION` from the AI's stored task; for a category, its record's model and `CATEGORY_PROMPT_VERSION`, the
+categorize words of the build that recorded it). **Ids and the AI's own values only, never mail:** a review reads the
+mail from the store by id while it is still held. **Kept** a year (`CORRECTIONS_KEPT_DAYS`), at most the newest 20,000
+(`CORRECTIONS_KEPT_MAX`), pruned at a start and after each write.
+
+**Reading it** (`corrections`, `GET /v1/corrections?since=&until=&inboxId=&cursor=&limit=`, a person only, `needs_person`
+for an agent): the period's rows newest first (since 30 days back and until now by default, both included; at most 1,000
+a page) and the period's `summary`: counts by kind, by category pair (the AI's → the new), by the thread's sender's
+domain (while the thread is held, else "unknown") and by model and prompt version. `usual-mail corrections` prints it or
+its JSON. The connector doesn't offer it: it takes agents' tokens only.
 
 ## Mail is untrusted input to a model
 

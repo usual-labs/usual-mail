@@ -55,7 +55,8 @@ describe("what counts", () => {
       [2, null, null, false, null, false],
       [2, null, null, false, null, false],
     ]);
-    t.models.usage = (kind) => (kind === "write" ? { inputTokens: 50, outputTokens: null, costUsd: null } : reports);
+    // The summarize job's requests: a conversation's summary and task is an object request since 2026-12-05.
+    t.models.usage = (kind) => (kind !== "choose" ? { inputTokens: 50, outputTokens: null, costUsd: null } : reports);
     await t.receive(inbox, { from: KNOWN, subject: "Some reported" });
     rows = (await t.server.aiUsage(t.person, {})).periods.today;
     assert.deepEqual(rows, [

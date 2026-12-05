@@ -116,6 +116,8 @@ export function toThread(row: ThreadRow): Thread {
   if (row.summary) thread.summary = row.summary;
   if (row.payment && (PAYMENT_CATEGORIES as readonly string[]).includes(row.category)) thread.payment = servedPayment(row.payment)!;
   if (row.event && row.category === "notification") thread.event = row.event;
+  // Never on a screened thread, whatever the row holds: a stranger's "Action required" gets no task mark in Screening.
+  if (row.task && !row.screened) thread.task = row.task;
   // Kept on the row with its version (`avatars/settle.ts`); never on a screened thread, whatever the row holds.
   if (row.avatar && !row.screened) thread.avatar = row.avatar;
   return thread;

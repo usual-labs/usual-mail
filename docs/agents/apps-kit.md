@@ -161,8 +161,11 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
   applied at once as `ThreadPlacement.applying` guesses (the person's to-do, or the AI's reading kept as theirs; none)
   and put back by undo, as the task is part of the placement now; `APIClient.tasks` (`GET /v1/tasks`), which a refresh
   reads with Home, the stacks and waiting, an older server's `not_found` leaving it out; `MailLists.tasks(inbox:now:)`
-  from the copy's category lists; `MailStore.hasTasks` (`ServerInfo.tasks`, or counts that count tasks). Tested in
-  `TasksModelTests` and `ModelTests`' action cases.
+  from the copy's category lists; `MailStore.hasTasks` (`ServerInfo.tasks`, or counts that count tasks). `MailTask` and
+  `TaskDue` write every field, null included, as the server does (the merged sample's tasks have `"action": null` and
+  `"time": null`, and `ModelTests.modelsEncodeBackToTheSampleJSON` failed while they were left out), so "Add to Tasks"
+  sends a due date's missing time as null, which the server's schema reads as none. Tested in `TasksModelTests` and
+  `ModelTests`' action cases.
 - **`APIClient`**: one method per route in `core/src/api.ts`, the fifth revision's `home`, `category(_:_:)`, `stack`,
   `waiting`, `screening`, `counts`, `aiSettings`, `updateAiSettings(_:)`, `aiStatus` and `testAi` included; `/v1/now`
   and `/v1/piles` are gone. `handled` sends `includeSilent=true` and

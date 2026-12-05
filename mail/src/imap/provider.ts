@@ -12,7 +12,7 @@ import { sendImap, smtpTransport } from "./send.ts";
 import { DEFAULT_LIMIT, syncImap } from "./sync.ts";
 import { watchInbox } from "./watch.ts";
 import { attachmentContent } from "../message/parse.ts";
-import { resolveNames, type Names } from "../names.ts";
+import { IMAP_NAMES, resolveNames, type Names } from "../names.ts";
 import { checkLimit, checkSince } from "../options.ts";
 
 export interface ImapProviderOptions extends ProviderOptions {
@@ -27,7 +27,7 @@ const SENT_FOLDER_MAX = 1000;
 export function createImapProvider(credentials: unknown, options: ImapProviderOptions = {}): MailProvider {
   const creds = checkImapCredentials(credentials);
   checkSince(options.since);
-  const names = resolveNames(options);
+  const names = resolveNames(options, IMAP_NAMES);
   const timeouts: ConnectionTimeouts = { ...DEFAULT_TIMEOUTS, ...options.timeouts };
   const connection = new ImapConnection(creds.imap, timeouts);
   const address = (creds.address ?? (creds.imap.user.includes("@") ? creds.imap.user : "")).trim().toLowerCase();

@@ -100,6 +100,8 @@ export async function saveThreadState(ctx: Ctx, threadId: string, state: ThreadS
   // is due), none when it enters.
   const leavingNotice = row.category === "notification" && state.category !== "notification";
   const enteringNotice = state.category === "notification" && row.category !== "notification";
+  // A thread becoming a conversation is summarized again, so its task is asked (docs/contract.md, "Tasks").
+  const enteringConversation = state.category === "conversation" && row.category !== "conversation";
   await runBatch(ctx, [
     ctx.db.update(threads).set({
       ...columns,
@@ -107,7 +109,7 @@ export async function saveThreadState(ctx: Ctx, threadId: string, state: ThreadS
       ...(row.gatePending && !state.screened && { gatePending: false }),
       ...((leaving || entering) && { payment: null }),
       ...((leavingNotice || enteringNotice) && { event: null, eventKey: null }),
-      ...((leaving || leavingNotice) && { summaryDue: true }),
+      ...((leaving || leavingNotice || enteringConversation) && { summaryDue: true }),
       ...(state.category === "otp" && { summaryDue: false }),
       version: sql`${threads.version} + 1`,
       ...(moved && { revision: sql`${threads.revision} + 1` }),
@@ -119,7 +121,14 @@ export async function saveThreadState(ctx: Ctx, threadId: string, state: ThreadS
       ? [ctx.db.update(messages).set({ unread: false }).where(inList(messages.id, state.readMessageIds))]
       : []),
   ]);
-  if (leaving || entering || leavingNotice || enteringNotice) ctx.aiQueue.wake();
+  // The task served shows at the provider (Gmail's Tasks label): a change to it is written back, as a category's is by
+  // the action that made it. Write-back compares, so a call that changes nothing there sends nothing.
+  if (JSON.stringify(row.task ?? null) !== JSON.stringify(columns.task ?? row.task ?? null)) {
+    ctx.hooks.writeBack({ inboxId: row.inboxId, threadIds: [threadId], recordIds: [] });
+  }
+  // The AI's own categorize is summarized in the same pass (ai/process.ts): waking the queue for it would skip history's
+  // pace (ai/runner.ts), so only someone else's decision wakes it.
+  if ((leaving || entering || leavingNotice || enteringNotice || enteringConversation) && state.categorizedBy !== "ai") ctx.aiQueue.wake();
   // Its sender picture follows its category and screening; a change raises the version once more.
   await settleThreadAvatars(ctx, [threadId]);
   return requireThreadRow(ctx, threadId);

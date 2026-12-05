@@ -64,7 +64,7 @@ describe("Gmail, label only", () => {
     const inbox = await connect();
     const mail = await deliver(inbox, DANA, "Plans");
     assert.deepEqual(labels("Plans"), [["INBOX", "UNREAD"]]);
-    for (const [category, label] of [["newsletter", "Newsletters"], ["invoice", "Invoices"], ["receipt", "Receipts"], ["notification", "Notifications"], ["otp", "One-Time Codes"]]) {
+    for (const [category, label] of [["newsletter", "Newsletters"], ["invoice", "Invoices"], ["receipt", "Receipts"], ["notification", "Updates"], ["otp", "One-Time Codes"]]) {
       await act(mail.id, { kind: "categorize", category });
       assert.deepEqual(labels("Plans"), [["INBOX", "UNREAD", `Usual Mail/${label}`]], category);
     }

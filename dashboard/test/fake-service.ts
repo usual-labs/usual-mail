@@ -621,6 +621,8 @@ export class FakeService implements MailService {
   category = notUsed("category");
   waiting = notUsed("waiting");
   screening = notUsed("screening");
+  tasks = notUsed("tasks");
+  corrections = notUsed("corrections");
   counts = notUsed("counts");
   stack = notUsed("stack");
   thread = notUsed("thread");

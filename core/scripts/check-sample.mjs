@@ -24,9 +24,14 @@ const AI_JOBS = ["categorize", "summarize"];
 const AI_STATES = ["not_set_up", "paused", "working", "key_refused", "model_not_found", "out_of_credit", "unavailable"];
 const ACTIONS = [
   "categorize", "done", "not_done", "read", "unread", "stack", "unstack",
-  "come_back", "cancel_come_back", "allow_sender", "block_sender", "trash",
+  "come_back", "cancel_come_back", "allow_sender", "block_sender", "trash", "task", "not_task",
 ];
-const RULE_ACTIONS = ["categorize", "done", "read", "stack", "allow_sender", "block_sender", "trash"];
+const RULE_ACTIONS = ["categorize", "done", "read", "stack", "allow_sender", "block_sender", "trash", "task", "not_task"];
+// Tasks (docs/contract.md, "Tasks"): the kinds, who decides, the AI's kinds per category, the longest action.
+const TASK_KINDS = ["todo", "appointment", "request"];
+const TASK_SOURCES = ["ai", "person", "agent", "rule"];
+const TASK_AI_KINDS = { notification: ["todo", "appointment"], conversation: ["request"] };
+const TASK_ACTION_LIMIT = 60;
 const SECRET_KEYS = ["apiKey", "password", "clientSecret", "refreshToken", "token", "secret"];
 const DAY = 24 * 60 * 60 * 1000;
 const LINE_BREAK_OR_CONTROL = new RegExp("[\\u0000-\\u001f\\u007f\\u2028\\u2029]");
@@ -58,7 +63,19 @@ const checkAction = (action, where) => {
   if (action.kind === "categorize") oneOf(action.category, CATEGORIES.filter((c) => c !== "unknown"), `${where}.category`);
   if (action.kind === "stack") oneOf(action.stack, STACKS, `${where}.stack`);
   if (action.kind === "come_back") isTime(action.at, `${where}.at`);
+  if (action.kind === "task" && action.task !== undefined) {
+    if (action.task.kind !== undefined) oneOf(action.task.kind, TASK_KINDS, `${where}.task.kind`);
+    if (action.task.due != null) checkDue(action.task.due, `${where}.task.due`);
+  }
 };
+const isDate = (value) => typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value) && new Date(`${value}T00:00:00Z`).toISOString().startsWith(value);
+const isClock = (value) => value === null || (typeof value === "string" && /^([01]\d|2[0-3]):[0-5]\d$/.test(value));
+function checkDue(due, where) {
+  sameKeys(due, ["date", "time", "endTime"], where);
+  need(isDate(due.date), `${where}.date: not a calendar date`);
+  need(isClock(due.time) && isClock(due.endTime), `${where}: a time that isn't HH:MM`);
+  need(due.endTime === null || (due.time !== null && due.endTime > due.time), `${where}: an end without a start before it`);
+}
 const checkActor = (actor, where) => {
   oneOf(actor.kind, ["person", "rule", "agent", "ai", "system"], `${where}.kind`);
   if (actor.kind === "rule") need(ruleIds.has(actor.ruleId), `${where}: no rule ${actor.ruleId}`);
@@ -310,6 +327,23 @@ for (const thread of data.threads) {
     need(thread.summary === (payment.what ?? undefined), `${where}: the summary isn't payment.what`);
   }
 
+  // A task: its kind, words and date as the server keeps them; never on a screened thread; the AI's only of the kinds
+  // its category allows, and only with AI credentials.
+  if (thread.task !== undefined) {
+    const task = thread.task;
+    sameKeys(task, ["kind", "action", "due", "source"], `${where}.task`);
+    oneOf(task.kind, TASK_KINDS, `${where}.task.kind`);
+    oneOf(task.source, TASK_SOURCES, `${where}.task.source`);
+    need(!thread.screened, `${where}: a task on a screened thread`);
+    need(task.action === null || (typeof task.action === "string" && task.action.length >= 1 && task.action.length <= TASK_ACTION_LIMIT
+      && !LINE_BREAK_OR_CONTROL.test(task.action) && !/[<>@]/.test(task.action)), `${where}.task.action: not null or 1 to ${TASK_ACTION_LIMIT} plain characters`);
+    if (task.due !== null) checkDue(task.due, `${where}.task.due`);
+    if (task.source === "ai") {
+      need(data.ai.credentialsSet, `${where}: the AI's task without AI credentials`);
+      need((TASK_AI_KINDS[thread.category] ?? []).includes(task.kind), `${where}.task: the AI's ${task.kind} on a ${thread.category} thread`);
+      need(task.action !== null, `${where}.task: the AI's task without an action`);
+    }
+  }
   // A notification's event: only on a notification, only from the AI, each fact as the server keeps it.
   if (thread.event !== undefined) {
     const event = thread.event;
@@ -588,10 +622,12 @@ const countsOf = (threads) => {
     stacks: Object.fromEntries(STACKS.map((s) => [s, live.filter((thread) => !thread.screened && thread.stack === s).length])),
     waiting: listed.filter(waiting).length,
     screened: live.filter((thread) => thread.screened && !thread.done).length,
+    // The Tasks list: threads with a task that aren't screened, done or waiting, stacked ones included.
+    tasks: listed.filter((thread) => thread.task !== undefined && !waiting(thread)).length,
   };
 };
 const checkCounts = (given, expected, where) => {
-  const keys = ["home", "unread", "categories", "stacks", "waiting", "screened"];
+  const keys = ["home", "unread", "categories", "stacks", "waiting", "screened", "tasks"];
   sameKeys(Object.fromEntries(Object.entries(given ?? {}).filter(([key]) => key !== "inboxId")), keys, where);
   sameKeys(given?.categories, CATEGORIES, `${where}.categories`);
   sameKeys(given?.stacks, STACKS, `${where}.stacks`);

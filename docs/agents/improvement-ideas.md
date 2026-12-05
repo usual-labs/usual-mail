@@ -3,6 +3,17 @@
 Things deliberately left for later. Each part adds its own ideas to its own note; this page holds the ones that
 cross parts.
 
+## Tasks (2026-12-05, server side built; server-tasks.md)
+
+- **"Never a task from this sender"** as a teach prompt after "Not a task" (a rule with `not_task` already works).
+  Deferred by the owner (2026-12-05): revisit at the first monthly review of the corrections log.
+- **Bookings filed as receipts as appointments:** a paid flight or ticket is a `receipt`, whose request asks payment
+  details only; asking a task there too would catch them, at a cost in precision to measure first.
+- **A live evaluation** on a real model and then on the owner's labelled mail (the private plan has the steps; needs the
+  owner's OK and a key), and a review of the corrections log after a month, each mistake becoming a fixture case.
+- **A Tasks label on IMAP** (a keyword, where PERMANENTFLAGS allows) and a midnight pass for past appointments.
+- **The corrections log on the dashboard** (counts for the month) and marking a correction reviewed.
+
 ## Since the repository was published
 
 The repository went public on 2026-11-24 as `usual-labs/usual-mail` (branch `main`, a fresh history of one commit).

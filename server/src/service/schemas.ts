@@ -1,7 +1,8 @@
 // Input shapes, checked by the service itself so every interface (REST now, the chat connector later) gets
 // the same answers. Valibot strips nothing silently: unknown fields in bodies are refused.
 
-import { CATEGORIES, INBOX_ICONS, RULE_ACTIONS, SEARCH_ASK_MAX, SEARCH_KINDS, ServiceError, STACKS, TRUST_LEVELS } from "@usualmail/core";
+import { CATEGORIES, INBOX_ICONS, RULE_ACTIONS, SEARCH_ASK_MAX, SEARCH_KINDS, ServiceError, STACKS, TASK_ACTION_LIMIT, TASK_KINDS, TRUST_LEVELS } from "@usualmail/core";
+import type { TaskDue } from "@usualmail/core";
 import * as v from "valibot";
 
 const id = v.pipe(v.string(), v.minLength(1), v.maxLength(200));
@@ -45,6 +46,29 @@ const address = v.strictObject({
 });
 const addresses = v.pipe(v.array(address), v.maxLength(100));
 
+/** A calendar date, YYYY-MM-DD, that exists. */
+const calendarDate = v.pipe(
+  v.string(),
+  v.regex(/^\d{4}-\d{2}-\d{2}$/, "A date looks like 2026-12-05"),
+  v.check((date) => !Number.isNaN(Date.parse(`${date}T00:00:00Z`)) && new Date(`${date}T00:00:00Z`).toISOString().startsWith(date), "Not a calendar date"),
+);
+/** A time of day, HH:MM in 24 hours. */
+const clock = v.pipe(v.string(), v.regex(/^([01]\d|2[0-3]):[0-5]\d$/, "A time looks like 14:30"));
+
+/** When a task a person or an agent adds is due: a date, and a start and an end time (absent reads as none). */
+const taskDue = v.pipe(
+  v.strictObject({ date: calendarDate, time: v.optional(v.nullable(clock)), endTime: v.optional(v.nullable(clock)) }),
+  v.check((due) => due.endTime == null || (due.time != null && due.endTime > due.time), "A task's end time comes after its start time"),
+  v.transform((due): TaskDue => ({ date: due.date, time: due.time ?? null, endTime: due.endTime ?? null })),
+);
+
+/** "Add to Tasks"'s details, each optional: their own words, never checked against the mail (docs/contract.md, "Tasks"). */
+const taskInput = v.strictObject({
+  kind: v.optional(v.picklist(TASK_KINDS, "A task's kind is todo, appointment or request")),
+  action: v.optional(prose(TASK_ACTION_LIMIT)),
+  due: v.optional(v.nullable(taskDue)),
+});
+
 export const ActionSchema = v.variant("kind", [
   v.strictObject({ kind: v.literal("categorize"), category: decidedCategory }),
   v.strictObject({ kind: v.literal("done") }),
@@ -58,6 +82,8 @@ export const ActionSchema = v.variant("kind", [
   v.strictObject({ kind: v.literal("allow_sender") }),
   v.strictObject({ kind: v.literal("block_sender") }),
   v.strictObject({ kind: v.literal("trash") }),
+  v.strictObject({ kind: v.literal("task"), task: v.optional(taskInput) }),
+  v.strictObject({ kind: v.literal("not_task") }),
 ]);
 
 export const ActInputSchema = v.strictObject({

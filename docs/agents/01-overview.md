@@ -74,6 +74,14 @@ the guided Google set-up of 2026-11-21):**
 
 ## Implemented today
 
+- **Tasks, server side** (2026-12-05, the owner's request; branch `tasks`, local, not released;
+  [the contract](../contract.md#tasks), [server-tasks.md](server-tasks.md)): `Thread.task` (a to-do or an appointment the
+  AI reads in a notification, a request in a conversation, in the summarize request it already makes, checked for
+  precision; or a person's, agent's or rule's choice with the `task` and `not_task` actions), the Tasks list and count,
+  the rules apps follow for Tasks and Updates (core's `tasks.ts`), Gmail's `Usual Mail/Updates` (notifications' label
+  renamed in place) and `Usual Mail/Tasks` labels, the corrections log (`GET /v1/corrections`, `usual-mail corrections`),
+  the connector's `tasks` view and actions, and an offline evaluation on synthetic mail. Tested with fake models and
+  mail's fake of Gmail only; **the apps don't show it yet** (the app builder's work).
 - **The newest one-time code** (2026-11-28, the owner's request, for 0.1.6;
   [the contract](../contract-ai.md#the-newest-one-time-code)): the server finds the code in the newest mail of an `otp`
   thread by fixed rules, never a model, and gives the newest from the last five minutes across every inbox to a

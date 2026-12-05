@@ -228,6 +228,20 @@ export class StandIn {
     return code;
   }
 
+  /** The corrections log a test gives (`GET /v1/corrections`), paged by `cursor` as an index; the query it was asked with is recorded. */
+  corrections: { items: unknown[]; summary: unknown } = { items: [], summary: { total: 0, byKind: {}, byCategoryPair: [], bySenderDomain: [], byModel: [] } };
+  correctionQueries: URLSearchParams[] = [];
+
+  #corrections(query: URLSearchParams): unknown {
+    this.correctionQueries.push(query);
+    const from = Number(query.get("cursor") ?? 0);
+    const limit = Number(query.get("limit") ?? 200);
+    const items = this.corrections.items.slice(from, from + limit);
+    const answer: Record<string, unknown> = { since: query.get("since") ?? "2026-11-05T00:00:00Z", until: query.get("until") ?? "2026-12-05T00:00:00Z", items, summary: this.corrections.summary };
+    if (from + limit < this.corrections.items.length) answer.nextCursor = String(from + limit);
+    return answer;
+  }
+
   async #handle(request: IncomingMessage, response: ServerResponse): Promise<void> {
     const url = new URL(request.url ?? "/", "http://stand-in");
     let text = "";
@@ -250,7 +264,9 @@ export class StandIn {
     }
     try {
       const caller = this.#caller(ROUTES[name].auth, authorization);
-      const result = name === "aiDisclosure" ? this.ai.disclosure(url.searchParams) : this.#answer(name, params, body as Record<string, unknown> | undefined, caller);
+      const result = name === "aiDisclosure" ? this.ai.disclosure(url.searchParams)
+        : name === "corrections" ? this.#corrections(url.searchParams)
+        : this.#answer(name, params, body as Record<string, unknown> | undefined, caller);
       if (result === undefined) {
         response.writeHead(204).end();
         return;

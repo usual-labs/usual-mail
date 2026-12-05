@@ -196,6 +196,18 @@ describe("search_threads", () => {
 });
 
 describe("list_threads", () => {
+  it("lists the Tasks view with each thread's task, as data, and says which tasks the person sees", async () => {
+    const result = await call(client, "list_threads", { view: "tasks" });
+    assert.equal(service.callsTo("tasks").length, 1);
+    const rows = result.data.map(item);
+    const request = rows.find((thread) => thread.threadId === "thr_1")!;
+    assert.deepEqual(request.task, { kind: "request", action: "Review the renewal terms", due: { date: "2026-11-20", time: null, endTime: null }, source: "ai" });
+    assert.ok(rows.every((thread) => thread.task !== undefined), "only threads with a task");
+    const tool = (await client.listTools()).tools.find((entry) => entry.name === "list_threads")!;
+    assert.match(tool.description ?? "", /tasks: threads with a task/);
+    assert.match(tool.description ?? "", /an appointment whose date has passed back among notifications/);
+  });
+
   it("gives a receipt's and an invoice's payment details with the row, as data", async () => {
     const result = await call(client, "list_threads", { view: "invoice" });
     const invoice = result.data.map(item).find((thread) => thread.threadId === "thr_6")!;

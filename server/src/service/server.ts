@@ -7,6 +7,8 @@ import {
   STACKS,
   type ActInput,
   type ActResult,
+  type CorrectionsAnswer,
+  type CorrectionsQuery,
   type AllowSenderInput,
   type Unsubscribe,
   type BlockedSender,
@@ -71,6 +73,7 @@ import {
   type TriageItem,
 } from "@usualmail/core";
 import { and, eq } from "drizzle-orm";
+import { pruneCorrections, readCorrections } from "./corrections.ts";
 import { applyPaymentRulesOnce, ASK_AGAIN, askAgainOnce, askDetailsAgainOnce, askEventsAgainOnce, regroupEventsOnce, remakeSnippetsOnce, type AskAgain } from "../ai/ask-again.ts";
 import type { AiModelAccess } from "../ai/models.ts";
 import { CostLookups } from "../ai/costs.ts";
@@ -197,7 +200,10 @@ export class MailServer implements MailService {
     await this.#ctx.lock.run(() => drafts.failStoppedSends(this.#ctx));
     await this.#ctx.lock.run(() => drafts.pruneSentIds(this.#ctx));
     // Since when the AI's usage is kept (the first start with it), and hours older than 90 days dropped.
-    await this.#ctx.lock.run(() => startUsage(this.#ctx));
+    await this.#ctx.lock.run(async () => {
+      await startUsage(this.#ctx);
+      await pruneCorrections(this.#ctx);
+    });
     await this.#changes.start();
     if (signal?.aborted) return;
     // Search's index follows what is stored before syncing starts: at a first start it is built here.
@@ -297,6 +303,7 @@ export class MailServer implements MailService {
       googleSignIn: await google.googleSignInInfo(ctx),
       owner: await owner.ownerInfo(ctx),
       providers: ctx.providers.kinds(),
+      tasks: true,
     };
   }
 
@@ -374,6 +381,14 @@ export class MailServer implements MailService {
 
   screening(caller: Caller, query: ListQuery): Promise<Page<Thread>> {
     return views.screening(this.#ctx, caller, query);
+  }
+
+  tasks(caller: Caller, query: ListQuery): Promise<Page<Thread>> {
+    return views.tasks(this.#ctx, caller, query);
+  }
+
+  corrections(caller: Caller, query: CorrectionsQuery = {}): Promise<CorrectionsAnswer> {
+    return readCorrections(this.#ctx, caller, query);
   }
 
   /** Every count of every inbox the caller may see, at the counts' latest version. */

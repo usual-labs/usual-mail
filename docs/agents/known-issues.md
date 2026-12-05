@@ -4,6 +4,20 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
 
 ## Open
 
+- **Rolling back below the Tasks build after notifications' label was renamed** (server and mail, 2026-12-05; open,
+  by design). A newer server renames Gmail's `Usual Mail/Notifications` to `Usual Mail/Updates` in place. An older one
+  knows only the old name: it makes it anew for new notifications, and a full relisting (a lost history cursor) reads
+  mail under `Updates` as having lost its category's label, turning those threads into conversations. Workaround: rename
+  the label back in Gmail before starting an older server (contract-sync.md, "Providers"). Not seen on a real mailbox.
+- **`ai-payment-pipeline`'s "nothing of the mail or the answer in the log" can fail by chance** (server tests, seen
+  2026-12-05; open, pre-existing). It asserts that no log line holds "59" (from the answer's amount), but log lines
+  hold random thread ids, which can contain "59". Seen once in a full run; passed on every rerun. Fix later: assert on
+  the drop lines only, or use an amount no id can hold.
+- **The Tasks label stays on a past appointment until the inbox's next sync** (server, 2026-12-05; small). The server
+  has no midnight pass: `labelledPastAppointments` runs after each sync (every poll), so the label goes within a poll of
+  the day passing in the server's time zone, which may differ from the person's. The task stays on the thread; apps
+  leave it out of Tasks by the person's own date.
+
 - **The sample's counts and Blocked list don't follow its actions** (apps, 2026-12-03; open, small). In the sample a
   person looks around in, actions stay (`MailStore.sample(keepsActions:)`), but the counts are the sample's server
   counts kept in the copy, which nothing recomputes: the badges and Screening's "16 New Items" stay as the sample has

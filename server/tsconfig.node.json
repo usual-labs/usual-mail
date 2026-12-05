@@ -4,6 +4,6 @@
     "lib": ["es2024"],
     "types": ["node"]
   },
-  "include": ["src", "test", "drizzle.config.ts"],
+  "include": ["src", "test", "scripts/eval-tasks.ts", "drizzle.config.ts"],
   "exclude": ["src/cloudflare", "test/cloudflare"]
 }

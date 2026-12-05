@@ -184,12 +184,10 @@ struct TasksTests {
     // MARK: Updates beside Tasks
 
     @Test func updatesLeaveOutWhatTasksTakesOnlyOnAServerWithTasks() async throws {
-        var data = SampleData.bundled
-        // The sample's check-up group: its newest mail (moved) is an appointment next Monday.
-        for index in data.threads.indices where ["thr_20", "thr_25"].contains(data.threads[index].id) {
-            data.threads[index].task = appointment("2026-11-23", time: "09:40")
-        }
-        let store = try await MailStore.sample(data)
+        // The sample's tasks (core's, since the `tasks` branch): the check-up group, whose newest mail (moved) is an
+        // appointment next Monday; Harbor & Pine's renewal, a conversation's request due Thursday; and the invoice a
+        // person added without a date.
+        let store = try await MailStore.sample()
         let berlin = try #require(TimeZone(identifier: "Europe/Berlin"))
         let today = CalendarDay(store.now, in: berlin)
         let older = NotificationSections(store.lists, inbox: nil, today: today, now: store.now, timeZone: berlin)
@@ -200,11 +198,16 @@ struct TasksTests {
         // The rest still by arrival.
         #expect(withTasks.rows.map(\.shown.id) == ["thr_15", "thr_19", "thr_11", "thr_22", "thr_21"])
         let tasks = TaskSections(store.lists, inbox: nil, today: today, now: store.now)
-        #expect(tasks.parts.map(\.section) == [.later] && tasks.rows.map(\.threadIDs) == [["thr_25", "thr_20"]])
+        #expect(tasks.parts.map(\.section) == [.thisWeek, .later, .noDate])
+        #expect(tasks.rows.map(\.threadIDs) == [["thr_1"], ["thr_25", "thr_20"], ["thr_6"]])
+        // The request and the invoice stay in Home and Receipts too: only notifications are taken.
+        #expect(TaskRules.isTaken(try #require(store.lists.thread(id: "thr_25")), today: today))
+        #expect(!TaskRules.isTaken(try #require(store.lists.thread(id: "thr_1")), today: today))
+        #expect(!TaskRules.isTaken(try #require(store.lists.thread(id: "thr_6")), today: today))
         // The tab's dot counts the same threads.
         #expect(
             TabNews.threads(on: .tasks, in: store.lists, inbox: nil, now: store.now, tasks: true).map(\.id)
-                == ["thr_25", "thr_20"])
+                == ["thr_1", "thr_25", "thr_20", "thr_6"])
         #expect(TabNews.threads(on: .tasks, in: store.lists, inbox: nil, now: store.now).isEmpty)
         #expect(TasksView.emptyWords == "Nothing to do.")
     }

@@ -36,6 +36,12 @@ import type {
   RuleSource,
   ScreeningPass,
   Stack,
+  CorrectionBy,
+  CorrectionKind,
+  CorrectionValue,
+  Task,
+  TaskDue,
+  TaskKind,
   TrustLevel,
 } from "@usualmail/core";
 import type { Before } from "../service/state.ts";
@@ -163,6 +169,22 @@ export const threads = sqliteTable("threads", {
    */
   eventKey: text("event_key"),
   /**
+   * The task the server's AI read in a notification (a to-do or an appointment) or a conversation (a request), checked
+   * (`ai/task.ts`); null when it read none or hasn't asked. Cleared when the thread leaves a category whose kinds allow
+   * it (core's `TASK_AI_KINDS`). Never served alone: `task` is.
+   */
+  taskAi: json<AiTask>("task_ai"),
+  /**
+   * The newest choice a person, an agent or a rule made with the `task` or `not_task` action, which wins over the AI's
+   * (`service/tasks.ts`); null while nobody chose. Undo puts the earlier one back.
+   */
+  taskChoice: json<TaskChoice>("task_choice"),
+  /**
+   * The task served (`Thread.task`), worked out from `taskAi` and `taskChoice` whenever either changes
+   * (`service/state.ts`, `stateColumns`); null when the thread has none. The Tasks list and its count read it.
+   */
+  task: json<Task>("task"),
+  /**
    * Its details, or a notification's event, are asked once more (`ai/ask-again.ts`), and the answer applies by that
    * asking-again's rule (since 2026-11-19's payment state: only facts the thread has none of; a notification's summary
    * stays). Cleared when the AI answers.
@@ -225,7 +247,58 @@ export const threads = sqliteTable("threads", {
   index("threads_event_key").on(t.inboxId, t.eventKey),
   index("threads_sender").on(t.inboxId, t.sender),
   index("threads_come_back").on(t.comeBackAt),
+  index("threads_tasks").on(t.inboxId, t.lastMessageAt).where(sql`task IS NOT NULL`),
 ]);
+
+/**
+ * The corrections log (docs/contract-ai.md, "Corrections"; the owner's request of 2026-12-05): one row each time a person,
+ * their agent or the mailbox overrode what the AI decided. Ids and the AI's own values only, never mail. Kept for
+ * `CORRECTIONS_KEPT_DAYS`, at most `CORRECTIONS_KEPT_MAX` rows, old ones first (`service/corrections.ts`).
+ */
+export const aiCorrections = sqliteTable("ai_corrections", {
+  id: text("id").primaryKey(),
+  at: integer("at").notNull(),
+  inboxId: text("inbox_id").notNull().references(() => inboxes.id, { onDelete: "cascade" }),
+  /** Not a reference: a correction outlives nothing of its thread's but its id. */
+  threadId: text("thread_id").notNull(),
+  kind: text("kind").$type<CorrectionKind>().notNull(),
+  by: text("by").$type<CorrectionBy>().notNull(),
+  actor: json<Actor>("actor"),
+  category: text("category").$type<Category>().notNull(),
+  aiValue: json<CorrectionValue>("ai_value").notNull(),
+  newValue: json<CorrectionValue>("new_value").notNull(),
+  model: text("model"),
+  prompt: text("prompt"),
+}, (t) => [
+  index("ai_corrections_at").on(t.at),
+  index("ai_corrections_inbox").on(t.inboxId, t.at),
+]);
+
+/**
+ * The AI's checked task, as stored: a served task without its source (`Task`'s is "ai"), with the model and the
+ * version of the words that read it, for the corrections log (never served).
+ */
+export interface AiTask {
+  kind: TaskKind;
+  action: string;
+  due: TaskDue | null;
+  model?: string;
+  prompt?: string;
+}
+
+/**
+ * A person's, an agent's or a rule's choice: a task (with any details they gave) or not one, and who chose. The keys
+ * are always written in this order, so two choices compare by their JSON.
+ */
+export interface TaskChoice {
+  task: boolean;
+  /** Who chose; null for the mailbox (the Tasks label added or taken off in Gmail, read back), which reads as the person. */
+  by: Actor | null;
+  kind?: TaskKind;
+  action?: string;
+  /** Null: no date, whatever the AI read; absent: the AI's date. */
+  due?: TaskDue | null;
+}
 
 export const messages = sqliteTable("messages", {
   id: text("id").primaryKey(),

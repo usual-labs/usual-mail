@@ -2,7 +2,7 @@
  * A fake of Gmail's REST API and Google's token endpoint, as a `fetch` function. It answers the routes the
  * Gmail provider uses with the request and response shapes from Google's reference pages (users.getProfile,
  * messages.list/get (raw, minimal, metadata and full, with `sizeEstimate`; the full form's parts in payload.ts)/modify/
- * trash/untrash/send, messages.attachments.get, threads.list/get, history.list, labels.list/create, the OAuth token
+ * trash/untrash/send, messages.attachments.get, threads.list/get, history.list, labels.list/create/patch, the OAuth token
  * endpoint and the documented error bodies; search operators in search.ts), and lets tests break things on purpose:
  * expire tokens or history, revoke the refresh token, or answer the next requests with rate-limit errors. Tests can
  * slow every answer down (`latencyMs`) and read how many requests of each kind were in flight at once (`peakInFlight`).
@@ -50,6 +50,8 @@ export class FakeGmail {
   readonly tokenRequests: number[] = [];
   /** Label names this account refuses to create, any case (400 "Invalid label name"), as Gmail refuses reserved ones. */
   readonly refusedLabelNames = new Set<string>();
+  /** When set, renaming a label (`labels.patch`) is refused with this status. */
+  refuseLabelRename: number | null = null;
   /** Whether history's label records carry the message's labels, as Gmail's normally do. */
   historyLabelIds = true;
   /** In the full form, parts without a filename over this many bytes come as an `attachmentId` too. */
@@ -215,6 +217,20 @@ export class FakeGmail {
       const created = box.createLabel(name, visibility);
       if (!created) return error(409, "duplicate", "Label name exists or conflicts", undefined, "ALREADY_EXISTS");
       return json(200, created);
+    }
+    const labelPath = /^\/labels\/([^/]+)$/.exec(path);
+    if (method === "PATCH" && labelPath) {
+      // labels.patch: a new name on the same id, so every message keeps the label.
+      const label = box.labels.get(decodeURIComponent(labelPath[1]!));
+      if (!label || label.type === "system") return error(404, "notFound", "Requested entity was not found.");
+      if (this.refuseLabelRename !== null) return error(this.refuseLabelRename, "failedPrecondition", "Label can't be renamed");
+      const name = typeof body?.name === "string" ? body.name.trim() : "";
+      if (!name || this.refusedLabelNames.has(name.toLowerCase())) return error(400, "invalidArgument", "Invalid label name");
+      for (const other of box.labels.values()) {
+        if (other.id !== label.id && other.name.toLowerCase() === name.toLowerCase()) return error(409, "duplicate", "Label name exists or conflicts", undefined, "ALREADY_EXISTS");
+      }
+      label.name = name;
+      return json(200, label);
     }
     if (method === "GET" && path === "/history") return this.#history(query);
     if (method === "GET" && path === "/messages") return this.#list(query);

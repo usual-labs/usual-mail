@@ -71,7 +71,7 @@ test("Gmail with the AI: categorized, summarized, labelled, corrected and taught
   assert.deepEqual([earlier.category, earlier.categorizedBy, earlier.summary], ["conversation", "ai", "About earlier conversation"]);
   assert.deepEqual(labels("Earlier conversation"), [["INBOX"]], "a conversation carries no label");
   assert.equal((await w.thread("Old invoice")).summary, undefined, "done history isn't processed");
-  assert.deepEqual(w.models.requests.map((r) => [r.kind, subjectOf(r.request.data)]), [["choose", "Earlier conversation"], ["write", "Earlier conversation"]]);
+  assert.deepEqual(w.models.requests.map((r) => [r.kind, subjectOf(r.request.data)]), [["choose", "Earlier conversation"], ["extract", "Earlier conversation"]]);
 
   // New mail: categorized, then summarized, and the label appears at Gmail.
   const news = await deliver(inbox, ROASTERS, "November cupping notes", { headers: { "List-Id": "Roasters <monthly.roasters.example>" }, body: "Washed Ethiopians are back." });
@@ -89,7 +89,7 @@ test("Gmail with the AI: categorized, summarized, labelled, corrected and taught
   // The AI gets one wrong; the person corrects it. It is written back as the label and offers to teach a rule.
   const invoice = await deliver(inbox, KESTREL, "Invoice 7", { body: "1,240.00 EUR, due 30 November." });
   assert.deepEqual([invoice.category, invoice.categorizedBy], ["notification", "ai"]);
-  assert.deepEqual(labels("Invoice 7"), [["INBOX", "UNREAD", "Usual Mail/Notifications"]]);
+  assert.deepEqual(labels("Invoice 7"), [["INBOX", "UNREAD", "Usual Mail/Updates"]]);
   const corrected = await w.ok("POST", "/v1/actions", { body: { threadIds: [invoice.id], action: { kind: "categorize", category: "invoice" } } });
   assert.deepEqual([corrected.threads[0].category, corrected.threads[0].categorizedBy], ["invoice", "person"]);
   assert.match(corrected.teach.question, /^Always treat mail from Kestrel Roasters \(accounts@kestrel\.example\) as an invoice\?$/);
@@ -132,7 +132,7 @@ test("Gmail with the AI: categorized, summarized, labelled, corrected and taught
   // Gmail keeps every label on a message: a screened thread carries its category's label too.
   const screenedInvoice = await deliver(inbox, "Billing <billing@newvendor.example>", "Invoice 9");
   assert.deepEqual([screenedInvoice.category, screenedInvoice.screened], ["notification", true]);
-  assert.deepEqual(labels("Invoice 9"), [["INBOX", "UNREAD", "Usual Mail/Notifications", "Usual Mail/Screening"]]);
+  assert.deepEqual(labels("Invoice 9"), [["INBOX", "UNREAD", "Usual Mail/Screening", "Usual Mail/Updates"]]);
 
   const status = await w.ok("GET", "/v1/ai/status");
   assert.deepEqual([status.state, status.pending], ["working", 0]);

@@ -22,6 +22,19 @@ public struct MailTask: Codable, Hashable, Sendable {
         self.due = due
         self.source = source
     }
+
+    enum CodingKeys: String, CodingKey {
+        case kind, action, due, source
+    }
+
+    /// Every field is written, null included, as the server writes them, so the copy's JSON matches the server's.
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(kind, forKey: .kind)
+        try container.encode(action, forKey: .action)
+        try container.encode(due, forKey: .due)
+        try container.encode(source, forKey: .source)
+    }
 }
 
 /// `todo`: a notification asks the reader to act. `appointment`: the reader is booked to attend or do something on a
@@ -72,10 +85,23 @@ public struct TaskDue: Codable, Hashable, Sendable {
         self.time = time
         self.endTime = endTime
     }
+
+    enum CodingKeys: String, CodingKey {
+        case date, time, endTime
+    }
+
+    /// Every field is written, null included, as the server writes them; "Add to Tasks" may send them so too.
+    public func encode(to encoder: any Encoder) throws {
+        var container = encoder.container(keyedBy: CodingKeys.self)
+        try container.encode(date, forKey: .date)
+        try container.encode(time, forKey: .time)
+        try container.encode(endTime, forKey: .endTime)
+    }
 }
 
 /// The details a person may give with "Add to Tasks" (`ActionInput.task`), each optional: what is left out comes from
-/// the AI's reading of the thread, else a to-do with no words and no date. Only what is given is sent.
+/// the AI's reading of the thread, else a to-do with no words and no date. Only what is given is sent; a due date goes
+/// whole, a time not given as null, which the server reads as none.
 public struct TaskInput: Codable, Hashable, Sendable {
     public var kind: TaskKind?
     public var action: String?

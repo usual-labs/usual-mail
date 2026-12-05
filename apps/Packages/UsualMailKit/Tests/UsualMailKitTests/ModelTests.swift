@@ -285,7 +285,7 @@ struct ActionInputEncodingTests {
         (.task(), #"{"kind":"task"}"#),
         (
             .task(TaskInput(kind: .appointment, action: "Dentist", due: TaskDue(date: "2026-11-20", time: "09:30"))),
-            #"{"kind":"task","task":{"action":"Dentist","due":{"date":"2026-11-20","time":"09:30"},"kind":"appointment"}}"#
+            #"{"kind":"task","task":{"action":"Dentist","due":{"date":"2026-11-20","endTime":null,"time":"09:30"},"kind":"appointment"}}"#
         ),
         (.notTask, #"{"kind":"not_task"}"#),
     ]

@@ -61,7 +61,8 @@ describe("a summary request never carries an address", () => {
     mailbox.deliver({ from: { email: inbox.address }, to: [KNOWN], subject: "Re: Write to ops@lumen.example", text: "Will do.", inReplyTo: "nameless@lumen.example", outgoing: true, date: ago(HOUR), messageId: "nameless-2@sent.example" });
     mailbox.deliver({ from: { name: "dana@lumen.example", email: KNOWN.email }, subject: "Re: Write to ops@lumen.example", text: "Thanks.", inReplyTo: "nameless-2@sent.example", date: ago(0) });
     await t.sync(inbox);
-    const write = t.models.sent("write").at(-1)!;
+    // A conversation is summarized with its task, as an object request (the owner's Tasks, 2026-12-05).
+    const write = t.models.sent("extract").at(-1)!;
     const items = dataItems(write.request.data);
     assert.deepEqual(items.slice(1).map((item) => item.from), [NAMELESS_SENDER, OWN_SENDER, NAMELESS_SENDER], "newest first");
     assert.match(String(items[0]!.subject), /\[address\]/);

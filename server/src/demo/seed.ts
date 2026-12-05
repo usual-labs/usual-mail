@@ -2,9 +2,9 @@
 // holds the sample's messages, and the server's AI on fake models that report the sample's own model ids. Times move
 // by `shiftMs` so the sample's "now" is the moment the demo starts.
 
-import type { ActionKind, Actor, AiCredentials, AiJob, InboxStatus, Message, NotificationEvent, ProviderPlacement, SampleData, Thread } from "@usualmail/core";
+import type { ActionKind, Actor, AiCredentials, AiJob, InboxStatus, Message, NotificationEvent, ProviderPlacement, SampleData, Task, Thread } from "@usualmail/core";
 import { FakeModels } from "../ai/fake.ts";
-import { actions, attachments, avatarSites, briefs, drafts, inboxes, messages, rules, senders, serverState, threads } from "../db/index.ts";
+import { actions, attachments, avatarSites, briefs, drafts, inboxes, messages, rules, senders, serverState, threads, type AiTask, type TaskChoice } from "../db/index.ts";
 import { asciiHost } from "../avatars/host.ts";
 import { encodePng } from "../avatars/png.ts";
 import { toBase64 } from "../avatars/sites.ts";
@@ -180,6 +180,9 @@ export async function seedSample(host: Host, demo: Demo, sample: SampleData, shi
       // An event's date is a calendar date: it moves by the whole days the sample's times move, so "today" stays today.
       event: thread.event ? shiftEvent(thread.event, Math.round(shiftMs / 86_400_000)) : null,
       avatar: thread.avatar ?? null,
+      // A task moves with the sample's days, as an event does. The AI's is its reading; a person's or an agent's is a
+      // choice they made, with the device or agent the sample names.
+      ...seedTask(thread, Math.round(shiftMs / 86_400_000)),
       // What the AI would still do: decide what nobody has, summarize what has no summary (never a one-time code).
       categoryDue: thread.category === "unknown" && thread.categorizedBy === undefined,
       summaryDue: thread.summary === undefined && thread.category !== "otp",
@@ -355,9 +358,11 @@ function placementFor(thread: Thread, now: number, kind: "imap" | "gmail"): Part
     done: thread.done,
     stack: thread.stack ?? null,
     comeBackAt: thread.comeBackAt ? Date.parse(thread.comeBackAt) : null,
+    task: thread.task ?? null,
   }, now, kind);
   const placement: Partial<ProviderPlacement> = { inInbox: belongs.inInbox, category: belongs.category, screened: belongs.screened, stack: thread.stack ?? null };
   if (belongs.snoozed) placement.snoozed = true;
+  if (belongs.task) placement.task = true;
   if (belongs.screened && kind === "imap") delete placement.category;
   if (thread.trashed) placement.trashed = true;
   return placement;
@@ -441,6 +446,25 @@ export async function seedSamplePictures(host: Host, sample: SampleData): Promis
       width: size, height: size, fit: avatar.fit, checkedAt: now, wantedAt: now, createdAt: now,
     });
   }
+}
+
+/** A sample thread's task as the store keeps it: the AI's reading, or a choice, and the task served, moved by whole days. */
+function seedTask(thread: Thread, days: number): { taskAi: AiTask | null; taskChoice: TaskChoice | null; task: Task | null } {
+  if (!thread.task) return { taskAi: null, taskChoice: null, task: null };
+  const due = thread.task.due && days !== 0 ? { ...thread.task.due, date: shiftDate(thread.task.due.date, days) } : thread.task.due;
+  const task: Task = { ...thread.task, due };
+  if (task.source === "ai") return { taskAi: { kind: task.kind, action: task.action ?? "", due }, taskChoice: null, task };
+  const by: Actor = task.source === "person" ? { kind: "person", deviceId: "dev_mac_1" } : { kind: "agent", agentId: "dev_agent_1", name: "Claude Code" };
+  const choice: TaskChoice = { task: true, by, kind: task.kind };
+  if (task.action !== null) choice.action = task.action;
+  if (due !== null) choice.due = due;
+  return { taskAi: null, taskChoice: choice, task };
+}
+
+/** A calendar date moved by whole days. */
+function shiftDate(date: string, days: number): string {
+  const [year, month, day] = date.split("-").map(Number);
+  return new Date(Date.UTC(year!, month! - 1, day! + days)).toISOString().slice(0, 10);
 }
 
 /** An event with its date moved by whole days. */

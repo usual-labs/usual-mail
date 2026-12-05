@@ -126,7 +126,17 @@
       "version": 6,
       "need": "reply",
       "reason": "A client asks you to confirm renewal terms by Friday",
-      "summary": "Asks you to confirm the 2027 renewal by Friday, with 60 days' notice instead of 30."
+      "summary": "Asks you to confirm the 2027 renewal by Friday, with 60 days' notice instead of 30.",
+      "task": {
+        "kind": "request",
+        "action": "Review the renewal terms",
+        "due": {
+          "date": "2026-11-20",
+          "time": null,
+          "endTime": null
+        },
+        "source": "ai"
+      }
     },
     {
       "id": "thr_2",
@@ -399,6 +409,12 @@
         "state": "due",
         "dueDate": "2026-11-30",
         "what": "October's bean delivery"
+      },
+      "task": {
+        "kind": "todo",
+        "action": null,
+        "due": null,
+        "source": "person"
       }
     },
     {
@@ -725,6 +741,16 @@
           "endTime": null
         },
         "group": "a8f3d6b2e1c094a7d5e2b8c13"
+      },
+      "task": {
+        "kind": "appointment",
+        "action": "Check-up with Dr. Moor",
+        "due": {
+          "date": "2026-11-23",
+          "time": "12:00",
+          "endTime": null
+        },
+        "source": "ai"
       }
     },
     {
@@ -890,6 +916,16 @@
           "endTime": null
         },
         "group": "a8f3d6b2e1c094a7d5e2b8c13"
+      },
+      "task": {
+        "kind": "appointment",
+        "action": "Check-up with Dr. Moor",
+        "due": {
+          "date": "2026-11-23",
+          "time": "09:40",
+          "endTime": null
+        },
+        "source": "ai"
       }
     },
     {
@@ -2755,7 +2791,8 @@
         "set_aside": 1
       },
       "waiting": 1,
-      "screened": 1
+      "screened": 1,
+      "tasks": 4
     },
     "inboxes": [
       {
@@ -2776,7 +2813,8 @@
           "set_aside": 0
         },
         "waiting": 0,
-        "screened": 1
+        "screened": 1,
+        "tasks": 1
       },
       {
         "inboxId": "inb_harbor",
@@ -2796,7 +2834,8 @@
           "set_aside": 0
         },
         "waiting": 1,
-        "screened": 0
+        "screened": 0,
+        "tasks": 1
       },
       {
         "inboxId": "inb_personal",
@@ -2816,7 +2855,8 @@
           "set_aside": 1
         },
         "waiting": 0,
-        "screened": 0
+        "screened": 0,
+        "tasks": 2
       }
     ],
     "version": 214

@@ -80,6 +80,12 @@ export interface ProviderPlacement {
    * inbox and carries the label). Left out otherwise, and always where the mailbox keeps no snooze (IMAP).
    */
   snoozed?: boolean;
+  /**
+   * True while the provider's Tasks label holds it (Gmail, since 2026-12-05: a thread with an open task carries the
+   * label beside its category's). Left out otherwise, and always where the mailbox keeps no Tasks label (IMAP, whose
+   * message has one folder).
+   */
+  task?: boolean;
   trashed: boolean;
   spam: boolean;
 }
@@ -253,6 +259,8 @@ export type ProviderOp =
     screened: boolean;
     stack?: Stack;
     snoozed?: boolean;
+    /** With the Tasks label while true (Gmail). A mailbox of folders ignores it. */
+    task?: boolean;
     /**
      * Leave the inbox as it is and change only the labels: the server isn't moving the message, and the person may
      * have moved it in Gmail since the last sync (the next sync reads that). Gmail only; a mailbox of folders ignores it.
@@ -269,6 +277,7 @@ export type ProviderOp =
     screened: boolean;
     stack?: Stack;
     snoozed?: boolean;
+    task?: boolean;
   };
 
 export interface ProviderOpResult {
@@ -287,6 +296,11 @@ export interface ProviderOpResult {
    * server keeps the snooze itself, and doesn't read the label's absence as a person taking it away.
    */
   withoutSnoozed?: true;
+  /**
+   * The rest worked, but the mailbox couldn't keep the Tasks label it was asked for (Gmail refused to make it): the task
+   * holds in Usual Mail alone, and the label's absence isn't read as a person taking it away.
+   */
+  withoutTask?: true;
 }
 
 export interface OutgoingMessage {
@@ -441,7 +455,7 @@ export interface ProviderOptions {
    * Names for the labels or folders that hold categories, screening and stacks, and Gmail's Snoozed label. Defaults
    * under "Usual Mail/".
    */
-  names?: Partial<Record<FiledCategory | "screening" | Stack | "snoozed", string>>;
+  names?: Partial<Record<FiledCategory | "screening" | Stack | "snoozed" | "tasks", string>>;
   /**
    * When given, a provider whose own checker the server trusts says what it proved about each message's From domain
    * (`ProviderMessage.fromCheck`, `fromChecks`). The server gives it when it shows sender pictures.

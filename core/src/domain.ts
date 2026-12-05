@@ -10,6 +10,7 @@ import type { GoogleSignInInfo } from "./google.ts";
 import type { OwnerInfo } from "./owner.ts";
 import type { RemotePictures } from "./pictures.ts";
 import type { ScreeningPass } from "./screening.ts";
+import type { Task, TaskInput } from "./tasks.ts";
 import type { Unsubscribe } from "./unsubscribe.ts";
 
 /** Opaque identifier. Never parse it. */
@@ -348,6 +349,13 @@ export interface Thread {
    */
   event?: NotificationEvent;
   /**
+   * What needs doing, or when to be somewhere (docs/contract.md, "Tasks"; the owner's request of 2026-12-05): a to-do or
+   * an appointment the server's AI read in a notification, a request it read in a conversation, or a task a person, an
+   * agent or a rule added. A mark beside the category, not one: the thread keeps its category and its label. Absent
+   * while the thread has none, after "Not a task", and always while it is screened.
+   */
+  task?: Task;
+  /**
    * The picture to show for `sender` instead of initials: their organisation's own icon, when the mailbox provider
    * proved the domain of their From, they are let in, the thread isn't screened and the mail is an organisation's
    * (docs/contract-avatars.md). Absent otherwise, always for a screened thread or a blocked sender. When it appears,
@@ -471,7 +479,14 @@ export type ActionInput =
   | { kind: "allow_sender" }
   /** Screening answer: never show this sender again. */
   | { kind: "block_sender" }
-  | { kind: "trash" };
+  | { kind: "trash" }
+  /**
+   * "Add to Tasks": the thread is a task, whatever the AI reads, with any details given (the rest from the AI's reading).
+   * It also clears `done`, as a task is open (docs/contract.md, "Tasks").
+   */
+  | { kind: "task"; task?: TaskInput }
+  /** "Not a task": the thread is no task, whatever the AI reads. */
+  | { kind: "not_task" };
 
 export type ActionKind = ActionInput["kind"];
 
@@ -598,6 +613,8 @@ export const RULE_ACTIONS: readonly ActionKind[] = [
   "allow_sender",
   "block_sender",
   "trash",
+  "task",
+  "not_task",
 ];
 
 export type RuleDraft = Pick<Rule, "inboxId" | "text" | "match" | "then">;
@@ -669,6 +686,8 @@ export interface ThreadCounts {
   waiting: number;
   /** The screening list. */
   screened: number;
+  /** The Tasks list: threads with a task, past appointments included (apps leave those out by the person's date). */
+  tasks: number;
 }
 
 export interface InboxCounts extends ThreadCounts {
@@ -712,6 +731,11 @@ export interface ServerInfo {
    * both.
    */
   providers?: ProviderKind[];
+  /**
+   * True: this server has Tasks (`Thread.task`, the Tasks list, the `task` and `not_task` actions; docs/contract.md,
+   * "Tasks"). A server that leaves it out is older and has none: an app shows its Notifications tab as before.
+   */
+  tasks?: boolean;
 }
 
 export interface Page<T> {

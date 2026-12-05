@@ -305,10 +305,11 @@ Folders, keywords and placement, the cursor, sync, sending, watching and connect
 | Usual Mail | Gmail |
 |---|---|
 | In the inbox | `INBOX` |
-| A filed category | Labels `Usual Mail/Newsletters`, `/Invoices`, `/Receipts`, `/Notifications`, `/One-Time Codes`, created on demand |
+| A filed category | Labels `Usual Mail/Newsletters`, `/Invoices`, `/Receipts`, `/Updates` (notifications; renamed in place from `/Notifications` since 2026-12-05, both read while both exist; IMAP keeps the folder `/Notifications`), `/One-Time Codes`, created on demand |
 | Screened | Label `Usual Mail/Screening`, together with the category's label when it has one (Gmail keeps both) |
 | Stack | Labels `Usual Mail/Reply Later`, `/Set Aside` |
 | Waiting to come back (`snoozed`) | Label `Usual Mail/Snoozed` (since 2026-12-01; IMAP keeps no snooze) |
+| An open task (`task`) | Label `Usual Mail/Tasks` beside the category's (since 2026-12-05; one Gmail refuses is `withoutTask`, no note; IMAP keeps none). The rename, the label and the server's side: [server-tasks.md](server-tasks.md) |
 | Seen | No `UNREAD` |
 | Trash | `messages.trash` and `messages.untrash` |
 | Spam (read; `place` removes it) | `SPAM` |

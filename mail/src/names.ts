@@ -1,7 +1,9 @@
 /**
  * Names of the labels, folders and keywords that hold categories, the screening gate and stacks at the provider, and
- * Gmail's Snoozed label (IMAP keeps no snooze). Defaults live under "Usual Mail/" as docs/contract-sync.md says.
- * `conversation` and `unknown` never have a label.
+ * Gmail's Snoozed and Tasks labels (IMAP keeps neither). Defaults live under "Usual Mail/" as docs/contract-sync.md says.
+ * `conversation` and `unknown` never have a label. Notifications' label is "Usual Mail/Updates" in Gmail since
+ * 2026-12-05 (the owner's "rename label", with the tab's new name), renamed in place from "Usual Mail/Notifications"
+ * (gmail/labels.ts); IMAP keeps the old folder name (`IMAP_NAMES`).
  */
 import { FILED_CATEGORIES, STACKS, type FiledCategory, type ProviderOptions, type Stack } from "@usualmail/core";
 
@@ -9,24 +11,43 @@ import { FILED_CATEGORIES, STACKS, type FiledCategory, type ProviderOptions, typ
 export type Filing = FiledCategory | "screening";
 export const FILINGS: readonly Filing[] = [...FILED_CATEGORIES, "screening"];
 
-export const DEFAULT_NAMES: Record<Filing | Stack | "snoozed", string> = {
+export const DEFAULT_NAMES: Record<Filing | Stack | "snoozed" | "tasks", string> = {
   newsletter: "Usual Mail/Newsletters",
   invoice: "Usual Mail/Invoices",
   receipt: "Usual Mail/Receipts",
-  notification: "Usual Mail/Notifications",
+  notification: "Usual Mail/Updates",
   otp: "Usual Mail/One-Time Codes",
   screening: "Usual Mail/Screening",
   reply_later: "Usual Mail/Reply Later",
   set_aside: "Usual Mail/Set Aside",
   snoozed: "Usual Mail/Snoozed",
+  tasks: "Usual Mail/Tasks",
 };
 
-export type Names = Record<Filing | Stack | "snoozed", string>;
+/**
+ * The names a server before 2026-12-05 used, which Gmail's label book renames in place to today's (gmail/labels.ts) and
+ * reads as the same category while both exist.
+ */
+export const LEGACY_NAMES: Partial<Record<Filing, string>> = {
+  notification: "Usual Mail/Notifications",
+};
 
-/** Merges the caller's names over the defaults. */
-export function resolveNames(options?: ProviderOptions): Names {
-  const names: Names = { ...DEFAULT_NAMES };
-  for (const key of [...FILINGS, ...STACKS, "snoozed"] as const) {
+/**
+ * An IMAP mailbox's defaults: notifications keep the folder "Usual Mail/Notifications". Renaming a folder there would give
+ * every message in it a new ref and may give the folder a new UIDVALIDITY, so the provider would read them all as moved
+ * (the identity rules find them again, but at the cost of a full rescan on servers this hasn't been tried against); the
+ * folder isn't shown as a tab, so its old name costs nothing (docs/contract-sync.md, "Labels").
+ */
+export const IMAP_NAMES: Partial<Record<Filing, string>> = {
+  notification: "Usual Mail/Notifications",
+};
+
+export type Names = Record<Filing | Stack | "snoozed" | "tasks", string>;
+
+/** Merges the caller's names over the defaults (and over a provider's own defaults, IMAP's). */
+export function resolveNames(options?: ProviderOptions, defaults: Partial<Names> = {}): Names {
+  const names: Names = { ...DEFAULT_NAMES, ...defaults };
+  for (const key of [...FILINGS, ...STACKS, "snoozed", "tasks"] as const) {
     const custom = options?.names?.[key]?.trim();
     if (custom) names[key] = custom.replace(/\/+/g, "/").replace(/^\/|\/$/g, "");
   }

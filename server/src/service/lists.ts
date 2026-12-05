@@ -3,7 +3,7 @@
 // and the screening list leaves out screened ones.
 
 import type { Category, Stack } from "@usualmail/core";
-import { and, eq, gt, inArray, isNull, lte, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, lte, or, sql, type SQL } from "drizzle-orm";
 import { HOME_CATEGORIES } from "@usualmail/core";
 import { threads } from "../db/index.ts";
 
@@ -58,6 +58,14 @@ export function waitingWhere(now: number): SQL {
 /** The screening list: screened threads that aren't done. */
 export function screeningWhere(): SQL {
   return and(eq(threads.screened, true), eq(threads.done, false))!;
+}
+
+/**
+ * The Tasks list (docs/contract.md, "Tasks"): threads with a task served that aren't screened, done or waiting, stacked
+ * ones included. Past appointments are in it; apps leave them out by the person's own date.
+ */
+export function tasksWhere(now: number): SQL {
+  return and(listed(), notWaiting(now), isNotNull(threads.task))!;
 }
 
 /** The triage queue's threads: undecided, nobody decided them, not done, not screened. The AI's part is the caller's. */

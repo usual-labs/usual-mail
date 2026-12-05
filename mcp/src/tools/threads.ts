@@ -10,7 +10,7 @@ import { threadRows } from "../ui/structured.ts";
 import { THREADS_VIEW_URI } from "../ui/views.ts";
 import { cursor, guard, id, limit, READ_ONLY, type ToolContext } from "./shared.ts";
 
-const VIEWS = ["home", ...CATEGORIES, ...STACKS, "waiting", "screening"] as const;
+const VIEWS = ["home", ...CATEGORIES, ...STACKS, "waiting", "screening", "tasks"] as const;
 type View = (typeof VIEWS)[number];
 
 const MORE = "There is more: call again with `cursor` set to the nextCursor in the last data line.";
@@ -20,6 +20,7 @@ function listOf(context: ToolContext, view: View, query: ListQuery): Promise<Pag
   if (view === "home") return service.home(caller, query);
   if (view === "waiting") return service.waiting(caller, query);
   if (view === "screening") return service.screening(caller, query);
+  if (view === "tasks") return service.tasks(caller, query);
   if ((CATEGORIES as readonly string[]).includes(view)) return service.category(caller, view as Category, query);
   return service.stack(caller, view as Stack, query);
 }
@@ -127,12 +128,17 @@ export function registerThreadTools(server: McpServer, context: ToolContext): vo
         "categorized yet, not done, not stacked, not waiting to come back. A category (conversation, newsletter, " +
         "invoice, receipt, notification, otp, unknown): its threads that aren't done or waiting to come back, stacked " +
         "ones included (a waiting thread is only in waiting and search until it comes back). reply_later, set_aside: the person's stacks. waiting: threads hidden until a come-back time, " +
-        "soonest first. screening: threads from senders the person hasn't let in. Every view but screening leaves " +
+        "soonest first. screening: threads from senders the person hasn't let in. tasks: threads with a task " +
+        "(something to do or a date to be somewhere), not done or waiting, newest mail first; the person sees an " +
+        "appointment whose date has passed back among notifications, and a to-do or request past its date as overdue " +
+        "until it is done. Every view but screening leaves " +
         "screened threads out. Each thread carries Usual Mail's summary when its AI wrote one, and a receipt or an " +
         "invoice its payment details (party, amount in the currency's minor units, refund, state: paid, scheduled or " +
         "due, dueDate, what), and a notification its event (status, about, when: a date with an optional time " +
         "window, the mail's local time; and group: the same opaque string on notifications of one inbox about the same " +
-        "thing (a parcel, an order, a booking or an appointment); each thread is still listed on its own), each " +
+        "thing (a parcel, an order, a booking or an appointment); each thread is still listed on its own), and a " +
+        "thread with a task its task (kind: todo, appointment or request; action; due: a date with optional times, the " +
+        "mail's local reading; source: ai, person, agent or rule), each " +
         "checked by Usual Mail against the mail. Use it to see what " +
         "is waiting before writing a brief. In chat apps that show interfaces, the list appears as rows the person " +
         `can mark done or put on Reply later. ${DATA_NOTICE}`,

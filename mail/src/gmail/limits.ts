@@ -11,6 +11,7 @@ export const COST = {
   getProfile: 1,
   labelsList: 1,
   labelsCreate: 5,
+  labelsPatch: 5,
   historyList: 2,
   messagesList: 5,
   messagesGetRaw: 60,
