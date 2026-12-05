@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { addCalendarDays, compareTasks, tabRows, takenByTasks, taskOpen, taskSection, TASKS_TAKE_FROM, type Category, type Task, type TabThread } from "@usualmail/core";
+import { addCalendarDays, compareTasks, tabRows, takenByTasks, taskOpen, taskSection, TASKS_TAKE_FROM, threadArrival, type Category, type Task, type TabThread } from "@usualmail/core";
 
 const TODAY = "2026-12-05";
 const due = (date: string, time: string | null = null) => ({ date, time, endTime: null });
@@ -39,6 +39,19 @@ describe("open tasks and their sections", () => {
       { id: "e", lastMessageAt: "2026-12-04T11:00:00Z", task: task("todo", null) },
     ];
     assert.deepEqual([...rows].sort(compareTasks).map((row) => row.id), ["c", "b", "a", "e", "d"]);
+  });
+
+  test("a snoozed task that came back arrived again: first among the undated, and first in a tie (the apps' order)", () => {
+    const rows = [
+      { id: "new", lastMessageAt: "2026-12-04T10:00:00Z", task: task("todo", null) },
+      { id: "back", lastMessageAt: "2026-11-20T10:00:00Z", comeBackAt: "2026-12-05T07:00:00Z", task: task("todo", null) },
+      { id: "dated-new", lastMessageAt: "2026-12-04T09:00:00Z", task: task("todo", due("2026-12-07")) },
+      { id: "dated-back", lastMessageAt: "2026-11-21T09:00:00Z", comeBackAt: "2026-12-05T06:00:00.000Z", task: task("todo", due("2026-12-07")) },
+    ];
+    assert.deepEqual([...rows].sort(compareTasks).map((row) => row.id), ["dated-back", "dated-new", "back", "new"]);
+    assert.equal(threadArrival({ lastMessageAt: "2026-12-04T10:00:00Z", comeBackAt: "2026-12-01T08:00:00Z" }), Date.parse("2026-12-04T10:00:00Z"),
+      "new mail after the come-back time is the arrival");
+    assert.equal(threadArrival({ lastMessageAt: "2026-12-04T10:00:00Z", comeBackAt: null }), Date.parse("2026-12-04T10:00:00Z"));
   });
 });
 
@@ -75,5 +88,23 @@ describe("Updates and Tasks", () => {
       ["parcel", ["parcel"]],
       ["cancelled", ["cancelled", "booked"]],
     ], "newest first; a code a person added stays in Updates too, as only notifications are taken");
+  });
+
+  test("a snoozed update that came back is at the top of Updates, and the row its group shows (the review of 2026-12-05)", () => {
+    const recent = thread("recent", "notification", "2026-12-04T18:00:00Z");
+    const back = thread("back", "notification", "2026-11-28T09:00:00Z", { comeBackAt: "2026-12-05T08:00:00Z" });
+    const older = thread("older", "notification", "2026-12-02T09:00:00Z", { event: { group: "g1" } });
+    const snoozedInGroup = thread("snoozed-in-group", "notification", "2026-11-30T09:00:00Z", { event: { group: "g1" }, comeBackAt: "2026-12-05T07:00:00Z" });
+    const rows = tabRows([recent, back, older, snoozedInGroup], [], TODAY);
+    assert.deepEqual(rows.updates.map((row) => [row.shown.id, row.threads.map((t) => t.id)]), [
+      ["back", ["back"]],
+      ["snoozed-in-group", ["snoozed-in-group", "older"]],
+      ["recent", ["recent"]],
+    ]);
+    const withTask = thread("task-back", "notification", "2026-11-29T09:00:00Z", { event: { group: "g2" }, comeBackAt: "2026-12-05T09:00:00Z", task: task("todo", null) });
+    const later = thread("later", "notification", "2026-12-03T09:00:00Z", { event: { group: "g2" } });
+    const grouped = tabRows([withTask, later], [withTask], TODAY);
+    assert.deepEqual([grouped.tasks.map((row) => row.shown.id), grouped.updates.length], [["task-back"], 0],
+      "the group's latest arrival decides: its task takes the row to Tasks");
   });
 });

@@ -258,7 +258,8 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
   week back to six days, the weekday to seven, the time in GMT), all caught.
 - After the merge of `tasks` (2026-12-05): `ModelTests.modelsEncodeBackToTheSampleJSON` failed on core's new sample
   (the task models left nulls out) and passes with `MailTask` and `TaskDue` writing them; `TasksTests` checks Updates
-  beside Tasks against the sample's own four tasks (This week, Later, No date; only the notification group taken) and
+  beside Tasks against the sample's own tasks (since the second merge, five: Overdue, Tomorrow, This week, Later; the
+  notifications taken, the conversation's request not; `TasksModelTests` pins the sample's count, 5) and
   that the iPhone leaves the mail's time off a Tasks row (`HomeItem.showsTime`). `OnboardingTests`: the ten slides in
   the tabs' order and nine without Tasks; `OnboardingViewTests`: each clip named for its slide, and a server without
   Tasks leaving out its slide and clip together.

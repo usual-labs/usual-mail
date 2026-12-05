@@ -213,12 +213,17 @@ struct EventWordsTests {
         #expect(try words("thr_20", gb)?.title == "Appointment confirmed · Mon 23 Nov, 12:00")
         #expect(try words("thr_20", us)?.title == "Appointment confirmed · Mon 23 Nov, 12:00 pm")
         #expect(try words("thr_20", us)?.subtitle == "Moor Dental - Check-up with Dr. Moor")
-        #expect(try words("thr_21", gb)?.title == "Delivered · Fri 13 Nov")
-        #expect(try words("thr_21", us)?.title == "Delivered · Fri 13 Nov")
+        #expect(try words("thr_21", gb)?.title == "At the locker · Fri 13 Nov")
+        #expect(try words("thr_21", us)?.title == "At the locker · Fri 13 Nov")
         #expect(try words("thr_21", us)?.subtitle == "Parcelway - Parcel with the walking boots")
-        // The digest and the notification not read yet keep Home's row.
-        #expect(try words("thr_22", gb) == nil)
+        // A day gone by more than yesterday: its weekday and date.
+        #expect(try words("thr_22", gb)?.title == "Reading due · Sat 14 Nov")
+        #expect(try words("thr_22", gb)?.subtitle == "Riverside Energy - Meter reading")
+        // The notification not read yet keeps Home's row, and so does one whose event tells of nothing.
         #expect(try words("thr_11", us) == nil)
+        var digest = try #require(sample.threads.first { $0.id == "thr_22" })
+        digest.event = NotificationEvent()
+        #expect(EventWords(digest, inbox: nil, now: sample.now, timeZone: berlin, locale: gb) == nil)
     }
 
     // MARK: No time zone conversion
@@ -273,9 +278,10 @@ struct EventWordsTests {
         var echo = parcel
         echo.event = NotificationEvent(status: "Delivered", about: "Delivered")
         #expect(box(echo) == "Delivered · today")
-        // The digest keeps "Sender - summary".
-        let digest = try #require(sample.threads.first { $0.id == "thr_22" })
-        #expect(box(digest) == "Pinboard Social - What the people you follow shared this week")
+        // One whose event tells of nothing keeps "Sender - summary".
+        var digest = try #require(sample.threads.first { $0.id == "thr_22" })
+        digest.event = NotificationEvent()
+        #expect(box(digest) == "Riverside Energy - Your meter reading was due on 14 November and hasn't arrived")
     }
 
     private var berlin: TimeZone { TimeZone(identifier: "Europe/Berlin")! }

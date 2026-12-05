@@ -30,10 +30,10 @@ describe("the home page, privacy policy and terms", () => {
     assert.match(text, /On this server only, in its own database\./);
     assert.match(text, /to the AI service its owner chose and pays for\. Never attachments, never passwords\./);
     assert.match(text, /adheres to the Google API Services User Data Policy , including the Limited Use requirements\./);
-    assert.match(text, /Removing a mailbox from the server deletes its copy there and, for Gmail, ends the server's access at Google\./);
+    assert.match(text, /Removing a mailbox from the server deletes its copy there, clears the task lines and dates from its corrections, and, for Gmail, ends the server's access at Google\./);
     // Since Tasks (2026-12-05): labels sort without moving mail, done archives, and the corrections log stays here.
     assert.match(text, /without moving mail out of the inbox\), to archive mail its owner marks done, to move mail to the trash only when its owner asks/);
-    assert.match(text, /never the mail itself, for at most 365 days, and never sent anywhere\./);
+    assert.match(text, /the AI's short task line and date while the mail is kept\), never mail text, for at most 365 days, and never sent anywhere\./);
     assert.match(text, /and to find what it asks its owner to do/);
     assert.match(text, /When its owner searches in a sentence, only that sentence goes to the same service\./);
     assert.match(text, /through Browser Use, which is sent only the sender's page and the inbox's address/);

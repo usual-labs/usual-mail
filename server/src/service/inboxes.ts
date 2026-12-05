@@ -39,6 +39,7 @@ import { forgetPictures } from "./pictures.ts";
 import { toInbox } from "./rows.ts";
 import { check, ConnectInboxSchema, InboxPatchSchema } from "./schemas.ts";
 import { getInbox, runBatch } from "./store.ts";
+import { clearCorrectionWords } from "./corrections.ts";
 import { loadState } from "../ai/state.ts";
 import { cancelAgentRuns, openBrowserAgent } from "../unsubscribe/agent.ts";
 
@@ -161,6 +162,7 @@ export async function insertInbox(ctx: Ctx, data: NewInbox, createdAt: number): 
     createdAt,
     credentials,
     syncCursor: null,
+    notificationLabel: null,
     historyDone: false,
     firstSyncFetched: null,
     firstSyncTotal: null,
@@ -378,6 +380,8 @@ export async function removeInbox(ctx: Ctx, caller: Caller, id: string): Promise
         .set({ inboxIds: (device.inboxIds ?? []).filter((inboxId) => inboxId !== id) }).where(eq(devices.id, device.id))),
       ctx.db.delete(inboxes).where(eq(inboxes.id, id)),
     ]);
+    // Its corrections stay for the review, without the words and dates of its tasks.
+    await clearCorrectionWords(ctx, { inboxId: id });
     await refreshAccess(ctx, id);
     // The others close the gap, each that moved with a new version and `inbox.changed`.
     await renumber(ctx);

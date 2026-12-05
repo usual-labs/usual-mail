@@ -680,6 +680,22 @@
       "hard": "past"
     },
     {
+      "id": "booking-no-date",
+      "category": "notification",
+      "subject": "Your booking is confirmed",
+      "messages": [
+        {
+          "from": "Hotel Lumen",
+          "sent": "2026-12-02T16:00:00Z",
+          "text": "Thank you, your booking is confirmed. You'll find the details in the attached confirmation."
+        }
+      ],
+      "expect": {
+        "task": null
+      },
+      "hard": "no_date"
+    },
+    {
       "id": "finish-setup",
       "category": "notification",
       "subject": "Finish setting up your account",

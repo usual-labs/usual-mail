@@ -93,7 +93,10 @@ export function createGmailProvider(credentials: unknown, options: GmailProvider
     gate: options.gate ? gateOf(options.gate) : new Gate(checkPositive(options.messageConcurrency ?? 4, "messageConcurrency", true)),
   };
   const names = resolveNames(options);
-  const labels = new LabelBook(client, names);
+  const labels = new LabelBook(client, names, {
+    ...(options.notificationLabel && { choice: options.notificationLabel }),
+    ...(options.onNotificationLabel && { onFound: options.onNotificationLabel }),
+  });
   // Gmail's own checker stamps every message it receives; the server asks for what it proved when it shows pictures.
   const authentication: AuthenticationOptions | undefined = options.authentication
     ? { checker: GMAIL_CHECKER, organisationalDomain: (domain) => options.authentication!.organisationalDomain(domain) }
@@ -148,7 +151,11 @@ export function createGmailProvider(credentials: unknown, options: GmailProvider
     },
 
     search(query, searchOptions) {
-      return searchGmail(client, query, names, { limit: checkLimit(searchOptions.limit, 10), ...(searchOptions.page !== undefined && { page: searchOptions.page }) });
+      return searchGmail(client, query, labels.names, { limit: checkLimit(searchOptions.limit, 10), ...(searchOptions.page !== undefined && { page: searchOptions.page }) });
+    },
+
+    renameNotificationLabel(to, renameOptions) {
+      return labels.renameNotificationLabel(to, renameOptions);
     },
 
     async fetchThread(threadKey) {

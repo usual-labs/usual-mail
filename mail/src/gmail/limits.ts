@@ -12,6 +12,8 @@ export const COST = {
   labelsList: 1,
   labelsCreate: 5,
   labelsPatch: 5,
+  labelsDelete: 5,
+  messagesBatchModify: 50,
   historyList: 2,
   messagesList: 5,
   messagesGetRaw: 60,

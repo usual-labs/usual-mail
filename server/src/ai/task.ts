@@ -4,8 +4,8 @@
 // action must be a safe plain line without relative words, and not one that names a non-task (paying, buying, viewing,
 // replying); a notification's to-do is no task when its own event says it is a delivery on its way or a security
 // notice; the due date and times are checked as an event's (event-dates.ts, event.ts), an appointment with none taking
-// its event's moment; and an appointment already past when the mail came is no task. A fact that fails is dropped with a
-// reason code, never anything of the mail. Pure.
+// its event's moment; and an appointment with no date, or already past when the mail came, is no task. A fact that
+// fails is dropped with a reason code, never anything of the mail. Pure.
 
 import { TASK_ACTION_LIMIT, TASK_AI_KINDS, type Category, type NotificationEvent, type TaskDue, type TaskKind } from "@usualmail/core";
 import type { AiTask } from "../db/index.ts";
@@ -163,6 +163,8 @@ export function checkTask(value: unknown, context: TaskContext): CheckedTask {
     due = { ...context.event.when };
     changes.push("from_event");
   }
+  // An appointment with no date at all could never leave Tasks by itself: precision first, it is no task.
+  if (kind === "appointment" && due === null) return { task: null, usable: true, drops: [...drops, { field: "task", reason: "no_date" }], changes };
   // An appointment already past when its newest message was sent (a follow-up, a bill for it) is no task.
   if (kind === "appointment" && due !== null && context.sources.length > 0) {
     const newest = Math.max(...context.sources.map((source) => source.at));

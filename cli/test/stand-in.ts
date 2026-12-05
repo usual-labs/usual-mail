@@ -229,8 +229,17 @@ export class StandIn {
   }
 
   /** The corrections log a test gives (`GET /v1/corrections`), paged by `cursor` as an index; the query it was asked with is recorded. */
-  corrections: { items: unknown[]; summary: unknown } = { items: [], summary: { total: 0, byKind: {}, byCategoryPair: [], bySenderDomain: [], byModel: [] } };
+  corrections: { items: unknown[]; summary: unknown } = { items: [], summary: { total: 0, byKind: {}, byCategoryPair: [], bySenderDomain: [], byModel: [], bySource: [] } };
   correctionQueries: URLSearchParams[] = [];
+
+  /** What `PUT /v1/labels/notifications` answers, given by a test; the body it was sent, recorded. */
+  labelRenames: Array<{ use: string }> = [];
+  labelOutcomes: Array<{ inboxId: string; outcome: string; moved: number; error?: string }> = [];
+
+  #renameLabel(body: { use: string }): unknown {
+    this.labelRenames.push(body);
+    return { use: body.use, inboxes: this.labelOutcomes };
+  }
 
   #corrections(query: URLSearchParams): unknown {
     this.correctionQueries.push(query);
@@ -266,6 +275,7 @@ export class StandIn {
       const caller = this.#caller(ROUTES[name].auth, authorization);
       const result = name === "aiDisclosure" ? this.ai.disclosure(url.searchParams)
         : name === "corrections" ? this.#corrections(url.searchParams)
+        : name === "renameNotificationLabel" ? this.#renameLabel(body as { use: string })
         : this.#answer(name, params, body as Record<string, unknown> | undefined, caller);
       if (result === undefined) {
         response.writeHead(204).end();

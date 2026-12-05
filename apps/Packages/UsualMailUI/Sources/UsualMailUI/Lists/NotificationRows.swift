@@ -55,8 +55,8 @@ struct NotificationRow: Equatable, Identifiable {
 }
 
 extension MailThread {
-    /// When the thread last came in, as Home sorts it (the review of 2026-12-05): the later of its newest mail and its
-    /// come-back time, so a snoozed thread that has come back is new mail again. Only for a thread that isn't waiting
+    /// When the thread last came in, as Home sorts it (the review of 2026-12-05; core's `threadArrival`): the later of
+    /// its newest mail and its come-back time, so a snoozed thread that has come back is new mail again. Only for a thread that isn't waiting
     /// (`isWaiting(at:)`), which is all the Updates and Tasks lists hold (`CategoryList`, `MailLists.tasks`): their
     /// come-back times have passed.
     var arrival: Date { max(lastMessageAt, comeBackAt ?? lastMessageAt) }

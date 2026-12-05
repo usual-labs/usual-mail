@@ -184,9 +184,10 @@ struct NotificationGroupsTests {
         // Yesterday's arrivals, newest first, each row still saying when its event matters.
         #expect(
             shown(sections.yesterday) == [
-                "Appointment moved · Mon 23 Nov, 09:40 | 2 updates", "Your order has shipped", "Your weekly digest",
+                "Appointment moved · Mon 23 Nov, 09:40 | 2 updates", "Your order has shipped",
+                "Reading due · Sat 14 Nov",
             ])
-        #expect(shown(sections.previousWeek) == ["Delivered · Fri 13 Nov | 3 updates"])
+        #expect(shown(sections.previousWeek) == ["At the locker · Fri 13 Nov | 3 updates"])
         // Behind the rows, newest first.
         let moved = try #require(sections.yesterday.first)
         #expect(moved.older.map(words) == ["Appointment confirmed · Mon 23 Nov, 12:00"])

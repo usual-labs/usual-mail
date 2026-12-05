@@ -131,7 +131,8 @@ applies only to inboxes connected after it is set.
    - **The clips** (`Resources/tour-mac-<n>-<name>.mp4`, H.264, 1280 × 832, 3.1 MB for the ten, and
      `tour-phone-<n>-<name>.mp4`, 600 × 1304, 2.8 MB; all remade on 2026-12-05 after the merge of `tasks`, renumbered
      to the new order with `3-tasks` new and `4-updates` for the old `5-notifications`, on the tour sample with core's
-     four tasks; the four tabs' clips' clicks and touches moved to the five tabs (the Mac's at x 520, 575, 629 and 683,
+     tasks (the Tasks and Updates clips made again after the second merge of `tasks`, whose sample has five tasks and
+     no bill among them); the four tabs' clips' clicks and touches moved to the five tabs (the Mac's at x 520, 575, 629 and 683,
      y 114 with Home chosen; the iPhone's at x 134, 186, 238 and 290, y 818), measured on the captures; before that
      remade on 2026-11-29 for the top row of `8f1dbc5` (the switcher
      at the left, search at the right), the touches in `scripts/tour/clips/phone/` and the capture's tap on the

@@ -409,12 +409,6 @@
         "state": "due",
         "dueDate": "2026-11-30",
         "what": "October's bean delivery"
-      },
-      "task": {
-        "kind": "todo",
-        "action": null,
-        "due": null,
-        "source": "person"
       }
     },
     {
@@ -756,8 +750,8 @@
     {
       "id": "thr_21",
       "inboxId": "inb_personal",
-      "subject": "Your parcel was delivered",
-      "snippet": "Your parcel PW 4471 2093 with the walking boots was delivered yesterday and left with your neighbour.",
+      "subject": "Your parcel is waiting at the locker",
+      "snippet": "Your parcel PW 4471 2093 with the walking boots was delivered yesterday to the Parcelway locker at Elm Street station. Please pick it up by 17 November.",
       "participants": [
         {
           "name": "Parcelway",
@@ -775,9 +769,9 @@
       "done": false,
       "trashed": false,
       "version": 2,
-      "summary": "The walking boots were left with your neighbour",
+      "summary": "The walking boots are waiting at the Elm Street locker until 17 November",
       "event": {
-        "status": "Delivered",
+        "status": "At the locker",
         "about": "Parcel with the walking boots",
         "when": {
           "date": "2026-11-13",
@@ -785,17 +779,27 @@
           "endTime": null
         },
         "group": "r4c7e91a0d2b58f3e6a1c9d07"
+      },
+      "task": {
+        "kind": "todo",
+        "action": "Pick up the walking boots",
+        "due": {
+          "date": "2026-11-17",
+          "time": null,
+          "endTime": null
+        },
+        "source": "ai"
       }
     },
     {
       "id": "thr_22",
       "inboxId": "inb_personal",
-      "subject": "Your weekly digest",
-      "snippet": "See what the people you follow shared this week.",
+      "subject": "Reminder: your meter reading is due",
+      "snippet": "We haven't received your meter reading, which was due on 14 November. Please submit it in your account so your bill uses your own reading.",
       "participants": [
         {
-          "name": "Pinboard Social",
-          "email": "digest@pinboard.example"
+          "name": "Riverside Energy",
+          "email": "readings@riverside-energy.example"
         }
       ],
       "lastMessageAt": "2026-11-15T06:00:00Z",
@@ -804,16 +808,30 @@
       "hasAttachments": false,
       "category": "notification",
       "categorizedBy": "mailbox",
-      "sender": "digest@pinboard.example",
+      "sender": "readings@riverside-energy.example",
       "screened": false,
       "done": false,
       "trashed": false,
       "version": 2,
-      "summary": "What the people you follow shared this week",
+      "summary": "Your meter reading was due on 14 November and hasn't arrived",
       "event": {
-        "status": null,
-        "about": null,
-        "when": null
+        "status": "Reading due",
+        "about": "Meter reading",
+        "when": {
+          "date": "2026-11-14",
+          "time": null,
+          "endTime": null
+        }
+      },
+      "task": {
+        "kind": "todo",
+        "action": "Submit your meter reading",
+        "due": {
+          "date": "2026-11-14",
+          "time": null,
+          "endTime": null
+        },
+        "source": "ai"
       }
     },
     {
@@ -1715,8 +1733,8 @@
       "cc": [],
       "bcc": [],
       "date": "2026-11-14T09:00:00Z",
-      "subject": "Your parcel was delivered",
-      "text": "Your parcel PW 4471 2093 with the walking boots was delivered yesterday and left with your neighbour.",
+      "subject": "Your parcel is waiting at the locker",
+      "text": "Your parcel PW 4471 2093 with the walking boots was delivered yesterday to the Parcelway locker at Elm Street station. Please pick it up by 17 November.",
       "attachments": [],
       "unread": false,
       "outgoing": false
@@ -1726,8 +1744,8 @@
       "threadId": "thr_22",
       "inboxId": "inb_personal",
       "from": {
-        "name": "Pinboard Social",
-        "email": "digest@pinboard.example"
+        "name": "Riverside Energy",
+        "email": "readings@riverside-energy.example"
       },
       "to": [
         {
@@ -1737,8 +1755,8 @@
       "cc": [],
       "bcc": [],
       "date": "2026-11-15T06:00:00Z",
-      "subject": "Your weekly digest",
-      "text": "See what the people you follow shared this week.",
+      "subject": "Reminder: your meter reading is due",
+      "text": "We haven't received your meter reading, which was due on 14 November. Please submit it in your account so your bill uses your own reading.",
       "attachments": [],
       "unread": false,
       "outgoing": false
@@ -2792,7 +2810,7 @@
       },
       "waiting": 1,
       "screened": 1,
-      "tasks": 4
+      "tasks": 5
     },
     "inboxes": [
       {
@@ -2835,7 +2853,7 @@
         },
         "waiting": 1,
         "screened": 0,
-        "tasks": 1
+        "tasks": 0
       },
       {
         "inboxId": "inb_personal",
@@ -2856,7 +2874,7 @@
         },
         "waiting": 0,
         "screened": 0,
-        "tasks": 2
+        "tasks": 4
       }
     ],
     "version": 214

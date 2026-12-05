@@ -61,7 +61,7 @@ enum TaskRules {
 
     /// The order within a section: by date, then time (none first, as all day), then latest arrival first, then id;
     /// with no date, latest arrival first (`NotificationRow.newest`: a snoozed task that came back is new again, as in
-    /// Home; core's `compareTasks` takes the newest mail alone).
+    /// Home and core's `compareTasks`).
     static func comesFirst(_ lhs: MailThread, _ rhs: MailThread) -> Bool {
         let (left, right) = (lhs.task.flatMap(day(of:)), rhs.task.flatMap(day(of:)))
         switch (left, right) {

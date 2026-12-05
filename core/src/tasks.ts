@@ -127,13 +127,38 @@ export function takenByTasks(thread: { category: Category; task?: Pick<Task, "ki
   return thread.task !== undefined && (TASKS_TAKE_FROM as readonly Category[]).includes(thread.category) && taskOpen(thread.task, today);
 }
 
+/** What `threadArrival` reads of a thread: ISO times. */
+export interface Arriving {
+  lastMessageAt: string;
+  comeBackAt?: string | null;
+}
+
 /**
- * The order within a section: by date, then time (none first, as all day), then newest mail first, then id; the "No
- * date" section newest mail first. `lastMessageAt` is an ISO time.
+ * When a thread arrived, as Home sorts and the apps order Updates and Tasks (the review of 2026-12-05: a snoozed update
+ * came back buried under Earlier): the later of its newest mail and its come-back time, in milliseconds, so a snoozed
+ * thread that has come back is new again. For a thread that isn't waiting, which is all the Updates and Tasks lists
+ * hold: their come-back times have passed (docs/contract.md, "Tasks").
+ */
+export function threadArrival(thread: Arriving): number {
+  const mail = Date.parse(thread.lastMessageAt);
+  const back = thread.comeBackAt ? Date.parse(thread.comeBackAt) : Number.NaN;
+  return Number.isNaN(back) || back < mail ? mail : back;
+}
+
+/** Latest arrival first, equal times by id descending. */
+function arrivedLater(a: Arriving & { id: string }, b: Arriving & { id: string }): number {
+  const [ta, tb] = [threadArrival(a), threadArrival(b)];
+  if (ta !== tb) return ta > tb ? -1 : 1;
+  return a.id === b.id ? 0 : a.id > b.id ? -1 : 1;
+}
+
+/**
+ * The order within a section: by date, then time (none first, as all day), then latest arrival first
+ * (`threadArrival`), then id; the "No date" section latest arrival first.
  */
 export function compareTasks(
-  a: { id: string; lastMessageAt: string; task: Pick<Task, "due"> },
-  b: { id: string; lastMessageAt: string; task: Pick<Task, "due"> },
+  a: Arriving & { id: string; task: Pick<Task, "due"> },
+  b: Arriving & { id: string; task: Pick<Task, "due"> },
 ): number {
   const [da, db] = [a.task.due, b.task.due];
   if (da && db) {
@@ -143,8 +168,7 @@ export function compareTasks(
   } else if (da || db) {
     return da ? -1 : 1;
   }
-  if (a.lastMessageAt !== b.lastMessageAt) return a.lastMessageAt > b.lastMessageAt ? -1 : 1;
-  return a.id === b.id ? 0 : a.id > b.id ? -1 : 1;
+  return arrivedLater(a, b);
 }
 
 /** What `tabRows` reads of a thread. */
@@ -153,31 +177,31 @@ export interface TabThread {
   inboxId: string;
   category: Category;
   lastMessageAt: string;
+  /** A snoozed thread's come-back time, passed in these lists: it arrived again then (`threadArrival`). */
+  comeBackAt?: string | null;
   event?: { group?: string | null };
   task?: Pick<Task, "kind" | "due">;
 }
 
-/** One row of the Updates or Tasks tab: a notification group's threads, or one thread; the newest first. */
+/** One row of the Updates or Tasks tab: a notification group's threads, or one thread; the latest arrival first. */
 export interface TabRow<T extends TabThread> {
-  /** The thread the row shows and its place follows: the newest (by `lastMessageAt`, equal times by id). */
+  /** The thread the row shows and its place follows: the latest arrival (`threadArrival`, equal times by id). */
   shown: T;
-  /** Every thread the row stands for, newest first (one, unless a notification group). */
+  /** Every thread the row stands for, latest arrival first (one, unless a notification group). */
   threads: T[];
   /** With a Tasks row: its section. */
   section?: TaskSection;
 }
 
-const newer = (a: TabThread, b: TabThread): number =>
-  a.lastMessageAt !== b.lastMessageAt ? (a.lastMessageAt > b.lastMessageAt ? -1 : 1) : a.id === b.id ? 0 : a.id > b.id ? -1 : 1;
-
 /**
  * The Updates and Tasks tabs from the threads an app holds, on `today` (the person's local date): `updates`, the
  * category list the Updates tab shows (`notification` and `otp`), and `tasks`, the Tasks list. Notifications of one
- * `event.group` make one row, as the Notifications tab did, and the group's newest thread decides where the row goes: to
+ * `event.group` make one row, as the Notifications tab did, and the group's latest arrival decides where the row goes: to
  * Tasks when it has an open task, and out of Updates when its category is one Tasks takes from (`TASKS_TAKE_FROM`); so a
  * move or a cancellation that joined an appointment's group replaces its older task. A thread of another category with
  * an open task (a conversation, a code a person added) is a Tasks row and stays in its own list too. Updates rows are
- * newest first; Tasks rows by section, then `compareTasks`. A thread in both lists counts once.
+ * latest arrival first (`threadArrival`: a snoozed thread that came back is new again); Tasks rows by section, then
+ * `compareTasks`. A thread in both lists counts once.
  */
 export function tabRows<T extends TabThread>(updates: readonly T[], tasks: readonly T[], today: string): { updates: TabRow<T>[]; tasks: TabRow<T>[] } {
   const byId = new Map<string, T>();
@@ -192,7 +216,7 @@ export function tabRows<T extends TabThread>(updates: readonly T[], tasks: reado
   const updateRows: TabRow<T>[] = [];
   const taskRows: TabRow<T>[] = [];
   for (const members of groups.values()) {
-    const threads = [...members].sort(newer);
+    const threads = [...members].sort(arrivedLater);
     const shown = threads[0]!;
     const takes = (TASKS_TAKE_FROM as readonly Category[]).includes(shown.category);
     const section = shown.task ? taskSection(shown.task, today) : null;
@@ -202,7 +226,7 @@ export function tabRows<T extends TabThread>(updates: readonly T[], tasks: reado
       updateRows.push({ shown: listed[0]!, threads: listed });
     }
   }
-  updateRows.sort((a, b) => newer(a.shown, b.shown));
+  updateRows.sort((a, b) => arrivedLater(a.shown, b.shown));
   const order = (section: TaskSection | undefined) => TASK_SECTIONS.indexOf(section ?? "no_date");
   taskRows.sort((a, b) => order(a.section) - order(b.section)
     || compareTasks({ ...a.shown, task: a.shown.task! }, { ...b.shown, task: b.shown.task! }));

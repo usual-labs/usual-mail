@@ -4,7 +4,7 @@
  * renamed in place from its name before 2026-12-05 ("Usual Mail/Notifications") to today's ("Usual Mail/Updates"), so
  * mail already labelled keeps it with nothing relabelled; while both exist, both read as notifications.
  */
-import { FILED_CATEGORIES, STACKS, type ProviderPlacement } from "@usualmail/core";
+import { FILED_CATEGORIES, STACKS, type NotificationLabelChoice, type NotificationLabelFound, type NotificationLabelRenamed, type ProviderPlacement } from "@usualmail/core";
 import { GmailApiError, type GmailClient } from "./client.ts";
 import { COST } from "./limits.ts";
 import { DEFAULT_NAMES, FILINGS, LEGACY_NAMES, type Filing, type Names } from "../names.ts";
@@ -19,11 +19,14 @@ export type LabelKey = Filing | (typeof STACKS)[number] | "snoozed" | "tasks";
 
 /**
  * The label ids that exist, by what they hold, and `notification_old`: notifications' label under its name before
- * 2026-12-05, while it exists beside today's (a person made "Usual Mail/Updates" first) or the rename was refused.
+ * 2026-12-05, read as notifications too while both are the server's own (after an older server made the old name again).
  */
 export type LabelIds = Partial<Record<LabelKey | "notification_old", string>>;
 
-/** How the rename of notifications' label went in this book: done or not needed, refused (with Gmail's words), or not tried yet. */
+/**
+ * How notifications' label was settled in this book: decided (renamed, made, kept, or given), refused (Gmail's words;
+ * the old name used until the provider next opens), or not looked at yet.
+ */
 export type RenameState = { done: true } | { refused: string } | null;
 
 export class LabelBook {
@@ -33,13 +36,25 @@ export class LabelBook {
   /** Labels Gmail refused to make (an invalid or reserved name), with its words: not asked for again. */
   readonly #refused = new Map<LabelKey, string>();
   #rename: RenameState = null;
+  /** The server's choice for this inbox (`ProviderOptions.notificationLabel`); undefined while undecided. */
+  #choice: NotificationLabelChoice | undefined;
+  readonly #found: ((found: NotificationLabelFound) => void) | undefined;
+  /** Notifications' label under its name before 2026-12-05 (`LEGACY_NAMES`), with the default names only; else null. */
+  readonly #legacy: string | null;
 
-  constructor(client: GmailClient, names: Names) {
+  constructor(client: GmailClient, names: Names, options: { choice?: NotificationLabelChoice; onFound?: (found: NotificationLabelFound) => void } = {}) {
     this.client = client;
-    this.names = names;
+    this.names = { ...names };
+    this.#found = options.onFound;
+    const legacy = LEGACY_NAMES.notification;
+    this.#legacy = legacy && names.notification === DEFAULT_NAMES.notification && legacy.toLowerCase() !== names.notification.toLowerCase() ? legacy : null;
+    // A host's own name is used as it is; otherwise the inbox's choice, and the old name while it keeps that.
+    this.#choice = this.#legacy ? options.choice : "updates";
+    if (this.#legacy && this.#choice === "notifications") this.names.notification = this.#legacy;
+    if (this.#choice !== undefined) this.#rename = { done: true };
   }
 
-  /** How the rename of notifications' label went (`#renameOnce`), for the provider's log and the tests. */
+  /** How notifications' label was settled (`#settle`), for the provider's report and the tests. */
   get rename(): RenameState {
     return this.#rename;
   }
@@ -54,47 +69,62 @@ export class LabelBook {
     const result = await this.client.request<{ labels?: GmailLabel[] }>("GET", "/labels", { cost: COST.labelsList });
     const byName = new Map((result.labels ?? []).map((label) => [label.name.toLowerCase(), label]));
     this.#byName = byName;
-    await this.#renameOnce(byName);
+    await this.#settle(byName);
     return byName;
   }
 
-  /** Notifications' label under its name before 2026-12-05, while the book uses today's default for it; else null. */
-  #legacyName(): string | null {
-    const legacy = LEGACY_NAMES.notification;
-    return legacy && this.names.notification === DEFAULT_NAMES.notification && legacy.toLowerCase() !== this.names.notification.toLowerCase() ? legacy : null;
-  }
-
   /**
-   * Renames notifications' label in place (`labels.patch` on its id: every message keeps it), once per book: when the
-   * old name exists and today's doesn't. A person's own label under today's name is adopted instead, and the old one
-   * kept and still read. A refusal leaves the old name in use (written and read) until a later start tries again; a
-   * label the person deleted is simply made anew when needed. Idempotent: a start cut off mid-rename finds it done or not.
+   * An undecided inbox's notifications label, at its first listing (the review of 1972de6): only the old name there →
+   * renamed in place (`labels.patch` on its id: every message keeps it), reported `renamed`; a `Usual Mail/Updates` there
+   * already, which the server didn't make → the old name kept for this inbox and its label left alone, reported
+   * `not_ours`; neither → `Updates` made when first needed, reported `created` then. A refused rename leaves the old name
+   * in use until the provider next opens, reported `refused`. Idempotent: a start cut off mid-rename finds it done or not.
    */
-  async #renameOnce(byName: Map<string, GmailLabel>): Promise<void> {
-    if (this.#rename !== null) return;
-    const legacy = this.#legacyName();
-    const old = legacy ? byName.get(legacy.toLowerCase()) : undefined;
-    if (!legacy || !old || byName.has(this.names.notification.toLowerCase())) {
-      this.#rename = { done: true };
+  async #settle(byName: Map<string, GmailLabel>): Promise<void> {
+    if (this.#rename !== null || !this.#legacy) return;
+    const old = byName.get(this.#legacy.toLowerCase());
+    if (byName.has(this.names.notification.toLowerCase())) {
+      // `Updates` alone beside the server's other labels: another server of ours renamed or made it (a new server reading
+      // a mailbox back). Beside the old name, or with none of ours: a person's own, never adopted.
+      const ours = !old && [...FILINGS, ...STACKS, "snoozed", "tasks"].some((key) => key !== "notification" && byName.has(this.names[key as LabelKey].toLowerCase()));
+      if (ours) {
+        this.#decided("updates");
+        this.#found?.({ label: "updates", how: "found" });
+        return;
+      }
+      this.#keepOld();
+      this.#found?.({ label: "notifications", how: "not_ours" });
       return;
     }
+    if (!old) return;
     try {
       const renamed = await this.client.request<GmailLabel>("PATCH", `/labels/${encodeURIComponent(old.id)}`, {
         cost: COST.labelsPatch,
         body: { name: this.names.notification },
       });
-      byName.delete(legacy.toLowerCase());
+      byName.delete(this.#legacy.toLowerCase());
       byName.set(this.names.notification.toLowerCase(), { ...old, ...renamed, name: this.names.notification });
-      this.#rename = { done: true };
+      this.#decided("updates");
+      this.#found?.({ label: "updates", how: "renamed" });
     } catch (error) {
-      // Someone made today's name meanwhile (409): list again next time and adopt theirs.
+      // A label under today's name made meanwhile (409): list again next time, and see whose it is then.
       if (error instanceof GmailApiError && error.status === 409) {
         this.reset();
-        this.#rename = null;
         return;
       }
       this.#rename = { refused: (error as Error)?.message ?? String(error) };
+      this.#found?.({ refused: true });
     }
+  }
+
+  #decided(choice: NotificationLabelChoice): void {
+    this.#choice = choice;
+    this.#rename = { done: true };
+  }
+
+  #keepOld(): void {
+    this.names.notification = this.#legacy!;
+    this.#decided("notifications");
   }
 
   /** The label ids that exist for each category, Screening, stack, the snooze and an open task. Missing ones are absent. */
@@ -105,14 +135,66 @@ export class LabelBook {
       const label = byName.get(this.names[key].toLowerCase());
       if (label) out[key] = label.id;
     }
-    const legacy = this.#legacyName();
-    const old = legacy ? byName.get(legacy.toLowerCase()) : undefined;
+    const old = this.#legacy && this.names.notification !== this.#legacy ? byName.get(this.#legacy.toLowerCase()) : undefined;
     if (old) {
-      // Refused: the old name is notifications' label, written and read. Beside today's: read as notifications too.
-      if (out.notification === undefined) out.notification = old.id;
-      else if (out.notification !== old.id) out.notification_old = old.id;
+      // A refused rename: the old name is notifications' label, written and read. Beside the server's own `Updates`
+      // (an older server made the old name again): read as notifications too.
+      if (out.notification === undefined && this.#rename !== null && "refused" in this.#rename) out.notification = old.id;
+      else if (this.#choice === "updates" && out.notification !== old.id) out.notification_old = old.id;
     }
     return out;
+  }
+
+  /**
+   * Renames notifications' label to `to`'s name from the other (the rename back before an older version, or forward
+   * again): in place when the target name is free; when it is taken and `merge`, every message under the old label
+   * moves to it (`batchModify`, a thousand at a time) and the emptied old label is deleted, so no label is lost; when it
+   * is taken and not `merge`, nothing (`taken`). Afterwards this book uses `to`'s name.
+   */
+  async renameNotificationLabel(to: NotificationLabelChoice, options: { merge: boolean }): Promise<NotificationLabelRenamed> {
+    const names = { updates: DEFAULT_NAMES.notification, notifications: LEGACY_NAMES.notification! };
+    const [fromName, toName] = to === "notifications" ? [names.updates, names.notifications] : [names.notifications, names.updates];
+    this.reset();
+    const result = await this.client.request<{ labels?: GmailLabel[] }>("GET", "/labels", { cost: COST.labelsList });
+    const byName = new Map((result.labels ?? []).map((label) => [label.name.toLowerCase(), label]));
+    const from = byName.get(fromName.toLowerCase());
+    const target = byName.get(toName.toLowerCase());
+    let renamed: NotificationLabelRenamed;
+    if (!from) renamed = { outcome: "nothing", moved: 0 };
+    else if (!target) {
+      await this.client.request("PATCH", `/labels/${encodeURIComponent(from.id)}`, { cost: COST.labelsPatch, body: { name: toName } });
+      renamed = { outcome: "renamed", moved: 0 };
+    } else if (!options.merge) {
+      return { outcome: "taken", moved: 0 };
+    } else {
+      renamed = { outcome: "merged", moved: await this.#move(from.id, target.id) };
+      await this.client.request("DELETE", `/labels/${encodeURIComponent(from.id)}`, { cost: COST.labelsDelete });
+    }
+    this.names.notification = toName;
+    this.#decided(to);
+    this.reset();
+    return renamed;
+  }
+
+  /** Every message under `from`, spam and trash included, moved to `to`. Returns how many. */
+  async #move(from: string, to: string): Promise<number> {
+    const ids: string[] = [];
+    let pageToken: string | undefined;
+    do {
+      const page = await this.client.request<{ messages?: Array<{ id: string }>; nextPageToken?: string }>("GET", "/messages", {
+        cost: COST.messagesList,
+        query: { labelIds: from, includeSpamTrash: true, maxResults: 500, ...(pageToken ? { pageToken } : {}) },
+      });
+      ids.push(...(page.messages ?? []).map((message) => message.id));
+      pageToken = page.nextPageToken;
+    } while (pageToken);
+    for (let start = 0; start < ids.length; start += 1000) {
+      await this.client.request("POST", "/messages/batchModify", {
+        cost: COST.messagesBatchModify,
+        body: { ids: ids.slice(start, start + 1000), addLabelIds: [to], removeLabelIds: [from] },
+      });
+    }
+    return ids.length;
   }
 
   /**
@@ -139,6 +221,7 @@ export class LabelBook {
     const existing = (await this.#load()).get(name.toLowerCase());
     if (existing) return existing.id;
     if (key === "notification") {
+      // While a refused rename leaves the old label in use, it is notifications' label: no second one is made.
       const kept = (await this.ids()).notification;
       if (kept) return kept;
     }
@@ -148,10 +231,22 @@ export class LabelBook {
         body: { name, labelListVisibility: "labelShow", messageListVisibility: "show" },
       });
       (await this.#load()).set(name.toLowerCase(), created);
+      // `Updates` made for an undecided inbox: the server's own from now on.
+      if (key === "notification" && this.#legacy && this.#choice === undefined && name !== this.#legacy) {
+        this.#decided("updates");
+        this.#found?.({ label: "updates", how: "created" });
+      }
       return created.id;
     } catch (error) {
-      // Someone made it meanwhile (Gmail answers 409): list again and use theirs.
+      // Someone made it meanwhile (Gmail answers 409): list again and use theirs; for an undecided inbox's
+      // notifications a `Usual Mail/Updates` it didn't make is never adopted: the old name is kept instead.
       if (!(error instanceof GmailApiError) || error.status !== 409) throw error;
+      if (key === "notification" && this.#legacy && this.#choice === undefined && name !== this.#legacy) {
+        this.#keepOld();
+        this.#found?.({ label: "notifications", how: "not_ours" });
+        this.reset();
+        return this.ensure("notification");
+      }
       this.reset();
       const found = (await this.#load()).get(name.toLowerCase());
       if (!found) throw error;

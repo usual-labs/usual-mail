@@ -456,6 +456,20 @@
       "dueTime": null,
       "dueEndTime": null
     },
+    "booking-no-date": {
+      "summary": "Your hotel booking is confirmed",
+      "status": "Booking confirmed",
+      "about": "Hotel booking",
+      "date": null,
+      "time": null,
+      "endTime": null,
+      "reference": null,
+      "task": "appointment",
+      "action": "Hotel Lumen stay",
+      "dueDate": null,
+      "dueTime": null,
+      "dueEndTime": null
+    },
     "finish-setup": {
       "summary": "A nudge to finish setting up your account",
       "status": "Setup incomplete",

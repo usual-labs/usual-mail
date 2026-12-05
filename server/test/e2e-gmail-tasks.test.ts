@@ -81,6 +81,59 @@ describe("notifications' label renamed to Updates", () => {
   });
 });
 
+describe("which label holds notifications, and the rename back (the review of 1972de6)", () => {
+  test("a person's own Usual Mail/Updates beside the old label is never adopted: the old name kept, logged once", async () => {
+    const old = fake.mailbox.createLabel("Usual Mail/Notifications", {})!;
+    const theirs = fake.mailbox.createLabel("Usual Mail/Updates", {})!;
+    await fake.deliver(rawMail({ from: "Dana Whitfield <dana@lumen.example>", to: ADDRESS, subject: "Filed by me", messageId: id("filed") }), ["INBOX", theirs.id]);
+    const inbox = await connect([old.id]);
+    assert.equal(fake.requests.filter((r) => r.method === "PATCH").length, 0, "no rename onto their label");
+    assert.equal((await w.thread("Filed by me")).category === "notification", false, "their filing isn't read as notifications");
+    assert.deepEqual((await w.ok("GET", "/v1/corrections")).items, [], "no correction blamed on the AI");
+    assert.equal(w.infos.filter((line) => line.includes("keeps Usual Mail/Notifications")).length, 1);
+    const parcel = await deliver(inbox, "Out for delivery");
+    assert.equal(parcel.category, "notification");
+    assert.deepEqual(labels("Out for delivery"), sorted(["INBOX", "UNREAD", "Usual Mail/Notifications"]));
+  });
+
+  test("rename back before an older version: renamed in place, then kept so; merged when the old name was made again", async () => {
+    const old = fake.mailbox.createLabel("Usual Mail/Notifications", {})!;
+    const inbox = await connect([old.id]);
+    assert.equal(labelId("Usual Mail/Updates"), old.id);
+    const back = await w.ok("PUT", "/v1/labels/notifications", { body: { use: "notifications" } });
+    assert.deepEqual(back, { use: "notifications", inboxes: [{ inboxId: inbox.id, outcome: "renamed", moved: 0 }] });
+    assert.equal(labelId("Usual Mail/Notifications"), old.id, "the same label, renamed back");
+    const patches = fake.requests.filter((r) => r.method === "PATCH").length;
+    const parcel = await deliver(inbox, "Out for delivery");
+    assert.deepEqual(labels("Out for delivery"), sorted(["INBOX", "UNREAD", "Usual Mail/Notifications"]), "written under the old name");
+    assert.equal(parcel.category, "notification");
+    assert.equal(fake.requests.filter((r) => r.method === "PATCH").length, patches, "never renamed forward again by itself");
+    // Forward again when asked, then an older server's own old label in the way of going back: merged, nothing lost.
+    const forward = await w.ok("PUT", "/v1/labels/notifications", { body: { use: "updates" } });
+    assert.equal(forward.inboxes[0].outcome, "renamed");
+    const remade = fake.mailbox.createLabel("Usual Mail/Notifications", {})!;
+    const again = await w.ok("PUT", "/v1/labels/notifications", { body: { use: "notifications" } });
+    assert.deepEqual(again.inboxes[0], { inboxId: inbox.id, outcome: "merged", moved: 2 });
+    assert.equal(labelId("Usual Mail/Updates"), undefined);
+    assert.deepEqual(labels("Welcome"), sorted(["INBOX", "Usual Mail/Notifications"]));
+    assert.equal(labelId("Usual Mail/Notifications"), remade.id);
+    await w.sync(inbox.id);
+    assert.equal((await w.thread("Welcome")).category, "notification", "still notifications after the move");
+    const agent = await w.agent([inbox.id]);
+    assert.equal((await w.call("PUT", "/v1/labels/notifications", { token: agent, body: { use: "notifications" } })).status, 403, "a person's only");
+  });
+
+  test("a refused rename is logged once and tried again at the next opening; the old name used meanwhile", async () => {
+    const old = fake.mailbox.createLabel("Usual Mail/Notifications", {})!;
+    fake.refuseLabelRename = 403;
+    const inbox = await connect([old.id]);
+    await deliver(inbox, "Out for delivery");
+    await w.sync(inbox.id);
+    assert.equal(w.infos.filter((line) => line.startsWith("Gmail refused to rename")).length, 1);
+    assert.deepEqual(labels("Out for delivery"), sorted(["INBOX", "UNREAD", "Usual Mail/Notifications"]));
+  });
+});
+
 describe("the Tasks label", () => {
   test("on while a task is open, beside the category's; checking it archives it and takes it off; never trashed", async () => {
     const inbox = await connect();
@@ -120,6 +173,36 @@ describe("the Tasks label", () => {
     log = (await w.ok("GET", "/v1/corrections")).items;
     assert.deepEqual(log.map((row: Json) => [row.kind, row.by]), [["task_false", "mailbox"], ["task_missed", "mailbox"]]);
     assert.deepEqual(labels("Pick up at the locker"), sorted(["INBOX", "UNREAD", "Usual Mail/Updates"]), "the server doesn't put it back");
+  });
+
+  test("archived in Gmail with the label taken off at once: done only, no \"Not a task\", no correction", async () => {
+    const inbox = await connect();
+    const thread = await deliver(inbox, "Pick up the parcel today");
+    assert.equal(thread.task?.source, "ai");
+    fake.mailbox.modify(message("Pick up the parcel today"), [], ["INBOX", labelId("Usual Mail/Tasks")!]);
+    await w.sync(inbox.id);
+    const after = await w.ok("GET", `/v1/threads/${thread.id}`);
+    assert.equal(after.thread.done, true);
+    assert.equal(after.thread.task?.source, "ai", "no choice made: the AI's task stays, out of sight while done");
+    assert.deepEqual((await w.ok("GET", "/v1/corrections")).items, []);
+  });
+
+  test("added in Gmail to a screened stranger's thread: no correction, the label kept, shown once let in", async () => {
+    const inbox = await connect();
+    await fake.deliver(rawMail({ from: "Sam <sam@stranger.example>", to: ADDRESS, subject: "Call me", messageId: id("stranger") }));
+    await w.sync(inbox.id);
+    const stranger = await w.thread("Call me");
+    assert.equal(stranger.screened, true);
+    const tasks = labelId("Usual Mail/Tasks") ?? fake.mailbox.createLabel("Usual Mail/Tasks", {})!.id;
+    fake.mailbox.modify(message("Call me"), [tasks], []);
+    await w.sync(inbox.id);
+    await w.idle();
+    assert.equal((await w.thread("Call me")).task, undefined, "never shown on a screened thread");
+    assert.deepEqual((await w.ok("GET", "/v1/corrections")).items, [], "the AI missed nothing there");
+    assert.ok(labels("Call me").includes("Usual Mail/Tasks"), "the person's label kept");
+    await w.ok("POST", "/v1/actions", { body: { threadIds: [stranger.id], action: { kind: "allow_sender" } } });
+    await w.idle();
+    assert.equal((await w.thread("Call me")).task?.source, "person", "their choice shows once the sender is let in");
   });
 
   test("an appointment whose day has passed loses the label after a sync", async () => {

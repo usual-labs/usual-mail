@@ -9,12 +9,20 @@ import { printJson, say } from "../context.ts";
 import { UsageError } from "../errors.ts";
 import { table } from "../format.ts";
 
-/** A day (2026-11-01) as the start of that day in UTC; a full time as it is. */
-function timeArg(value: string | undefined, name: string): string | undefined {
+/**
+ * A day (2026-11-01) in this machine's time zone: `--since` from its start, `--until` to its end (the whole day, its last
+ * second); a full ISO time as it is.
+ */
+function timeArg(value: string | undefined, name: "since" | "until"): string | undefined {
   if (value === undefined) return undefined;
-  const iso = /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00Z` : value;
-  if (Number.isNaN(Date.parse(iso))) throw new UsageError(`--${name} takes a day such as 2026-11-01, or an ISO time.`);
-  return new Date(Date.parse(iso)).toISOString().replace(/\.\d{3}Z$/, "Z");
+  const day = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+  const ms = day
+    ? new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3]) + (name === "until" ? 1 : 0)).getTime() - (name === "until" ? 1000 : 0)
+    : Date.parse(value);
+  if (Number.isNaN(ms) || (day && new Date(Number(day[1]), Number(day[2]) - 1, Number(day[3])).getDate() !== Number(day[3]))) {
+    throw new UsageError(`--${name} takes a day such as 2026-11-01, or an ISO time.`);
+  }
+  return new Date(ms).toISOString().replace(/\.\d{3}Z$/, "Z");
 }
 
 export const corrections: Command = {
@@ -22,9 +30,9 @@ export const corrections: Command = {
   summary: "export what people changed of the AI's decisions",
   usage: "usual-mail corrections [--since <day>] [--until <day>] [--summary] [--json]",
   details: `
---since <day>   from this day (2026-11-01) or ISO time; default 30 days back
---until <day>   up to this day or time; default now
---summary       only the counts: by kind of mistake, by category pair, by sender domain, by model
+--since <day>   from the start of this day (2026-11-01), in this machine's time zone, or an ISO time; default 30 days back
+--until <day>   to the end of this day (the whole day), in this machine's time zone, or an ISO time; default now
+--summary       only the counts: by kind of mistake, by who corrected it, by category pair, by sender domain, by model
 --json          print the corrections (every page) and the summary as JSON
 
 Each row is one time you, your agent or your mailbox overrode the AI: "Not a task" on its task, "Add to Tasks" where it
@@ -47,6 +55,8 @@ for a year.`,
     if (summary.total === 0) return;
     say(ctx, "");
     say(ctx, table(["Kind", "Count"], Object.entries(summary.byKind).filter(([, count]) => count > 0).map(([kind, count]) => [kind, String(count)])));
+    say(ctx, "");
+    say(ctx, table(["Kind", "By", "Count"], summary.bySource.map((row) => [row.kind, row.by, String(row.count)])));
     if (summary.byCategoryPair.length) {
       say(ctx, "");
       say(ctx, table(["Category: the AI's → the new", "Count"], summary.byCategoryPair.map((pair) => [`${pair.from} → ${pair.to}`, String(pair.count)])));

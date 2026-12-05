@@ -9,6 +9,8 @@ import {
   type ActResult,
   type CorrectionsAnswer,
   type CorrectionsQuery,
+  type NotificationLabelInput,
+  type NotificationLabelResult,
   type AllowSenderInput,
   type Unsubscribe,
   type BlockedSender,
@@ -74,6 +76,8 @@ import {
 } from "@usualmail/core";
 import { and, eq } from "drizzle-orm";
 import { pruneCorrections, readCorrections } from "./corrections.ts";
+import { renameNotificationLabels } from "./labels.ts";
+import { check, NotificationLabelSchema } from "./schemas.ts";
 import { applyPaymentRulesOnce, ASK_AGAIN, askAgainOnce, askDetailsAgainOnce, askEventsAgainOnce, regroupEventsOnce, remakeSnippetsOnce, type AskAgain } from "../ai/ask-again.ts";
 import type { AiModelAccess } from "../ai/models.ts";
 import { CostLookups } from "../ai/costs.ts";
@@ -389,6 +393,14 @@ export class MailServer implements MailService {
 
   corrections(caller: Caller, query: CorrectionsQuery = {}): Promise<CorrectionsAnswer> {
     return readCorrections(this.#ctx, caller, query);
+  }
+
+  renameNotificationLabel(caller: Caller, input: NotificationLabelInput): Promise<NotificationLabelResult> {
+    const body = check(NotificationLabelSchema, input, "Body");
+    return renameNotificationLabels(this.#ctx, caller, body.use, {
+      open: (inboxId) => this.#engine.provider(inboxId),
+      reopen: (inboxId) => this.#engine.reopen(inboxId),
+    });
   }
 
   /** Every count of every inbox the caller may see, at the counts' latest version. */

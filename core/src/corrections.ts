@@ -2,8 +2,9 @@
  * The corrections log (the owner's request of 2026-12-05: "mark these mistakes when the human fixes them … after a month
  * we can take a retrospective look at what the human changed, so we can update our algorithm or prompts"): one row each
  * time a person, their agent or the mailbox overrides what the server's AI decided, with what the AI had said, what it
- * became, and the model and prompt version that said it. Ids and the AI's own values only, never mail. Person only
- * (docs/contract-ai.md, "Corrections").
+ * became, and the model and prompt version that said it. Ids and the AI's own values only, never mail: a task's short
+ * action line and date are kept while the thread is held, and cleared from the row once the thread or its inbox is gone.
+ * Person only (docs/contract-ai.md, "Corrections").
  */
 import type { Actor, Category, Id, IsoTime } from "./domain.ts";
 import type { TaskDue, TaskKind } from "./tasks.ts";
@@ -41,10 +42,17 @@ export interface Correction {
   actor?: Actor;
   /** The thread's category when it was corrected. */
   category: Category;
-  /** What the AI had said, kept as it was then: `{ task: null }` for a task it missed. */
+  /**
+   * What the AI had said, kept as it was then: `{ task: null }` for a task it missed. A task's `action` and `due` are null
+   * once `cleared`.
+   */
   ai: CorrectionValue;
-  /** What it became. */
+  /** What it became, cleared the same way. */
   to: CorrectionValue;
+  /** For `task_changed`: which parts differ from the AI's. Kept when the words are cleared. */
+  changed?: Array<"kind" | "action" | "due">;
+  /** True once the thread or its inbox is gone from the server: the tasks' words and dates are cleared. */
+  cleared?: true;
   /** The model that said it, when known. */
   model: string | null;
   /** The version of the words it was asked with (`TASK_PROMPT_VERSION`, `CATEGORY_PROMPT_VERSION` on the server). */
@@ -71,6 +79,8 @@ export interface CorrectionsSummary {
   bySenderDomain: Array<{ domain: string; count: number }>;
   /** By model and prompt version. */
   byModel: Array<{ model: string | null; prompt: string | null; count: number }>;
+  /** By kind and who corrected it (a person, an agent, the mailbox), so a review can weigh the mailbox's apart. */
+  bySource: Array<{ kind: CorrectionKind; by: CorrectionBy; count: number }>;
 }
 
 /** The corrections in a period, newest first, with the summary of the whole period (not only the page). */

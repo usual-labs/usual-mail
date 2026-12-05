@@ -72,6 +72,8 @@ export const ROUTES = {
   tasks: { method: "GET", path: "/v1/tasks", auth: "any", calls: "tasks" },
   /** Person only: the corrections log, `since`, `until`, `inboxId`, `cursor`, `limit` in the query. */
   corrections: { method: "GET", path: "/v1/corrections", auth: "person", calls: "corrections" },
+  /** Person only: every Gmail inbox's notifications label renamed back (`{ "use": "notifications" }`) or forward. */
+  renameNotificationLabel: { method: "PUT", path: "/v1/labels/notifications", auth: "person", calls: "renameNotificationLabel" },
   counts: { method: "GET", path: "/v1/counts", auth: "any", calls: "counts" },
   handled: { method: "GET", path: "/v1/handled", auth: "any", calls: "handled" },
   thread: { method: "GET", path: "/v1/threads/:id", auth: "any", calls: "thread" },

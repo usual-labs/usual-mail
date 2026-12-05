@@ -188,9 +188,10 @@ struct TasksTests {
     // MARK: Updates beside Tasks
 
     @Test func updatesLeaveOutWhatTasksTakesOnlyOnAServerWithTasks() async throws {
-        // The sample's tasks (core's, since the `tasks` branch): the check-up group, whose newest mail (moved) is an
-        // appointment next Monday; Harbor & Pine's renewal, a conversation's request due Thursday; and the invoice a
-        // person added without a date.
+        // The sample's five tasks (core's, since the `tasks` branch): Riverside Energy's meter reading, due Saturday;
+        // the walking boots to pick up from the locker tomorrow (their parcel's group); Harbor & Pine's renewal, a
+        // conversation's request due Friday; and the check-up group, whose newest mail (moved) is an appointment next
+        // Monday.
         let store = try await MailStore.sample()
         let berlin = try #require(TimeZone(identifier: "Europe/Berlin"))
         let today = CalendarDay(store.now, in: berlin)
@@ -199,19 +200,23 @@ struct TasksTests {
         let withTasks = NotificationSections(
             store.lists, inbox: nil, today: today, now: store.now, timeZone: berlin, tasks: true)
         #expect(!withTasks.all.map(\.id).contains("thr_25") && !withTasks.all.map(\.id).contains("thr_20"))
-        // The rest still by arrival.
-        #expect(withTasks.rows.map(\.shown.id) == ["thr_15", "thr_19", "thr_11", "thr_22", "thr_21"])
+        // The rest still by arrival: the code, the parcel out for delivery, the order shipped.
+        #expect(withTasks.rows.map(\.shown.id) == ["thr_15", "thr_19", "thr_11"])
         let tasks = TaskSections(store.lists, inbox: nil, today: today, now: store.now)
-        #expect(tasks.parts.map(\.section) == [.thisWeek, .later, .noDate])
-        #expect(tasks.rows.map(\.threadIDs) == [["thr_1"], ["thr_25", "thr_20"], ["thr_6"]])
-        // The request and the invoice stay in Home and Receipts too: only notifications are taken.
+        #expect(tasks.parts.map(\.section) == [.overdue, .tomorrow, .thisWeek, .later])
+        #expect(
+            tasks.rows.map(\.threadIDs) == [
+                ["thr_22"], ["thr_21", "thr_24", "thr_23"], ["thr_1"], ["thr_25", "thr_20"],
+            ])
+        // The request stays in Home too: only notifications are taken. Kestrel's invoice is no task any more.
         #expect(TaskRules.isTaken(try #require(store.lists.thread(id: "thr_25")), today: today))
+        #expect(TaskRules.isTaken(try #require(store.lists.thread(id: "thr_22")), today: today))
         #expect(!TaskRules.isTaken(try #require(store.lists.thread(id: "thr_1")), today: today))
-        #expect(!TaskRules.isTaken(try #require(store.lists.thread(id: "thr_6")), today: today))
+        #expect(store.lists.thread(id: "thr_6")?.task == nil)
         // The tab's dot counts the same threads.
         #expect(
             TabNews.threads(on: .tasks, in: store.lists, inbox: nil, now: store.now, tasks: true).map(\.id)
-                == ["thr_1", "thr_25", "thr_20", "thr_6"])
+                == ["thr_22", "thr_21", "thr_24", "thr_23", "thr_1", "thr_25", "thr_20"])
         #expect(TabNews.threads(on: .tasks, in: store.lists, inbox: nil, now: store.now).isEmpty)
         #expect(TasksView.emptyWords == "Nothing to do.")
     }

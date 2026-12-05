@@ -77,7 +77,7 @@ describe("a task the AI reads", () => {
     assert.equal(todo("Change your password", null).drops[0]?.reason, "security");
     assert.equal(todo("Update payment card", "Payment failed").task?.action, "Update payment card", "a failed payment is no security notice");
     assert.equal(todo("Update card details", "Card expiring").task?.action, "Update card details");
-    assert.equal(checkTask(answer({ task: "appointment", action: "Flight to Lisbon" }), context("x", { event: event("Delivered") })).task !== null, true, "an appointment isn't a delivery");
+    assert.equal(checkTask(answer({ task: "appointment", action: "Flight to Lisbon" }), context("x", { event: event("Delivered", { date: "2026-12-12", time: null, endTime: null }) })).task !== null, true, "an appointment isn't a delivery");
   });
 
   test("the due date as an event's: written, relative or without a year; else the task stays undated", () => {
@@ -92,10 +92,12 @@ describe("a task the AI reads", () => {
     assert.deepEqual([unwritten.task?.due, unwritten.drops], [{ date: "2026-12-10", time: null, endTime: null }, [{ field: "dueTime", reason: "not_in_text" }]]);
   });
 
-  test("an appointment with no usable date takes its event's moment; one already past when the mail came is no task", () => {
+  test("an appointment with no usable date takes its event's moment, else it is none; one already past when the mail came is none", () => {
     const text = "The concert starts on 19 December 2026 at 20:00.";
     const fromEvent = checkTask(answer({ task: "appointment", action: "Nightwater concert" }), context(text, { event: event("Tickets ready", { date: "2026-12-19", time: "20:00", endTime: null }) }));
     assert.deepEqual([fromEvent.task?.due, fromEvent.changes], [{ date: "2026-12-19", time: "20:00", endTime: null }, ["from_event"]]);
+    const undated = checkTask(answer({ task: "appointment", action: "Hotel booking" }), context("Your booking is confirmed. Details are in the attachment."));
+    assert.deepEqual([undated.task, undated.drops], [null, [{ field: "task", reason: "no_date" }]], "an appointment with no date could never leave Tasks: none");
     const past = "Thank you for visiting us on 28 November 2026.";
     assert.deepEqual(checkTask(answer({ task: "appointment", action: "Dentist appointment", dueDate: "2026-11-28" }), context(past)).drops, [{ field: "task", reason: "past" }]);
     const overdue = "Your consent was due on 28 November 2026.";

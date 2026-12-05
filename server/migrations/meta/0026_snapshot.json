@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "e6d555d7-a97c-4ea4-a02e-eb94bcd019ee",
+  "id": "68c84089-592f-4a08-844c-ca915a8c6cac",
   "prevId": "eff934dd-7da0-4f3a-aac0-0f57333ad137",
   "tables": {
     "actions": {
@@ -197,6 +197,13 @@
           "notNull": true,
           "autoincrement": false
         },
+        "action_id": {
+          "name": "action_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
         "kind": {
           "name": "kind",
           "type": "text",
@@ -252,6 +259,21 @@
           "primaryKey": false,
           "notNull": false,
           "autoincrement": false
+        },
+        "changed": {
+          "name": "changed",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "cleared": {
+          "name": "cleared",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": false
         }
       },
       "indexes": {
@@ -269,23 +291,23 @@
             "at"
           ],
           "isUnique": false
+        },
+        "ai_corrections_thread": {
+          "name": "ai_corrections_thread",
+          "columns": [
+            "thread_id"
+          ],
+          "isUnique": false
+        },
+        "ai_corrections_action": {
+          "name": "ai_corrections_action",
+          "columns": [
+            "action_id"
+          ],
+          "isUnique": false
         }
       },
-      "foreignKeys": {
-        "ai_corrections_inbox_id_inboxes_id_fk": {
-          "name": "ai_corrections_inbox_id_inboxes_id_fk",
-          "tableFrom": "ai_corrections",
-          "tableTo": "inboxes",
-          "columnsFrom": [
-            "inbox_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
+      "foreignKeys": {},
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
@@ -1226,6 +1248,13 @@
           "notNull": true,
           "autoincrement": false,
           "default": false
+        },
+        "notification_label": {
+          "name": "notification_label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
         },
         "first_sync_fetched": {
           "name": "first_sync_fetched",

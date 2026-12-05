@@ -112,7 +112,7 @@ struct NotificationEventTests {
         #expect(
             event("thr_21")
                 == NotificationEvent(
-                    status: "Delivered", about: "Parcel with the walking boots", when: .init(date: "2026-11-13"),
+                    status: "At the locker", about: "Parcel with the walking boots", when: .init(date: "2026-11-13"),
                     group: "r4c7e91a0d2b58f3e6a1c9d07"))
         // Two groups: the walking boots' parcel, three mails, and the check-up, confirmed then moved.
         let groups = Dictionary(grouping: sample.threads.filter { $0.event?.group != nil }) { $0.event?.group ?? "" }
@@ -120,8 +120,10 @@ struct NotificationEventTests {
         #expect(groups["a8f3d6b2e1c094a7d5e2b8c13"]?.map(\.id).sorted() == ["thr_20", "thr_25"])
         #expect(groups.count == 2)
         #expect(event("thr_19")?.group == nil && event("thr_22")?.group == nil)
-        // A digest tells of no event.
-        #expect(event("thr_22") == NotificationEvent())
+        // A reminder of a reading already due (core's sample since the `tasks` branch; Pinboard's digest before).
+        #expect(
+            event("thr_22")
+                == NotificationEvent(status: "Reading due", about: "Meter reading", when: .init(date: "2026-11-14")))
         // Not processed yet.
         #expect(event("thr_11") == nil)
         // Only notifications carry one.
@@ -134,7 +136,12 @@ struct NotificationEventTests {
         let store = try await LocalStore.sample()
         let kept = try #require(try await store.thread(id: "thr_19"))
         #expect(kept.event?.when == .init(date: "2026-11-16", time: "15:15", endTime: "18:15"))
-        #expect(try await store.thread(id: "thr_22")?.event == NotificationEvent())
+        // An event that tells of nothing (as a digest's) stays an empty event, not none.
+        var data = SampleData.bundled
+        let digest = try #require(data.threads.firstIndex { $0.id == "thr_22" })
+        data.threads[digest].event = NotificationEvent()
+        let emptied = try await LocalStore.sample(data)
+        #expect(try await emptied.thread(id: "thr_22")?.event == NotificationEvent())
     }
 
     @Test func movingToAnotherCategoryDropsItAtOnce() throws {

@@ -195,7 +195,7 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
   Today, Tomorrow, This week (two to six days on), Later and No date, against the person's date, re-sorted each minute
   (`TimelineView`), so an appointment whose day has passed goes back to Updates at midnight; within a section by date,
   then time with all day first, then latest arrival (a snoozed task that came back counts from then, as in Home and
-  Updates, since the review of 2026-12-05; core's `compareTasks` still takes the newest mail alone); Overdue oldest
+  Updates, since the review of 2026-12-05; core's `compareTasks` and `tabRows` the same, by `threadArrival`); Overdue oldest
   first. A row is Home's row with `TaskWords` (what to
   do, else the summary, else the subject, " · " when in the Updates rows' words: "Give consent · tomorrow, 09:30",
   "Check-up · Thu, 09:40–10:10"; under it Home's line, or "Sender - subject" when the summary is the title) and
@@ -208,9 +208,11 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
   Tasks." and "Not a task."; shown at once and put back by undo, the task being part of `ThreadPlacement`). The Tasks
   tab's dot on the iPhone counts its rows' threads; Updates' leaves out what Tasks takes. Not built: a count on the tab,
   a teach prompt after "Not a task", editing a task's words or date. Built against the design while the `tasks` branch
-  was being built; merged into `swipe-back` on 2026-12-05 with core's sample, whose four tasks (thr_1's request due
-  Thursday, thr_6's undated to-do a person added, the check-up group's appointment next Monday) now show in the sample
-  mode. Not yet run against a real server with Tasks.
+  was being built; merged into `swipe-back` on 2026-12-05 with core's sample, and again with its review's fixes
+  (`24be613`), whose five open tasks show in the sample mode: Overdue, Riverside Energy's meter reading (thr_22, due
+  Saturday); Tomorrow, the walking boots to pick up from the locker (thr_21's group); This week, Harbor & Pine's renewal
+  (thr_1, a conversation's request, which stays in Home); Later, the check-up group's appointment next Monday. No
+  bill is a task any more. Not yet run against a real server with Tasks.
 - **To reply, Pinned and Snoozed** (`Lists/RailList.swift`, `RailListView.swift`, `SnoozeWords.swift`, owner's request of
   2026-11-20: "when I set something manually to snooze, reply or pin, it should appear in those lists"): the copy's
   `replyLater` and `setAside` stacks (newest first) and `waiting` (soonest come-back first);

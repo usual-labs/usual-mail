@@ -270,7 +270,8 @@ A token belongs to a person's device or to an agent.
 - **Person only:** connecting and removing inboxes (signing in with Google included), giving the server its Google
   client and reading its set-up, changing any inbox field except `guide` (credentials, `icon`,
   and `position` included), the AI's settings and testing it, approving and rejecting proposals,
-  answering a teach prompt, reading the corrections log ([the server's AI](contract-ai.md#corrections)), sending a
+  answering a teach prompt, reading the corrections log ([the server's AI](contract-ai.md#corrections)), renaming
+  Gmail's notifications label back or forward ([providers](contract-sync.md#providers)), sending a
   draft, turning a rule on, changing or deleting a rule a person made, making
   pairing codes, loading a picture from the web a message shows, searching the mailbox itself and opening what it finds
   ([search](contract-search.md#older-mail-in-the-mailbox)), asking search in a sentence
@@ -393,10 +394,12 @@ mark on a thread ([Words](#words)); its shapes and the rules below are in `core/
   - **The Updates tab:** the `notification` and `otp` category list by `lastMessageAt`, newest first (sections, if any,
     by arrival day, never by an event's date), leaving out a thread taken by Tasks: one whose category is in
     `TASKS_TAKE_FROM` (`notification`) with an open task.
-  - **Arrival, in the apps** (the review of 2026-12-05): where these rules say newest mail, the apps take when a thread
-    arrived, the later of `lastMessageAt` and a `comeBackAt` that has passed, as Home sorts, so a snoozed thread that
-    comes back is new again (in Updates' order and sections, a group's shown thread, and Tasks' order). Core's
-    `compareTasks` and `tabRows` still take `lastMessageAt` alone.
+  - **Arrival** (the review of 2026-12-05): where these rules say newest mail, the apps and core's reference functions
+    take when a thread arrived, the later of `lastMessageAt` and a `comeBackAt` that has passed, as Home sorts, so a
+    snoozed thread that comes back is new again (in Updates' order and sections, a group's shown thread, and Tasks'
+    order and ties). Core: `threadArrival`, used by `compareTasks` and `tabRows`; the Updates and Tasks lists hold no
+    thread still waiting, so every `comeBackAt` they carry has passed. The server's category lists stay by
+    `lastMessageAt` alone.
   - **Home** keeps a conversation with a task, with a task mark (the coordinator's default: hiding a person's mail on an
     AI guess is riskier). Adding `conversation` to `TASKS_TAKE_FROM` (core and the apps' copy) would take it out of Home.
   - **Groups:** both tabs show one row per `event.group`, as Notifications did ([Words](#words)); the group's newest
@@ -824,6 +827,7 @@ version rises.**
 | `POST /v1/threads/:id/unsubscribe` | none | `Unsubscribe`, `working`: asking the thread's sender to stop, in the background ([unsubscribing](#unsubscribing)) |
 | `GET /v1/tasks` | none (`inboxId`, `cursor`, `limit`) | `Page<Thread>`: the Tasks list ([tasks](#tasks)) |
 | `GET /v1/corrections` | none (`since`, `until` as ISO times; `inboxId`, `cursor`, `limit`) | `CorrectionsAnswer`: the corrections in the period, newest first, and its summary; a person only ([the server's AI](contract-ai.md#corrections)) |
+| `PUT /v1/labels/notifications` | `NotificationLabelInput` (`{ "use": "notifications" \| "updates" }`) | `NotificationLabelResult`: each inbox's outcome (`renamed`, `merged`, `taken`, `nothing`, `not_gmail`, `failed`) and messages moved; renames every Gmail inbox's notifications label back to `Usual Mail/Notifications` (before going back to 0.2.0) or forward to `Usual Mail/Updates`; a person only ([providers](contract-sync.md#providers)) |
 | `GET /v1/codes/recent` | none | `RecentCodeAnswer`: the newest one-time code whose mail arrived in the last five minutes, or `null`, the newest sign-in link's host and kind (never the link), or `null`, and the server's `now`; a person only ([the newest one-time code](contract-ai.md#the-newest-one-time-code), [the newest sign-in link](contract-ai.md#the-newest-sign-in-link-2026-12-01)) |
 | `GET /healthz` | none | `{ "ok": true }` |
 | `POST /v1/google/sign-ins` | `GoogleSignInInput` | `GoogleSignInStart` |

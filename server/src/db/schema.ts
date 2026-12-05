@@ -97,6 +97,13 @@ export const inboxes = sqliteTable("inboxes", {
   /** False until the first full sync. Mail seen before then is history: it skips rules and screening. */
   historyDone: bool("history_done").notNull().default(false),
   /**
+   * Which Gmail label holds this inbox's notifications (2026-12-05): null until decided at its first listing of labels;
+   * "updates" once the server renamed `Usual Mail/Notifications` to `Usual Mail/Updates` or made `Updates` itself (so
+   * the label is its own); "notifications" while it keeps the old name (a person's own `Updates` label was there first,
+   * or a person asked for the rename back, `PUT /v1/labels/notifications`). Never "renamed forward" again by itself.
+   */
+  notificationLabel: text("notification_label").$type<NotificationLabel>(),
+  /**
    * How far the first sync has got, as the server last showed it (`Inbox.firstSync`): messages fetched, of the total
    * the provider counts in its window. Null until a count is shown, and again once the first sync is done.
    */
@@ -258,9 +265,11 @@ export const threads = sqliteTable("threads", {
 export const aiCorrections = sqliteTable("ai_corrections", {
   id: text("id").primaryKey(),
   at: integer("at").notNull(),
-  inboxId: text("inbox_id").notNull().references(() => inboxes.id, { onDelete: "cascade" }),
-  /** Not a reference: a correction outlives nothing of its thread's but its id. */
+  /** Not references: a row outlives its thread and its inbox, its words and dates cleared (`cleared`). */
+  inboxId: text("inbox_id").notNull(),
   threadId: text("thread_id").notNull(),
+  /** The action record that made it (a person's or an agent's): undoing that record deletes the row. Null otherwise. */
+  actionId: text("action_id"),
   kind: text("kind").$type<CorrectionKind>().notNull(),
   by: text("by").$type<CorrectionBy>().notNull(),
   actor: json<Actor>("actor"),
@@ -269,10 +278,19 @@ export const aiCorrections = sqliteTable("ai_corrections", {
   newValue: json<CorrectionValue>("new_value").notNull(),
   model: text("model"),
   prompt: text("prompt"),
+  /** For `task_changed`: which parts differ from the AI's (`kind`, `action`, `due`). Kept when the words are cleared. */
+  changed: json<Array<"kind" | "action" | "due">>("changed"),
+  /** True once the thread or its inbox is gone: the tasks' action words and dates are cleared from the row. */
+  cleared: bool("cleared").notNull().default(false),
 }, (t) => [
   index("ai_corrections_at").on(t.at),
   index("ai_corrections_inbox").on(t.inboxId, t.at),
+  index("ai_corrections_thread").on(t.threadId),
+  index("ai_corrections_action").on(t.actionId),
 ]);
+
+/** Which Gmail label holds an inbox's notifications (`inboxes.notification_label`). */
+export type NotificationLabel = "updates" | "notifications";
 
 /**
  * The AI's checked task, as stored: a served task without its source (`Task`'s is "ai"), with the model and the

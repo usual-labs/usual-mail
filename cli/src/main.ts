@@ -5,6 +5,7 @@ import { agentAdd, agentList, agentRemove } from "./commands/agent.ts";
 import { aiModels, aiPause, aiRemove, aiResume, aiStatus, aiTest } from "./commands/ai.ts";
 import { aiSet } from "./commands/ai-set.ts";
 import { corrections } from "./commands/corrections.ts";
+import { labelsRenameBack, labelsRenameForward } from "./commands/labels.ts";
 import { devicesList, devicesRevoke, pair } from "./commands/devices.ts";
 import { doctor } from "./commands/doctor.ts";
 import { googlePrompt, googleSet, googleStatus } from "./commands/google.ts";
@@ -22,7 +23,7 @@ import { VERSION } from "./version.ts";
 const SECTIONS: Array<[string, Command[]]> = [
   ["Your server", [init, start, stop, status, logs, doctor, syncDaysCommand]],
   ["Apps and agents", [pair, agentAdd, agentList, agentRemove, devicesList, devicesRevoke]],
-  ["Inboxes", [inboxAdd, inboxList, inboxReconnect, inboxIcon, inboxMove, inboxSync, inboxPause, inboxResume, inboxRemove]],
+  ["Inboxes", [inboxAdd, inboxList, inboxReconnect, inboxIcon, inboxMove, inboxSync, inboxPause, inboxResume, inboxRemove, labelsRenameBack, labelsRenameForward]],
   ["The server's AI", [aiStatus, aiSet, aiModels, aiTest, aiPause, aiResume, aiRemove, corrections]],
   ["Signing in with Google, for Gmail", [googleStatus, googleSet, googlePrompt]],
 ];

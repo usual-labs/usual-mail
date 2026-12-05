@@ -9,6 +9,7 @@ import type { AiDisclosure } from "./ai-words.ts";
 import type { Unsubscribe } from "./unsubscribe.ts";
 import type { RecentCodeAnswer } from "./codes.ts";
 import type { CorrectionsAnswer, CorrectionsQuery } from "./corrections.ts";
+import type { NotificationLabelInput, NotificationLabelResult } from "./provider.ts";
 import type {
   BlockedSender,
   ActionInput,
@@ -427,6 +428,13 @@ export interface MailService {
    * what the server's AI decided (a task or a category), newest first, with a summary of the period. Person only.
    */
   corrections(caller: Caller, query: CorrectionsQuery): Promise<CorrectionsAnswer>;
+
+  /**
+   * Renames every Gmail inbox's notifications label to `use`'s name: back to `Usual Mail/Notifications` before going back
+   * to an older version (merged onto one an older server made again, losing no label), or forward to `Usual Mail/Updates`
+   * again; the inbox keeps that name until asked again (docs/contract-sync.md, "Providers"). Person only.
+   */
+  renameNotificationLabel(caller: Caller, input: NotificationLabelInput): Promise<NotificationLabelResult>;
 
   // Briefs.
   latestBrief(caller: Caller): Promise<Brief | null>;
