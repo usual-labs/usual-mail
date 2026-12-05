@@ -118,9 +118,54 @@ describe("a time marked with an offset or a zone that has one (the live run of 2
     assert.deepEqual(check({ date: "2026-11-19", time: "09:00" }, "Opens 19 November at 09:00 GMT-05:00.", { zone: "Europe/Berlin" }).event.when?.time, "15:00");
     assert.deepEqual(check({ date: "2026-07-19", time: "14:30" }, "Termin am 19.07.2026 um 14:30 Uhr MESZ.", { zone: "UTC" }).event.when?.time, "12:30");
     assert.deepEqual(check({ date: "2026-11-19", time: "14:30" }, "Webinar on 19 November at 14:30 CET.", { zone: "America/New_York" }).event.when?.time, "08:30");
-    assert.deepEqual(check({ date: "2026-11-19", time: "23:30" }, "Maintenance on 19 November at 23:30 CEST.", { zone: "UTC" }).event.when?.time, "21:30");
     const late = check({ date: "2026-11-19", time: "23:30" }, "Live on 19 November at 23:30 GMT-1.", { zone: "Europe/Berlin" });
     assert.deepEqual(late.event.when, { date: "2026-11-20", time: "01:30", endTime: null }, "which may move the date");
+  });
+
+  test("Central European time only in its season: CET, MEZ and GMT+1 in winter, CEST and MESZ in summer; out of it the time goes", () => {
+    const at = (text: string, date: string, time: string) => check({ date, time }, text, { zone: "Europe/Berlin" });
+    // In season: converted, which in Berlin keeps the time.
+    assert.deepEqual(at("Doors open at 18:00 CET on 10 December 2026.", "2026-12-10", "18:00").event.when?.time, "18:00");
+    assert.deepEqual(at("Beginn 18:00 Uhr MEZ am 10.12.2026.", "2026-12-10", "18:00").event.when?.time, "18:00");
+    assert.deepEqual(at("Starts 18:00 GMT+1 on 10 December 2026.", "2026-12-10", "18:00").event.when?.time, "18:00");
+    assert.deepEqual(at("Doors open at 18:00 CEST on 10 July 2026.", "2026-07-10", "18:00").event.when?.time, "18:00");
+    assert.deepEqual(at("Beginn 18:00 Uhr MESZ am 10.07.2026.", "2026-07-10", "18:00").event.when?.time, "18:00");
+    assert.deepEqual(check({ date: "2026-07-10", time: "18:00" }, "Doors open at 18:00 CEST on 10 July 2026.", { zone: "UTC" }).event.when?.time, "16:00");
+    // Out of season (the narrow review of 58da52d: "18:00 CET" in July read as 19:00): the time goes, the date stays.
+    for (const [text, date] of [
+      ["Doors open at 18:00 CET on 10 July 2026.", "2026-07-10"],
+      ["Beginn 18:00 Uhr MEZ am 10.07.2026.", "2026-07-10"],
+      ["Starts 18:00 GMT+1 on 10 July 2026.", "2026-07-10"],
+      ["Starts 18:00 (UTC+01:00) on 10 July 2026.", "2026-07-10"],
+      ["Maintenance at 18:00 CEST on 10 December 2026.", "2026-12-10"],
+      ["Beginn 18:00 Uhr MESZ am 10.12.2026.", "2026-12-10"],
+    ] as const) {
+      const checked = at(text, date, "18:00");
+      assert.deepEqual([checked.event.when, checked.drops], [{ date, time: null, endTime: null }, [{ field: "time", reason: "zone_season" }]], text);
+    }
+    // The days around the change: 29 March 2026 is summer time from 01:00 UTC; 25 October 2026 standard time again.
+    assert.deepEqual(at("Starts 18:00 CEST on 29 March 2026.", "2026-03-29", "18:00").event.when?.time, "18:00");
+    assert.deepEqual(at("Starts 18:00 CET on 28 March 2026.", "2026-03-28", "18:00").event.when?.time, "18:00");
+    assert.deepEqual(at("Starts 18:00 CET on 25 October 2026.", "2026-10-25", "18:00").event.when?.time, "18:00");
+    // Other offsets are exact all year: an ISO +01:00 in July is an hour ahead of UTC.
+    assert.deepEqual(check({ date: "2026-07-10", time: "09:30" }, "Start: 2026-07-10T09:30:00+01:00", { zone: "UTC" }).event.when?.time, "08:30");
+  });
+
+  test("a numeric offset only before the end, punctuation, a bracket or a date; a zone name only from the list, before the same or a word for the moment", () => {
+    const at = (text: string, time: string, zone = "Europe/Berlin") => check({ date: "2026-07-10", time }, text, { zone });
+    assert.equal(at("Check in before 17:00 +1000 bonus points, 10 July 2026", "17:00").event.when?.time, "17:00", "points, not an offset");
+    assert.equal(at("Open until 17:00 +44 20 7946 0000, 10 July 2026", "17:00").event.when?.time, "17:00", "a phone number");
+    assert.equal(at("Starts 10 July 2026 at 09:30 +0100.", "09:30", "UTC").event.when?.time, "08:30", "before punctuation");
+    assert.equal(at("Starts 09:30 +0100 (10 July 2026)", "09:30", "UTC").event.when?.time, "08:30", "before a bracket");
+    assert.equal(at("Date: Fri, 10 Jul 2026 09:30:00 -0500", "09:30").event.when?.time, "16:30", "at the end of a date line");
+    assert.deepEqual(at("Starts 09:30 +01:00 on 10 July 2026", "09:30").drops, [{ field: "time", reason: "utc_offset" }],
+      "an offset by its shape before a word: not converted, and not kept as written either");
+    assert.equal(at("Your appointment: 14:00 CT scan, 10 July 2026", "14:00").event.when?.time, "14:00", "a CT scan");
+    assert.equal(at("BOARDING 10:35 WEST GATE, 10 JULY 2026", "10:35").event.when?.time, "10:35", "a gate");
+    assert.equal(at("OUVERT DE 10:00 ET 14:00 LE 10 JUILLET 2026", "10:00").event.when?.time, "10:00", "French capitals");
+    for (const text of ["Live at 8:00 PM ET on 10 July 2026", "Release on 10 July 2026 at 20:00 EST.", "Call at 20:00 (PT), 10 July 2026", "Interview 20:00 IST, 10 July 2026", "Appointment on 10 July 2026, 20:00 BST"]) {
+      assert.deepEqual(at(text, "20:00").drops, [{ field: "time", reason: "utc_offset" }], text);
+    }
   });
 });
 

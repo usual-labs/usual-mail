@@ -17,7 +17,7 @@ const sorted = (list: string[]) => [...list].sort();
 const OLD = "Usual Mail/Notifications";
 const NEW = "Usual Mail/Updates";
 
-async function setup(options: { labels?: string[]; refuse?: number; address?: string; choice?: "updates" | "notifications"; gate?: Promise<void> } = {}) {
+async function setup(options: { labels?: string[]; refuse?: number; address?: string; choice?: "updates" | "notifications"; gate?: Promise<void>; failReports?: number } = {}) {
   let now = Date.parse("2026-12-05T09:00:00Z");
   const clock = { now: () => now, sleep: async (ms: number) => void (now += ms) };
   const fake = new FakeGmail({ address: options.address ?? ADDRESS, now: clock.now });
@@ -27,12 +27,14 @@ async function setup(options: { labels?: string[]; refuse?: number; address?: st
   const message = await fake.deliver(plainMessage({ from: "Parcelway <notices@parcelway.example>", to: options.address ?? ADDRESS, subject: "Out for delivery" }).raw);
   if (made.has(OLD)) fake.mailbox.modify(message, [made.get(OLD)!], []);
   const found: unknown[] = [];
+  let failing = options.failReports ?? 0;
   const open = (choice = options.choice) => createGmailProvider(fake.credentials, {
     fetch: fake.fetch, clock, quotaPerSecond: 1_000_000,
     ...(choice && { notificationLabel: choice }),
     onNotificationLabel: async (report) => {
       found.push(report);
       await options.gate;
+      if (failing > 0 && failing--) throw new Error("the server couldn't keep it");
     },
   });
   const names = () => [...message.labelIds].map((id) => fake.mailbox.labels.get(id)?.name ?? id).sort();
@@ -113,6 +115,40 @@ describe("notifications' label renamed to Updates", () => {
     release();
     await syncing;
     assert.equal(done, true);
+  });
+
+  it("a rename the server couldn't keep is undone and fails the opening; the next one renames again (the narrow review of 58da52d)", async () => {
+    const { open, made, label, patches, found } = await setup({ labels: [OLD], failReports: 1 });
+    await assert.rejects(syncAll(open(), null), /couldn't keep it/);
+    assert.equal(patches(), 2, "renamed, then renamed back");
+    assert.equal(label(OLD)?.id, made.get(OLD), "the old name again, on the same label");
+    assert.equal(label(NEW), undefined);
+    await syncAll(open(), null);
+    assert.equal(label(NEW)?.id, made.get(OLD), "renamed at the next opening");
+    assert.deepEqual(found, [{ label: "updates", how: "renamed" }, { label: "updates", how: "renamed" }]);
+  });
+
+  it("an Updates label the server couldn't report is never made, so it is never taken for the person's later", async () => {
+    const { open, label, found } = await setup({ failReports: 1 });
+    const provider = open();
+    const [read] = [...(await syncAll(provider, null)).view.values()];
+    const place = [{ op: "place" as const, ref: read!.ref, inInbox: true, category: "notification" as const, screened: false }];
+    const [failed] = await provider.apply(place);
+    assert.ok(!failed!.ok && /couldn't keep it/.test(failed!.error ?? ""), "the write fails");
+    assert.equal(label(NEW), undefined, "reported before it is made");
+    assert.deepEqual(await provider.apply(place), [{ ok: true, ref: read!.ref }]);
+    assert.ok(label(NEW), "made once reported");
+    assert.deepEqual(found, [{ label: "updates", how: "created" }, { label: "updates", how: "created" }]);
+  });
+
+  it("a person's Updates the server couldn't report fails the opening, and is still left alone at the next", async () => {
+    const { open, made, patches, found } = await setup({ labels: [OLD, NEW], failReports: 1 });
+    await assert.rejects(syncAll(open(), null), /couldn't keep it/);
+    const [read] = [...(await syncAll(open(), null)).view.values()];
+    assert.equal(read!.placement.category, "notification");
+    assert.equal(patches(), 0);
+    assert.ok(made.get(NEW));
+    assert.deepEqual(found, [{ label: "notifications", how: "not_ours" }, { label: "notifications", how: "not_ours" }]);
   });
 
   it("honours the inbox's choice: the old name kept, no rename, while it says so", async () => {

@@ -21,6 +21,7 @@ const loggedRefusals = new WeakMap<Ctx, Set<string>>();
  * inbox and process, and tried again when the provider next opens. Awaited by the provider before it uses the label
  * (the review of 24be613: a stop right after a rename would otherwise leave a label the server doesn't know it renamed,
  * which it would then take for the person's). One statement, outside `ctx.lock`: the provider may be asked inside it.
+ * A failed write isn't swallowed: it fails the lookup, and a rename is undone (mail's `LabelBook`).
  */
 export async function notificationLabelFound(ctx: Ctx, inboxId: string, found: NotificationLabelFound): Promise<void> {
   if ("refused" in found) {
@@ -30,14 +31,11 @@ export async function notificationLabelFound(ctx: Ctx, inboxId: string, found: N
     logged.add(inboxId);
     return;
   }
-  try {
-    await ctx.db.update(inboxes).set({ notificationLabel: found.label }).where(eq(inboxes.id, inboxId));
-    ctx.host.log.info(found.label === "notifications"
-      ? `Inbox ${inboxId} keeps Usual Mail/Notifications: a label Usual Mail/Updates was already there`
-      : `Inbox ${inboxId} holds its notifications under Usual Mail/Updates (${found.how})`);
-  } catch (error) {
-    ctx.host.log.error(`Couldn't keep the notifications label of ${inboxId}`, error);
-  }
+  // A write that fails fails the provider's lookup, which undoes a rename first (the narrow review of 58da52d).
+  await ctx.db.update(inboxes).set({ notificationLabel: found.label }).where(eq(inboxes.id, inboxId));
+  ctx.host.log.info(found.label === "notifications"
+    ? `Inbox ${inboxId} keeps Usual Mail/Notifications: a label Usual Mail/Updates was already there`
+    : `Inbox ${inboxId} holds its notifications under Usual Mail/Updates (${found.how})`);
 }
 
 /**

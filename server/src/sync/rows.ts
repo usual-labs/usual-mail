@@ -1,7 +1,6 @@
 // Messages and threads as sync writes them: finding a known message, adding a new one, starting a thread,
 // and recomputing what a thread shows from its messages. Runs under `ctx.lock`.
 
-import { clearCorrectionWords } from "../service/corrections.ts";
 import type { Address, ProviderMessage } from "@usualmail/core";
 import { and, asc, eq, sql } from "drizzle-orm";
 import { attachments, heldCopies, messages, threads, type InboxRow, type MessageRow, type ThreadRow } from "../db/index.ts";
@@ -10,6 +9,7 @@ import type { Ctx } from "../service/context.ts";
 import { normalizeListId } from "../service/match.ts";
 import { snippetText } from "../ai/text.ts";
 import { blockedSenders, getThread, runBatch, shownIn } from "../service/store.ts";
+import { forgetThread } from "./forget.ts";
 
 export async function findByRef(ctx: Ctx, inboxId: string, ref: string): Promise<MessageRow | undefined> {
   return ctx.db.select().from(messages).where(and(eq(messages.inboxId, inboxId), eq(messages.ref, ref))).get();
@@ -155,14 +155,9 @@ export async function refreshThread(ctx: Ctx, threadId: string): Promise<void> {
   const list = await ctx.db.select().from(messages).where(eq(messages.threadId, threadId))
     .orderBy(asc(messages.date), asc(messages.id));
   if (list.length === 0) {
-    if (!row.removed) {
-      // Its mail is gone: so are its task's words and date, the AI's and a person's (the review of 24be613: the privacy
-      // pages say so), and its corrections keep what changed without them. Its subject, snippet, participants and
-      // summary stay, as before Tasks (known-issues.md).
-      await ctx.db.update(threads).set({ removed: true, task: null, taskAi: null, taskChoice: null, version: sql`${threads.version} + 1` })
-        .where(eq(threads.id, threadId));
-      await clearCorrectionWords(ctx, { threadId });
-    }
+    // Its mail is gone: so is everything worked out from it (`forgetThread`; the narrow review of 58da52d: the privacy
+    // pages say what stays).
+    if (!row.removed) await forgetThread(ctx, row);
     return;
   }
   // The sender comes from every message; what a person sees, from the messages they see: what a blocked sender wrote

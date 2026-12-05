@@ -46,7 +46,7 @@ describe("a task the AI reads", () => {
   test("an action loses its relative words, and a long one is shortened to 60", () => {
     const checked = checkTask(answer({ task: "todo", action: "Pick up parcel tomorrow" }), context("Pick it up by 08.12.2026."));
     assert.deepEqual([checked.task?.action, checked.changes], ["Pick up parcel", ["relative_word"]]);
-    assert.equal(checkTask(answer({ task: "todo", action: `Upload the forms ${"for the trip ".repeat(10)}` }), context("x")).task!.action.length <= 60, true);
+    assert.equal(checkTask(answer({ task: "todo", action: `Give consent ${"for the trip ".repeat(10)}` }), context("x")).task!.action.length <= 60, true);
   });
 
   test("words that mark a non-task: paying, buying, nudges, viewing; replying in a conversation; an opinion anywhere", () => {
@@ -138,15 +138,58 @@ describe("after the live run of 2026-12-05", () => {
       "a person asking in a conversation is no service's alert");
   });
 
-  test("an optional consent is no task; a required one with a deadline is", () => {
-    const reason = (action: string, dueDate: string | null = null, text = "x") => checkTask(answer({ task: "todo", action, dueDate }), notification(null, text)).drops.at(-1)?.reason ?? null;
-    assert.equal(reason("Give consent"), "optional_consent", "no deadline");
-    assert.equal(reason("Consent to electronic documents"), "optional_consent");
+  test("a consent that reads as optional is no task; any other is, with a deadline or without", () => {
+    const reason = (action: string, dueDate: string | null = null, text = "x", status: string | null = null) =>
+      checkTask(answer({ task: "todo", action, dueDate }), notification(status, text)).drops.at(-1)?.reason ?? null;
+    assert.equal(reason("Give consent", null, "x", "Consent optional"), "optional_consent", "optional by its event's status");
     assert.equal(reason("Confirm your subscription"), "optional_consent", "a newsletter's confirmation");
     assert.equal(reason("Agree to marketing emails"), "optional_consent");
+    assert.equal(reason("Agree to paperless statements"), "optional_consent");
+    assert.equal(reason("Consent to marketing emails", "2026-12-10", "Opt in to our marketing emails by 10 December 2026."), "optional_consent", "optional by its words, deadline or not");
+    // The narrow review of 58da52d: an undated consent may be required, and "digital", "electronic", "email" and
+    // "contact" don't make one optional.
+    assert.equal(reason("Give consent"), null, "no deadline, nothing optional: kept");
+    assert.equal(reason("Give consent for the trip"), null);
+    assert.equal(reason("Consent to electronic documents"), null);
+    assert.equal(reason("Give consent to digital banking terms", "2026-12-20", "Give consent to the new digital banking terms by 20 December 2026."), null);
     const consent = "Your bank needs your consent by 10 December 2026 to keep your account linked.";
     assert.equal(reason("Give consent", "2026-12-10", consent), null, "required, with a deadline");
-    assert.equal(reason("Consent to marketing emails", "2026-12-10", "Opt in to our marketing emails by 10 December 2026."), "optional_consent", "optional by its words, deadline or not");
+  });
+
+  test("the narrow review's probes of 58da52d: real tasks the checks must keep, and the look-alikes they still drop", () => {
+    const at = Date.UTC(2026, 11, 5, 8, 0);
+    const run = (action: string | null, text: string, ev: NotificationEvent | null, fields: Record<string, string | null> = {}, category: TaskContext["category"] = "notification") =>
+      checkTask(answer({ task: "todo", action, ...fields }), { category, event: ev, text, sources: [{ text, at }], timeZone: "Europe/Berlin" });
+    const kept: Array<[string, ReturnType<typeof run>, string, string | null]> = [
+      ["ID check failed", run("Upload a new ID photo", "Your ID check failed. Please upload a new photo of your passport so we can open your account.", event_("ID check failed")), "Upload a new ID photo", null],
+      ["a verification check with issues", run("Upload proof of address", "Your verification check has issues: upload proof of address to keep your account open.", event_("Verification check has issues")), "Upload proof of address", null],
+      ["a domain to renew", run("Renew domain", "Your domain example.org needs renewal. Renew it now to keep your website online.", event_("Domain needs renewal")), "Renew domain", null],
+      ["a salon's patch test", run("Book a patch test", "Before your colour appointment please book a patch test at the salon.", event_("Patch test required")), "Book a patch test", null],
+      ["an MOT check failed", run("Book MOT re-test", "Your vehicle's MOT check failed. Book a re-test.", event_("MOT check failed")), "Book MOT re-test", null],
+      ["a required, dated consent naming digital terms", run("Give consent to digital banking terms", "Action required: give consent to the new digital banking terms by 20 December 2026, or online banking will be blocked.",
+        event_("Consent needed", { date: "2026-12-20", time: null, endTime: null }), { dueDate: "2026-12-20" }), "Give consent to digital banking terms", "2026-12-20"],
+      ["a required consent with no date", run("Give consent", "The school needs your consent for the trip. Please give consent in the parent portal.", event_("Consent needed")), "Give consent", null],
+      ["a passport expiring: its event's date", run("Renew passport", "Your passport expires on 15 January 2027. Renew it in time.", event_("Passport expiring", { date: "2027-01-15", time: null, endTime: null })), "Renew passport", "2027-01-15"],
+      ["a passport already expired: no date", run("Renew passport", "Your passport expired on 1 December 2026.", event_("Passport expired", { date: "2026-12-01", time: null, endTime: null })), "Renew passport", null],
+      ["a domain move by a date", run("Approve domain move", "Approve the domain move by 29 November 2026.", event_("Domain move pending", { date: "2026-11-29", time: null, endTime: null }), { dueDate: "2026-11-29" }), "Approve domain move", "2026-11-29"],
+      ["a person's fitting today", run(null, "Your suit fitting on 5 December 2026 is confirmed.", null, { task: "appointment", action: "Suit fitting", dueDate: "2026-12-05" }, "conversation"), "Suit fitting", "2026-12-05"],
+      ["a confirmed meeting ahead", run(null, "Our meeting on 9 December 2026 is confirmed.", null, { task: "appointment", action: "Confirmed meeting with Ana", dueDate: "2026-12-09" }, "conversation"), "Confirmed meeting with Ana", "2026-12-09"],
+    ];
+    for (const [label, checked, action, date] of kept) assert.deepEqual([checked.task?.action, checked.task?.due?.date ?? null], [action, date], label);
+    const past = run(null, "Your suit fitting on 1 December 2026 is confirmed.", null, { task: "appointment", action: "Suit fitting", dueDate: "2026-12-01" }, "conversation");
+    assert.deepEqual(past.drops, [{ field: "task", reason: "past" }], "a person's fitting already past: no task, the thirteenth probe");
+    // The evaluation's look-alikes, which must still drop.
+    const dropped: Array<[string, string, string]> = [
+      ["Apply server patches", "Patches available", "service_alert"],
+      ["Check the failed backup", "Backup failed", "service_alert"],
+      ["Sign in to staging", "Sign-in required", "security"], // caught first as a sign-in notice
+      ["Review updated permissions", "Permissions requested", "service_alert"],
+      ["Review the pull request", "Review requested", "service_alert"],
+      ["Fix build issues", "Build has issues", "service_alert"],
+      ["Configure domains", "Configuration needed", "service_alert"],
+      ["Give consent", "Consent optional", "optional_consent"],
+    ];
+    for (const [action, status, reason] of dropped) assert.deepEqual(run(action, "x", event_(status)).drops, [{ field: "task", reason }], action);
   });
 
   test("a to-do with no date takes its event's deadline when it is ahead; nothing else does", () => {

@@ -83,26 +83,25 @@ export class LabelBook {
    * word from the server that it renamed or made one, so it is the person's (the review of 24be613: beside the server's
    * other labels too); neither → `Updates` made when first needed, reported `created` then. A refused rename leaves the
    * old name in use until the provider next opens, reported `refused`. Each report is awaited, so the server has kept it
-   * before the label is used. Idempotent: a start cut off mid-rename finds it done or not.
+   * before the label is used; a report the server couldn't keep fails the lookup (`#report`), and a rename it reported is
+   * undone first (the narrow review of 58da52d), so Gmail never holds a label the server renamed without knowing, which
+   * it would take for the person's. Idempotent: a start cut off mid-rename finds it done or not.
    */
   async #settle(byName: Map<string, GmailLabel>): Promise<void> {
     if (this.#rename !== null || !this.#legacy) return;
     const old = byName.get(this.#legacy.toLowerCase());
     if (byName.has(this.names.notification.toLowerCase())) {
+      await this.#report({ label: "notifications", how: "not_ours" });
       this.#keepOld();
-      await this.#found?.({ label: "notifications", how: "not_ours" });
       return;
     }
     if (!old) return;
+    let renamed: GmailLabel;
     try {
-      const renamed = await this.client.request<GmailLabel>("PATCH", `/labels/${encodeURIComponent(old.id)}`, {
+      renamed = await this.client.request<GmailLabel>("PATCH", `/labels/${encodeURIComponent(old.id)}`, {
         cost: COST.labelsPatch,
         body: { name: this.names.notification },
       });
-      byName.delete(this.#legacy.toLowerCase());
-      byName.set(this.names.notification.toLowerCase(), { ...old, ...renamed, name: this.names.notification });
-      this.#decided("updates");
-      await this.#found?.({ label: "updates", how: "renamed" });
     } catch (error) {
       // A label under today's name made meanwhile (409): list again next time, and see whose it is then.
       if (error instanceof GmailApiError && error.status === 409) {
@@ -110,7 +109,32 @@ export class LabelBook {
         return;
       }
       this.#rename = { refused: (error as Error)?.message ?? String(error) };
-      await this.#found?.({ refused: true });
+      await this.#report({ refused: true });
+      return;
+    }
+    try {
+      await this.#report({ label: "updates", how: "renamed" });
+    } catch (error) {
+      // Undone, so the next opening finds the old name again and tries anew. Should Gmail refuse this too, the label
+      // keeps today's name with the server undecided: the next opening takes it for the person's (docs/known-issues.md).
+      await this.client.request<GmailLabel>("PATCH", `/labels/${encodeURIComponent(old.id)}`, {
+        cost: COST.labelsPatch,
+        body: { name: this.#legacy },
+      }).catch(() => undefined);
+      throw error;
+    }
+    byName.delete(this.#legacy.toLowerCase());
+    byName.set(this.names.notification.toLowerCase(), { ...old, ...renamed, name: this.names.notification });
+    this.#decided("updates");
+  }
+
+  /** A report to the server, awaited; one it couldn't keep forgets the listing (the next lookup settles again) and fails this one. */
+  async #report(found: NotificationLabelFound): Promise<void> {
+    try {
+      await this.#found?.(found);
+    } catch (error) {
+      this.reset();
+      throw error;
     }
   }
 
@@ -233,25 +257,28 @@ export class LabelBook {
       const kept = (await this.ids()).notification;
       if (kept) return kept;
     }
+    // `Updates` made for an undecided inbox: the server's own from now on, reported before it is made (the narrow review
+    // of 58da52d), so a report the server couldn't keep leaves no label behind that it would take for the person's. Made
+    // or not after that, the inbox's label is `Updates`, as it is for one decided so with none there yet.
+    const undecided = key === "notification" && this.#legacy !== null && this.#choice === undefined && name !== this.#legacy;
+    if (undecided) {
+      await this.#report({ label: "updates", how: "created" });
+      this.#decided("updates");
+    }
     try {
       const created = await this.client.request<GmailLabel>("POST", "/labels", {
         cost: COST.labelsCreate,
         body: { name, labelListVisibility: "labelShow", messageListVisibility: "show" },
       });
       (await this.#load()).set(name.toLowerCase(), created);
-      // `Updates` made for an undecided inbox: the server's own from now on.
-      if (key === "notification" && this.#legacy && this.#choice === undefined && name !== this.#legacy) {
-        this.#decided("updates");
-        await this.#found?.({ label: "updates", how: "created" });
-      }
       return created.id;
     } catch (error) {
       // Someone made it meanwhile (Gmail answers 409): list again and use theirs; for an undecided inbox's
       // notifications a `Usual Mail/Updates` it didn't make is never adopted: the old name is kept instead.
       if (!(error instanceof GmailApiError) || error.status !== 409) throw error;
-      if (key === "notification" && this.#legacy && this.#choice === undefined && name !== this.#legacy) {
+      if (undecided) {
+        await this.#report({ label: "notifications", how: "not_ours" });
         this.#keepOld();
-        await this.#found?.({ label: "notifications", how: "not_ours" });
         this.reset();
         return this.ensure("notification");
       }

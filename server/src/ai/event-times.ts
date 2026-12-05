@@ -1,9 +1,10 @@
 // The times a notification writes, for the server's checks on an event (docs/contract-ai.md, "Notification events"):
 // every time the text writes, each with how it is marked: plain (local, kept as written), UTC or GMT (converted to the
 // server's time zone on the event's date), with a UTC offset it states or a zone it names that has one ("GMT+1",
-// "UTC+01:00", "+01:00", "CET": converted the same way, since the review of the live run of 2026-12-05), or with a zone
-// it can't read ("EST", "IST": dropped, since the date is kept); and which times follow a word for resetting (a limit's
-// reset is not its event's moment). Pure.
+// "UTC+01:00", "+01:00", "CET": converted the same way, since the review of the live run of 2026-12-05; Central
+// European time by name or as GMT+1 only in its own season, since the narrow review of 58da52d), or with a zone it can't
+// read ("EST", "IST": dropped, since the date is kept); and which times follow a word for resetting (a limit's reset is
+// not its event's moment). Pure.
 
 import { calendarDate } from "./payment-dates.ts";
 
@@ -26,17 +27,30 @@ const ZULU_MARK = new RegExp(String.raw`^${SECONDS}Z(?![\p{L}\d])|^:\d{2}(?:[.,]
  * tz database's reversed "Etc/GMT+1"): "UTC+1", "GMT-05:00", "(GMT+5:30)".
  */
 const GMT_OFFSET = new RegExp(String.raw`^\s*${SECONDS}\s*\(?(?:utc|gmt)\s*([+\-−])\s*(\d{1,2})(?::?(\d{2}))?(?![\d:])`, "iu");
-/** ... or a numeric offset: against its seconds, as ISO 8601 writes it ("T09:30:00+01:00"), or after a space, with a plus ("18:30 +01:00"), or with a minus after seconds, as a mail's date line writes it ("09:30:00 -0500"). */
-const NUMERIC_OFFSET = new RegExp(String.raw`^(?::\d{2}(?:[.,]\d{1,9})?\s*\(?|\s*\(?(?=\+))([+\-−])(\d{2}):?(\d{2})(?![\d:])`, "u");
-/** ... or a zone named by a letters-only name with one offset: Central European time in English and German. */
-const NAMED_ZONES: Record<string, number> = { CET: 60, MEZ: 60, CEST: 120, MESZ: 120 };
+/** What may follow a numeric offset: the end of the text or a line, punctuation, a bracket or a date, never a word ("17:00 +1000 bonus points"). */
+const AFTER_OFFSET = String.raw`(?=[ \t]*(?:$|[\r\n.,;:!?()\[\]{}<>"'“”‘’]|\d))`;
+/**
+ * ... or a numeric offset: against its seconds, as ISO 8601 writes it ("T09:30:00+01:00"), or after a space, with a plus
+ * ("18:30 +01:00"), or with a minus after seconds, as a mail's date line writes it ("09:30:00 -0500"); only before
+ * `AFTER_OFFSET` (the narrow review of 58da52d).
+ */
+const NUMERIC_OFFSET = new RegExp(String.raw`^(?::\d{2}(?:[.,]\d{1,9})?\s*\(?|\s*\(?(?=\+))([+\-−])(\d{2}):?(\d{2})(?![\d:])${AFTER_OFFSET}`, "u");
+/** ... an offset written with a colon ("+01:00") that a word follows: an offset by its shape, but not one to convert by. */
+const OFFSET_BEFORE_WORD = new RegExp(String.raw`^(?::\d{2}(?:[.,]\d{1,9})?\s*\(?|\s*\(?(?=\+))[+\-−]\d{2}:\d{2}(?![\d:])`, "u");
+/**
+ * ... or Central European time by name, in English and German: standard time ("CET", "MEZ") or summer time ("CEST",
+ * "MESZ"). Each holds only in its season (`seasonFits`).
+ */
+const NAMED_ZONES: Record<string, "cet" | "cest"> = { CET: "cet", MEZ: "cet", CEST: "cest", MESZ: "cest" };
 const NAMED_ZONE = new RegExp(String.raw`^\s*${SECONDS}\s*\(?(${Object.keys(NAMED_ZONES).join("|")})(?![\p{L}])`, "u");
 /**
- * ... or a zone name it doesn't read: one that names more than one offset ("IST", "CST", "BST") or one this reader
- * leaves alone (North American, Australian and Asian ones, in capitals as mail writes them). Such a time is dropped, not
- * read as local.
+ * ... or a zone name it doesn't read, from a known list: one that names more than one offset ("IST", "CST", "BST") or
+ * one this reader leaves alone (North American, Australian and Asian ones, in capitals as mail writes them), followed by
+ * the end of the text or a line, punctuation, a bracket, or a word that goes on with the moment ("on", "at"…). Such a
+ * time is dropped, not read as local. A word that only looks like one keeps its time ("14:00 CT scan", "10:35 WEST
+ * GATE", "DE 10:00 ET 14:00": the narrow review of 58da52d).
  */
-const UNREAD_ZONE = /^\s*(?::\d{2})?\s*\(?(?:[ECMP][SD]T|ET|PT|CT|MT|AK[SD]T|HST|BST|IST|A[ECW][SD]?T|JST|KST|HKT|SGT|WIB|NZ[SD]T|MSK|WES?T|EES?T)(?![\p{L}])/u;
+const UNREAD_ZONE = /^\s*(?::\d{2})?\s*\(?(?:[ECMP][SD]T|ET|PT|CT|MT|AK[SD]T|HST|BST|IST|A[ECW][SD]?T|JST|KST|HKT|SGT|WIB|NZ[SD]T|MSK|WES?T|EES?T)(?=[ \t]*(?:$|[\r\n.,;:!?()\[\]{}<>"'“”‘’/–—-]|(?:on|at|or|and|to|until|till|for|from|in|time|today|tomorrow|tonight)(?![\p{L}])))/u;
 /** Right before a time: "UTC" or "GMT" ("resets daily at UTC 00:00"). */
 const UTC_BEFORE = /(?<![\p{L}])(?:utc|gmt)\s*$/iu;
 /**
@@ -49,7 +63,7 @@ const RESET_BEFORE = /(?<![\p{L}])(?:resets?|resetting|renews?|renewal|refresh(?
  * How a written time is marked: plain, UTC, a UTC offset it states or a zone's ("+01:00", "-05:30"), or a zone it
  * doesn't read (`offset`).
  */
-export type TimeMark = "local" | "utc" | "offset" | `${"+" | "-"}${string}`;
+export type TimeMark = "local" | "utc" | "offset" | "cet" | "cest" | `${"+" | "-"}${string}`;
 
 /** An offset as a mark: zero is UTC; one beyond ±14 hours, or not in quarter hours, is no offset there is. */
 function offsetMark(sign: string, hours: string, minutes: string | undefined): TimeMark {
@@ -62,15 +76,24 @@ function offsetMark(sign: string, hours: string, minutes: string | undefined): T
 /** How the text right after a time (and the few characters before it) mark its zone. */
 function zoneOf(after: string, before: string): TimeMark {
   if (UTC_MARK.test(after) || ZULU_MARK.test(after) || UTC_BEFORE.test(before)) return "utc";
-  const gmt = GMT_OFFSET.exec(after) ?? NUMERIC_OFFSET.exec(after);
-  if (gmt) return offsetMark(gmt[1]!, gmt[2]!, gmt[3]);
+  const gmt = GMT_OFFSET.exec(after);
+  if (gmt) {
+    const mark = offsetMark(gmt[1]!, gmt[2]!, gmt[3]);
+    // "GMT+1" and "UTC+01:00" are how mail and calendars write Central European time, often all year round.
+    return mark === "+01:00" ? "cet" : mark;
+  }
+  const numeric = NUMERIC_OFFSET.exec(after);
+  if (numeric) return offsetMark(numeric[1]!, numeric[2]!, numeric[3]);
+  if (OFFSET_BEFORE_WORD.test(after)) return "offset";
   const named = NAMED_ZONE.exec(after);
-  if (named) return offsetMark("+", String(Math.floor(NAMED_ZONES[named[1]!]! / 60)), String(NAMED_ZONES[named[1]!]! % 60));
+  if (named) return NAMED_ZONES[named[1]!]!;
   return UNREAD_ZONE.test(after) ? "offset" : "local";
 }
 
 /** The minutes east of UTC a known offset mark stands for; null for any other mark. */
 export function offsetMinutes(mark: TimeMark): number | null {
+  if (mark === "cet") return 60;
+  if (mark === "cest") return 120;
   const known = /^([+-])(\d{2}):(\d{2})$/.exec(mark);
   if (!known) return null;
   const minutes = Number(known[2]) * 60 + Number(known[3]);
@@ -154,6 +177,17 @@ export function markOf(time: string, times: Map<string, Set<TimeMark>>): TimeMar
   if (marks.has("utc")) return "utc";
   const known = [...marks].filter((mark) => offsetMinutes(mark) !== null);
   return known.length === 1 && marks.size === 1 ? known[0]! : "offset";
+}
+
+/**
+ * Whether a mark holds on a date: Central European standard time ("CET", "MEZ", "GMT+1") only while Central Europe keeps
+ * it, summer time ("CEST", "MESZ") only in summer (the narrow review of 58da52d: "18:00 CET" in July read an hour late).
+ * A time whose mark doesn't hold is dropped, not converted: a wrong time is worse than none. Other marks always hold.
+ */
+export function seasonFits(mark: TimeMark, date: string): boolean {
+  if (mark !== "cet" && mark !== "cest") return true;
+  const summer = fromUtc(date, "12:00", "Europe/Berlin").time === "14:00";
+  return mark === "cest" ? summer : !summer;
 }
 
 /** A time at `offset` minutes east of UTC (UTC by default) on a date, as the date and time it is in `timeZone`. */
