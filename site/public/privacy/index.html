@@ -92,7 +92,7 @@
         <ul>
           <li>the synced copy of your mail: each message’s text, HTML and details. Attachments stay in Gmail; your server fetches one when you open it;</li>
           <li>what your server works out: categories, summaries, tasks and other details, your rules, a record of each action so it can be undone, and your drafts;</li>
-          <li>a corrections log: each time you, your agent or a label you change in Gmail overrides what your server’s AI decided (a thread’s category, or whether it is a task), the thread’s id, what the AI said, what was chosen and which model said it. No mail content. It stays on your server, for at most 365 days, and is never sent anywhere; only you can read it;</li>
+          <li>a corrections log: each time you, your agent or a label you change in Gmail overrides what your server’s AI decided (a thread’s category, or whether it is a task), the thread’s id, what the AI said and what was chosen (for a task, the AI’s short task line and date while the mail is kept; never mail text), and which model said it. Once the mail or its inbox is removed from the server, the task line and date are cleared and only the kind of change is kept. It stays on your server, for at most 365 days, and is never sent anywhere; only you can read it;</li>
           <li>your Google access: the refresh token Google issues to your server, stored encrypted (AES-256-GCM) and never shown by the server’s API, events or logs; an IMAP mailbox’s password, your AI key and a Browser Use key are kept the same way;</li>
           <li>your owner password, kept only as a salted hash, and the owner email, if one was given;</li>
           <li>copies of pictures from mail you opened (at most 256 MB; each is removed after 30 days unseen) and organisations’ website icons.</li>
@@ -127,7 +127,7 @@
         <h2>Keeping and deleting</h2>
         <ul>
           <li>Your server keeps its copy while a mailbox is connected.</li>
-          <li><strong>Removing an inbox</strong> in Usual Mail deletes the server’s copy of its mail, summaries, tasks, rules, history, corrections, drafts and kept pictures, and asks Google to revoke Usual Mail’s access. The labels it created in Gmail stay; you can delete them in Gmail.</li>
+          <li><strong>Removing an inbox</strong> in Usual Mail deletes the server’s copy of its mail, summaries, tasks, rules, history, drafts and kept pictures, clears the task lines and dates from its corrections (the rest of each correction is kept, for at most 365 days), and asks Google to revoke Usual Mail’s access. The labels it created in Gmail stay; you can delete them in Gmail.</li>
           <li><strong>Removing the AI key</strong> stops all sending to the AI service.</li>
           <li>You can revoke Usual Mail’s access at any time in your Google Account, under <a href="https://myaccount.google.com/connections">Third-party apps and services</a>. Usual Mail then stops reading your Gmail and asks you to sign in again.</li>
           <li>Organisations’ icons are forgotten when no mail has needed them for 180 days. The server counts its AI requests by the hour for 90 days, with nothing of your mail in the counts. Corrections are kept for at most 365 days.</li>
