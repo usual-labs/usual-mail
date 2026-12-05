@@ -51,6 +51,8 @@ final class FeedSeen {
     @ObservationIgnored private var frames: [String: Frame] = [:]
     /// The part of the scroll view on screen, between the bars over it.
     @ObservationIgnored private var visible: ClosedRange<Double>?
+    /// How tall a post's header is: stuck at the top, it covers that much of the post under it (`shown`).
+    @ObservationIgnored private var headerHeight: Double = 0
     /// The `toTop` the feed on screen last went to the top for: one it missed while it wasn't there (a re-split while
     /// a mail or search was open) it applies when it comes back. Observed, so the feed records its place again once it
     /// has.
@@ -167,23 +169,50 @@ final class FeedSeen {
     func visible(_ range: ClosedRange<Double>) {
         guard range != visible else { return }
         visible = range
+        moveEveryPost()
+    }
+
+    /// A post's header is `height` tall, stuck at the top over its post (the review of 2026-12-05: a post's last lines
+    /// under its own header aren't on screen).
+    func header(height: Double) {
+        guard height != headerHeight else { return }
+        headerHeight = height
+        moveEveryPost()
+    }
+
+    /// The part of the feed a post is seen in: what is on screen less the header stuck at its top.
+    private var shown: ClosedRange<Double>? {
+        visible.map { min($0.lowerBound + headerHeight, $0.upperBound)...$0.upperBound }
+    }
+
+    /// Tells the watch where every built post is now.
+    private func moveEveryPost() {
         let now = clock()
         var seen: [String] = []
         for id in frames.keys { seen += watch.move(id, to: place(of: id), at: now) }
         counted(seen)
     }
 
-    /// A built post moved, or its mail came; nil once it is no longer built.
+    /// A built post moved, or its mail came; nil once it is no longer built. A post taken down while the person's own
+    /// scroll moves the feed, its last frame already reaching above the top, left by the top, though a fast step can
+    /// take it down before a frame with its end past the top comes (the review of 2026-12-05: with the headers stuck a
+    /// post isn't kept built for long once it leaves): it is told the watch as scrolled past first, the glimpse rule
+    /// still applying.
     func place(_ id: String, _ frame: Frame?) {
         guard frame != frames[id] else { return }
+        if frame == nil, let last = frames[id], last.ready, let shown, watch.userScrolling,
+            last.top < shown.lowerBound
+        {
+            counted(watch.move(id, to: .past, at: clock()))
+        }
         frames[id] = frame
         counted(watch.move(id, to: place(of: id), at: clock()))
     }
 
     /// Where a post is now, as the watch is told.
     func place(of id: String) -> FeedSeenWatch.Place {
-        guard let frame = frames[id], frame.ready, let visible else { return .ahead }
-        return FeedSeenWatch.Place(top: frame.top, end: frame.end, visible: visible)
+        guard let frame = frames[id], frame.ready, let shown else { return .ahead }
+        return FeedSeenWatch.Place(top: frame.top, end: frame.end, visible: shown)
     }
 
     /// Whether scrolling may mark a post read: it was new when the feed was shown and its unread stamp hasn't moved

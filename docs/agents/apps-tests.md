@@ -155,9 +155,16 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
     Since 2026-12-05, with the headers stuck on the Mac: the person's quick scroll carrying both new posts off the top
     before they could be read in place marks them as scrolled past (seen failing with that rule taken out); the app's
     scroll goes down in 50-point steps with a layout after each, as a post jumped past by code isn't kept built and
-    reads `ahead`, and checks that each new post was seen `past` and none marked. `FeedTests` pins `FeedView.pinned` and
-    the header's 10 points above and below; `TrackpadHostedTests` that AppKit finds a SwiftUI header drawn over a wide
-    mail, not the mail, so a swipe begun on a stuck header swipes its post.
+    reads `ahead`, and checks that each new post was seen `past` and none marked. `TrackpadHostedTests` checks that
+    AppKit finds a SwiftUI header drawn over a wide mail, not the mail, so a swipe begun on a stuck header swipes its
+    post.
+    After the review of 2026-12-05 (each seen failing with its fix taken out): ten long posts (90 paragraphs each) are
+    scrolled through by the person in 60- and 90-point steps, and every one is marked, also those the list took down
+    during the scroll (at 90 points some went unmarked before); `Stuck` scrolls a long post under its header and finds
+    the header standing at the top while the post's top has gone above it (it fails with the headers unpinned),
+    replacing `FeedTests`' check of the constants. `FeedSeenTests`: a post's lines under the stuck header aren't on
+    screen, so a post whose end sits there is `past`, not `endShown`; a post taken down while the person scrolls it
+    off the top counts; one taken down off the bottom, or not during the person's scroll, doesn't.
   - **After the second review** (each new test seen failing with its fix taken out):
     - `UnreadStampTests` (Kit): reading and marking unread here, events from another device and a refresh changing a
       thread's stamp; a change that leaves the flag (a summary) and a refresh one version newer leaving it; a refresh
@@ -324,7 +331,13 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
   To, Cc and Bcc, but on From only when the inbox sent it; which lines show (To, Cc, Bcc, List only when they say
   something; the Inbox line only for the message's own inbox); every address in its order; three shown and "and N more"
   past four, everyone once opened; the date where the person is (a day apart in Berlin and Los Angeles); the inbox's
-  words; the sample's contract mail; the control's VoiceOver value and tooltip.
+  words; the sample's contract mail; the control's VoiceOver value and tooltip. Since the review of 2026-12-05: any of
+  the person's inboxes' addresses is "you", plus and dot aliases aren't. `MailPageTests.whichMessagesHaveTheirOwnDetails`:
+  every message but the header's has its own chevron, none in a mail of one message, and a newer message moves the
+  header's on; the chevron's VoiceOver name for a sender and for the person's own. `MessageDetailsHostedTests`: on the
+  Mac, with the words selectable, a click sent through the window (a titled, key window far off any screen; a button
+  in a window that isn't key takes no first click) on "and N more" opens the rest (it fails with the click moved off
+  the button).
 - `UnreachableWordsTests`: an unreachable server in words for the common `URLError`s, and no system error code for
   the rest.
 - `HTMLMailTests`: the web view's settings and the page's policy, unchanged.

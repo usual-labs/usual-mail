@@ -30,29 +30,32 @@ struct MessageDetailsTests {
     }
 
     @Test func aPersonIsTheirNameAndAddressOrTheAddressAlone() {
-        let maya = Words.Person(Address(name: "Maya Kim", email: "maya@lumen.example"), ownAddress: nil)
+        let maya = Words.Person(Address(name: "Maya Kim", email: "maya@lumen.example"), ownAddresses: [])
         #expect(maya.name == "Maya Kim")
         #expect(maya.email == "maya@lumen.example")
         #expect(maya.spoken == "Maya Kim, maya@lumen.example")
         // No name, an empty one, one of spaces, or the address again: the address alone.
         for name in [nil, "", "  ", "maya@lumen.example", "MAYA@lumen.example"] {
-            let person = Words.Person(Address(name: name, email: "maya@lumen.example"), ownAddress: nil)
+            let person = Words.Person(Address(name: name, email: "maya@lumen.example"), ownAddresses: [])
             #expect(person.name == nil, "\(String(describing: name))")
             #expect(person.spoken == "maya@lumen.example")
         }
         // A name with spaces around it, trimmed.
-        #expect(Words.Person(Address(name: " Maya ", email: "maya@lumen.example"), ownAddress: nil).name == "Maya")
+        #expect(Words.Person(Address(name: " Maya ", email: "maya@lumen.example"), ownAddresses: []).name == "Maya")
     }
 
     @Test func theInboxsOwnAddressIsYouWhateverItsCase() {
-        let own = Words.Person(Address(name: "Studio", email: "Hello@Studio.example"), ownAddress: inbox.address)
+        let own = Words.Person(Address(name: "Studio", email: "Hello@Studio.example"), ownAddresses: [inbox.address])
         #expect(own.isYou)
         #expect(own.spoken == "Studio, Hello@Studio.example, you")
-        #expect(!Words.Person(Address(email: "sam@studio.example"), ownAddress: inbox.address).isYou)
-        #expect(!Words.Person(Address(email: "hello@studio.example"), ownAddress: nil).isYou)
-        #expect(!Words.Person(Address(email: "hello@studio.example"), ownAddress: " ").isYou)
-        #expect(Words.isOwn(" hello@studio.example ", "HELLO@studio.example "))
-        #expect(!Words.isOwn("hello@studio.example.org", "hello@studio.example"))
+        #expect(!Words.Person(Address(email: "sam@studio.example"), ownAddresses: [inbox.address]).isYou)
+        #expect(!Words.Person(Address(email: "hello@studio.example"), ownAddresses: []).isYou)
+        #expect(!Words.Person(Address(email: "hello@studio.example"), ownAddresses: [" "]).isYou)
+        #expect(Words.isOwn(" hello@studio.example ", among: ["HELLO@studio.example "]))
+        #expect(!Words.isOwn("hello@studio.example.org", among: ["hello@studio.example"]))
+        // Any of the person's inboxes; no aliases.
+        #expect(Words.isOwn("me@home.example", among: ["hello@studio.example", "me@home.example"]))
+        #expect(!Words.isOwn("hello+news@studio.example", among: ["hello@studio.example"]))
     }
 
     @Test func toCcAndBccMarkYouButFromOnlyWhenTheInboxSentIt() {
@@ -68,6 +71,15 @@ struct MessageDetailsTests {
         let sent = Words.rows(for: message(from: you, to: [sam], outgoing: true), inbox: inbox)
         #expect(sent.first { $0.field == .from }?.people.first?.isYou == true)
         #expect(sent.first { $0.field == .to }?.people.first?.isYou == false)
+    }
+
+    @Test func anyOfThePersonsInboxesIsYou() {
+        // Mail to Northwind that also went to the person's home address: both are theirs.
+        let both = message(to: [Address(email: "hello@studio.example"), Address(email: "me@home.example")])
+        let rows = Words.rows(for: both, inbox: inbox, ownAddresses: ["hello@studio.example", "me@home.example"])
+        #expect(rows.first { $0.field == .to }?.people.map(\.isYou) == [true, true])
+        // Given no list, the message's inbox's alone.
+        #expect(Words.rows(for: both, inbox: inbox).first { $0.field == .to }?.people.map(\.isYou) == [true, false])
     }
 
     @Test func linesShowOnlyWhenTheyHaveSomethingToSay() {

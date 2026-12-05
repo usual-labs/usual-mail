@@ -176,22 +176,26 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   spring; with Reduce Motion a quick fade, and the chevron flips without turning. It lists From (name and address; "you"
   only on the inbox's own sent mail, by `Message.outgoing`), then To, Cc and Bcc, each only when it names someone (Bcc
   only shows on the inbox's own sent mail, as received mail doesn't carry it): a person's name in ink and the address in
-  grey, or the address alone, and the inbox's own address tagged "you". A line of more than four shows three and "and N
-  more", which opens the rest. Then the full date and time where the person is, the inbox it came to with its icon
-  ("Northwind Studio · hello@northwind.example", which answers which of five inboxes got it), and the List-Id when there
-  is one. Every address has Copy Address in its menu (a long press on the iPhone, a right click on the Mac, a VoiceOver
-  action); the Inbox line copies its address and the List line its id. The header's line opens the details of the
-  message it shows (the newest someone else wrote); they come first in what scrolls, right under the bar, so a long list
-  scrolls with the mail rather than filling the bar, and opening them scrolls to the top (`ScrollPosition`; another mail
-  opens at its top). In a thread each open message's line has its own chevron, except that message's. An earlier
-  message's line still folds it, so there its chevron alone opens the details; the newest's line opens them itself.
-  Another mail, or a newer message, starts closed. VoiceOver hears the line, "Expanded" or "Collapsed", and a hint; the
-  Mac's tooltip says "Show details" or "Hide details". The header's line is a button now, so its words no longer select,
-  and the details' words don't select either (known-issues.md: text selection takes a grid's taps on the iPhone); Copy
-  Address takes their place. Reply-To isn't in the contract, so it isn't shown. Tried on an iPhone 18 Pro simulator and
-  the Mac with the sample (`-UsualMailRecipients YES` sends thr_16 to two people and copies it to five): opening, "and 2
-  more", Copy Address (the simulator's pasteboard held the address), closing, VoiceOver's value; not with VoiceOver
-  itself, a real trackpad or a phone.
+  grey, or the address alone, and the address of any of the person's inboxes tagged "you" (exactly as written; no plus
+  or dot aliases; the review of 2026-12-05). A line of more than four shows three and "and N more", which opens the
+  rest. Then the full date and time where the person is, the inbox it came to with its icon ("Northwind Studio ·
+  hello@northwind.example", which answers which of five inboxes got it), and the List-Id when there is one. Every
+  address has Copy Address in its menu (a long press on the iPhone, a right click on the Mac, a VoiceOver action); the
+  Inbox line copies its address and the List line its id. The header's line opens the details of the message it shows
+  (the newest someone else wrote); they come first in what scrolls, right under the bar, so a long list scrolls with the
+  mail rather than filling the bar, and opening them scrolls to the top (`ScrollPosition`; another mail opens at its
+  top). In a thread each open message's line has its own chevron, except that message's. An earlier message's line still
+  folds it, so there its chevron alone opens the details; the newest's line opens them itself. An earlier message's
+  chevron is 44 points to press and named for whose message ("Details of Maya Kim's message", "Details of your
+  message"). Another mail starts closed, also one opened in place (`Navigation.open`, the code pill), and a newer
+  message that folds the newest closes the newest's details (`MailPage.ownDetails` says which lines have their own). VoiceOver hears the line, "Expanded" or "Collapsed", and a hint; the Mac's tooltip says "Show details" or
+  "Hide details". The header's line is a button now, so its words no longer select. The details' Date, Inbox and List
+  words select on the Mac, where a click on "and N more" beside them still lands (`MessageDetailsHostedTests`, through
+  AppKit's hit-testing); not on the iPhone, where selection took that button's taps (known-issues.md), so there the
+  Inbox and List lines copy from their menus. Copy Address is on every person's line. Reply-To isn't in the contract, so
+  it isn't shown. Tried on an iPhone 18 Pro simulator and the Mac with the sample (`-UsualMailRecipients YES` sends
+  thr_16 to two people and copies it to five): opening, "and 2 more", Copy Address (the simulator's pasteboard held the
+  address), closing, VoiceOver's value; not with VoiceOver itself, a real trackpad or a phone.
 - **Reading, before the mail page** (replaced): clicking an item turned the card into the email: a glass "Home" button
   (Esc too), the subject, the summary (plain text), "why it's here" (`WhyWords`: the category and who decided it, with
   a rule's or agent's reason: "Invoice, sorted by the AI", "Receipt, as your mailbox files it", "Not sorted yet"),

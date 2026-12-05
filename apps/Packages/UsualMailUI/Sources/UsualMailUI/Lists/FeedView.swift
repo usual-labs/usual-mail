@@ -226,6 +226,12 @@ private struct FeedSection: View {
             }
         } header: {
             FeedPostHeader(thread: thread, inbox: inbox, open: open)
+                // Stuck at the top it covers the post under it: the feed counts a post's lines as shown below it.
+                .onGeometryChange(for: Double.self) {
+                    Double($0.size.height)
+                } action: {
+                    seen.header(height: $0)
+                }
                 .swipes(.feed, [thread], model: swipe, part: .top)
                 // The post the feed keeps its place by (`scrollPosition`).
                 .id(thread.id)
@@ -260,6 +266,9 @@ struct FeedPostHeader: View {
     @Environment(MailStore.self) private var store
     /// Whether it is stuck to the top of the feed.
     @State private var stuck = false
+    /// Whether it stands at the top of the feed, as a stuck header does (its post scrolling under it); one pushed away
+    /// by the next is stuck but above it.
+    @State private var atTop = false
 
     /// The room above and below its row, for the ground it sticks on (on the Mac 0 and 8 until it stuck there too).
     static let above: CGFloat = 10
@@ -298,10 +307,15 @@ struct FeedPostHeader: View {
         .padding(.bottom, Self.below)
         .background { stuckGround }
         // Stuck once its top reaches the top of the feed's scroll view.
-        .onGeometryChange(for: Bool.self) {
-            $0.frame(in: .scrollView).minY <= 0.5
-        } action: {
-            stuck = $0
+        .onGeometryChange(for: Double.self) {
+            Double($0.frame(in: .scrollView).minY)
+        } action: { top in
+            stuck = top <= 0.5
+            atTop = abs(top) <= 0.5
+        }
+        // Where the header at the top of the feed is, for the layout tests (`LayoutMarks`); nothing in the app reads it.
+        .overlay {
+            if atTop { Color.clear.layoutMark(.stuckHeader) }
         }
         .animation(.easeOut(duration: 0.15), value: stuck)
     }

@@ -17,6 +17,27 @@ struct MailPageTests {
         #expect(MailPage.senderLine(Address(name: "", email: "maya@studio.example")) == "maya@studio.example")
     }
 
+    @Test func whichMessagesHaveTheirOwnDetails() throws {
+        func message(_ id: String, outgoing: Bool = false, name: String = "Maya Kim") -> Message {
+            Message(
+                id: id, threadId: "thr_1", inboxId: "inb_northwind",
+                from: Address(name: name, email: "maya@lumen.example"),
+                date: Date(timeIntervalSince1970: 0), subject: "s", outgoing: outgoing)
+        }
+        // A thread of one message: the header's line alone.
+        #expect(MailPage.ownDetails(in: [message("a")], header: "a").isEmpty)
+        // The person's own reply is the newest: it gets its details; the header shows the newest someone else wrote,
+        // which doesn't get a second chevron; an earlier one does.
+        let thread = [message("first"), message("latest_in"), message("reply", outgoing: true)]
+        let detail = ThreadDetail(thread: try #require(sample.threads.first), messages: thread, drafts: [])
+        let header = MailPage.latestIncoming(detail)?.id
+        #expect(header == "latest_in")
+        #expect(MailPage.ownDetails(in: thread, header: header) == ["first", "reply"])
+        // VoiceOver names whose message each button is.
+        #expect(MailPage.detailsLabel(for: message("first")) == "Details of Maya Kim's message")
+        #expect(MailPage.detailsLabel(for: message("reply", outgoing: true)) == "Details of your message")
+    }
+
     @Test func theSummaryBoxOnlyWithASummary() throws {
         var thread = try #require(sample.threads.first { $0.id == "thr_1" })
         let inbox = sample.inboxes.first { $0.id == thread.inboxId }

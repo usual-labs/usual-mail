@@ -106,6 +106,48 @@ struct FeedSeenTests {
         #expect(seen.showing == FeedShowing(feed(store)))
     }
 
+    @Test func aPostsLinesUnderItsStuckHeaderArentOnScreen() async throws {
+        let store = try await MailStore.sample()
+        let seen = watching(feed(store), marks: Marks())
+        seen.place("thr_8", frame(-600, 30))
+        #expect(seen.place(of: "thr_8") == .endShown)
+        // A 40-point header stuck at the top covers its last 30 points: scrolled past.
+        seen.header(height: 40)
+        #expect(seen.place(of: "thr_8") == .past)
+        seen.place("thr_4", frame(10, 700))
+        #expect(seen.place(of: "thr_4") == .endShown)
+    }
+
+    @Test func aPostTakenDownAsThePersonScrollsItOffTheTopCounts() async throws {
+        // The review of 2026-12-05: a fast step takes a long post down before a frame past the top comes.
+        let store = try await MailStore.sample()
+        let marks = Marks()
+        let clock = Clock()
+        let seen = watching(feed(store), marks: marks, clock: clock)
+        seen.place("thr_8", frame(100, 1_700))
+        clock.advance(1)
+        seen.scrolling(true)
+        seen.place("thr_8", frame(-1_500, 60))
+        clock.advance(0.05)
+        seen.place("thr_8", nil)
+        seen.scrolling(false)
+        try await waitFor { !marks.calls.isEmpty }
+        #expect(marks.calls.flatMap { $0 } == ["thr_8"])
+        // One taken down off the bottom, or not by the person, doesn't.
+        let others = Marks()
+        let quiet = watching(feed(store), marks: others, clock: clock)
+        quiet.place("thr_4", frame(100, 1_700))
+        clock.advance(1)
+        quiet.place("thr_4", frame(-1_500, 60))
+        quiet.place("thr_4", nil)
+        quiet.scrolling(true)
+        quiet.place("thr_8", frame(700, 2_300))
+        quiet.place("thr_8", nil)
+        quiet.scrolling(false)
+        try await Task.sleep(for: FeedSeen.batch + .milliseconds(200))
+        #expect(others.calls.isEmpty)
+    }
+
     @Test func postsTheNewOnesScrolledPastAreMarkedTogether() async throws {
         let store = try await MailStore.sample()
         let marks = Marks()

@@ -174,6 +174,10 @@ struct LayoutMarks: PreferenceKey {
 
 enum LayoutMark: Hashable, Sendable {
     case card, viewport, file, drop, fileNote, promptActions, disclosure, connectButton
+    /// The mail page's details' "and N more" (`MessageDetails`).
+    case detailsMore
+    /// The Feed's post header standing at the top of the feed (`FeedPostHeader`).
+    case stuckHeader
 }
 
 extension View {

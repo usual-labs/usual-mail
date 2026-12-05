@@ -11,10 +11,13 @@ struct MessageDetails: View {
     /// The lines whose people all show, after "and N more" was pressed.
     @State private var opened: Set<MessageDetailsWords.Field> = []
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(MailStore.self) private var store
 
     var body: some View {
         Grid(alignment: .leadingFirstTextBaseline, horizontalSpacing: 12, verticalSpacing: 6) {
-            ForEach(MessageDetailsWords.rows(for: message, inbox: inbox)) { row in
+            // "you" on any of the person's inboxes' addresses, not only this one's.
+            let mine = store.lists.inboxes.map(\.address)
+            ForEach(MessageDetailsWords.rows(for: message, inbox: inbox, ownAddresses: mine)) { row in
                 GridRow {
                     Text(verbatim: row.field.title)
                         .font(Theme.sans(12))
@@ -35,17 +38,24 @@ struct MessageDetails: View {
         if let words = row.words {
             HStack(alignment: .firstTextBaseline, spacing: 6) {
                 if row.field == .inbox, let inbox { Icon(inbox.icon).view(size: 12, tint: Theme.secondary) }
-                // No text selection: on the iPhone it takes the taps of the "and N more" beside it in the grid.
                 Text(verbatim: words)
                     .font(Theme.sans(12))
                     .foregroundStyle(Theme.body)
+                    // Selectable on the Mac, where a click on the "and N more" beside it still lands
+                    // (`MessageDetailsHostedTests`). Not on the iPhone, where selection took its taps (known-issues.md);
+                    // there the Inbox and List lines copy from their menus.
+                    #if os(macOS)
+                        .textSelection(.enabled)
+                    #endif
             }
-            .contextMenu {
-                if row.field == .inbox, let inbox { CopyAddress(email: inbox.address) }
-                if row.field == .list {
-                    Button("Copy List ID", systemImage: "doc.on.doc") { Pasteboard.copy(words) }
+            #if os(iOS)
+                .contextMenu {
+                    if row.field == .inbox, let inbox { CopyAddress(email: inbox.address) }
+                    if row.field == .list {
+                        Button("Copy List ID", systemImage: "doc.on.doc") { Pasteboard.copy(words) }
+                    }
                 }
-            }
+            #endif
         } else {
             let split = MessageDetailsWords.split(row.people.count, all: opened.contains(row.field))
             VStack(alignment: .leading, spacing: 4) {
@@ -62,6 +72,7 @@ struct MessageDetails: View {
                     }
                     .buttonStyle(PlainControlStyle())
                     .accessibilityHint("Shows everyone on this line.")
+                    .layoutMark(.detailsMore)
                 }
             }
         }

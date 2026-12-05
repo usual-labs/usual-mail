@@ -34,8 +34,8 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
   again only when its message count or last time changes. Opening a post marks it read, and so, since 2026-11-29,
   does scrolling through it (below). Coming back from the mail page, or to the mail stack, finds the feed at the post that was at its top (its header's
   id, `scrollPosition(id:)` through `ScrollPlaces.top(_:)`; a post's height is known only once its mail is laid out).
-  Each HTML post is its own web view (likely its own
-  WebKit process, and posts scrolled past stay alive), not measured yet.
+  Each HTML post is its own web view (likely its own WebKit process; since the headers stuck on 2026-12-05 a post
+  scrolled past is taken down soon after it leaves, below), not measured yet.
   **The headers stick on the Mac too** since 2026-12-05 (the owner's words: "In the desktop app, in the feeds, the
   header won't stick when we scroll. We have it on the iPhone, we don't have it on the desktop. Also put it there"): the
   iPhone's pinned section headers (`FeedView.pinned`, apps-phone.md), on the card's ground with a hairline while stuck,
@@ -47,9 +47,15 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
   swipe begun on it moves the header and its post, Archive behind, and springs back; the "1 new post" capsule over it,
   its shield keeping a swipe there off the post (`TrackpadHostedTests`: AppKit finds a header's hosting view over a wide
   mail, not the mail). Not checked: a real click on a stuck header (posted clicks don't reach the app either) and a real
-  trackpad. With the headers stuck a post above the screen isn't kept built for long: one jumped past by code reads
-  `ahead` to `FeedSeen`, never `past`; the person's own scroll still sees each post leave by the top while it is built,
-  so scrolling past still marks it (`FeedViewSeenTests`).
+  trackpad. With the headers stuck a post isn't kept built for long once it leaves: about 50 to 75 points after its end
+  leaves the top it is taken down, so one jumped past by code reads `ahead` to `FeedSeen`, never `past`, and a fast step
+  of the person's own scroll could take it down before a frame past the top came: the review of 2026-12-05 found ten
+  long posts at 60-point steps 6 of 8 marked (8 of 8 before the headers stuck), at 90-point steps 4 of 8 (6 of 8
+  before). Since then a post taken down while the person's scroll moves the feed, its last frame reaching above the top,
+  counts as having left by the top (`FeedSeen.place`, the glimpse rule kept): all eight at both steps
+  (`FeedViewSeenTests`, `FeedSeenTests`). What counts as on screen leaves out the stuck header's height
+  (`FeedSeen.header(height:)`), so a post's last lines under its own header aren't seen. The header standing at the top
+  is a layout mark (`.stuckHeader`) a hosted test reads.
 - **The Feed's new and seen posts** (`Lists/FeedSeen.swift`, `FeedMarker.swift`; the Kit's `Seen/`; the owner's words of
   2026-11-29, [decisions.md](decisions.md)). Seen is the read state, as everywhere else, so a post seen is read on the
   server and in Gmail.
@@ -62,9 +68,10 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
     - Nothing counts until the person has scrolled the feed in this showing (`ScrollPhase` interacting or
       decelerating, `FeedView.isPersonsScroll`; a Mac's wheel reports interacting too, a scroll the app makes reports
       nothing). A feed that fits on the screen marks nothing by being looked at; opening a post still does.
-    - **Scrolled past:** a post the person's scroll moves off the top after at least 0.3 s on screen. Posts moved off
-      the top by layout (posts above leaving or growing, a page measured again, another profile, the feed going back
-      to its kept place) never count.
+    - **Scrolled past:** a post the person's scroll moves off the top (under the stuck header, since 2026-12-05) after
+      at least 0.3 s on screen, or taken down during that scroll with its last frame reaching above the top. Posts
+      moved off the top by layout (posts above leaving or growing, a page measured again, another profile, the feed
+      going back to its kept place) never count.
     - **Read in place:** a post whose mail's end has been on screen for 1 s without a break, once the person has
       scrolled; one read in place before the first scroll counts when it starts.
     - Only while the person looks (`FeedView.looking`): the app in front (on the Mac, the window the key one), no

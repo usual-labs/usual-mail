@@ -29,14 +29,14 @@ enum MessageDetailsWords {
         /// Nil when the address has no name, or its name is only the address again.
         let name: String?
         let email: String
-        /// The inbox's own address (or, on From, mail the inbox sent): shown as "you".
+        /// The address of one of the person's connected inboxes (or, on From, mail the inbox sent): shown as "you".
         let isYou: Bool
 
-        init(_ address: Address, ownAddress: String?, sentByInbox: Bool = false) {
+        init(_ address: Address, ownAddresses: [String], sentByInbox: Bool = false) {
             let name = address.name?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
             self.name = name.isEmpty || name.caseInsensitiveCompare(address.email) == .orderedSame ? nil : name
             email = address.email
-            isYou = sentByInbox || MessageDetailsWords.isOwn(address.email, ownAddress)
+            isYou = sentByInbox || MessageDetailsWords.isOwn(address.email, among: ownAddresses)
         }
 
         /// What VoiceOver says: "Maya Kim, maya@studio.example, you".
@@ -58,17 +58,21 @@ enum MessageDetailsWords {
     static let fewShown = 3
 
     /// The lines for `message`, from the inbox it came to (`inbox`, ignored unless it is the message's): From; To, Cc and
-    /// Bcc when they name anyone (Bcc only shows on the inbox's own sent mail, as received mail doesn't carry it); the
-    /// date and time where the person is; the inbox's name and address; and the mailing list's id when it has one.
+    /// Bcc when they name anyone (Bcc only shows on the inbox's own sent mail, as received mail doesn't carry it), each
+    /// address of one of the person's inboxes (`ownAddresses`, the message's inbox's alone when not given; exactly as
+    /// written, no plus or dot aliases) tagged "you" (the review of 2026-12-05); the date and time where the person is;
+    /// the inbox's name and address; and the mailing list's id when it has one.
     static func rows(
-        for message: Message, inbox: Inbox?, locale: Locale = .current, timeZone: TimeZone = .current
+        for message: Message, inbox: Inbox?, ownAddresses: [String]? = nil, locale: Locale = .current,
+        timeZone: TimeZone = .current
     ) -> [Row] {
         let own = inbox?.id == message.inboxId ? inbox : nil
-        let people = { (addresses: [Address]) in addresses.map { Person($0, ownAddress: own?.address) } }
+        let mine = ownAddresses ?? [own?.address].compactMap { $0 }
+        let people = { (addresses: [Address]) in addresses.map { Person($0, ownAddresses: mine) } }
         var rows = [
             Row(
                 field: .from,
-                people: [Person(message.from, ownAddress: nil, sentByInbox: message.outgoing)])
+                people: [Person(message.from, ownAddresses: [], sentByInbox: message.outgoing)])
         ]
         for (field, addresses) in [(Field.to, message.to), (.cc, message.cc), (.bcc, message.bcc)]
         where !addresses.isEmpty {
@@ -108,9 +112,12 @@ enum MessageDetailsWords {
         return "\(name) · \(inbox.address)"
     }
 
-    /// Whether `email` is the inbox's own address, ignoring case and spaces around it.
-    static func isOwn(_ email: String, _ own: String?) -> Bool {
-        guard let own = own?.trimmingCharacters(in: .whitespaces), !own.isEmpty else { return false }
-        return email.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare(own) == .orderedSame
+    /// Whether `email` is one of `own`, the person's inboxes' addresses, ignoring case and spaces around them.
+    static func isOwn(_ email: String, among own: [String]) -> Bool {
+        let address = email.trimmingCharacters(in: .whitespaces)
+        return own.contains { mine in
+            let mine = mine.trimmingCharacters(in: .whitespaces)
+            return !mine.isEmpty && address.caseInsensitiveCompare(mine) == .orderedSame
+        }
     }
 }

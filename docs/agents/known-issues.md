@@ -1719,7 +1719,9 @@ In the mail page's details (`MessageDetails`, a `Grid`), `.textSelection(.enable
 the tap landed, a marker its action would have copied never reached the pasteboard, and long presses for the addresses'
 menus still worked. Without the modifier the button works. On the Mac, pressing it through accessibility worked either
 way, which doesn't test hit-testing. Keep text selection out of a grid or stack that also holds buttons on the iPhone,
-or check a tap on the device.
+or check a tap on the device. On the Mac a real click on the button beside selectable words lands
+(`MessageDetailsHostedTests` clicks it through AppKit's hit-testing in a key window), so the details' words select
+there since the review of 2026-12-05.
 
 Seen at the same time, on the Mac: a mail page whose window isn't key draws the bar's hard scroll edge (a line under the
 header) even with nothing scrolled under it. Pressing a control through accessibility from another app leaves the window

@@ -32,7 +32,12 @@ struct ReadingView: View {
                 withAnimation(DetailsToggle.animation(reduceMotion: reduceMotion)) { scroll.scrollTo(edge: .top) }
             }
             // Another mail opens at its top.
-            .onChange(of: threadID) { scroll = ScrollPosition(edge: .top) }
+            .onChange(of: threadID) {
+                scroll = ScrollPosition(edge: .top)
+                // Another mail in place (`Navigation.open`, the code pill) starts with its details closed, even one
+                // whose details were open before (the review of 2026-12-05).
+                headerDetails = nil
+            }
             .task(id: threadID) { await store.open(threadID: threadID) }
     }
 
@@ -64,6 +69,8 @@ struct ReadingView: View {
                     MailMessages(
                         messages: detail.messages, client: store.apiClient, inbox: inbox, headerMessageID: latest?.id
                     )
+                    // Each mail its own folds and details.
+                    .id(threadID)
                     .revealOnAppear(delay: Motion.delay(at: 2))
                 } else {
                     ProgressView().controlSize(.small).frame(maxWidth: .infinity)
@@ -196,11 +203,15 @@ private struct MailMessages: View {
                 if !newest { Divider().opacity(0.5) }
             }
         }
+        // A newer message folds the newest: its details close with it, and don't open again when it is unfolded.
+        .onChange(of: messages.map(\.id)) { _, ids in
+            detailed = detailed.filter { $0 == ids.last || unfolded.contains($0) }
+        }
     }
 
     /// An open message's line, with its details' chevron unless the header has them; `fold` folds it.
     private func line(_ message: Message, fold: (() -> Void)? = nil) -> MessageLine {
-        let own = message.id != headerMessageID
+        let own = MailPage.ownDetails(in: messages, header: headerMessageID).contains(message.id)
         return MessageLine(
             message: message, expanded: own ? detailed.contains(message.id) : nil,
             toggle: {
@@ -239,10 +250,12 @@ private struct MessageLine: View {
                 if let expanded {
                     Button(action: toggle) {
                         DetailsChevron(expanded: expanded)
-                            .contentShape(Rectangle().inset(by: -10))
+                            // 44 points to press, the least Apple asks for a touch, the line staying as tall as it was.
+                            .contentShape(Rectangle().inset(by: -14))
                     }
                     .buttonStyle(PlainControlStyle())
-                    .accessibilityLabel("Details")
+                    // Named for whose message, so VoiceOver's list of buttons isn't "Details, Details…".
+                    .accessibilityLabel(MailPage.detailsLabel(for: message))
                     .detailsToggle(expanded)
                 }
             }
@@ -370,6 +383,20 @@ enum MailPage {
     /// own mail, whose "You" lines always show initials.
     static func picture(of message: Message) -> SenderPicture? {
         message.outgoing ? nil : message.avatar
+    }
+
+    /// The messages of a thread whose line on the mail page has its own details (`MessageLine`): every one but the
+    /// message the header's sender line shows, whose details open there; none in a thread of one message, whose line
+    /// is the header's alone.
+    static func ownDetails(in messages: [Message], header: String?) -> Set<String> {
+        guard messages.count > 1 else { return [] }
+        return Set(messages.map(\.id).filter { $0 != header })
+    }
+
+    /// VoiceOver's name for an earlier message's details button: "Details of Maya Kim's message", "Details of your
+    /// message".
+    static func detailsLabel(for message: Message) -> String {
+        message.outgoing ? "Details of your message" : "Details of \(message.from.displayName)'s message"
     }
 
     /// The newest message someone else wrote, or the newest of all.

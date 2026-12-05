@@ -148,6 +148,95 @@ struct FeedViewSeenTests {
         #expect(Set(marks.calls.flatMap { $0 }) == ["thr_8", "thr_4"])
     }
 
+    /// The sample's feed as ten long new posts (about 1,600 points each) and nothing else, newest first `long_0`.
+    private func longFeed() -> SampleData {
+        var data = SampleData.bundled
+        let newsletters = Set(data.threads.filter { $0.category == .newsletter }.map(\.id))
+        data.threads.removeAll { newsletters.contains($0.id) }
+        data.messages.removeAll { newsletters.contains($0.threadId) }
+        let text = (1...90).map { "Paragraph \($0) of a long issue, with enough words to fill its line." }
+            .joined(separator: "\n")
+        for index in 0..<10 {
+            let at = data.now.addingTimeInterval(-Double(index + 1) * 3600)
+            data.threads.append(
+                MailThread(
+                    id: "long_\(index)", inboxId: "inb_northwind", subject: "Issue \(index)", lastMessageAt: at,
+                    unread: true, category: .newsletter, sender: "news\(index)@weekly.example",
+                    summary: "Issue \(index), long."))
+            data.messages.append(
+                Message(
+                    id: "msg_long_\(index)", threadId: "long_\(index)", inboxId: "inb_northwind",
+                    from: Address(name: "Weekly \(index)", email: "news\(index)@weekly.example"), date: at,
+                    subject: "Issue \(index)", text: text, unread: true))
+        }
+        return data
+    }
+
+    /// The review of 2026-12-05: with the headers stuck, a post isn't kept built for long once its end leaves the top,
+    /// so a fast scroll's step could take a post from on screen straight to unbuilt, never seen leaving by the top.
+    /// Every post the person's quick scroll carries off the top counts, at 60 and at 90 points a step.
+    @Test(arguments: [60, 90])
+    func aFastScrollPastLongPostsMarksEachOne(step: Int32) async throws {
+        let store = try await MailStore.sample(longFeed())
+        let seen = FeedSeen()
+        let marks = Marks()
+        seen.mark = { ids in marks.calls.append(ids) }
+        let feed = Hosted(FeedView(inboxId: nil, posts: FeedPosts(), seen: seen, open: { _ in }).environment(store))
+        defer { feed.close() }
+        try await waitFor {
+            feed.host.layoutSubtreeIfNeeded()
+            return seen.place(of: "long_0") != .ahead
+        }
+        seen.inFront(true)
+        try await Task.sleep(for: .seconds(FeedSeenWatch.glimpse) + .milliseconds(100))
+        // Down the whole feed in one gesture, a step every 20 ms.
+        try await feed.scrollByHand(-step, steps: 18_000 / Int(step))
+        try await Task.sleep(for: FeedSeen.batch + .milliseconds(300))
+        let marked = Set(marks.calls.flatMap { $0 })
+        // The first eight are well past the top by the end; the last two may still be on screen.
+        let past = Set((0..<8).map { "long_\($0)" })
+        #expect(past.isSubset(of: marked), "missed \(past.subtracting(marked).sorted())")
+    }
+
+    /// Where the header standing at the top of the feed is, if one is.
+    private final class Stuck {
+        var frame: CGRect?
+    }
+
+    /// The posts' headers stick, on the Mac as on the iPhone (the owner's words of 2026-12-05: "In the desktop app, in
+    /// the feeds, the header won't stick when we scroll"): scrolled into the first long post, its header stands at the
+    /// top of the feed; not stuck, it would have scrolled away with the post's start.
+    @Test func aPostsHeaderStandsAtTheTopWhileItsPostScrollsUnderIt() async throws {
+        let store = try await MailStore.sample(longFeed())
+        let seen = FeedSeen()
+        let stuck = Stuck()
+        let view = FeedView(inboxId: nil, posts: FeedPosts(), seen: seen, open: { _ in })
+            .environment(store)
+            .overlayPreferenceValue(LayoutMarks.self) { marks in
+                GeometryReader { proxy in
+                    let frame = marks[.stuckHeader].map { proxy[$0] }
+                    Color.clear
+                        .onAppear { stuck.frame = frame }
+                        .onChange(of: frame) { _, now in stuck.frame = now }
+                }
+            }
+        let feed = Hosted(view)
+        defer { feed.close() }
+        try await waitFor {
+            feed.host.layoutSubtreeIfNeeded()
+            return seen.place(of: "long_0") != .ahead
+        }
+        // At the feed's top no header is stuck yet.
+        #expect(stuck.frame == nil)
+        feed.scrollByCode(to: 800)
+        try await waitFor(seconds: 3) {
+            feed.host.layoutSubtreeIfNeeded()
+            return stuck.frame != nil
+        }
+        let frame = try #require(stuck.frame)
+        #expect(abs(frame.minY) < 1, "\(frame)")
+    }
+
     @Test func aScrollTheAppMakesMarksNothing() async throws {
         let store = try await MailStore.sample(textOnly())
         let seen = FeedSeen()
