@@ -72,16 +72,12 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
   2026-12-05; open, pre-existing). It asserts that no log line holds "59" (from the answer's amount), but log lines
   hold random thread ids, which can contain "59". Seen once in a full run; passed on every rerun. Fix later: assert on
   the drop lines only, or use an amount no id can hold.
-- **A snoozed older thread that comes back hides its group's live task in the Tasks tab** (core's `tabRows`, found
-  2026-12-05 while building one AI task per group; open, for the coordinator). `tabRows` lets the group's latest
-  arrival decide (`threadArrival`: a passed come-back time counts), while the server keeps the AI's task on the newest
-  by mail. A group whose older thread was snoozed and has come back shows that thread (no task) as an Updates row, and
-  the newest thread's open task has no Tasks row until the older one is checked. Before the rule, the older thread's
-  stale task showed instead. A fix would let the Tasks row come from the group's newest thread with an open task, or
-  decide by mail; it changes `tabRows` and the apps' parity fixture.
-- **A task the AI ended kept its Tasks label until another write** (server, found and fixed 2026-12-05): `saveThreadState`
-  compared `columns.task ?? row.task`, so a served task going to null without an action (the AI's newer answer, a
-  superseded task) wrote nothing back. Fixed; the label goes with the next write-back.
+- **`counts.tasks` counts threads, the Tasks tab rows** (core and server, 2026-12-05; open, small, by design). The count
+  is the Tasks list's length, time-independent: a past appointment counts until it is checked, though the apps leave it
+  out by the person's date, and a notification group with two open tasks (a person's, an agent's or a rule's own on an
+  older thread beside the AI's on the newest) counts two for its one row (`tabRows`, carried by the latest arrival's).
+  With one open task per group, the AI's case, they agree (tested in `tasks-rules` and `tasks-groups`). The apps don't
+  show `counts.tasks` today.
 - **The Tasks label stays on a past appointment until the inbox's next sync** (server, 2026-12-05; small). The server
   has no midnight pass: `labelledPastAppointments` runs after each sync (every poll), so the label goes within a poll of
   the day passing in the server's time zone, which may differ from the person's. The task stays on the thread; apps
@@ -978,6 +974,18 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
 
 ## Fixed
 
+- **A snoozed older thread that came back hid its group's live task in the Tasks tab** (core's `tabRows`, found
+  2026-12-05 while building one AI task per group; fixed the same day at the coordinator's word). `tabRows` let the
+  group's latest arrival decide (`threadArrival`: a passed come-back time counts), while the server keeps the AI's task
+  on the newest by mail, so the older thread (no task) made the group an Updates row and the newest's open task had no
+  Tasks row, though `counts.tasks` counted it. Now a group is a Tasks row when any of its threads has an open task, its
+  task line, date, section and place the carrier's (`TabRow.carrier`, the latest arrival with an open task); arrival
+  still orders the mails in the row and places Updates rows. Tested in `tasks-rules` (the case, a done older thread,
+  "Not a task" on the live one, two open tasks) and `tasks-groups` (core's rows over the server's lists equal
+  `counts.tasks`). The apps mirror it in Swift.
+- **A task the AI ended kept its Tasks label until another write** (server, found and fixed 2026-12-05): `saveThreadState`
+  compared `columns.task ?? row.task`, so a served task going to null without an action (the AI's newer answer, a
+  superseded task) wrote nothing back. Fixed; the label goes with the next write-back.
 - **Mail joining a removed thread came back where its old mail had been** (server, `ingest.ts`; found by the narrow
   review of 7b8d1a6, fixed 2026-12-05). A thread whose mail was all gone kept `removed`, done, trashed, a stack or a
   come-back time, and new mail with the same key (a reply's References, Gmail's thread id) joined it as it was: hidden

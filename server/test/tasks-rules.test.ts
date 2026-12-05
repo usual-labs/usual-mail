@@ -1,10 +1,10 @@
 // The rules every app follows for Tasks and Updates (core's tasks.ts; docs/contract.md, "Tasks"): which tasks are open
 // on the person's date, their sections and order, and which threads Tasks takes from Updates, a notification group
-// deciding by its newest thread.
+// going to Tasks when any of its threads has an open task (since the narrow review of 7b8d1a6).
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { addCalendarDays, compareTasks, tabRows, takenByTasks, taskOpen, taskSection, TASKS_TAKE_FROM, threadArrival, type Category, type Task, type TabThread } from "@usualmail/core";
+import { addCalendarDays, compareTasks, tabRows, takenByTasks, taskOpen, taskSection, TASKS_TAKE_FROM, threadArrival, type Category, type Task, type TabRow, type TabThread } from "@usualmail/core";
 
 const TODAY = "2026-12-05";
 const due = (date: string, time: string | null = null) => ({ date, time, endTime: null });
@@ -67,10 +67,11 @@ describe("Updates and Tasks", () => {
     assert.equal(takenByTasks({ category: "notification" }, TODAY), false);
   });
 
-  test("rows: a group's newest thread decides, so a move replaces the older task and a cancellation ends it", () => {
+  test("rows: a group's latest arrival with an open task carries it; a cancellation ends one, as the server serves it", () => {
     const confirmed = thread("confirmed", "notification", "2026-12-01T09:00:00Z", { event: { group: "g1" }, task: task("appointment", due("2026-12-10", "12:00")) });
     const moved = thread("moved", "notification", "2026-12-02T09:00:00Z", { event: { group: "g1" }, task: task("appointment", due("2026-12-10", "09:40")) });
-    const booked = thread("booked", "notification", "2026-12-01T08:00:00Z", { event: { group: "g2" }, task: task("appointment", due("2026-12-12")) });
+    // The server supersedes the AI's task of a group's older threads, so the booking under its cancellation has none.
+    const booked = thread("booked", "notification", "2026-12-01T08:00:00Z", { event: { group: "g2" } });
     const cancelled = thread("cancelled", "notification", "2026-12-03T08:00:00Z", { event: { group: "g2" } });
     const parcel = thread("parcel", "notification", "2026-12-04T08:00:00Z");
     const request = thread("request", "conversation", "2026-12-04T09:00:00Z", { task: task("request", due("2026-12-04")) });
@@ -78,10 +79,10 @@ describe("Updates and Tasks", () => {
     const updates = [confirmed, moved, booked, cancelled, parcel, code];
     const tasks = [confirmed, moved, booked, request, code];
     const rows = tabRows(updates, tasks, TODAY);
-    assert.deepEqual(rows.tasks.map((row) => [row.shown.id, row.threads.map((t) => t.id), row.section]), [
-      ["request", ["request"], "overdue"],
-      ["moved", ["moved", "confirmed"], "this_week"],
-      ["code", ["code"], "no_date"],
+    assert.deepEqual(rows.tasks.map((row) => [row.shown.id, row.threads.map((t) => t.id), row.carrier?.id, row.section]), [
+      ["request", ["request"], "request", "overdue"],
+      ["moved", ["moved", "confirmed"], "moved", "this_week"],
+      ["code", ["code"], "code", "no_date"],
     ]);
     assert.deepEqual(rows.updates.map((row) => [row.shown.id, row.threads.map((t) => t.id)]), [
       ["code", ["code"]],
@@ -105,6 +106,72 @@ describe("Updates and Tasks", () => {
     const later = thread("later", "notification", "2026-12-03T09:00:00Z", { event: { group: "g2" } });
     const grouped = tabRows([withTask, later], [withTask], TODAY);
     assert.deepEqual([grouped.tasks.map((row) => row.shown.id), grouped.updates.length], [["task-back"], 0],
-      "the group's latest arrival decides: its task takes the row to Tasks");
+      "its task takes the row to Tasks");
+  });
+
+  // The coordinator's rule after the narrow review of 7b8d1a6. Each case as the server serves it (the AI's task on a
+  // group's newest thread by mail only; done threads in neither list); `counts.tasks` is the Tasks list's length.
+  const rowsOf = (rows: { updates: TabRow<TabThread>[]; tasks: TabRow<TabThread>[] }) => ({
+    tasks: rows.tasks.map((row) => ({ threads: row.threads.map((t) => t.id), carrier: row.carrier?.id, section: row.section })),
+    updates: rows.updates.map((row) => row.threads.map((t) => t.id)),
+  });
+
+  test("a snoozed older thread that came back doesn't hide its group's task: the row is in Tasks, placed by the task", () => {
+    const moved = thread("moved", "notification", "2026-12-03T09:00:00Z", { event: { group: "g1" }, task: task("appointment", due("2026-12-10", "09:40")) });
+    const confirmed = thread("confirmed", "notification", "2026-12-01T09:00:00Z", { event: { group: "g1" }, comeBackAt: "2026-12-05T08:00:00Z" });
+    const renewal = thread("renewal", "notification", "2026-12-04T18:00:00Z", { task: task("todo", due("2026-12-10", "10:00")) });
+    const updates = [moved, confirmed, renewal];
+    const tasks = [moved, renewal];
+    const rows = tabRows(updates, tasks, TODAY);
+    assert.deepEqual(rowsOf(rows), {
+      tasks: [
+        { threads: ["confirmed", "moved"], carrier: "moved", section: "this_week" },
+        { threads: ["renewal"], carrier: "renewal", section: "this_week" },
+      ],
+      updates: [],
+    }, "the group's mails by arrival, its task line, date and section the move's, before 10:00 by its 09:40");
+    assert.equal(rows.tasks[0]!.shown.id, "confirmed", "the row shows its latest arrival");
+    assert.deepEqual([takenByTasks(moved, TODAY), takenByTasks(confirmed, TODAY)], [true, false]);
+    assert.equal(rows.tasks.length, tasks.length, "counts.tasks equals the rows the tab shows");
+
+    // Undated: the place follows the carrier's arrival, not the older thread's coming back.
+    const undated = { ...moved, task: task("todo", null) };
+    const other = thread("other", "notification", "2026-12-04T09:00:00Z", { task: task("todo", null) });
+    assert.deepEqual(rowsOf(tabRows([undated, confirmed, other], [undated, other], TODAY)).tasks.map((row) => row.carrier), ["other", "moved"]);
+  });
+
+  test("a done older thread isn't in the lists: the group's row is its newest, in Tasks; the newest done, the older is an Updates row", () => {
+    const moved = thread("moved", "notification", "2026-12-03T09:00:00Z", { event: { group: "g1" }, task: task("appointment", due("2026-12-10", "09:40")) });
+    const confirmed = thread("confirmed", "notification", "2026-12-01T09:00:00Z", { event: { group: "g1" }, comeBackAt: "2026-12-05T08:00:00Z" });
+    const olderDone = tabRows([moved], [moved], TODAY);
+    assert.deepEqual(rowsOf(olderDone), { tasks: [{ threads: ["moved"], carrier: "moved", section: "this_week" }], updates: [] });
+    assert.equal(olderDone.tasks.length, 1, "counts.tasks: 1");
+    const newestDone = tabRows([confirmed], [], TODAY);
+    assert.deepEqual(rowsOf(newestDone), { tasks: [], updates: [["confirmed"]] }, "its superseded task stays gone");
+    assert.equal(newestDone.tasks.length, 0, "counts.tasks: 0");
+  });
+
+  test("\"Not a task\" on the group's live thread: no open task left, so the group is an Updates row by arrival", () => {
+    const moved = thread("moved", "notification", "2026-12-03T09:00:00Z", { event: { group: "g1" } });
+    const confirmed = thread("confirmed", "notification", "2026-12-01T09:00:00Z", { event: { group: "g1" }, comeBackAt: "2026-12-05T08:00:00Z" });
+    const rows = tabRows([moved, confirmed], [], TODAY);
+    assert.deepEqual(rowsOf(rows), { tasks: [], updates: [["confirmed", "moved"]] });
+    assert.equal(rows.updates[0]!.shown.id, "confirmed");
+    assert.deepEqual([takenByTasks(moved, TODAY), takenByTasks(confirmed, TODAY)], [false, false]);
+  });
+
+  test("two open tasks in a group (a person's own on the older thread): the latest arrival's carries the row", () => {
+    const moved = thread("moved", "notification", "2026-12-03T09:00:00Z", { event: { group: "g1" }, task: task("appointment", due("2026-12-10", "09:40")) });
+    const mine = { ...task("appointment", due("2026-12-10", "12:00")), source: "person" as const };
+    const confirmed = thread("confirmed", "notification", "2026-12-01T09:00:00Z", { event: { group: "g1" }, task: mine });
+    assert.deepEqual(rowsOf(tabRows([moved, confirmed], [moved, confirmed], TODAY)).tasks, [{ threads: ["moved", "confirmed"], carrier: "moved", section: "this_week" }]);
+    const back = { ...confirmed, comeBackAt: "2026-12-05T08:00:00Z" };
+    assert.deepEqual(rowsOf(tabRows([moved, back], [moved, back], TODAY)).tasks, [{ threads: ["confirmed", "moved"], carrier: "confirmed", section: "this_week" }],
+      "the person's own, once it came back");
+    // A newer thread whose appointment has passed, above a person's own task on the move: the move's carries the row.
+    const past = thread("past", "notification", "2026-12-04T09:00:00Z", { event: { group: "g1" }, task: task("appointment", due("2026-12-04")) });
+    const movedMine = { ...moved, task: { ...mine, due: due("2026-12-10", "09:40") } };
+    assert.deepEqual(rowsOf(tabRows([past, movedMine], [past, movedMine], TODAY)).tasks, [{ threads: ["past", "moved"], carrier: "moved", section: "this_week" }],
+      "a past appointment carries nothing");
   });
 });

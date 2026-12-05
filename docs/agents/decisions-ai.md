@@ -389,8 +389,12 @@ conversations could only hold requests. Two old bugs took correct dates and time
   their Tasks label off), a person's own choice stays, and nothing brings a superseded task back. Why: every thread kept
   its own reading, so checking, trashing or snoozing the newest alone surfaced an older thread's stale task (a check-up
   moved to 09:40 back at 12:00); the apps' workaround (archiving the whole group) silently archived other mail. Done on
-  the server, where tasks are served and labels written, so lists, counts, labels and the API agree; core's `tabRows`
-  unchanged. By mail, not arrival: a come-back time passing must not revive an older task.
+  the server, where tasks are served and labels written, so lists, counts, labels and the API agree. By mail, not
+  arrival: a come-back time passing must not revive an older task. **And a group with any open task is a Tasks row**
+  (the coordinator's decision after the narrow review of 7b8d1a6, core's `tabRows`): before it, the group's latest
+  arrival decided, so an older thread snoozed and back (no task) hid the newest's task from Tasks while `counts.tasks`
+  counted it, a task the feature promises to show. The row's task, section and place are the carrier's (the latest
+  arrival with an open task); arrival still orders the mails in the row and places Updates rows.
 - **A service's alert needs the service's noun** (the narrow review of 58da52d): "check", "patch" and "domain" alone
   are a person's life too (an ID check, a patch test, a domain to renew), so the check names a build, backup, CI check,
   a server or security patch, or domains to configure. The narrow review of 7b8d1a6 found the same for a review
