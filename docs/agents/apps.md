@@ -168,6 +168,28 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   its full stop). When the server left out HTML over 1,000,000 characters (`Message.htmlTooLarge`), the text shows with
   "This message is too long to show as designed" first in that line. Earlier messages of a thread are folded to a line
   (who, first words, when) that opens on a click; the newest is open.
+  Since 2026-12-05 (the owner's request: "sometimes I want to know to which email address this has been sent. Or to see
+  other CCs") the sender line ends in the design's grey chevron, and pressing the line or the chevron opens that
+  message's details under it as an accordion (`Reading/MessageDetails.swift`, `MessageDetailsWords`), on the page's
+  spring; with Reduce Motion a quick fade, and the chevron flips without turning. It lists From (name and address; "you"
+  only on the inbox's own sent mail, by `Message.outgoing`), then To, Cc and Bcc, each only when it names someone (Bcc
+  only shows on the inbox's own sent mail, as received mail doesn't carry it): a person's name in ink and the address in
+  grey, or the address alone, and the inbox's own address tagged "you". A line of more than four shows three and "and N
+  more", which opens the rest. Then the full date and time where the person is, the inbox it came to with its icon
+  ("Northwind Studio · hello@northwind.example", which answers which of five inboxes got it), and the List-Id when there
+  is one. Every address has Copy Address in its menu (a long press on the iPhone, a right click on the Mac, a VoiceOver
+  action); the Inbox line copies its address and the List line its id. The header's line opens the details of the
+  message it shows (the newest someone else wrote); they come first in what scrolls, right under the bar, so a long list
+  scrolls with the mail rather than filling the bar, and opening them scrolls to the top (`ScrollPosition`; another mail
+  opens at its top). In a thread each open message's line has its own chevron, except that message's. An earlier
+  message's line still folds it, so there its chevron alone opens the details; the newest's line opens them itself.
+  Another mail, or a newer message, starts closed. VoiceOver hears the line, "Expanded" or "Collapsed", and a hint; the
+  Mac's tooltip says "Show details" or "Hide details". The header's line is a button now, so its words no longer select,
+  and the details' words don't select either (known-issues.md: text selection takes a grid's taps on the iPhone); Copy
+  Address takes their place. Reply-To isn't in the contract, so it isn't shown. Tried on an iPhone 18 Pro simulator and
+  the Mac with the sample (`-UsualMailRecipients YES` sends thr_16 to two people and copies it to five): opening, "and 2
+  more", Copy Address (the simulator's pasteboard held the address), closing, VoiceOver's value; not with VoiceOver
+  itself, a real trackpad or a phone.
 - **Reading, before the mail page** (replaced): clicking an item turned the card into the email: a glass "Home" button
   (Esc too), the subject, the summary (plain text), "why it's here" (`WhyWords`: the category and who decided it, with
   a rule's or agent's reason: "Invoice, sorted by the AI", "Receipt, as your mailbox files it", "Not sorted yet"),
@@ -370,7 +392,8 @@ The design is the Figma file "Untitled", frame "MacBook Pro 14" - 1" (node 1:2, 
   accounts|ai|appearance|blocked|about`, `-UsualMailSearch <text>` (searched at once, never Ask or older mail),
   `-UsualMailRailOpen YES` (the rail held open), `-UsualMailRead thr_8,thr_4` (those sample threads read, for the Feed
   with nothing new) and `-UsualMailArrive thr_8` (done at launch, then brought by a `thread.changed` three seconds
-  later, for the Feed's "new posts" capsule; both 2026-11-29). They exist so screens can be looked at and captured on a
+  later, for the Feed's "new posts" capsule; both 2026-11-29); `-UsualMailRecipients YES` (thr_16 sent to two and
+  copied to five, for the mail page's details; 2026-12-05). They exist so screens can be looked at and captured on a
   Mac where nothing may drive the window.
   - The sample option, pairing at launch and the sizing are inside `#if DEBUG`; in a release build
     `LaunchOptions.current` reads nothing (a Release binary held none of the option names, 2026-11-17). The sample's

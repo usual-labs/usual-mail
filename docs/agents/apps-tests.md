@@ -293,7 +293,14 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
 - `AssetTests`, `FontTests`: every icon and the wallpaper are in the bundle; the fonts register.
 - `LaunchOptionsTests`: the debug launch options (see "Launch options" above); since 2026-11-29 `-UsualMailRead`'s
   threads read with their messages, and nothing else changed; `-UsualMailArrive`'s threads done at launch with their
-  messages kept, then a version newer and not done.
+  messages kept, then a version newer and not done; since 2026-12-05 `-UsualMailRecipients`' thr_16 with two on To
+  and five on Cc, and nothing else changed.
+- `MessageDetailsTests` (2026-12-05): the mail page's details (`MessageDetailsWords`): a person's name and address, or
+  the address alone (no name, a blank one, or the address again); the inbox's own address as "you" whatever its case, on
+  To, Cc and Bcc, but on From only when the inbox sent it; which lines show (To, Cc, Bcc, List only when they say
+  something; the Inbox line only for the message's own inbox); every address in its order; three shown and "and N more"
+  past four, everyone once opened; the date where the person is (a day apart in Berlin and Los Angeles); the inbox's
+  words; the sample's contract mail; the control's VoiceOver value and tooltip.
 - `UnreachableWordsTests`: an unreachable server in words for the common `URLError`s, and no system error code for
   the rest.
 - `HTMLMailTests`: the web view's settings and the page's policy, unchanged.

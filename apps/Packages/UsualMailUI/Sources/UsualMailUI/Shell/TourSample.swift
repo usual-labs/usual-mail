@@ -69,6 +69,27 @@ extension SampleData {
             return data
         }
 
+        /// The sample with Sam's "Brand refresh: next steps" (`thr_16`) sent to two people and copied to five
+        /// (`-UsualMailRecipients YES`), so the mail page's details show To, Cc, "you" and "and 2 more". Core's sample
+        /// sends every mail to its inbox alone.
+        var manyRecipients: SampleData {
+            var data = self
+            for index in data.messages.indices where data.messages[index].threadId == "thr_16" {
+                data.messages[index].to = [
+                    Address(name: "Northwind Studio", email: "hello@northwind.example"),
+                    Address(name: "Marek Olsen", email: "marek@northwind.example"),
+                ]
+                data.messages[index].cc = [
+                    Address(name: "Dana Whitfield", email: "dana@lumen.example"),
+                    Address(name: "Ines Carvalho", email: "ines@lumen.example"),
+                    Address(name: "Priya Natarajan", email: "priya@lumen.example"),
+                    Address(name: "Leo Brandt", email: "leo@lumen.example"),
+                    Address(email: "archive@northwind.example"),
+                ]
+            }
+            return data
+        }
+
         /// The sample with the threads `ids` read, and their messages (`-UsualMailRead`).
         func reading(_ ids: Set<String>) -> SampleData {
             guard !ids.isEmpty else { return self }

@@ -39,6 +39,8 @@ import UsualMailKit
 /// - `-UsualMailLink YES`: with the sample, a sign-in link on Quillpad's code mail (`thr_15`), newer than its code, so
 ///   the link pill shows in the code pill's place (`SampleData.signInLink`).
 /// - `-UsualMailWide YES`: with the sample, the Feed's first post wider than the card (`SampleData.widePost`).
+/// - `-UsualMailRecipients YES`: with the sample, `thr_16` sent to two people and copied to five
+///   (`SampleData.manyRecipients`), for the mail page's details.
 public struct LaunchOptions: Sendable {
     private let lookup: @Sendable (String) -> String?
 
@@ -78,12 +80,16 @@ public struct LaunchOptions: Sendable {
         /// see that a trackpad swipe over it scrolls the mail rather than swiping the post.
         var wide: Bool { flag("UsualMailWide") }
 
-        /// The sample the window shows: core's, or the tour's, with the threads asked for read, and a sign-in link if
-        /// asked.
+        /// `-UsualMailRecipients YES`: the sample with `thr_16` sent to several people (`SampleData.manyRecipients`).
+        var recipients: Bool { flag("UsualMailRecipients") }
+
+        /// The sample the window shows: core's, or the tour's, with the threads asked for read, and a sign-in link, a
+        /// wide post and many recipients if asked.
         var sampleData: SampleData {
             let data = (tour ? SampleData.tour : SampleData.bundled).reading(readThreads)
             let linked = link ? data.signInLink : data
-            return wide ? linked.widePost : linked
+            let widened = wide ? linked.widePost : linked
+            return recipients ? widened.manyRecipients : widened
         }
 
         /// `-UsualMailArrive <ids>`: the sample's threads that arrive after launch, comma separated.

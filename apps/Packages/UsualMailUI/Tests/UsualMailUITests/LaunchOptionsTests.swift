@@ -60,6 +60,24 @@ struct LaunchOptionsTests {
         #expect(launch.data.messages.contains { $0.threadId == "thr_8" })
     }
 
+    @Test func manyRecipientsOnlyWhenAsked() throws {
+        #expect(options([:]).sampleData.messages == SampleData.bundled.messages)
+        let data = options(["UsualMailRecipients": "YES", "UsualMailTour": "YES"]).sampleData
+        let message = try #require(data.messages.first { $0.threadId == "thr_16" })
+        #expect(message.to.map(\.email) == ["hello@northwind.example", "marek@northwind.example"])
+        #expect(message.cc.count == 5)
+        // The details: the inbox's own address is "you", and the Cc line opens past its first three.
+        let inbox = data.inboxes.first { $0.id == message.inboxId }
+        let rows = MessageDetailsWords.rows(for: message, inbox: inbox)
+        #expect(rows.map(\.field) == [.from, .to, .cc, .date, .inbox])
+        #expect(rows[1].people.map(\.isYou) == [true, false])
+        #expect(MessageDetailsWords.split(rows[2].people.count, all: false) == (3, 2))
+        // Nothing else changed.
+        #expect(
+            data.messages.filter { $0.threadId != "thr_16" }
+                == SampleData.tour.messages.filter { $0.threadId != "thr_16" })
+    }
+
     @Test func tooltipsShowOnlyWhenAsked() {
         #expect(options(["UsualMailShowTooltips": "YES"]).showsTooltips)
         #expect(!options(["UsualMailShowTooltips": "NO"]).showsTooltips)

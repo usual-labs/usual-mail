@@ -1712,6 +1712,19 @@ part measured 192 points and didn't fit; once still, 414 and whole (1512 × 950)
 they haven't moved for four reads 50 ms apart; a layout test of a view that animates in should do the same
 (`GoogleSetupLayoutTests` still waits a fixed 100 ms).
 
+## Text selection in a grid takes a button's taps on the iPhone (SwiftUI, 2026-12-05)
+
+In the mail page's details (`MessageDetails`, a `Grid`), `.textSelection(.enabled)` on the Date and Inbox words left
+"and 2 more", a button two rows above them in the same grid, dead to taps on the iPhone simulator: its frame was where
+the tap landed, a marker its action would have copied never reached the pasteboard, and long presses for the addresses'
+menus still worked. Without the modifier the button works. On the Mac, pressing it through accessibility worked either
+way, which doesn't test hit-testing. Keep text selection out of a grid or stack that also holds buttons on the iPhone,
+or check a tap on the device.
+
+Seen at the same time, on the Mac: a mail page whose window isn't key draws the bar's hard scroll edge (a line under the
+header) even with nothing scrolled under it. Pressing a control through accessibility from another app leaves the window
+inactive; bring it forward before capturing.
+
 ## zsh skips its EXIT trap when `set -e` stops a function, and `status` is read-only (2026-11-25)
 
 Found by the review of the tour script (`apps/scripts/make-tour.sh phone`, which sets the simulator's status bar to

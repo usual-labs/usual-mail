@@ -7,17 +7,42 @@ import UsualMailKit
 ///
 /// The header (subject, when, who) stays put at the top as a bar; the summary and the mail scroll beneath it under
 /// the system's own soft scroll edge effect, as under a toolbar (owner's direction of 2026-11-18: Apple's native
-/// effect, after a custom blur looked wrong).
+/// effect, after a custom blur looked wrong). The details the header's sender line opens (`MessageDetails`) come first
+/// in what scrolls, right under the bar, so a long list of people scrolls with the mail rather than filling the bar;
+/// opening them scrolls back to the top, where they are.
 struct ReadingView: View {
     let threadID: String
     @Environment(MailStore.self) private var store
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The message whose details the header's line opened, by id, so another mail, or a newer message in this one,
+    /// starts closed.
+    @State private var headerDetails: String?
+    @State private var scroll = ScrollPosition(edge: .top)
 
     var body: some View {
         let detail = store.openThread?.thread.id == threadID ? store.openThread : nil
         let thread = detail?.thread ?? store.lists.thread(id: threadID)
         let inbox = thread.flatMap { store.lists.inbox(id: $0.inboxId) }
+        let latest = detail.flatMap(MailPage.latestIncoming)
+        page(thread: thread, detail: detail, latest: latest, inbox: inbox)
+            .scrollPosition($scroll)
+            .onChange(of: headerDetails) { _, opened in
+                guard opened != nil else { return }
+                // The very top, not the details' own: a few points further would draw the bar's edge over them.
+                withAnimation(DetailsToggle.animation(reduceMotion: reduceMotion)) { scroll.scrollTo(edge: .top) }
+            }
+            // Another mail opens at its top.
+            .onChange(of: threadID) { scroll = ScrollPosition(edge: .top) }
+            .task(id: threadID) { await store.open(threadID: threadID) }
+    }
+
+    private func page(thread: MailThread?, detail: ThreadDetail?, latest: Message?, inbox: Inbox?) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
+                if let latest, headerDetails == latest.id {
+                    MessageDetails(message: latest, inbox: inbox)
+                        .transition(.blurReveal)
+                }
                 if let thread, let summary = MailPage.summaryLine(thread, inbox: inbox, now: store.now) {
                     // A model's plain text: shown as text, never as markup.
                     Text(verbatim: summary)
@@ -31,8 +56,10 @@ struct ReadingView: View {
                         .revealOnAppear(delay: Motion.delay(at: 1))
                 }
                 if let detail {
-                    MailMessages(messages: detail.messages, client: store.apiClient)
-                        .revealOnAppear(delay: Motion.delay(at: 2))
+                    MailMessages(
+                        messages: detail.messages, client: store.apiClient, inbox: inbox, headerMessageID: latest?.id
+                    )
+                    .revealOnAppear(delay: Motion.delay(at: 2))
                 } else {
                     ProgressView().controlSize(.small).frame(maxWidth: .infinity)
                 }
@@ -46,7 +73,7 @@ struct ReadingView: View {
         .scrollEdgeEffectStyle(.automatic, for: .top)
         .safeAreaBar(edge: .top, spacing: 0) {
             if let thread {
-                MailHeader(thread: thread, latest: detail.flatMap(MailPage.latestIncoming), inbox: inbox)
+                MailHeader(thread: thread, latest: latest, inbox: inbox, detailsOf: $headerDetails)
                     .padding(.horizontal, Theme.pageInset)
                     .padding(.top, 18)
                     .padding(.bottom, 12)
@@ -54,15 +81,19 @@ struct ReadingView: View {
                     .revealOnAppear()
             }
         }
-        .task(id: threadID) { await store.open(threadID: threadID) }
     }
 }
 
-/// The subject with when the last message came, and who wrote it with their address.
+/// The subject with when the last message came, and who wrote it with their address. Once the messages come, the
+/// sender line ends in a chevron, and pressing the line opens that message's details just under the bar
+/// (`ReadingView`).
 private struct MailHeader: View {
     let thread: MailThread
     let latest: Message?
     let inbox: Inbox?
+    /// The message whose details show, by id.
+    @Binding var detailsOf: String?
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         // The latest incoming message's From and picture; until the messages come, the row's own (`shownSender`).
@@ -82,7 +113,27 @@ private struct MailHeader: View {
                         .foregroundStyle(Theme.time)
                 }
             }
-            if let sender {
+            if let latest, let sender {
+                let expanded = detailsOf == latest.id
+                Button {
+                    withAnimation(DetailsToggle.animation(reduceMotion: reduceMotion)) {
+                        detailsOf = expanded ? nil : latest.id
+                    }
+                } label: {
+                    HStack(spacing: 8) {
+                        Avatar(name: sender.displayName, key: sender.email, avatar: picture)
+                        Text(verbatim: MailPage.senderLine(sender))
+                            .font(Theme.sans(12))
+                            .foregroundStyle(Theme.secondary)
+                        Spacer(minLength: 12)
+                        DetailsChevron(expanded: expanded)
+                    }
+                    .contentShape(Rectangle().inset(by: -8))
+                    .rowHover()
+                }
+                .buttonStyle(PlainControlStyle())
+                .detailsToggle(expanded)
+            } else if let sender {
                 HStack(spacing: 8) {
                     Avatar(name: sender.displayName, key: sender.email, avatar: picture)
                     Text(verbatim: MailPage.senderLine(sender))
@@ -95,26 +146,38 @@ private struct MailHeader: View {
     }
 }
 
-/// The thread's messages, oldest first: earlier ones folded to a line that opens on a click, the newest open.
+/// The thread's messages, oldest first: earlier ones folded to a line that opens on a click, the newest open. Each
+/// open message's line has its own details (`MessageLine`), except the one the header's line already opens.
 private struct MailMessages: View {
     let messages: [Message]
     let client: APIClient
+    /// The thread's inbox, for the details' Inbox line and "you".
+    let inbox: Inbox?
+    /// The message the header's sender line shows, whose details open there.
+    let headerMessageID: String?
     @State private var unfolded: Set<String> = []
+    /// The messages whose details show.
+    @State private var detailed: Set<String> = []
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
             ForEach(Array(messages.enumerated()), id: \.element.id) { index, message in
                 let newest = index == messages.count - 1
                 if newest {
-                    if messages.count > 1 { MessageFrom(message: message) }
+                    if messages.count > 1 {
+                        line(message)
+                        details(message)
+                    }
                     MessageBody(message: message, client: client)
                 } else if unfolded.contains(message.id) {
-                    Button {
-                        withAnimation(Motion.move) { _ = unfolded.remove(message.id) }
-                    } label: {
-                        MessageFrom(message: message).rowHover()
+                    line(message) {
+                        withAnimation(Motion.move) {
+                            _ = unfolded.remove(message.id)
+                            _ = detailed.remove(message.id)
+                        }
                     }
-                    .buttonStyle(PlainControlStyle())
+                    details(message)
                     MessageBody(message: message, client: client)
                         .transition(.blurReveal)
                 } else {
@@ -127,6 +190,70 @@ private struct MailMessages: View {
                 }
                 if !newest { Divider().opacity(0.5) }
             }
+        }
+    }
+
+    /// An open message's line, with its details' chevron unless the header has them; `fold` folds it.
+    private func line(_ message: Message, fold: (() -> Void)? = nil) -> MessageLine {
+        let own = message.id != headerMessageID
+        return MessageLine(
+            message: message, expanded: own ? detailed.contains(message.id) : nil,
+            toggle: {
+                withAnimation(DetailsToggle.animation(reduceMotion: reduceMotion)) {
+                    if detailed.remove(message.id) == nil { detailed.insert(message.id) }
+                }
+            }, fold: fold)
+    }
+
+    @ViewBuilder
+    private func details(_ message: Message) -> some View {
+        if detailed.contains(message.id) {
+            MessageDetails(message: message, inbox: inbox)
+                .transition(.blurReveal)
+        }
+    }
+}
+
+/// An open message's line in a thread: who and when, then the chevron for its details when it has its own (`expanded`
+/// not nil). Pressing the line folds an earlier message (`fold`), the chevron then opens the details; the newest
+/// message's line, which folds nothing, opens them itself, as the header's does.
+private struct MessageLine: View {
+    let message: Message
+    /// Whether its details show; nil when the header's line has them.
+    let expanded: Bool?
+    let toggle: () -> Void
+    var fold: (() -> Void)? = nil
+
+    var body: some View {
+        if let fold {
+            HStack(spacing: 8) {
+                Button(action: fold) {
+                    MessageFrom(message: message).rowHover()
+                }
+                .buttonStyle(PlainControlStyle())
+                if let expanded {
+                    Button(action: toggle) {
+                        DetailsChevron(expanded: expanded)
+                            .contentShape(Rectangle().inset(by: -10))
+                    }
+                    .buttonStyle(PlainControlStyle())
+                    .accessibilityLabel("Details")
+                    .detailsToggle(expanded)
+                }
+            }
+        } else if let expanded {
+            Button(action: toggle) {
+                HStack(spacing: 8) {
+                    MessageFrom(message: message)
+                    DetailsChevron(expanded: expanded)
+                }
+                .contentShape(Rectangle().inset(by: -8))
+                .rowHover()
+            }
+            .buttonStyle(PlainControlStyle())
+            .detailsToggle(expanded)
+        } else {
+            MessageFrom(message: message)
         }
     }
 }
