@@ -166,7 +166,9 @@ struct HomeItem: View {
         .buttonStyle(PlainControlStyle())
         .onHover { hovering = $0 }
         .rowMenu(for: thread, unread: unread, now: store.now, open: open) { action in
-            Task { await store.perform(action, on: (group ?? [thread]).map(\.id)) }
+            // "Not a task" on a mail in a Tasks row takes the row's task off, as on the mail page (`TaskRules.together`).
+            let row = action == .notTask ? taskRows.row(of: thread.id)?.threadIDs : nil
+            Task { await store.perform(action, on: row ?? (group ?? [thread]).map(\.id)) }
         }
         // Onto the rail's To reply, Pinned or Snoozed; a group's row carries the whole group, as its menu acts on it.
         .mailDraggable(

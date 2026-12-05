@@ -8,6 +8,14 @@ extension MailStore {
         await act(action, on: threadIDs, reason: reason, asked: true)
     }
 
+    /// `perform` for an action on several threads at once that a change elsewhere can make the server refuse (a task's
+    /// check on its notification group, one of whose mails was trashed or removed meanwhile): a refusal shows
+    /// `refusedWords` rather than the server's, which name an internal id, and the copy is refreshed so the lists show
+    /// what changed (the last check of 2026-12-05). Unreachable and signed-out answers are reported as usual.
+    public func perform(_ action: ActionInput, on threadIDs: [String], refusedWords: String) async {
+        await act(action, on: threadIDs, reason: nil, asked: true, refusedWords: refusedWords)
+    }
+
     /// Marks a thread read because the person opened it. It shows at once like any action, but it isn't offered
     /// as the last action to undo, asks no teach question, and an unreachable server takes it back quietly. Nothing
     /// is done while `markRead(opening:)` is already marking it.
@@ -42,7 +50,8 @@ extension MailStore {
     /// it.
     @discardableResult
     func act(
-        _ action: ActionInput, on threadIDs: [String], reason: String?, asked: Bool, words: String? = nil
+        _ action: ActionInput, on threadIDs: [String], reason: String?, asked: Bool, words: String? = nil,
+        refusedWords: String? = nil
     ) async -> Bool {
         guard !threadIDs.isEmpty else { return false }
         let token = UUID()
@@ -79,6 +88,12 @@ extension MailStore {
         } catch {
             let restored = (threadIDs + siblings).compactMap { pendingThreads.refused(token, for: $0) }
             await save(threads: restored)
+            if let refusedWords, let refusal = error as? APIError, !refusal.isOffline, refusal.code != .unauthorized {
+                problem = Problem(message: refusedWords)
+                await reloadLists()
+                Task { await self.refresh() }
+                return false
+            }
             report(error, quietlyIfOffline: !asked)
             await reloadLists()
             return false
@@ -137,15 +152,15 @@ extension MailStore {
         await reloadLists()
     }
 
-    /// Undoes the person's last action, on every thread it touched. A record that has failed since (its write to the
-    /// mailbox refused, so the server took the change back itself) is left out quietly: there is nothing to undo, and the
-    /// server's conflict for it isn't the person's problem; the others are undone as usual (the narrow review of
-    /// 2026-12-05).
+    /// Undoes the person's last action, on every thread it touched. A record that is no longer applied (failed since,
+    /// its write to the mailbox refused and the change taken back by the server; or undone on another device) is left
+    /// out quietly: there is nothing to undo, and the server's conflict for it isn't the person's problem; the others
+    /// are undone as usual (the narrow review and last check of 2026-12-05).
     public func undoLastAction() async {
         guard let recent = lastAction else { return }
         lastAction = nil
         for record in recent.records {
-            if let now = (try? await local.action(id: record.id)) ?? nil, now.state == .failed { continue }
+            if let now = (try? await local.action(id: record.id)) ?? nil, now.state != .applied { continue }
             await undo(record)
         }
     }

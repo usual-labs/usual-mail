@@ -16,6 +16,15 @@ struct TaskCheck: View {
     /// What the check says, as a tooltip and to VoiceOver.
     static let words = "Done"
 
+    /// What shows when the server refuses the action on a row of several mails because one of them changed elsewhere
+    /// (trashed, removed): plain words rather than the server's, which name an internal id (the last check of
+    /// 2026-12-05); the copy is refreshed meanwhile.
+    static func refusedWords(for action: ActionInput) -> String {
+        action == .done
+            ? "Couldn't archive: one of these mails changed. Try again."
+            : "Couldn't change them: one of these mails changed. Try again."
+    }
+
     /// What it does, to VoiceOver: for a row of more than one mail, how many it archives (the narrow review of
     /// 2026-12-05).
     static func hint(count: Int) -> String {
@@ -27,7 +36,13 @@ struct TaskCheck: View {
             if let done {
                 done()
             } else {
-                Task { await store.perform(.done, on: threadIDs) }
+                Task {
+                    if threadIDs.count > 1 {
+                        await store.perform(.done, on: threadIDs, refusedWords: Self.refusedWords(for: .done))
+                    } else {
+                        await store.perform(.done, on: threadIDs)
+                    }
+                }
             }
         } label: {
             TaskCheckLabel()

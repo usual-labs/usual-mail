@@ -88,35 +88,23 @@ enum TaskRules {
         return isOpen(task, today: today) ? .notTask : nil
     }
 
-    /// The Tasks row `thread` is in on `today` at `now`, across every inbox (`TaskRowIndex`): its own, or its
-    /// notification group's. Nil when it is in none: no open task, done, snoozed and waiting, screened, its group's
-    /// latest arrival has no open task, or the server has no Tasks (`tasks`).
-    static func row(of thread: MailThread, in lists: MailLists, today: CalendarDay, now: Date, tasks: Bool) -> TaskRow?
-    {
-        TaskRowIndex(lists, today: today, now: now, tasks: tasks).row(of: thread.id)
-    }
-
-    /// The threads an action on the open mail acts on: Archive (`done`) and "Not a task" on every thread of the Tasks
-    /// row the mail is in, as its check does, so the older mail of a moved appointment doesn't stay behind as a row of
-    /// its own (the narrow review of 2026-12-05); any other action, or a mail in no Tasks row, on the mail alone.
-    static func together(
-        _ action: ActionInput, on threadID: String, in lists: MailLists, today: CalendarDay, now: Date, tasks: Bool
-    ) -> [String] {
-        guard action == .done || action == .notTask, let thread = lists.thread(id: threadID),
-            let row = row(of: thread, in: lists, today: today, now: now, tasks: tasks)
-        else { return [threadID] }
+    /// The threads an action on the open mail acts on (the last check of 2026-12-05): "Not a task" on every thread of
+    /// the Tasks row the mail is in (`index`), as its check does, so a group's older mail doesn't stay behind with the
+    /// task; anything else on the mail alone. Archive always acts on the open mail alone: a mail found by search or
+    /// pinned is archived without its group's others (docs/contract.md); only the task's check, which says how many it
+    /// archives, archives the row.
+    static func together(_ action: ActionInput, on threadID: String, index: TaskRowIndex) -> [String] {
+        guard action == .notTask, let row = index.row(of: threadID) else { return [threadID] }
         return row.threadIDs
     }
 
-    /// What the mail page's menus offer about Tasks, as the page's other task controls, by its row (the narrow review
-    /// of 2026-12-05): "Not a task" for a mail in a Tasks row, acting on the row's threads (`together`); else "Add to
-    /// Tasks" where `choice` allows it; never "Not a task" for a task that doesn't show. Nothing without Tasks.
-    static func pageChoice(
-        for thread: MailThread, in lists: MailLists, today: CalendarDay, now: Date, tasks: Bool
-    ) -> Choice? {
+    /// What a mail's menus offer about Tasks, on a row and on the mail page alike (the last check of 2026-12-05): "Not a
+    /// task" for a mail in a Tasks row (`index`), acting on the row's threads (`together`); else as `choice` says, so a
+    /// snoozed mail or a done one search found whose own task is open still offers "Not a task", on itself, and a wrong
+    /// task can always be dismissed. Nothing without Tasks.
+    static func menuChoice(for thread: MailThread, index: TaskRowIndex, today: CalendarDay, tasks: Bool) -> Choice? {
         guard tasks else { return nil }
-        if row(of: thread, in: lists, today: today, now: now, tasks: true) != nil { return .notTask }
-        return choice(for: thread, today: today) == .add ? .add : nil
+        return index.row(of: thread.id) != nil ? .notTask : choice(for: thread, today: today)
     }
 
     /// The order within a section: by date, then time (none first, as all day), then latest arrival first, then id;
@@ -199,10 +187,17 @@ struct TabRows: Equatable {
 /// Empty on a server without Tasks, so nothing of a task stays once its tab is gone.
 struct TaskRowIndex: Equatable {
     private var rows: [String: TaskRow] = [:]
+    /// Which build this is: two indexes are the same when they are the same build, so comparing them as SwiftUI does
+    /// with an environment value costs nothing (a new build is made only when what it is built from changed).
+    private var build = 0
+    @MainActor private static var builds = 0
 
     init() {}
 
+    @MainActor
     init(_ lists: MailLists, today: CalendarDay, now: Date, tasks: Bool) {
+        Self.builds += 1
+        build = Self.builds
         guard tasks else { return }
         let updates = CategoryList(lists, tab: .notifications, inbox: nil, now: now).threads
         for row in TabRows(updates: updates, tasks: lists.tasks(inbox: nil, now: now), today: today).tasks {
@@ -212,9 +207,59 @@ struct TaskRowIndex: Equatable {
 
     /// The row `threadID` is in, if any.
     func row(of threadID: String) -> TaskRow? { rows[threadID] }
+
+    static func == (lhs: TaskRowIndex, rhs: TaskRowIndex) -> Bool { lhs.build == rhs.build }
+
+    /// Keeps the index until the copy's lists (`MailStore.listsRevision`), the server's word on Tasks or the person's
+    /// day change: one build per change, shared by the window's views and its actions (the last check of 2026-12-05:
+    /// about 19 ms a build in Debug with 5,026 threads, when it was built on every redraw and in each menu).
+    @MainActor
+    final class Cache {
+        private struct Key: Equatable {
+            let revision: Int
+            let today: CalendarDay
+            let tasks: Bool
+        }
+
+        private var key: Key?
+        private var kept = TaskRowIndex()
+        /// How many times it built one: for tests.
+        private(set) var builds = 0
+
+        func index(of store: MailStore, today: CalendarDay) -> TaskRowIndex {
+            let key = Key(revision: store.listsRevision, today: today, tasks: store.hasTasks)
+            if key != self.key {
+                kept = TaskRowIndex(store.lists, today: today, now: store.now, tasks: store.hasTasks)
+                self.key = key
+                builds += 1
+            }
+            return kept
+        }
+    }
 }
 
 extension EnvironmentValues {
-    /// Given by `Pages` for the lists and the mail page under it.
+    /// Given by the window (`TaskRowIndexing`) for everything in it.
     @Entry var taskRows = TaskRowIndex()
+}
+
+/// Gives a window's views the Tasks row index from its cache, on the person's day: checked each minute, so marks, lines
+/// and menus move on at midnight with the lists (the last check of 2026-12-05).
+struct TaskRowIndexing: ViewModifier {
+    let cache: TaskRowIndex.Cache
+    @Environment(MailStore.self) private var store
+    @State private var day: CalendarDay?
+
+    func body(content: Content) -> some View {
+        let today = day ?? CalendarDay(store.now, in: .current)
+        content
+            .environment(\.taskRows, cache.index(of: store, today: today))
+            .task {
+                while !Task.isCancelled {
+                    let now = CalendarDay(store.now, in: .current)
+                    if now != day { day = now }
+                    try? await Task.sleep(for: .seconds(60))
+                }
+            }
+    }
 }

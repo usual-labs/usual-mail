@@ -8,13 +8,13 @@ struct MoreMenu: View {
     let mail: MailThread
     let choose: (ActionInput) -> Void
     @Environment(MailStore.self) private var store
+    @Environment(\.taskRows) private var taskRows
     @State private var paperTrail = false
 
-    /// "Not a task" for a mail in a Tasks row, else "Add to Tasks" where it may be (`TaskRules.pageChoice`).
+    /// "Add to Tasks" or "Not a task" (`TaskRules.menuChoice`).
     private var taskChoice: TaskRules.Choice? {
-        TaskRules.pageChoice(
-            for: mail, in: store.lists, today: CalendarDay(store.now, in: .current), now: store.now,
-            tasks: store.hasTasks)
+        TaskRules.menuChoice(
+            for: mail, index: taskRows, today: CalendarDay(store.now, in: .current), tasks: store.hasTasks)
     }
 
     var body: some View {
@@ -108,12 +108,12 @@ struct SnoozeMenu: View {
         let now: Date
         let choose: (ActionInput) -> Void
         @Environment(MailStore.self) private var store
+        @Environment(\.taskRows) private var taskRows
 
-        /// "Not a task" for a mail in a Tasks row, else "Add to Tasks" where it may be (`TaskRules.pageChoice`).
+        /// "Add to Tasks" or "Not a task" (`TaskRules.menuChoice`).
         private var taskChoice: TaskRules.Choice? {
-            TaskRules.pageChoice(
-                for: mail, in: store.lists, today: CalendarDay(now, in: .current), now: store.now,
-                tasks: store.hasTasks)
+            TaskRules.menuChoice(
+                for: mail, index: taskRows, today: CalendarDay(now, in: .current), tasks: store.hasTasks)
         }
 
         var body: some View {

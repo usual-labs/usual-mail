@@ -28,6 +28,11 @@ struct TasksReviewTests {
 
     // MARK: The mail page's check
 
+    /// The Tasks row index as a window builds it, on the sample's Monday.
+    private func index(_ store: MailStore, tasks: Bool = true, today: CalendarDay? = nil) -> TaskRowIndex {
+        TaskRowIndex(store.lists, today: today ?? monday, now: store.now, tasks: tasks)
+    }
+
     @Test func theMailPagesCheckMarksTheWholeGroupDoneAndUndoBringsItBack() async throws {
         // Actions kept, with their undo, as a server would take them.
         let store = try await MailStore.sample(keepsActions: true)
@@ -35,29 +40,21 @@ struct TasksReviewTests {
             TaskSections(store.lists, inbox: nil, today: monday, now: store.now).rows.map(\.threadIDs)
         }
         // The check-up moved (thr_25) and its first confirmation (thr_20): one row, opened from either mail.
-        let moved = try #require(store.lists.thread(id: "thr_25"))
-        let first = try #require(store.lists.thread(id: "thr_20"))
-        let row = try #require(TaskRules.row(of: moved, in: store.lists, today: monday, now: store.now, tasks: true))
+        let row = try #require(index(store).row(of: "thr_25"))
         #expect(row.threadIDs == ["thr_25", "thr_20"])
-        #expect(
-            TaskRules.row(of: first, in: store.lists, today: monday, now: store.now, tasks: true)?.threadIDs
-                == row.threadIDs)
+        #expect(index(store).row(of: "thr_20")?.threadIDs == row.threadIDs)
         // Its words are the move's, the latest arrival, even on the first mail's page.
         #expect(row.shown.id == "thr_25" && row.shown.task?.due?.time == "09:40")
-        // Checked: both done, so no Later row comes back with the time from before the move.
+        // The check (`TaskLine`) acts on the row's threads: both done, no Later row at 12:00 comes back.
         await store.perform(.done, on: row.threadIDs)
         #expect(!taskRows().contains { $0.contains("thr_20") || $0.contains("thr_25") })
-        #expect(TaskRules.row(of: first, in: store.lists, today: monday, now: store.now, tasks: true) == nil)
+        #expect(index(store).row(of: "thr_20") == nil)
         // Undo puts both back, as one row.
         await store.undoLastAction()
         #expect(taskRows().contains(["thr_25", "thr_20"]))
     }
 
     @Test func aTaskShowsOnlyWhileOpenInALiveList() async throws {
-        // The index every task control follows (the row's mark, the mail page's line, check and menus).
-        func index(_ store: MailStore, tasks: Bool = true) -> TaskRowIndex {
-            TaskRowIndex(store.lists, today: monday, now: store.now, tasks: tasks)
-        }
         let store = try await MailStore.sample(keepsActions: true)
         #expect(index(store).row(of: "thr_21") != nil)
         // Snoozed and waiting: its group's row goes until it comes back (the group's others have no task).
@@ -73,78 +70,105 @@ struct TasksReviewTests {
             past.threads[at].task = pastAppointment
         }
         #expect(index(try await MailStore.sample(past)).row(of: "thr_25") == nil)
-        // On a server without Tasks: nothing, so no mark, line or working check stays after a downgrade.
+        // On a server without Tasks: nothing, so no mark, line, working check or menu choice stays after a downgrade.
         #expect(index(store, tasks: false).row(of: "thr_21") == nil)
         let reading = try #require(store.lists.thread(id: "thr_22"))
-        #expect(TaskRules.row(of: reading, in: store.lists, today: monday, now: store.now, tasks: false) == nil)
-        #expect(TaskRules.pageChoice(for: reading, in: store.lists, today: monday, now: store.now, tasks: false) == nil)
-        // Done (a mail search found): out of the copy's lists, so none; the open mail's line goes.
-        #expect(TaskRules.row(of: reading, in: store.lists, today: monday, now: store.now, tasks: true) != nil)
+        #expect(
+            TaskRules.menuChoice(for: reading, index: index(store, tasks: false), today: monday, tasks: false) == nil)
+        // Done (a mail search found): out of the copy's lists, so in no row; the open mail's line goes.
+        #expect(index(store).row(of: "thr_22") != nil)
         await store.perform(.done, on: ["thr_22"])
-        #expect(TaskRules.row(of: reading, in: store.lists, today: monday, now: store.now, tasks: true) == nil)
         #expect(index(store).row(of: "thr_22") == nil)
     }
 
-    // MARK: Every task control on the mail page follows the row (the narrow review of 2026-12-05)
+    // MARK: Every task control follows the row, but Archive is the open mail's alone (the last check of 2026-12-05)
 
-    @Test func theBarsArchiveOnAMailInATasksRowActsOnTheRow() async throws {
+    @Test func archiveActsOnTheOpenMailAloneAndNotATaskOnItsRow() async throws {
         let store = try await MailStore.sample(keepsActions: true)
         func together(_ action: ActionInput, _ id: String, tasks: Bool = true) -> [String] {
-            TaskRules.together(action, on: id, in: store.lists, today: monday, now: store.now, tasks: tasks)
+            TaskRules.together(action, on: id, index: index(store, tasks: tasks))
         }
-        // The check-up opened from Tasks: Archive and "Not a task" on both its mails; anything else on the one.
-        #expect(together(.done, "thr_25") == ["thr_25", "thr_20"])
-        #expect(together(.done, "thr_20") == ["thr_25", "thr_20"])
-        #expect(together(.notTask, "thr_20") == ["thr_25", "thr_20"])
+        // Archive on the open mail alone, in a Tasks row or not: the boots' first mail found by search or pinned is
+        // archived without the others, so the walking boots' task stays.
+        #expect(together(.done, "thr_23") == ["thr_23"])
+        #expect(together(.done, "thr_25") == ["thr_25"])
         #expect(together(.trash, "thr_25") == ["thr_25"] && together(.read, "thr_25") == ["thr_25"])
-        // Out of a Tasks row, or without Tasks: the mail alone.
-        #expect(together(.done, "thr_19") == ["thr_19"])
-        #expect(together(.done, "thr_25", tasks: false) == ["thr_25"])
-        // Archived from the bar: no Later row at 12:00 comes back; Undo brings both.
-        await store.perform(.done, on: together(.done, "thr_25"))
-        #expect(TaskRowIndex(store.lists, today: monday, now: store.now, tasks: true).row(of: "thr_20") == nil)
-        await store.undoLastAction()
-        #expect(
-            TaskRowIndex(store.lists, today: monday, now: store.now, tasks: true).row(of: "thr_20")?.threadIDs
-                == ["thr_25", "thr_20"])
+        // "Not a task" on the row's threads; out of a row, or without Tasks, on the mail alone.
+        #expect(together(.notTask, "thr_20") == ["thr_25", "thr_20"])
+        #expect(together(.notTask, "thr_19") == ["thr_19"])
+        #expect(together(.notTask, "thr_25", tasks: false) == ["thr_25"])
+        await store.perform(.done, on: together(.done, "thr_23"))
+        #expect(store.lists.thread(id: "thr_21")?.task != nil && index(store).row(of: "thr_21") != nil)
     }
 
     @Test func aMailInARowsGroupWithoutATaskOfItsOwnOffersNotATask() async throws {
         let store = try await MailStore.sample()
         // thr_23, the boots' first mail: no task of its own, but in the boots' row, so its page shows the line, its
-        // rows the mark, and its menu "Not a task" for the whole row.
+        // rows the mark, and its menus "Not a task" for the whole row.
         let first = try #require(store.lists.thread(id: "thr_23"))
         #expect(first.task == nil)
-        let index = TaskRowIndex(store.lists, today: monday, now: store.now, tasks: true)
-        #expect(index.row(of: "thr_23")?.threadIDs == ["thr_21", "thr_24", "thr_23"])
-        #expect(
-            TaskRules.pageChoice(for: first, in: store.lists, today: monday, now: store.now, tasks: true) == .notTask)
-        #expect(
-            TaskRules.together(.notTask, on: "thr_23", in: store.lists, today: monday, now: store.now, tasks: true)
-                == ["thr_21", "thr_24", "thr_23"])
+        #expect(index(store).row(of: "thr_23")?.threadIDs == ["thr_21", "thr_24", "thr_23"])
+        #expect(TaskRules.menuChoice(for: first, index: index(store), today: monday, tasks: true) == .notTask)
+        #expect(TaskRules.together(.notTask, on: "thr_23", index: index(store)) == ["thr_21", "thr_24", "thr_23"])
+        // The row's right-click menu offers the same.
+        let now = store.now
+        let items = RowMenu.items(for: first, now: now, tasks: true, index: index(store))
+        #expect(items.contains(.act("Not a task", .notTask)) && !items.contains(.act("Add to Tasks", .task())))
         // Its check says how many it archives.
         #expect(TaskCheck.hint(count: 3) == "Archives these 3 mails and takes them off Tasks.")
         #expect(TaskCheck.hint(count: 1) == "Archives it and takes it off Tasks.")
+        #expect(TaskCheck.refusedWords(for: .done) == "Couldn't archive: one of these mails changed. Try again.")
     }
 
-    @Test func notATaskOnTheRowTakesItAllOffAndAnOlderTaskLeftAloneShowsNowhere() async throws {
+    @Test func notATaskOnTheRowTakesItAllOffAndAnOlderTaskLeftAloneCanStillBeDismissed() async throws {
         let store = try await MailStore.sample(keepsActions: true)
-        func index() -> TaskRowIndex { TaskRowIndex(store.lists, today: monday, now: store.now, tasks: true) }
         // "Not a task" from thr_20's page acts on the row: neither keeps its task, so neither a line nor a mark.
-        await store.perform(
-            .notTask,
-            on: TaskRules.together(.notTask, on: "thr_20", in: store.lists, today: monday, now: store.now, tasks: true))
+        await store.perform(.notTask, on: TaskRules.together(.notTask, on: "thr_20", index: index(store)))
         #expect(store.lists.thread(id: "thr_20")?.task == nil && store.lists.thread(id: "thr_25")?.task == nil)
-        #expect(index().row(of: "thr_20") == nil)
+        #expect(index(store).row(of: "thr_20") == nil)
         await store.undoLastAction()
-        #expect(index().row(of: "thr_20") != nil)
-        // "Not a task" on the move alone (another device, an agent): thr_20 keeps an open task, but its group's latest
-        // arrival has none, so it is in no Tasks row: no mark on its rows, no line on its page, and its menu doesn't
-        // offer "Not a task" for a task that doesn't show.
+        #expect(index(store).row(of: "thr_20") != nil)
+        // "Not a task" on the move alone (another device, an agent): thr_20 keeps an open task in no Tasks row, so no
+        // mark and no line, but its menus still offer "Not a task", on itself alone.
         await store.perform(.notTask, on: ["thr_25"])
         let first = try #require(store.lists.thread(id: "thr_20"))
-        #expect(first.task != nil && index().row(of: "thr_20") == nil)
-        #expect(TaskRules.pageChoice(for: first, in: store.lists, today: monday, now: store.now, tasks: true) == nil)
+        #expect(first.task != nil && index(store).row(of: "thr_20") == nil)
+        #expect(TaskRules.menuChoice(for: first, index: index(store), today: monday, tasks: true) == .notTask)
+        #expect(TaskRules.together(.notTask, on: "thr_20", index: index(store)) == ["thr_20"])
+    }
+
+    @Test func aSnoozedOrDoneMailsOwnTaskCanAlwaysBeDismissed() async throws {
+        // The last check of 2026-12-05: "Not a task" had gone for a snoozed mail with an open task, and a done one
+        // search found; a wrong task must be dismissable at any time, on the mail alone.
+        let store = try await MailStore.sample()
+        var snoozed = try #require(store.lists.thread(id: "thr_22"))
+        snoozed.comeBackAt = store.now.addingTimeInterval(3_600)
+        var done = snoozed
+        done.comeBackAt = nil
+        done.done = true
+        let empty = TaskRowIndex()
+        for thread in [snoozed, done] {
+            #expect(TaskRules.menuChoice(for: thread, index: empty, today: monday, tasks: true) == .notTask)
+            #expect(TaskRules.together(.notTask, on: thread.id, index: empty) == [thread.id])
+            #expect(
+                RowMenu.items(for: thread, now: store.now, tasks: true, index: empty).contains(
+                    .act("Not a task", .notTask)))
+        }
+    }
+
+    @Test func theIndexIsBuiltOncePerChangeOfTheCopyAndPerDay() async throws {
+        let store = try await MailStore.sample(keepsActions: true)
+        let cache = TaskRowIndex.Cache()
+        let first = cache.index(of: store, today: monday)
+        #expect(cache.index(of: store, today: monday) == first && cache.builds == 1)
+        // The copy changes: built again, without the archived mail.
+        await store.perform(.done, on: ["thr_22"])
+        let after = cache.index(of: store, today: monday)
+        #expect(cache.builds == 2 && after.row(of: "thr_22") == nil && first.row(of: "thr_22") != nil)
+        // The day moves on: built again, the boots due tomorrow now due today.
+        let tuesday = try #require(CalendarDay("2026-11-17"))
+        #expect(after.row(of: "thr_21")?.section == .tomorrow)
+        #expect(cache.index(of: store, today: tuesday).row(of: "thr_21")?.section == .today && cache.builds == 3)
     }
 
     // MARK: The menus

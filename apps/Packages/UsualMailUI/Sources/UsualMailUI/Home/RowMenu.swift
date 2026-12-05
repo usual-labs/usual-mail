@@ -29,9 +29,11 @@ enum RowMenu {
     /// The menu for `thread`; `unread` is whether the row reads as unread, the thread's own state unless given (a
     /// group's row: any of its threads). A thread that waits to come back at `now` can be unsnoozed, and snoozed again
     /// to change its time.
-    /// On a server with Tasks (`tasks`), "Add to Tasks" or "Not a task" as `TaskRules.choice` says.
+    /// On a server with Tasks (`tasks`), "Add to Tasks" or "Not a task" as the mail page's menu offers them, by the
+    /// Tasks rows (`index`, `TaskRules.menuChoice`).
     static func items(
-        for thread: MailThread, unread: Bool? = nil, now: Date, calendar: Calendar = .current, tasks: Bool = false
+        for thread: MailThread, unread: Bool? = nil, now: Date, calendar: Calendar = .current, tasks: Bool = false,
+        index: TaskRowIndex = TaskRowIndex()
     ) -> [Item] {
         let read: Item = (unread ?? thread.unread) ? .act("Mark as read", .read) : .act("Mark as unread", .unread)
         // Reply later and pin as the mail page's buttons say them: "Remove from To reply" and "Unpin" for a mail
@@ -53,7 +55,8 @@ enum RowMenu {
         last.append(.act("Move to Trash", .trash, destructive: true))
         // Archive, or for a mail already done (only search finds one), "Move to Inbox", as the mail page says it.
         let archive = BarAction.archive.button(for: thread, now: now)
-        let choice = tasks ? TaskRules.choice(for: thread, today: CalendarDay(now, in: calendar.timeZone)) : nil
+        let choice = TaskRules.menuChoice(
+            for: thread, index: index, today: CalendarDay(now, in: calendar.timeZone), tasks: tasks)
         let task: [Item] =
             choice.map { [$0 == .add ? .act("Add to Tasks", .task()) : .act("Not a task", .notTask)] } ?? []
         let groups: [[Item]] = [
@@ -82,10 +85,12 @@ private struct RowMenuContent: View {
     let open: () -> Void
     let act: (ActionInput) -> Void
     @Environment(MailStore.self) private var store
+    @Environment(\.taskRows) private var taskRows
 
     var body: some View {
         RowMenuItems(
-            items: RowMenu.items(for: thread, unread: unread, now: now, tasks: store.hasTasks), open: open, act: act)
+            items: RowMenu.items(for: thread, unread: unread, now: now, tasks: store.hasTasks, index: taskRows),
+            open: open, act: act)
     }
 }
 

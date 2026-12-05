@@ -17,6 +17,8 @@
         @Environment(\.sampleExit) private var sampleExit
         /// The stack showing, what each holds (the mail stack's profile among it), and search over it.
         @State private var nav = LaunchOptions.current.navigation
+        /// The Tasks row index, built once per change of the copy or the day (`TaskRowIndexing`).
+        @State private var taskRowCache = TaskRowIndex.Cache()
         /// The Feed's posts' messages, kept while the window is open.
         @State private var feed = FeedPosts()
         /// What the Feed shows as new and as seen, kept while the window is open, so it comes back from a mail as it was.
@@ -134,6 +136,8 @@
             }
             // Another tab or profile in the mail stack starts its list at the top, as before; the other lists stay where
             // they were left (`ScrollPlaces`).
+            // Which threads are in a Tasks row, for every task control in the window.
+            .modifier(TaskRowIndexing(cache: taskRowCache))
             .onChange(of: nav.mailPlace) { old, _ in
                 scrolls.forget(scrollKey(old, profile: nav.profile))
                 // The Feed chosen again is shown afresh, as it starts at the top.
@@ -203,20 +207,22 @@
         /// Does what the person chose to the open mail. The card goes back to the list it was opened from (Home, Feed,
         /// Receipts, Notifications, the classic inbox, To reply, Pinned, Snoozed), where the undo strip says what
         /// happened.
-        /// The bar's buttons and the More menu: Archive and "Not a task" on every thread of the open mail's Tasks row,
-        /// as its check (`TaskRules.together`); the rest on the mail alone.
+        /// The bar's buttons and the More menu: "Not a task" on every thread of the open mail's Tasks row, as its
+        /// check; everything else, Archive included, on the mail alone (`TaskRules.together`).
         private func act(_ action: ActionInput, on threadID: String) {
-            act(
-                action,
-                on: TaskRules.together(
-                    action, on: threadID, in: store.lists, today: CalendarDay(store.now, in: .current), now: store.now,
-                    tasks: store.hasTasks))
+            let index = taskRowCache.index(of: store, today: CalendarDay(store.now, in: .current))
+            act(action, on: TaskRules.together(action, on: threadID, index: index))
         }
 
-        /// Back to the list, then the action on every thread named, as one action with its undo strip.
+        /// Back to the list, then the action on every thread named, as one action with its undo strip. On more than one
+        /// (a task's check, "Not a task" on its row), a refusal because one of them changed elsewhere says so plainly.
         private func act(_ action: ActionInput, on threadIDs: [String]) {
             back()
-            Task { await store.perform(action, on: threadIDs) }
+            guard threadIDs.count > 1 else {
+                Task { await store.perform(action, on: threadIDs) }
+                return
+            }
+            Task { await store.perform(action, on: threadIDs, refusedWords: TaskCheck.refusedWords(for: action)) }
         }
 
         /// The server's count when the Mac has one, else what the copy holds, in the mail stack's profile.

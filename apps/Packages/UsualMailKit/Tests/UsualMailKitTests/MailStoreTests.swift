@@ -255,6 +255,44 @@ struct MailStoreActionTests {
         #expect(try await store.local.action(id: failed.id)?.state == .failed)
     }
 
+    @Test func undoLeavesOutARecordUndoneOnAnotherDevice() async throws {
+        // The last check of 2026-12-05: anything no longer applied is left out, not only a failed record.
+        let server = SampleServer()
+        let store = try await makeStore(server)
+        await store.loadFromDisk()
+        await store.perform(.done, on: ["thr_12", "thr_2"])
+        var elsewhere = try #require(store.lastAction?.records.first { $0.threadId == "thr_2" })
+        elsewhere.state = .undone
+        elsewhere.undoable = false
+        elsewhere.version += 1
+        await store.receive(.actionRecorded(elsewhere))
+        let before = server.requests.count
+        await store.undoLastAction()
+        let undos = server.requests.dropFirst(before).compactMap(\.url?.path).filter { $0.hasSuffix("/undo") }
+        #expect(undos.count == 1 && !undos.contains { $0.contains(elsewhere.id) })
+        #expect(store.problem == nil)
+    }
+
+    @Test func aRefusedActionOnSeveralThreadsSaysSoPlainlyAndRefreshes() async throws {
+        // The last check of 2026-12-05: a task's check on its group, one of whose mails was trashed elsewhere. The
+        // server's words name an internal id; the person sees plain words, and the copy is fetched again.
+        let server = SampleServer()
+        let store = try await makeStore(server)
+        await store.loadFromDisk()
+        server.failOnce("POST /v1/actions", with: .error("not_found", "No thread thr_x_internal", status: 404))
+        let before = server.requests.count
+        await store.perform(
+            .done, on: ["thr_12", "thr_2"], refusedWords: "Couldn't archive: one of these mails changed.")
+        #expect(store.problem?.message == "Couldn't archive: one of these mails changed.")
+        // Both put back, and a refresh asked for.
+        #expect(store.lists.home.contains { $0.id == "thr_12" })
+        try await waitUntil("a refresh") { server.requests.dropFirst(before).contains { $0.url?.path == "/v1/home" } }
+        // Without the words, the server's own as before.
+        server.failOnce("POST /v1/actions", with: .error("not_found", "No thread thr_x_internal", status: 404))
+        await store.perform(.done, on: ["thr_12"])
+        #expect(store.problem?.message == "No thread thr_x_internal")
+    }
+
     @Test func aFailedUndoIsTakenBack() async throws {
         let server = SampleServer()
         let store = try await makeStore(server)

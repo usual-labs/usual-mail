@@ -209,29 +209,38 @@ Split out of [apps.md](apps.md) on 2026-11-25 to keep it under 500 lines: what e
   thread of the row, with the undo strip ("Archived."). A group's row opens its newest and marks the group read. Swipes
   as Settings says (`SwipeList.tasks`: left snooze, right archive). Empty: "Nothing to do." The mail page shows an open
   task above the summary in a white box (`TaskLine`): the mark, the words and the check, which goes back to the list
-  with the undo strip as the bar's buttons do (`actOnOpenMail`). Only while the mail is in a Tasks row (`TaskRowIndex`,
-  given by `Pages`), with the row's words (its group's latest arrival). Every task control on the page follows that row
-  (the reviews of 2026-12-05): the check, the bar's Archive and the More menu's "Not a task" act on every thread of the
-  row, as the Tasks row's check does (checking or archiving the moved check-up on its page left its first confirmation
-  behind as a new Later row at the old time), any other action on the mail alone (`TaskRules.together`, in the windows'
-  `act`); Undo puts them all back; the check tells VoiceOver how many it archives ("Archives these 3 mails"). A mail of
-  the row's group without a task of its own (the boots' first mail) shows the line and offers "Not a task"; one with an
-  older task its group's latest arrival no longer has shows none of them. "Add to Tasks" (`.task()`, no details) and
-  "Not a task" (`.notTask`) are in the row's menu and the mail's More on the Mac and the iPhone, through `act` as every
-  action (undo strip "Added to Tasks." and "Not a task."; shown at once and put back by undo, the task being part of
-  `ThreadPlacement`): on a row as `TaskRules.choice` says, "Add to Tasks" without a task, "Not a task" while it is open,
-  neither on a screened mail (the server never serves a task there) nor for a past appointment; on the mail page as
-  `TaskRules.pageChoice` says, "Not a task" in a Tasks row, else "Add to Tasks" where `choice` allows it. The Tasks
-  tab's dot on the iPhone counts its rows' threads; Updates' leaves out what Tasks takes. When the server's Tasks goes
-  (a downgrade, pairing again with an older server) while the Tasks tab is chosen, the mail stack moves to Updates
-  (`Navigation.tasksGone`), a mail being read staying open over it; the index is empty without Tasks, so no mark, line
-  or working check stays. Not built: a count on the tab, a teach prompt after "Not a task", editing a task's words or
-  date. Built against the design while the `tasks` branch was being built; merged into `swipe-back` on 2026-12-05 with
-  core's sample, and again with its review's fixes (`24be613`), whose five open tasks show in the sample mode: Overdue,
-  Riverside Energy's meter reading (thr_22, due Saturday); Tomorrow, the walking boots to pick up from the locker
-  (thr_21's group); This week, Harbor & Pine's renewal (thr_1, a conversation's request, which stays in Home); Later,
-  the check-up group's appointment next Monday. No bill is a task any more. Not yet run against a real server with
-  Tasks.
+  with the undo strip as the bar's buttons do (`actOnOpenMail`). Only while the mail is in a Tasks row (`TaskRowIndex`),
+  with the row's words (its group's latest arrival). The index of which mails are in a Tasks row is built once per
+  change of the copy (`MailStore.listsRevision`), of the server's word on Tasks and of the person's day (checked each
+  minute), kept by the window (`TaskRowIndex.Cache`, `TaskRowIndexing`) and shared by every task control: a row's mark,
+  the mail page's line and check, both menus and the window's actions (the last check of 2026-12-05: about 19 ms a build
+  in Debug with 5,026 threads, when it was built on every redraw). The check acts on every thread of the row, as the
+  Tasks row's check does, so the moved check-up's first confirmation doesn't stay behind as a Later row at the old time,
+  and tells VoiceOver how many it archives ("Archives these 3 mails"); refused because one of them changed elsewhere, it
+  says "Couldn't archive: one of these mails changed. Try again." rather than the server's words, and the copy is
+  fetched again. "Not a task" on a mail in a Tasks row also acts on the row (`TaskRules.together`, from the page's More
+  menu and the row's menu alike). The bar's Archive acts on the open mail alone, everywhere (for a few hours it took the
+  whole row, until the last check: archiving the boots' first mail found by search also archived the walking boots'
+  task, contrary to the contract); a group's older mail surfacing its stale task is being fixed on the server, where
+  only the group's newest thread is to carry the AI's task. A mail of the row's group without a task of its own (the
+  boots' first mail) shows the line and offers "Not a task". "Add to Tasks" (`.task()`, no details) and "Not a task"
+  (`.notTask`) are in the row's menu and the mail's More on the Mac and the iPhone, through `act` as every action (undo
+  strip "Added to Tasks." and "Not a task."; shown at once and put back by undo, the task being part of
+  `ThreadPlacement`): on a row and on the mail page alike as `TaskRules.menuChoice` says: "Not a task" for a mail in a
+  Tasks row; else as `TaskRules.choice` says, "Add to Tasks" without a task, "Not a task" while the mail's own task is
+  open, on itself alone (a snoozed mail, or a done one search found, so a wrong task can always be dismissed), neither
+  on a screened mail (the server never serves a task there) nor for a past appointment. The Tasks tab's dot on the
+  iPhone counts its rows' threads; Updates' leaves out what Tasks takes. When the server's Tasks goes (a downgrade,
+  pairing again with an older server) while the Tasks tab is chosen, the mail stack moves to Updates
+  (`Navigation.tasksGone`), a mail being read staying open over it (its page is built again, as it sits in each tab's
+  own stack in `Pages`: its scroll, details and animation start afresh; left so, as avoiding it would mean restructuring
+  `Pages`); the index is empty without Tasks, so no mark, line or working check stays. Not built: a count on the tab, a
+  teach prompt after "Not a task", editing a task's words or date. Built against the design while the `tasks` branch was
+  being built; merged into `swipe-back` on 2026-12-05 with core's sample, and again with its review's fixes (`24be613`),
+  whose five open tasks show in the sample mode: Overdue, Riverside Energy's meter reading (thr_22, due Saturday);
+  Tomorrow, the walking boots to pick up from the locker (thr_21's group); This week, Harbor & Pine's renewal (thr_1, a
+  conversation's request, which stays in Home); Later, the check-up group's appointment next Monday. No bill is a task
+  any more. Not yet run against a real server with Tasks.
 - **To reply, Pinned and Snoozed** (`Lists/RailList.swift`, `RailListView.swift`, `SnoozeWords.swift`, owner's request of
   2026-11-20: "when I set something manually to snooze, reply or pin, it should appear in those lists"): the copy's
   `replyLater` and `setAside` stacks (newest first) and `waiting` (soonest come-back first);

@@ -278,8 +278,9 @@ within `takenDownReach`, counted (it fails with the end condition taken out; the
 mutations of these fixes, all caught; the `TaskLine` view's own wiring (passing the row's threads to its check) has no
 test of its own.
 - **The narrow review of 2026-12-05** (each seen failing with its fix taken out; seven mutations of the new rules, all
-  caught): `TasksReviewTests` checks Archive and "Not a task" on the check-up's row from either mail and any other action
-  on the mail alone (`TaskRules.together`), Undo bringing the row back; the boots' first mail (no task of its own) in
+  caught): `TasksReviewTests` checked Archive and "Not a task" on the check-up's row from either mail and any other action
+  on the mail alone (`TaskRules.together`; Archive back to the mail alone since the last check, below), Undo bringing
+  the row back; the boots' first mail (no task of its own) in
   the row, offering "Not a task" for all three, and the check's hint for three; "Not a task" on the move alone leaving
   thr_20's older task in no row, with no "Not a task" offered; the index empty without Tasks (no row, no choice), and
   a mail being read staying open when the Tasks tab goes. The windows' `act` calling `together` has no test of its own.
@@ -289,6 +290,14 @@ test of its own.
   reach. With the old 200-point reach the 330- and 900-point runs miss posts. `MailStoreTests
   .undoLeavesOutARecordWhoseWriteFailedSince` (Kit): one undo sent, none for the failed record, no problem shown.
   `TasksParityTests`: the fixture regenerated with conversations' appointments (45 of them).
+- **The last check of 2026-12-05** (seven mutations of the changed rules, all caught): `TasksReviewTests` checks Archive
+  on the open mail alone, the boots' first mail archived without the walking boots' task, and "Not a task" on the row
+  from either of the check-up's mails; the row menu offering what the page offers (`RowMenu.items(index:)`); a snoozed
+  mail's and a done mail's own open task still dismissable, on themselves; the index built once per change of the copy
+  and again for the next day, its sections moving on (`TaskRowIndex.Cache.builds`). Kit: `MailStoreTests` checks
+  undo leaving out a record undone on another device, and a refused action on several threads showing the plain words
+  given and asking for a refresh. The windows' and `HomeItem`'s wiring (the cache, the row menu's target) has no test of
+  its own.
 - After the merge of `tasks` (2026-12-05): `ModelTests.modelsEncodeBackToTheSampleJSON` failed on core's new sample
   (the task models left nulls out) and passes with `MailTask` and `TaskDue` writing them; `TasksTests` checks Updates
   beside Tasks against the sample's own tasks (since the second merge, five: Overdue, Tomorrow, This week, Later; the

@@ -43,7 +43,12 @@ public struct RecentAction: Hashable, Sendable {
 @MainActor
 @Observable
 public final class MailStore {
-    public internal(set) var lists = MailLists.empty
+    public internal(set) var lists = MailLists.empty {
+        didSet { listsRevision &+= 1 }
+    }
+    /// Rises with every new `lists`, so what is worked out from the lists can be kept until they change (the apps'
+    /// Tasks row index, built once per change rather than on every redraw: the last check of 2026-12-05).
+    public private(set) var listsRevision = 0
     public internal(set) var openThreadID: String?
     /// The open thread with its messages, from the copy, then from the server.
     public internal(set) var openThread: ThreadDetail?
