@@ -23,7 +23,16 @@ renamed, and the apps don't show any of it yet.
   name who chose. Not in `WHERE`: a task changing doesn't end an allow's or a block's undo. `RULE_ACTIONS` holds both.
   Details are checked in `service/schemas.ts` (a real date, HH:MM, an end after its start, one line of at most 60).
 - **Lists and counts:** `tasksWhere` (`service/lists.ts`), `views.tasks`, `counts.tasks`, `GET /v1/tasks`,
-  `ServerInfo.tasks: true`. Time-independent: the apps apply the date rules (core's `tasks.ts`).
+  `ServerInfo.tasks: true`. Time-independent: the apps apply the date rules (core's `tasks.ts`). Core's `compareTasks` and
+  `tabRows` order by `threadArrival` (the later of `lastMessageAt` and a passed `comeBackAt`), as the apps do since
+  the Updates review of 2026-12-05, so a snoozed update that came back is new again; tested in `tasks-rules`. The
+  server's own lists stay by `lastMessageAt`.
+- **The sample's tasks** (`core/fixtures/sample.json`, the coordinator's request after the review of 1972de6): all
+  three kinds as the AI would read them, and no bill: the renewal terms (a request, This week), Moor Dental's check-up
+  (an appointment, its moved group), the walking boots at a locker ("Pick up the walking boots", Tomorrow) and a meter
+  reading reminder ("Submit your meter reading", Overdue). Kestrel's invoice has none. Each passes `checkTask` as
+  written. The apps' copy of the sample and their tests that name its tasks (four before, five now) follow when the
+  app builder copies it.
 
 ## The AI's reading (`src/ai/task-prompt.ts`, `task.ts`, `process.ts`, `prompt.ts`)
 
@@ -113,10 +122,11 @@ renamed, and the apps don't show any of it yet.
 
 ## Checks (2026-12-05, this Mac, Node 22.23.2)
 
-After the review of 1972de6 (`2dbd0ec`): core's check; server both type checks and `npm test` (1,646 tests, 1,640
-pass, 6 skipped, 0 fail; `ai-payment-pipeline`'s "nothing of the mail in the log" can fail by chance: known-issues.md);
+After the review of 1972de6 and the arrival and sample change: core's check (the sample consistent); server both type
+checks and `npm test` (1,648 tests, 1,642 pass, 6 skipped, 0 fail; `ai-payment-pipeline`'s "nothing of the mail in the log" can fail by chance: known-issues.md);
 Cloudflare's two type checks (`check:cloudflare`'s workerd tests not run: they build with wrangler); mail 735 (707 pass,
-28 skipped); connector 138; dashboard 226; CLI 193. The going-back simulation (0.2.0's server and this one on one store
+28 skipped; unchanged by the last change); connector 138; dashboard 226; CLI 193; design's check (38, its output
+unchanged). The going-back simulation (0.2.0's server and this one on one store
 and one fake Gmail, with and without the rename back, and a late one) was a scratch script, not kept. `npm run check` (the bundle and its smoke) wasn't run. Each new suite:
 `tasks-rules`, `tasks-checks`, `tasks-pipeline`, `tasks-actions`, `tasks-eval`, `corrections`, `migration-0026`,
 `e2e-gmail-tasks` (server), `labels-rename` (mail), `corrections` (CLI), and cases in the connector's read and write

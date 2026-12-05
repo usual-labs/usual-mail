@@ -174,10 +174,11 @@ The contract is split by subject. This page is the entry point.
   block), so the person can still decide about them; in lists, nothing beyond what any thread of its category shows.
   The dashboard shows the line as a badge on the thread in Handled; the connector gives it as `skippedScreening`.
 - **Home:** the conversations that need the person and what nobody has categorized yet (see [Lists](#lists)). It
-  replaces Now. Notifications live in their own list and tab, not Home: the owner's decision of 2026-11-19 ("since we
-  have a notification tab now, the Home should [not] show notifications anymore"), replacing that of 2026-11-18 which
-  had put them in Home. In an IMAP mailbox they stay out of the inbox in their folder; in Gmail, since 2026-12-01, in
-  the inbox under their label until done ([Providers](contract-sync.md#providers)).
+  replaces Now. Notifications live in their own list and tab (named Updates in the apps since 2026-12-05), not Home: the
+  owner's decision of 2026-11-19 ("since we have a notification tab now, the Home should [not] show notifications
+  anymore"), replacing that of 2026-11-18 which had put them in Home. In an IMAP mailbox they stay out of the inbox in
+  their folder; in Gmail, since 2026-12-01, in the inbox under their label until done
+  ([Providers](contract-sync.md#providers)).
 - **Stack:** where a person puts a thread on purpose: `reply_later` or `set_aside`. At most one. A thread on a
   stack is never done.
 - **Done:** finished with. A done thread is in no list but search. In Gmail a done thread is archived, whatever its
@@ -237,12 +238,14 @@ The contract is split by subject. This page is the entry point.
   appointment); absent or null when the server found nothing to join a thread by. A client only compares it (same
   string, same thing) and never reads anything into it; how the server finds it is in
   [the server's AI](contract-ai.md#notification-groups). **How a client shows a group** in the Notifications list:
-  one row for the group, taken from its thread with the newest mail (`lastMessageAt`, equal times by id); the
-  others reachable behind it (expanded in place or on the row's page), newest first; the row says how many threads
-  it stands for. Its section (Today, Coming up, Earlier) is the shown thread's. The group counts as unread when any
-  of its threads is. An action on the collapsed row (done, read, unread, a category, a stack, trash) applies to
-  every thread in the group, each recorded and undoable as usual; on one thread opened behind it, to that thread
-  alone. A thread without a group is its own row. Threads stay separate everywhere else (search, counts, the API).
+  one row for the group, taken from its thread with the newest mail (`lastMessageAt`, equal times by id; in the apps
+  since 2026-12-05 the thread that arrived last, a come-back time that has passed counting as an arrival, as Home
+  sorts); the others reachable behind it (expanded in place or on the row's page), newest first; the row says how
+  many threads it stands for. Its section (in the apps Today, Yesterday, Previous 7 days, Earlier, by its arrival
+  since 2026-12-05) is the shown thread's. The group counts as unread when any of its threads is. An action on the
+  collapsed row (done, read, unread, a category, a stack, trash) applies to every thread in the group, each recorded
+  and undoable as usual; on one thread opened behind it, to that thread alone. A thread without a group is its own
+  row. Threads stay separate everywhere else (search, counts, the API).
 - **Task** (`Thread.task`, `Task` in `core/src/tasks.ts`; the owner's request of 2026-12-05): what needs doing or when to
   be somewhere, a mark beside the category, never an eighth one: `kind` (`todo`: a notification asks the reader to act,
   such as giving consent, picking up a parcel, renewing, confirming by a date; `appointment`: the reader is booked to
@@ -391,6 +394,12 @@ mark on a thread ([Words](#words)); its shapes and the rules below are in `core/
   - **The Updates tab:** the `notification` and `otp` category list by `lastMessageAt`, newest first (sections, if any,
     by arrival day, never by an event's date), leaving out a thread taken by Tasks: one whose category is in
     `TASKS_TAKE_FROM` (`notification`) with an open task.
+  - **Arrival** (the review of 2026-12-05): where these rules say newest mail, the apps and core's reference functions
+    take when a thread arrived, the later of `lastMessageAt` and a `comeBackAt` that has passed, as Home sorts, so a
+    snoozed thread that comes back is new again (in Updates' order and sections, a group's shown thread, and Tasks'
+    order and ties). Core: `threadArrival`, used by `compareTasks` and `tabRows`; the Updates and Tasks lists hold no
+    thread still waiting, so every `comeBackAt` they carry has passed. The server's category lists stay by
+    `lastMessageAt` alone.
   - **Home** keeps a conversation with a task, with a task mark (the coordinator's default: hiding a person's mail on an
     AI guess is riskier). Adding `conversation` to `TASKS_TAKE_FROM` (core and the apps' copy) would take it out of Home.
   - **Groups:** both tabs show one row per `event.group`, as Notifications did ([Words](#words)); the group's newest

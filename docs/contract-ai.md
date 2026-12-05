@@ -488,13 +488,21 @@ only filling; "2026-11-19 event audit": status and `when` together) ran on real 
 (`server_state.details_asked_again`) keeps build order, so a store that had a later one has had the earlier ones, and
 the per-thread flag (`threads.payment_again`) is the payment details'.
 
-**Sections, computed by each client** (the server sends none): from `when.date` and the person's own clock and date.
-**Today**: `when.date` is the person's current date. **Coming up**: a later date, soonest first (then by time, a
-missing time last). **Earlier**: no `when`, or a past date, newest mail first. The date is the mail's local reading:
-a client compares it with the person's local date as it is, without converting it. A group's section is its shown
-thread's ([Words](contract.md#words)). **Not built:** joining a shop's and a carrier's mails about one parcel, an
-appointment moved to another day, grouping receipts or newsletters, a window that spans two days (the field has one
-date), a "needs you" mark for alerts and deadlines, adding to a calendar.
+**Sections, computed by each client** (the server sends none). Since 2026-12-05 the tab is named **Updates** in the apps
+(the owner's words: "change the notifications tab to 'Updates'"; the category stays `notification`) and sorted **by
+arrival, as an inbox is** (the owner's decision of that day: mail with no `when` fell under Earlier and new mail was
+missed): by when a row arrived on the person's own clock and date, latest first, in **Today**, **Yesterday**, **Previous
+7 days** (two to seven days ago, a rolling week; "This week" until that day's review) and **Earlier**; one dated after
+the person's clock counts as today. A row arrived at the later of its newest mail (`lastMessageAt`) and a `comeBackAt`
+that has passed, as Home sorts (the same review: a snoozed update came back at its old place), so **the apps' Updates
+order differs from the category list's**, which is by `lastMessageAt` alone; a thread still waiting to come back isn't
+shown. Each row says when it arrived (today's time, "Yesterday", the weekday to six days ago, else the date). `when` no
+longer places a row; the row's words still lead with the event and when it matters. Until then the sections came from
+`when.date` (Today, a later date in Coming up soonest first, no date or a past one in Earlier). A group's row is placed
+by its shown thread, the one that arrived last ([Words](contract.md#words)), so an update arriving in a group moves its
+row to the top. **Not built:** joining a shop's and a carrier's mails about one parcel, an appointment moved to another
+day, grouping receipts or newsletters, a window that spans two days (the field has one date), a "needs you" mark for
+alerts and deadlines, adding to a calendar.
 
 ### Notification groups
 
