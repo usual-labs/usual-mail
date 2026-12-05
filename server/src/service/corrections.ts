@@ -249,8 +249,9 @@ export async function readCorrections(ctx: Ctx, caller: Caller, query: Correctio
   const limit = Math.min(query.limit ?? DEFAULT_LIMIT, MAX_LIMIT);
   // A person sees every row, those of an inbox since removed (cleared of words) too; `inboxId` narrows to one.
   const period = and(query.inboxId ? eq(aiCorrections.inboxId, query.inboxId) : undefined, gte(aiCorrections.at, since), lte(aiCorrections.at, until));
+  // The sender's domain only while the thread's mail is kept (the review of 24be613): a removed thread's counts as unknown.
   const all = await ctx.db.select({ row: aiCorrections, sender: threads.sender }).from(aiCorrections)
-    .leftJoin(threads, eq(threads.id, aiCorrections.threadId)).where(period)
+    .leftJoin(threads, and(eq(threads.id, aiCorrections.threadId), eq(threads.removed, false))).where(period)
     .orderBy(desc(aiCorrections.at), desc(aiCorrections.id));
   const after = query.cursor ? decodeCursor(query.cursor) : undefined;
   const from = after ? all.findIndex(({ row }) => row.at < after.at || (row.at === after.at && row.id < String(after.tie))) : 0;

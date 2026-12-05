@@ -35,8 +35,9 @@ describe("usual-mail corrections", () => {
     assert.equal(out.items.length, 1_500, "both pages");
     assert.equal(out.summary.total, 1_500);
     const local = (y: number, m: number, d: number) => new Date(y, m - 1, d).toISOString().replace(/\.\d{3}Z$/, "Z");
-    const lastSecond = new Date(new Date(2026, 11, 2).getTime() - 1000).toISOString().replace(/\.\d{3}Z$/, "Z");
-    assert.deepEqual([server.correctionQueries[0]!.get("since"), server.correctionQueries[0]!.get("until")], [local(2026, 11, 1), lastSecond], "--until takes in all of its day");
+    const lastMoment = new Date(new Date(2026, 11, 2).getTime() - 1).toISOString();
+    assert.match(lastMoment, /\.999Z$/);
+    assert.deepEqual([server.correctionQueries[0]!.get("since"), server.correctionQueries[0]!.get("until")], [local(2026, 11, 1), lastMoment], "--until takes in all of its day, to its last millisecond");
     assert.equal((await run(["corrections", "--until", "2026-02-30", "--json"], opts)).code, 2, "a day that doesn't exist");
   });
 
@@ -69,7 +70,9 @@ describe("usual-mail labels rename-back and rename-forward", () => {
     server.labelOutcomes = [{ inboxId: "inb_1", outcome: "failed", moved: 0, error: "Gmail can't be reached" }];
     const failed = await run(["labels", "rename-back", "--json"], opts);
     assert.equal(failed.code, 0, "--json prints what happened");
-    assert.equal((await run(["labels", "rename-back"], opts)).code, 1);
+    const refused = await run(["labels", "rename-back"], opts);
+    assert.equal(refused.code, 1);
+    assert.match(refused.stderr, /Reconnect any that needs it, then run it again: it is safe to run again, and redoes only what is left\./);
   });
 
   test("rename-forward asks for Updates", async () => {

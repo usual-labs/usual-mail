@@ -1,9 +1,10 @@
 /**
  * Notifications' label renamed to "Usual Mail/Updates" (the owner's "rename label", 2026-12-05), in place: `labels.patch`
  * on its id, so every message keeps it with nothing relabelled, each outcome reported for the server to keep; a person's
- * own "Updates" never adopted (the old name kept for that account); a refused rename leaving the old name in use; a start
+ * own "Updates" never adopted, beside the server's other labels too (the old name kept for that account); each outcome
+ * awaited; a refused rename leaving the old name in use; a start
  * cut off mid-rename; two accounts each on their own; the inbox's choice honoured; and the rename back, in place or by
- * moving every message when the old name was made again, losing no label. And the Tasks label beside the category's:
+ * moving every message when the old name was made again, listed again until empty, losing no label. And the Tasks label beside the category's:
  * added and taken off, read back, and a name Gmail refuses not breaking the write.
  */
 import assert from "node:assert/strict";
@@ -16,7 +17,7 @@ const sorted = (list: string[]) => [...list].sort();
 const OLD = "Usual Mail/Notifications";
 const NEW = "Usual Mail/Updates";
 
-async function setup(options: { labels?: string[]; refuse?: number; address?: string; choice?: "updates" | "notifications" } = {}) {
+async function setup(options: { labels?: string[]; refuse?: number; address?: string; choice?: "updates" | "notifications"; gate?: Promise<void> } = {}) {
   let now = Date.parse("2026-12-05T09:00:00Z");
   const clock = { now: () => now, sleep: async (ms: number) => void (now += ms) };
   const fake = new FakeGmail({ address: options.address ?? ADDRESS, now: clock.now });
@@ -29,7 +30,10 @@ async function setup(options: { labels?: string[]; refuse?: number; address?: st
   const open = (choice = options.choice) => createGmailProvider(fake.credentials, {
     fetch: fake.fetch, clock, quotaPerSecond: 1_000_000,
     ...(choice && { notificationLabel: choice }),
-    onNotificationLabel: (report) => found.push(report),
+    onNotificationLabel: async (report) => {
+      found.push(report);
+      await options.gate;
+    },
   });
   const names = () => [...message.labelIds].map((id) => fake.mailbox.labels.get(id)?.name ?? id).sort();
   const label = (name: string) => [...fake.mailbox.labels.values()].find((l) => l.name === name);
@@ -81,14 +85,34 @@ describe("notifications' label renamed to Updates", () => {
     assert.deepEqual(found, [{ label: "notifications", how: "not_ours" }]);
   });
 
-  it("a lone Updates label beside the server's other labels is another server's of ours: read back as notifications", async () => {
-    const { fake, open, made, patches, found } = await setup({ labels: [NEW, "Usual Mail/Receipts"] });
-    const filed = await fake.deliver(plainMessage({ from: "Parcelway <notices@parcelway.example>", to: ADDRESS, subject: "Delivered" }).raw);
+  it("a lone Updates label beside the server's other labels is still the person's for an undecided inbox (the review of 24be613)", async () => {
+    const { fake, open, made, patches, found, label } = await setup({ labels: [NEW, "Usual Mail/Receipts"] });
+    const filed = await fake.deliver(plainMessage({ from: "Dana <dana@lumen.example>", to: ADDRESS, subject: "Their filing" }).raw);
     fake.mailbox.modify(filed, [made.get(NEW)!], []);
-    const state = await syncAll(open(), null);
-    assert.equal([...state.view.values()].find((m) => m.subject === "Delivered")!.placement.category, "notification");
+    const provider = open();
+    const state = await syncAll(provider, null);
+    const theirs = [...state.view.values()].find((m) => m.subject === "Their filing")!;
+    assert.equal(theirs.placement.category, null, "not read as a notification: nothing says the server made it");
     assert.equal(patches(), 0);
-    assert.deepEqual(found, [{ label: "updates", how: "found" }]);
+    assert.deepEqual(found, [{ label: "notifications", how: "not_ours" }]);
+    const parcel = [...state.view.values()].find((m) => m.subject === "Out for delivery")!;
+    await provider.apply([{ op: "place", ref: parcel.ref, inInbox: true, category: "notification", screened: false }]);
+    assert.ok(label(OLD), "the server's own notifications get Usual Mail/Notifications");
+    assert.ok(!filed.labelIds.has(label(OLD)!.id));
+  });
+
+  it("waits for the server to keep what it found before going on", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((resolve) => (release = resolve));
+    const { open, found } = await setup({ labels: [OLD], gate });
+    let done = false;
+    const syncing = syncAll(open(), null).then(() => (done = true));
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.deepEqual(found, [{ label: "updates", how: "renamed" }]);
+    assert.equal(done, false, "the sync waits until the server has kept it");
+    release();
+    await syncing;
+    assert.equal(done, true);
   });
 
   it("honours the inbox's choice: the old name kept, no rename, while it says so", async () => {
@@ -164,6 +188,49 @@ describe("the rename back, before an older version", () => {
     assert.ok(later.labelIds.has(remade.id));
   });
 
+  it("lists the old label again until it is empty before deleting it: mail labelled meanwhile isn't lost (the review of 24be613)", async () => {
+    const { fake, open, label } = await setup({ labels: [OLD] });
+    await syncAll(open(), null);
+    fake.mailbox.createLabel(OLD, {});
+    const late = await fake.deliver(plainMessage({ from: "Parcelway <notices@parcelway.example>", to: ADDRESS, subject: "Arrived meanwhile" }).raw);
+    const provider = createGmailProvider(fake.credentials, {
+      quotaPerSecond: 1_000_000,
+      notificationLabel: "updates",
+      // Between the listing and the move: another writer puts today's label on new mail.
+      fetch: async (input, init) => {
+        const url = String(typeof input === "string" ? input : (input as Request).url ?? input);
+        if (init?.method === "POST" && url.includes("/messages/batchModify") && !late.labelIds.has(label(NEW)!.id) && !late.labelIds.has(label(OLD)!.id)) {
+          fake.mailbox.modify(late, [label(NEW)!.id], []);
+        }
+        return fake.fetch(input, init);
+      },
+    });
+    assert.deepEqual(await provider.renameNotificationLabel!("notifications", { merge: true }), { outcome: "merged", moved: 2 });
+    assert.equal(label(NEW), undefined, "deleted only once empty");
+    assert.ok(late.labelIds.has(label(OLD)!.id), "the late one moved too");
+  });
+
+  it("gives up without deleting when mail keeps being labelled: run it again", async () => {
+    const { fake, open, label } = await setup({ labels: [OLD] });
+    await syncAll(open(), null);
+    fake.mailbox.createLabel(OLD, {});
+    let n = 0;
+    const provider = createGmailProvider(fake.credentials, {
+      quotaPerSecond: 1_000_000,
+      notificationLabel: "updates",
+      fetch: async (input, init) => {
+        const url = String(typeof input === "string" ? input : (input as Request).url ?? input);
+        if (init?.method === "POST" && url.includes("/messages/batchModify")) {
+          const more = await fake.deliver(plainMessage({ from: "Parcelway <notices@parcelway.example>", to: ADDRESS, subject: `More ${++n}` }).raw);
+          fake.mailbox.modify(more, [label(NEW)!.id], []);
+        }
+        return fake.fetch(input, init);
+      },
+    });
+    await assert.rejects(provider.renameNotificationLabel!("notifications", { merge: true }), /nothing was deleted/);
+    assert.ok(label(NEW), "kept: nothing lost");
+  });
+
   it("nothing to rename leaves everything as it is; forward again never merges onto a taken name", async () => {
     const fresh = await setup({ labels: [OLD] });
     assert.deepEqual(await fresh.open("notifications").renameNotificationLabel!("notifications", { merge: true }), { outcome: "nothing", moved: 0 });
@@ -188,7 +255,7 @@ describe("the Tasks label", () => {
     assert.deepEqual(names(), sorted([NEW, "UNREAD"]), "done: archived and the Tasks label off; never trashed");
     assert.ok(!message.labelIds.has("TRASH"));
     const after = await syncAll(open(), null);
-    assert.equal([...after.view.values()][0]!.placement.task, undefined);
+    assert.equal([...after.view.values()][0]!.placement.task, undefined, "Gmail reports it only while there; the server stores false (withTaskKnown)");
     assert.ok(fake.requests.every((r) => !r.path.endsWith("/trash")));
   });
 

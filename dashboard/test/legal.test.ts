@@ -35,6 +35,9 @@ describe("the home page, privacy policy and terms", () => {
     assert.match(text, /without moving mail out of the inbox\), to archive mail its owner marks done, to move mail to the trash only when its owner asks/);
     assert.match(text, /the AI's short task line and date while the mail is kept\), never mail text, for at most 365 days, and never sent anywhere\./);
     assert.match(text, /and to find what it asks its owner to do/);
+    // The review of 24be613: IMAP sorting moves mail, and what a thread whose mail is gone keeps.
+    assert.match(text, /Other mailboxes connect with IMAP, which keeps each message in one folder, so there sorting moves mail/);
+    assert.match(text, /keeps the thread's subject, excerpt, participants and summary until the mailbox is removed\./);
     assert.match(text, /When its owner searches in a sentence, only that sentence goes to the same service\./);
     assert.match(text, /through Browser Use, which is sent only the sender's page and the inbox's address/);
   });

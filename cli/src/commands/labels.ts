@@ -10,6 +10,12 @@ import { printJson, say } from "../context.ts";
 import { Failure } from "../errors.ts";
 import { table } from "../format.ts";
 
+/**
+ * How long to wait for the server: it renames each inbox in turn, after that inbox's sync running then, and a merge
+ * moves every message under the label first (the review of 24be613: 30 seconds was too short for a big one).
+ */
+const RENAME_TIMEOUT_MS = 30 * 60_000;
+
 const WORDS: Record<string, string> = {
   renamed: "renamed in place",
   merged: "moved onto the label already there",
@@ -20,12 +26,14 @@ const WORDS: Record<string, string> = {
 };
 
 async function rename(ctx: Parameters<Command["run"]>[0], use: "notifications" | "updates", json: boolean): Promise<void> {
-  const result = await clientFor(ctx).call<NotificationLabelResult>("renameNotificationLabel", { body: { use } });
+  const result = await clientFor(ctx).call<NotificationLabelResult>("renameNotificationLabel", { body: { use }, timeoutMs: RENAME_TIMEOUT_MS });
   if (json) return printJson(ctx, result);
   const name = use === "notifications" ? "Usual Mail/Notifications" : "Usual Mail/Updates";
   say(ctx, `Notifications' label: ${name}`);
   say(ctx, table(["Inbox", "Done"], result.inboxes.map((row) => [row.inboxId, `${WORDS[row.outcome] ?? row.outcome}${row.moved ? ` (${row.moved} messages)` : ""}${row.error ? `: ${row.error}` : ""}`])));
-  if (result.inboxes.some((row) => row.outcome === "failed")) throw new Failure("Some inboxes weren't renamed; run it again once they can be reached.");
+  if (result.inboxes.some((row) => row.outcome === "failed")) {
+    throw new Failure("Some inboxes weren't renamed. Reconnect any that needs it, then run it again: it is safe to run again, and redoes only what is left.");
+  }
 }
 
 export const labelsRenameBack: Command = {
@@ -38,7 +46,9 @@ export const labelsRenameBack: Command = {
 Run it while this version still runs, before starting an older server (0.2.0 or before), which knows only
 "Usual Mail/Notifications". Every Gmail inbox's label is renamed back in place (its mail keeps it); where an older server
 already made "Usual Mail/Notifications" again, the mail is moved onto that label and the emptied one deleted. This
-version then keeps the old name until \`usual-mail labels rename-forward\`. IMAP inboxes keep their folder.`,
+version, and any inbox connected to it later, then keeps the old name until \`usual-mail labels rename-forward\`. IMAP
+inboxes keep their folder. It waits up to 30 minutes, inbox by inbox; an inbox that needs reconnecting says failed.
+It is safe to run again: it redoes only what is left.`,
   options: { json: { type: "boolean" } },
   maxPositionals: 0,
   async run(ctx, { values }) {

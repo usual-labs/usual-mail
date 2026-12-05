@@ -87,13 +87,15 @@ export function belongsAt(
  * Whether the provider has a message where it belongs. A category is compared only where the provider reports one:
  * IMAP's Screening folder keeps none, and the server keeps it then. A mailbox that can't keep stacks reports none; a
  * stack alone is then no reason to write. A snooze is compared where the mailbox keeps one (Gmail), which reports the
- * Snoozed label only while it is there.
+ * Snoozed label only while it is there. So is the Tasks label; a placement an older version stored doesn't say
+ * (no `task`: `withTaskKnown`), so on a thread that has or had a task here (`taskTouched`) it may be wrong either way
+ * and is written (the review of 24be613: 0.2.0 archived such threads and left the label on).
  */
-function placedRight(current: ProviderPlacement, want: Belongs, provider: ProviderKind): boolean {
+function placedRight(current: ProviderPlacement, want: Belongs, provider: ProviderKind, taskTouched: boolean): boolean {
   if (current.inInbox !== want.inInbox || Boolean(current.screened) !== want.screened) return false;
   if (current.category !== undefined && (current.category ?? null) !== want.category) return false;
   if (labelsOnly(provider) && Boolean(current.snoozed) !== Boolean(want.snoozed)) return false;
-  if (labelsOnly(provider) && Boolean(current.task) !== Boolean(want.task)) return false;
+  if (labelsOnly(provider) && (current.task === undefined ? taskTouched : Boolean(current.task) !== Boolean(want.task))) return false;
   return current.stack === undefined || (current.stack ?? null) === (want.stack ?? null);
 }
 
@@ -129,7 +131,8 @@ export async function planOps(ctx: Ctx, scope: Scope, phase: Phase): Promise<Pla
     if (thread.trashed || current.trashed) continue;
     if (message.seen === message.unread) seenOps.push({ op: { op: "seen", ref, seen: !message.unread }, ...ids });
     const want = belongsAt(thread, now, provider, timeZone);
-    if (placedRight(current, want, provider)) continue;
+    const taskTouched = thread.task !== null || thread.taskAi !== null || thread.taskChoice !== null;
+    if (placedRight(current, want, provider, taskTouched)) continue;
     // In Gmail a write that doesn't move the message leaves its inbox alone: the person may have moved it since the
     // last sync, and the next sync reads that (the review of 63d93b7).
     const keepInbox = labelsOnly(provider) && current.inInbox === want.inInbox;
@@ -156,7 +159,8 @@ export async function recordResults(ctx: Ctx, planned: PlannedOp[], results: Pro
       continue;
     }
     if (result.note && !notes.some((n) => n.threadId === threadId && n.note === result.note)) notes.push({ threadId, note: result.note });
-    const row = await ctx.db.select({ placement: messages.placement }).from(messages).where(eq(messages.id, messageId)).get();
+    const row = await ctx.db.select({ placement: messages.placement, provider: inboxes.provider }).from(messages)
+      .innerJoin(inboxes, eq(inboxes.id, messages.inboxId)).where(eq(messages.id, messageId)).get();
     if (!row) continue;
     const patch: { seen?: boolean; placement?: ProviderPlacement; ref?: string } = {};
     switch (op.op) {
@@ -178,8 +182,8 @@ export async function recordResults(ctx: Ctx, planned: PlannedOp[], results: Pro
         if (row.placement.stack !== undefined) placement.stack = op.stack ?? null;
         // A Snoozed label the mailbox couldn't keep isn't there: its absence is no change.
         if (op.snoozed && !result.withoutSnoozed) placement.snoozed = true;
-        // The Tasks label likewise: one the mailbox couldn't keep isn't there.
-        if (op.task && !result.withoutTask) placement.task = true;
+        // The Tasks label likewise: one the mailbox couldn't keep isn't there. Gmail's always says (`withTaskKnown`).
+        if (labelsOnly(row.provider)) placement.task = Boolean(op.task && !result.withoutTask);
         patch.placement = placement;
         break;
       }

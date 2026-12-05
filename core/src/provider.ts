@@ -470,8 +470,11 @@ export interface ProviderOptions {
    * a `Usual Mail/Updates` it didn't make is there, and says what it found (`onNotificationLabel`). IMAP ignores it.
    */
   notificationLabel?: NotificationLabelChoice;
-  /** Told what an undecided inbox's notifications label became, for the server to keep (`notificationLabel`). */
-  onNotificationLabel?: (found: NotificationLabelFound) => void;
+  /**
+   * Told what an undecided inbox's notifications label became, for the server to keep (`notificationLabel`); awaited
+   * before the label is used, so a stop right after can't leave a renamed label the server doesn't know is its own.
+   */
+  onNotificationLabel?: (found: NotificationLabelFound) => void | Promise<void>;
   /**
    * When given, a provider whose own checker the server trusts says what it proved about each message's From domain
    * (`ProviderMessage.fromCheck`, `fromChecks`). The server gives it when it shows sender pictures.
@@ -489,12 +492,12 @@ export type NotificationLabelChoice = "updates" | "notifications";
 
 /**
  * What an undecided inbox's notifications label became: renamed to `Updates` in place, `Updates` made by the provider,
- * `Updates` found alone beside the server's other labels (another server of ours made it), the old name kept because a
- * `Usual Mail/Updates` the server didn't make was there (`not_ours`), or a rename Gmail
- * refused (tried again when the provider next opens; the old name used meanwhile).
+ * the old name kept because a `Usual Mail/Updates` was already there, which an undecided inbox can't call the server's
+ * own (`not_ours`; the review of 24be613), or a rename Gmail refused (tried again when the provider next opens; the old
+ * name used meanwhile).
  */
 export type NotificationLabelFound =
-  | { label: "updates"; how: "renamed" | "created" | "found" }
+  | { label: "updates"; how: "renamed" | "created" }
   | { label: "notifications"; how: "not_ours" }
   | { refused: true };
 

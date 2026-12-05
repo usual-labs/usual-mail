@@ -4,9 +4,9 @@
 // or keyword is that stack, Gmail's Snoozed label taken away ends a snooze, trashed there is trashed here, and the seen
 // flag is read and unread. Runs under `ctx.lock`.
 
-import { FILED_CATEGORIES, type FiledCategory, type ProviderKind, type ProviderPlacement } from "@usualmail/core";
+import { FILED_CATEGORIES, type FiledCategory, type ProviderKind, type ProviderPlacement, type SyncBatch } from "@usualmail/core";
 import { and, eq } from "drizzle-orm";
-import { inboxes, messages, type MessageRow } from "../db/index.ts";
+import { inboxes, messages, threads, type MessageRow } from "../db/index.ts";
 import type { Ctx } from "../service/context.ts";
 import { serverTimeZone } from "../ai/payment-dates.ts";
 import { categoryCorrection, recordCorrections, taskCorrection } from "../service/corrections.ts";
@@ -22,6 +22,18 @@ function stackOf(placement: Pick<ProviderPlacement, "stack">) {
   return placement.stack === undefined ? undefined : placement.stack ?? null;
 }
 
+/**
+ * A Gmail batch with every placement saying whether the Tasks label is there (`task`: true or false), as the server
+ * stores it from this version on (the review of 24be613). A placement an older version stored (0.2.0, which knows no
+ * Tasks label) has no `task` at all, so the label it reads next is taken as where things stand, not as the person's
+ * move: 0.2.0 archives a thread and leaves the label on it, which would otherwise read as the person putting it on.
+ */
+export function withTaskKnown(batch: SyncBatch): SyncBatch {
+  const known = <T extends { placement: ProviderPlacement }>(item: T): T =>
+    (item.placement.task === undefined ? { ...item, placement: { ...item.placement, task: false } } : item);
+  return { ...batch, upserted: batch.upserted.map(known), ...(batch.changed && { changed: batch.changed.map(known) }) };
+}
+
 /** Trashed, or in spam: out of every list. While a message is out, only that counts in its placement. */
 function out(placement: ProviderPlacement): "trash" | "spam" | null {
   return placement.trashed ? "trash" : placement.spam ? "spam" : null;
@@ -35,13 +47,14 @@ function isFiled(category: unknown): category is FiledCategory {
  * Whether `after` says the message moved since `before`. While a message is trashed only that counts. A category
  * is compared only when both report one: IMAP's Screening folder keeps none, and that says nothing. A stack is
  * compared only when the provider reports one: a mailbox that can't keep stacks reports none, and that says nothing.
- * Gmail reports the Snoozed label only while it is there; IMAP never does.
+ * Gmail reports the Snoozed label only while it is there; IMAP never does. The Tasks label only against a placement
+ * this version stored, which always says (`withTaskKnown`): one an older version stored says nothing about it.
  */
 export function placementMoved(before: ProviderPlacement, after: ProviderPlacement): boolean {
   if (out(before) || out(after)) return out(before) !== out(after);
   if (before.inInbox !== after.inInbox || Boolean(before.screened) !== Boolean(after.screened)) return true;
   if (Boolean(before.snoozed) !== Boolean(after.snoozed)) return true;
-  if (Boolean(before.task) !== Boolean(after.task)) return true;
+  if (before.task !== undefined && Boolean(before.task) !== Boolean(after.task)) return true;
   if (before.category !== undefined && after.category !== undefined && (before.category ?? null) !== (after.category ?? null)) return true;
   const reported = stackOf(after);
   if (reported === undefined) return false;
@@ -66,7 +79,8 @@ export async function takeProviderState(
     patch.seen = reported.seen;
     patch.unread = !reported.seen;
   }
-  const moved = placementMoved(existing.placement, reported.placement);
+  const before = await knownTask(ctx, existing, reported.placement);
+  const moved = placementMoved(before, reported.placement);
   // Moved out of the trash or spam at the provider: nothing is left in the trash any more. Only a move: one the server
   // is still to trash (a trash held while the inbox was paused) keeps its mark.
   if (existing.leftInTrash && out(existing.placement) && !reported.placement.trashed) patch.leftInTrash = false;
@@ -77,9 +91,24 @@ export async function takeProviderState(
   // New words: the code pill finds its code in them again (codes/recent.ts).
   if ("subject" in content || "text" in content || "html" in content) forgetFoundCode(ctx, existing.id);
   if (seenChanged && !existing.outgoing) await retireUndo(ctx, [existing.threadId], ["unread"]);
-  if (moved && !existing.outgoing) await movedAtProvider(ctx, existing.threadId, existing.placement, reported.placement, existing.id);
+  if (moved && !existing.outgoing) await movedAtProvider(ctx, existing.threadId, before, reported.placement, existing.id);
   // How copies of it are known (`sourceHash`, `fingerprint`) shows nowhere: that alone needs no recomputing.
   return Object.keys(patch).some((key) => !["listed", "placement", "sourceHash", "fingerprint"].includes(key)) || moved;
+}
+
+/**
+ * The stored placement to compare with. A Gmail one an older version stored has no `task` (Gmail's reports always do
+ * here: `withTaskKnown`), so it says nothing of the Tasks label. This version labels only a thread with a task here
+ * (the AI's, a choice or one served), so on a thread with none the label wasn't there: `task: false`, and a label the
+ * person adds is their move, as on any upgrade from 0.2.0. On a thread with one it may be this version's label left
+ * on by an older one (the review of 24be613), so it stays unknown: a baseline, not a move.
+ */
+async function knownTask(ctx: Ctx, existing: MessageRow, reported: ProviderPlacement): Promise<ProviderPlacement> {
+  if (existing.placement.task !== undefined || reported.task === undefined || existing.outgoing) return existing.placement;
+  const thread = await ctx.db.select({ task: threads.task, taskAi: threads.taskAi, taskChoice: threads.taskChoice }).from(threads)
+    .where(eq(threads.id, existing.threadId)).get();
+  const touched = thread && (thread.task !== null || thread.taskAi !== null || thread.taskChoice !== null);
+  return touched ? existing.placement : { ...existing.placement, task: false };
 }
 
 /** Applies a move made in the provider's own app to the thread. */
@@ -122,7 +151,7 @@ async function movedAtProvider(
     if (out(before)) {
       next.trashed = false;
       const belongs = belongsAt({ ...state, task: servedTask(state.taskAi ?? null, state.taskChoice ?? null) }, now, provider, serverTimeZone(ctx.host.timeZone));
-      was = { inInbox: belongs.inInbox, category: belongs.category, screened: belongs.screened, stack: belongs.stack ?? null, snoozed: belongs.snoozed, task: belongs.task };
+      was = { inInbox: belongs.inInbox, category: belongs.category, screened: belongs.screened, stack: belongs.stack ?? null, snoozed: belongs.snoozed, ...(labelsOnly(provider) && { task: Boolean(belongs.task) }) };
     }
     next = followProvider(next, state, was, after, now, provider);
   }
@@ -215,9 +244,10 @@ function followLabels(
   if (stack.stackAdded) result = { ...result, stack: stack.stackNow ?? null, done: false };
   else if (stack.stackRemoved) result.stack = null;
   if (was.snoozed && !after.snoozed && waiting(result, now)) result = { ...result, ...NO_COME_BACK };
-  // The Tasks label put on there files the thread too: a task is open, as "Add to Tasks" brings a done thread back.
+  // The Tasks label put on there files the thread too: a task is open, as "Add to Tasks" brings a done thread back. Not
+  // against a placement an older version stored (no `task`): the label it finds is where things stand (`withTaskKnown`).
   const filedThere = stack.stackAdded || (Boolean(after.screened) && !was.screened)
-    || (isFiled(after.category) && after.category !== was.category) || (Boolean(after.task) && !was.task);
+    || (isFiled(after.category) && after.category !== was.category) || (was.task !== undefined && Boolean(after.task) && !was.task);
   if (after.inInbox && !was.inInbox) {
     result = { ...result, done: false, keptOut: false };
   } else if (was.inInbox && !after.inInbox) {
@@ -240,9 +270,11 @@ function followLabels(
  * person's (by the mailbox: `by` null; its words and date the AI's, if any, else none, so apps show the summary);
  * taken off a thread with a task that stays not done, it is no task. Read after done: a thread archived there in the
  * same change (or already done) is done only, with no choice, since done ends its label by the server's own write.
+ * Against a placement an older version stored (no `task`), nothing: the label is taken as it is, with no choice and no
+ * correction, and write-back then puts Gmail in step with the thread (the review of 24be613).
  */
 function followTaskLabel(result: ThreadState, current: ThreadState, was: Placed, after: ProviderPlacement): ThreadState {
-  if (Boolean(was.task) === Boolean(after.task)) return result;
+  if (was.task === undefined || Boolean(was.task) === Boolean(after.task)) return result;
   const served = servedTask(current.taskAi ?? null, current.taskChoice ?? null);
   if (after.task && !served) return { ...result, taskChoice: { task: true, by: null } };
   if (!after.task && served && !result.done) return { ...result, taskChoice: { task: false, by: null } };

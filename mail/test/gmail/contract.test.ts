@@ -6,7 +6,9 @@ import { FakeGmail, providerContract } from "../../src/testing/index.ts";
 providerContract("Gmail against the fake API", async () => {
   const address = "me@mail.example";
   const fake = new FakeGmail({ address });
-  const provider = createGmailProvider(fake.credentials, { fetch: fake.fetch, quotaPerSecond: 1_000_000 });
+  // As the server opens an inbox it settled on "Usual Mail/Updates": the filters below file to the server's own labels,
+  // and an undecided provider takes a "Usual Mail/Updates" it finds for the person's (the review of 24be613).
+  const provider = createGmailProvider(fake.credentials, { fetch: fake.fetch, quotaPerSecond: 1_000_000, notificationLabel: "updates" });
   return {
     provider,
     address,
