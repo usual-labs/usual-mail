@@ -329,7 +329,12 @@ contract-ai.md). Built:
   `OFFSET_BEFORE_WORD`, is `offset`) through `offsetMark` (zero is `utc`; beyond ±14 h or not in quarter hours is
   `offset`), `cet` or `cest` from `NAMED_ZONE` (`NAMED_ZONES`: CET, MEZ, CEST, MESZ), `offset` for `UNREAD_ZONE` (a
   known list of capitalised zone names, case-sensitive so German "ist" isn't one, only before the end, punctuation or a
-  word like "on"; the narrow review of 58da52d), a window's start taking its end's mark like am/pm; `markOf`, UTC
+  word like "on"; the narrow review of 58da52d), `offset` for a zone label decided by its bracket (`zoneOf`, the
+  coordinator's precision-first rule after the final review of 86674a3: `WINDOWS_LABEL` "(UTC±hh:mm)" always,
+  `GMT_BRACKET` "(GMT±hh:mm)" unless it ends its line, `LONDON_LABEL` a bare "(UTC)" or "(GMT)" on a line naming
+  Dublin, `GOOGLE_ZONE` "(… Time - <place>)"; a Webex " | " before the label; `UTC_MARK` also takes "(Coordinated
+  Universal Time)" and not "GMT +2", which is an offset), a time read after a meridiem's hyphen ("10:00 AM-11:00 AM"),
+  a window's start taking its end's mark like am/pm; `markOf`, UTC
   first, then one known offset, else `offset`; `offsetMinutes` (`cet` 60, `cest` 120); `seasonFits(mark, date)` (`cet`
   only in standard time, `cest` only in summer time, by Europe/Berlin on the date); `fromUtc(date, time, zone, offset)`
   via `Intl` with `hourCycle: "h23"`; `timesIn`). `checkMoment` order: times written, the date or `dateOfTime`,
@@ -387,7 +392,10 @@ contract-ai.md). Built:
   joining, appointments the same day, a reminder with its confirmation and move, a meetup's three mails, two builds
   at one past minute apart, more than 8 and 60 days apart, the pass by rule, the reference-only one-off),
   `ai-event-moments` (5: the new UTC forms, the reset rule, `momentOf` and `sameMoment`), `ai-event-pipeline`
-  (7: the server's date in Europe/Berlin, mail joining's pair), `ai-sent-dates` (3), an event case in `ai-sent` and
+  (7: the server's date in Europe/Berlin, mail joining's pair), `event-times-corpus` (91 lines from
+  `event-times-corpus.ts`, each converted to its right moment in Berlin, kept, or dropped with its reason, and none
+  showing a wrong time: Outlook in 12 and 24 hours, summer and winter, Windows' label in eleven languages, Luma, Webex,
+  Google, bare UTC, CET/CEST/MEZ/MESZ on the change days), `ai-sent-dates` (3), an event case in `ai-sent` and
   `ai-sdk` (seven fields), `demo` (the sample's two groups), `migration-0016`, `migration-0017` (no row changed, 165
   marked once). Earlier tests that summarized a notification now expect its event request.
 
