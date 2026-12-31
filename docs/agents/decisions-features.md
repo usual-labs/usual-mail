@@ -264,3 +264,24 @@ why; what a feature does is in the contract and in the parts' own notes.
 - **Written by the server for everybody,** not by request of a device: it comes with the summary, in the same answer, and
   switching the setting on shows it at once.
 - **Only Home.** Updates, Tasks and Receipts already have titles of their own, and the Feed shows the mail itself.
+
+## A reply by voice (2026-12-31)
+
+- **The owner's words:** "when I hit reply, I want … a voice recording pop-up", to "say what I want to reply … or drop
+  some thoughts"; "the default way should not be me writing the reply email".
+- **Reply listens by itself.** One more button beside Reply would have left typing the default. Whoever would rather type
+  has one press for it on the card, and a switch in Settings.
+- **The device writes down what is said, not a service.** No recording leaves it, it works with every AI service the
+  server knows, and it costs nothing. The price: languages Apple doesn't know, Persian among them, can't be spoken.
+  Sending the sound to a model that hears was weighed: only some services take it, and a voice is more than its words.
+- **The words are shown as they come,** so a wrong one is seen before the AI has made a sentence of it.
+- **A silence ends nothing.** People think while they speak. They press when they are done.
+- **Closing asks nothing.** What was said takes seconds to say again, and the question would come at every change of mind.
+- **Then the composer, as with any draft.** The person reads, changes and sends there; nothing goes out by voice alone.
+  While only their loose words stand there, Send waits, so nobody's "um, no, wait" is sent.
+- **What was said is saved as a draft at once,** and Undo brings it back, should the AI have made something else of it.
+- **It says when it can't listen, once,** and Reply then opens the empty composer until it can again.
+- **Forward and a new mail open the composer as before:** there is no mail to answer. "Answer one by one" has its answers
+  written already; its microphone changes one.
+- **GPT-6.1 Terra writes,** the owner's "GPT 6 Terra", in every draft, spoken or not: two defaults for one job would need
+  two settings. The apps offer seven models by name rather than an empty field for an id, and take any id too.

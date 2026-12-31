@@ -81,6 +81,16 @@ cross parts.
 - **Putting a removed address back** when the person knows it: the model never sees one, so an answer says "[address]".
 - **A greeting-only first line skipped** in the session's short mail ("Sam Okafor wrote: Hi,").
 
+## A reply by voice (0.6.0, apps-speaking.md)
+
+- **Languages Apple doesn't know,** such as Persian: the sound would have to go to a model that hears, through the server,
+  with the person's yes. OpenAI's own key and some gateways' models take it.
+- **Hearing which language is spoken,** for people who change between two; today it is chosen on the card.
+- **A new mail and a forward by voice:** drafting starts from a mail that is answered.
+- **Changing a written answer by voice without the composer's card,** by holding a key.
+- **Names from the mail as a hint to the recognizer** (`contextualStrings`): the AI puts them right today.
+- **From outside the app:** the iPhone's Action button, Siri, a widget.
+
 ## A mail in the person's language (0.5.0, server-translating.md, apps-translating.md)
 
 - **Translating what one writes:** an answer in the language the mail came in.

@@ -4,6 +4,9 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
 
 ## Open
 
+- **A reply by voice was never said into a real microphone by a person before 0.6.0** (apps, 2026-12-31): the recognizer
+  ran on sound files, the microphone's code on an engine without a device, the screens on a stand-in. To close: say one on
+  a Mac and on an iPhone, with earphones put in on the way, and with a call coming in.
 - **Building for TestFlight while the Mac is locked can sign Xcode out of its Apple Account** (apps' scripts, seen
   2026-12-30): `testflight.sh` ends with "exportArchive Failed to Use Accounts". Locked, Xcode can't read its account from
   the keychain ("Invalid credentials in keychain … missing Xcode-Username"). Its settings were written during that build,
@@ -16,10 +19,6 @@ Record each as: what happens, why (from the code), the fix or the workaround, an
 - **Choosing another profile may not start a scrolled list at its top** (apps, 2026-12-28, unverified in the app): in an
   offscreen window Home, Tasks and Updates stayed about where they were when `inboxId` changed, before and after that day's
   scroll fix, though `ScrollPlaces` says they start at the top.
-- **`ScrollStaysTests` failed once in the full run** (apps, 2026-12-29): the Inbox page's list wasn't at 851 after the
-  test's own first scroll, with the Kit's tests and both apps' builds running beside it. Not seen again in three runs
-  alone and a full one beside a build. The likely cause, not proven, is that it scrolled before the rows were there; it
-  waits for them now.
 - **On localhost the dashboard's session goes to every port** (dashboard, every release; known 2026-12-25). A cookie
   belongs to a host name, whatever the port, and the `__Host-` prefix needs https. So a page of another server on the
   same computer, opened in the same browser at the same name (`localhost`, or `127.0.0.1`), receives the person's
@@ -1068,6 +1067,13 @@ were fixed in 0.2.0, 2026-12-03, under "Fixed"):
 
 ## Fixed
 
+- **A test turned the Mac's microphone on** (apps, 2026-12-31, never released): a view took the device's own listener by
+  default, and a hosted test clicked its microphone button. The command line may use the microphone wherever its terminal
+  may. Now nothing hears unless an app's scene says `.hearsSpeech()` ([apps-speaking.md](apps-speaking.md)). The same goes
+  for whatever else a view could reach by itself: give it a default that does nothing.
+- **`ScrollStaysTests` failed twice in the full run on a busy Mac** (apps' tests, 2026-12-29 and 31): the list wasn't at
+  851 after the test's own first scroll. The second time it was 111 points short, three of the scroll's 23 pieces: they
+  get lost when the main thread stands still. Its scroll now goes on until the list is there.
 - **Checking, swiping or archiving a mail moved the list** (apps, since the lists keep their place by row, 2026-11-28; the
   owner's report of 2026-12-28, fixed that day; on the iPhone from TestFlight build 202612291648, on the Mac from 0.5.0): by
   up to a row, on Home, Updates, Tasks, Receipts and every list but the Feed. The kept row (`ScrollPlaces`) isn't observed, so SwiftUI read the `scrollPosition(id:)` binding again only when the list

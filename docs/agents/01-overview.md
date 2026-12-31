@@ -74,6 +74,12 @@ the guided Google set-up of 2026-11-21):**
 
 ## Implemented today
 
+- **A reply by voice** (2026-12-31, for 0.6.0; [the contract](../contract-drafting.md#what-they-said-aloud),
+  [apps-speaking.md](apps-speaking.md), [server-drafting.md](server-drafting.md)): Reply opens a card that listens; the
+  device writes down what the person says, and the server's AI writes the mail from it, for them to read, change and
+  send. No recording is kept or sent. In both apps, with typing one press away and a switch in Settings. The model that
+  writes is chosen there too, GPT-6.1 Terra until then. The recognizer was tried on sound files and the request's words on
+  that model with made-up mail; no person had said a reply in a running app before the release.
 - **A mail in the person's language** (2026-12-29, for 0.5.0; [the contract](../contract-translating.md),
   [server-translating.md](server-translating.md), [apps-translating.md](apps-translating.md)): Translate beside Reply and
   Forward shows a mail in the language chosen in Settings, English until then, in its own layout, and Original brings it

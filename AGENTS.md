@@ -21,7 +21,7 @@ the software. Private planning stays in the parent workspace.
   - [docs/contract-answers.md](docs/contract-answers.md): answers owed (which mail waits for an answer from the person
     or from the people they wrote to, when, the two lists, "No reply needed").
   - [docs/contract-drafting.md](docs/contract-drafting.md): drafted answers (what a person asks for, what the AI is given,
-    how they write in that inbox, what is checked, what an app does with it).
+    an answer said aloud, how they write in that inbox, what is checked, what an app does with it).
   - [docs/contract-translating.md](docs/contract-translating.md): a mail in the person's language (asking, what the AI is
     given, what stays the sender's own, what comes back).
   - [docs/contract-senders.md](docs/contract-senders.md): one sender's mail (which threads are a sender's, how much it
@@ -67,7 +67,7 @@ the software. Private planning stays in the parent workspace.
   contributor agreement, the third-party notices and the checks before going public in
   [docs/agents/decisions-licence.md](docs/agents/decisions-licence.md); deploying beyond Cloudflare (the owner's order
   of 2026-11-23, the image's entry point, each host's file, publishing the image to GHCR) in
-  [docs/agents/decisions-deploy.md](docs/agents/decisions-deploy.md); the features of 0.4.0 in
+  [docs/agents/decisions-deploy.md](docs/agents/decisions-deploy.md); the features since 0.4.0 in
   [docs/agents/decisions-features.md](docs/agents/decisions-features.md).
 - [LICENSE](LICENSE), [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md), [CONTRIBUTING.md](CONTRIBUTING.md) and
   [CLA.md](CLA.md) (a draft): the licence, what comes from others, how to contribute, the contributor agreement.
@@ -103,8 +103,9 @@ the software. Private planning stays in the parent workspace.
   `apps-files.md`, a mail's files, `apps-lists.md`, the card's lists, `apps-mac-trackpad.md`, the Mac's trackpad swipes
   and pull, `apps-papers.md`, saving a month's receipts and invoices, `apps-pills.md`, the code and link pills,
   `apps-phone.md`, the iPhone app, `apps-rules.md`, making rules and Settings' page of them, `apps-runs.md`, what was
-  seen when the Mac app ran, `apps-search.md`, the search page, `apps-text-size.md`, the size of the text and how a view
-  follows it, `apps-translating.md`, Translate and Home's short titles, and `apps-tests.md`), `dashboard.md`, `mcp.md`, `cli.md` (with `cli-checks.md`, its check runs),
+  seen when the Mac app ran, `apps-search.md`, the search page, `apps-speaking.md`, a reply by voice, `apps-text-size.md`,
+  the size of the text and how a view follows it, `apps-translating.md`, Translate and Home's short titles, and
+  `apps-tests.md`), `dashboard.md`, `mcp.md`, `cli.md` (with `cli-checks.md`, its check runs),
   `relay.md` (the Worker that hands sealed alerts to Apple's push service; how to run one is in
   [relay/README.md](relay/README.md)), `site.md` (the static website for mail.usual.dev: landing page, privacy policy,
   terms). The overview says which parts exist.

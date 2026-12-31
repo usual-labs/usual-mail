@@ -43,7 +43,7 @@
     <main id="main" class="doc">
       <article class="panel glass">
         <h1>Privacy Policy</h1>
-        <p class="effective">Effective 29 December 2026 (mail your AI translates when you ask; first published 19 November 2026)</p>
+        <p class="effective">Effective 31 December 2026 (replies you say aloud; first published 19 November 2026)</p>
         <p class="intro">Usual Mail is a mail app for people with many inboxes. It is early software: its source code is public on GitHub, with a Docker image of the server and a download of the Mac app, and its apps for iPhone and Mac are in testing on TestFlight. This policy explains what Usual Mail does with your information, and in particular with the Google user data it accesses when you connect a Gmail account.</p>
 
         <section class="short" aria-labelledby="short">
@@ -51,7 +51,8 @@
           <ul>
             <li>Usual Mail runs on a server you run yourself. Your mail is stored there, not with us.</li>
             <li>With your permission, it reads and changes your Gmail to show, sync, sort, label and send your mail, and for nothing else.</li>
-            <li>If you add an AI key, parts of your mail go to the AI service you chose, so it can sort your mail, sum it up, find what it asks you to do and who waits for an answer, and draft one or translate a mail when you ask. You see exactly which parts before you save the key.</li>
+            <li>If you add an AI key, parts of your mail go to the AI service you chose, so it can sort your mail, sum it up, find what it asks you to do and who waits for an answer, and write one from what you say, or translate a mail, when you ask. You see exactly which parts before you save the key.</li>
+            <li>When you say a reply, your device turns your voice into words itself. No recording is kept or sent.</li>
             <li>An agent or assistant you connect sees only the inboxes you allow, and never mail that could let it into an account.</li>
             <li>We don’t sell your data, use it for advertising or use it to train AI models, and nobody at Usual Mail reads your mail.</li>
           </ul>
@@ -105,6 +106,7 @@
           <li>copies of pictures from mail you opened (at most 256 MB; each is removed after 30 days unseen) and organisations’ website icons.</li>
         </ul>
         <p>The iPhone and Mac apps each keep a copy of what they show on the device, and their access to your server in the device’s Keychain. A file you open stays in the app’s temporary folder until the app starts again.</p>
+        <p>When you say a reply, the app listens with your device’s microphone, after your device has asked you, from when you press Reply or the microphone’s button until you stop it or close it. It turns your voice into words on the device, with Apple’s speech recognition that works there. The sound is never saved, and never sent to your server, the AI service, Apple or us. The words go into your draft on your server, and to the AI service, as described below. Your device fetches a language it doesn’t have yet from Apple. You can turn this off in the app’s settings, or take back the microphone in your device’s.</p>
 
         <h2>What leaves your server</h2>
         <p>Your server sends your data only to the following.</p>
@@ -118,7 +120,7 @@
           <li>to sort it: the subject; the newest incoming message’s sender name and address, its List-Id and whether it looks machine-sent; and that message’s text, with each link cut to its site, at most 4,000 characters. For machine-sent mail from a sender you haven’t let in, the same may be sent once more, to ask what kind of notice it is;</li>
           <li>to sum it up: the subject and the text of the thread’s messages, newest first, at most 8,000 characters in all, each with its sender’s name and the day it was sent, and every email address replaced with “[address]”. For a receipt or invoice it also asks for the payment details, for a notification what happened and when, and for a notification or a person’s mail whether it asks you to do something or to be somewhere, and by when. That last question goes in the same request: nothing more is sent for it;</li>
           <li>to see who waits for an answer, once for a thread whose newest mail nobody has answered for a working day (three, when that mail is yours): the subject, whether you or somebody else wrote it, and its text, at most 4,000 characters, with every email address replaced;</li>
-          <li>to draft an answer, only when you ask for one: the subject and what the messages of that conversation say, at most 8,000 characters in all, each with its sender’s name and day; up to eight mails you sent from the same inbox, at most 4,000 characters in all, so the draft reads like you; and the name people see on your mail, the date and time, and what you typed. Every email address in them is replaced;</li>
+          <li>to draft an answer, only when you ask for one: the subject and what the messages of that conversation say, at most 8,000 characters in all, each with its sender’s name and day; up to eight mails you sent from the same inbox, at most 4,000 characters in all, so the draft reads like you; and the name people see on your mail, the date and time, and what you typed or said, as words. Every email address in them is replaced;</li>
           <li>to translate a mail, only when you ask for it: the subject and the text of that one message, at most 24,000 characters. Your server takes out every link and email address first and puts them back in the translation. No sender’s name goes with it;</li>
           <li>to search by a sentence, only when you ask search in a sentence: that sentence, with today’s date. Nothing from your mail goes with it.</li>
         </ul>

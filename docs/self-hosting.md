@@ -278,9 +278,9 @@ thread: to sort it, the subject, the newest incoming message's sender and its te
 up, the subject and the messages' text (up to 8,000 characters), with every email address removed; and once nobody has
 answered its newest mail for a working day (three, when that mail is yours), that mail's text again, to ask whether it
 waits for an answer. **When you ask for a draft,** and only then: the conversation (up to 8,000 characters), up to eight
-mails you sent from that inbox, so the draft reads like you, the name on your mail and what you typed. **When you ask
-for a translation,** and only then: that message's subject and text (up to 24,000 characters), without its links and
-email addresses. Never attachments, pictures, other recipients, your passwords, your rules, anything from a sender you
+mails you sent from that inbox, so the draft reads like you, the name on your mail and what you typed or said. What you
+say becomes words on your device, and no recording is sent. **When you ask for a translation,** and only then: that
+message's subject and text (up to 24,000 characters), without its links and email addresses. Never attachments, pictures, other recipients, your passwords, your rules, anything from a sender you
 blocked, spam, threads in the trash, or threads that are done, except the receipts and invoices of the last two months,
 whose amounts it reads, and what a draft or a translation you ask for needs. One-time codes are never summed up. The
 whole list is in the contract's [what leaves the server](contract-ai.md#what-leaves-the-server). `usual-mail ai status`
@@ -387,6 +387,21 @@ read it afterwards: updates go forward only, unless the release's notes say how 
 **The apps:** TestFlight brings the iPhone's; for the Mac it is `brew upgrade --cask usual-labs/tap/usual-mail`, or the
 new download. Apps and servers of different versions work together, and an app leaves out what the server doesn't have.
 
+### From 0.5.0 to 0.6.0
+
+No setting has to change. What is different without your doing anything:
+
+- **Reply listens.** In the Mac and iPhone apps you say what you want to answer, and the AI writes the mail, which you
+  read, change and send. The first time, your device asks whether Usual Mail may use the microphone. To type instead:
+  **Type it myself** on the card, or switch **Reply by voice** off under **Settings**, **AI**, **Replies**. It needs the
+  AI key of section 7; without one, Reply opens an empty answer as before.
+- **Drafts are written by another model,** GPT-6.1 Terra, unless you chose one yourself or use Anthropic's own key. To
+  choose: **Settings**, **AI**, **Replies**, **Model** in the apps, **Models** on the dashboard's AI page, or
+  `usual-mail ai models --draft <model>`.
+
+Update the server first, or the apps: the order doesn't matter. An older server takes what you said as if you had typed
+it. Going back works: 0.5.0 opens the same data.
+
 ### From 0.4.0 to 0.5.0
 
 No setting has to change. What is different without your doing anything:
@@ -484,7 +499,7 @@ npx wrangler deploy --name usual-mail
 with **your Worker's own name** after `--name`: the word you gave the script, or `usual-mail` if you gave none. Another
 name there deploys a second, empty server and leaves yours as it is. The deploy restarts the server, which upgrades its
 store when it starts; an older version may not read it afterwards. Variables you set in the Worker's settings survive
-each deploy. [What changes from 0.4.0 to 0.5.0](#from-040-to-050)
+each deploy. [What changes from 0.5.0 to 0.6.0](#from-050-to-060)
 
 ### Its settings
 

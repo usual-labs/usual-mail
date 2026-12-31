@@ -14,9 +14,10 @@ to Home, and gives the rest of your mail a place of its own.
   Anthropic) to sort mail and write a line about each message. One-time codes are never summarized. Home can show each
   conversation as a few words and its sender, and any mail can be read in your language at a press.
 - **Choose who gets through.** First mail from new senders waits in Screening for you to let them in or block them.
+- **Say your reply.** Press Reply and say what you want to answer. Your device writes it down, your AI writes the mail the
+  way you write, and you read it, change it and send it. Your voice never leaves the device. You can always type instead.
 - **Answer from the right address.** A reply goes out from the address the mail came to, after ten seconds to take it
-  back or at a time you choose. To reply lists who is waiting for you and whom you wait for, and your AI drafts an
-  answer when you ask.
+  back or at a time you choose. To reply lists who is waiting for you and whom you wait for.
 - **Hear about what matters.** The Mac app tells you when a person writes or a code arrives, and is quiet about the
   rest.
 - **Sort it your way.** Single keys on the Mac, many mails at once, a sender's whole mail in one step, and rules made
