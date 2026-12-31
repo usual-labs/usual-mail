@@ -163,7 +163,7 @@ export const AI_ANSWER_FIELD_WORDS = {
 /**
  * The fields of a draft the person asks for (docs/contract-drafting.md): `subject` first, then one item per message of
  * the conversation, then one per mail of the person's own. Beside them, in the server's own words, the person's name as
- * people see it, the date and time, and what they typed.
+ * people see it, the date and time, and what they typed or said.
  */
 export const AI_DRAFT_FIELD_WORDS = {
   subject: `the subject (at most ${thousands(SUBJECT_LIMIT)} characters)`,
@@ -210,8 +210,9 @@ export const AI_SENT_WORDS = {
     `${AI_ANSWER_FIELD_WORDS.text}, with links cut and any email address replaced as for a summary.`,
   draft:
     `only when you ask for a draft, and only then: ${D.subject}; ${D.text}, ${D.from} and ${D.sent}, and ${D.answer}; ` +
-    `${D.yours}; and beside them the name people see on your mail, the date and time, and what you typed. Links are cut ` +
-    "and any email address is replaced as for a summary. Never a mail from another inbox.",
+    `${D.yours}; and beside them the name people see on your mail, the date and time, and what you typed or said. Your ` +
+    "device turns what you say into words itself: no recording is sent. Links are cut and any email address is replaced " +
+    "as for a summary. Never a mail from another inbox.",
   translate:
     `only when you ask for a mail in your language, and only then: ${T.subject} and ${T.line}, to the model that ` +
     `summarizes. "[link]" stands for every link in it and ${ADDRESS_STAND_IN} for every email address: the server keeps ` +

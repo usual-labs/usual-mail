@@ -794,6 +794,11 @@ export interface ServerInfo {
    */
   drafting?: boolean;
   /**
+   * True: a draft may be asked for with what the person said aloud (`DraftAskInput.spoken`; docs/contract-drafting.md).
+   * Since 0.6.0; a server that leaves it out is older, and an app then sends the same words as if they were typed.
+   */
+  spokenDrafts?: boolean;
+  /**
    * True: this server's AI translates a mail when a person asks for it (`translate`; docs/contract-translating.md). Since
    * 0.5.0; a server that leaves it out is older, and an app then doesn't offer it. Whether the AI is set up is in its
    * status.

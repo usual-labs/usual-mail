@@ -42,6 +42,13 @@ export type AiCredentials =
   | { kind: "gateway"; gateway: AiGateway; apiKey: string }
   | { kind: "direct"; provider: AiProvider; apiKey: string };
 
+/** A model to choose for a job: its id, as the service names it, and the name people know it by. */
+export interface AiModelChoice {
+  model: string;
+  /** "GPT-6.1 Terra". */
+  name: string;
+}
+
 /** One job's model. */
 export interface AiJobSetting {
   job: AiJob;
@@ -56,6 +63,12 @@ export interface AiJobSetting {
    * it in a later version; it is shown to the person. Empty while no connection is set.
    */
   defaultModel: string;
+  /**
+   * Models to offer for this job on the current connection, the server's default first. Only `draft` has them (since
+   * 0.6.0): the server knows which models write well. Any other model of the service may be named by its id too. Absent
+   * for the other jobs, while no connection is set, and from an older server.
+   */
+  choices?: AiModelChoice[];
   /**
    * Why this job doesn't work, in words a person can act on, when that stops nothing else. Only `draft` has one: what
    * its last test or request ran into, gone once it answers or the settings change. Trouble with the other two jobs

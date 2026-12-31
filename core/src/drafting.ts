@@ -1,6 +1,6 @@
 /**
  * An answer the server's AI writes when a person asks for one (docs/contract-drafting.md; the owner's order of
- * 2026-12-23): from the conversation, what the person typed so far, and how they write in that inbox. The server saves
+ * 2026-12-23): from the conversation, what the person typed or said, and how they write in that inbox. The server saves
  * and sends nothing: an app puts the words in front of the person, who changes and sends them.
  */
 import type { AiState } from "./ai.ts";
@@ -24,6 +24,12 @@ export interface DraftAskInput {
   messageId?: Id;
   /** What the person typed so far, or what they want said, in their own words. */
   points?: string;
+  /**
+   * True: they said `points` aloud, and their device wrote them down: loose thoughts, in the order they came, with words
+   * it may have misheard. The answer then says what they meant. Default: they typed them. Only for a server that says
+   * `ServerInfo.spokenDrafts`; an older one refuses the field.
+   */
+  spoken?: boolean;
   /** The person's time zone (IANA), for what "tomorrow" means. Default: the server's. */
   tz?: string;
 }

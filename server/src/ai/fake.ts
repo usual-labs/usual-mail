@@ -2,7 +2,7 @@
 // development-only switch (`--dev-fake-ai`) puts it behind a normal server. It records each request it was sent, so a
 // test can see exactly what would have left the server, and can be told what to answer, to fail, or to wait.
 
-import type { AiConnection, AiCredentials, AiJob } from "@usualmail/core";
+import type { AiConnection, AiCredentials, AiJob, AiModelChoice } from "@usualmail/core";
 import { SETTLED, WAITS } from "../answers/ask.ts";
 import { asksSomething } from "../answers/words.ts";
 import { guessDraft } from "../drafting/fake.ts";
@@ -23,6 +23,8 @@ export interface FakeModelsOptions {
   label?: string;
   /** The defaults it reports for every kind of connection. */
   defaults?: Record<AiJob, string>;
+  /** The models it offers for drafting. Default: none. */
+  draftChoices?: AiModelChoice[];
   /** What kind of model the fake gateway says each model is (see `kinds`). */
   kinds?: Record<string, ModelKind>;
 }
@@ -30,6 +32,7 @@ export interface FakeModelsOptions {
 export class FakeModels implements AiModelAccess {
   readonly label: string;
   readonly #defaults: Record<AiJob, string>;
+  readonly #draftChoices: AiModelChoice[];
   /** Every request, oldest first. */
   readonly requests: FakeRequest[] = [];
   /**
@@ -73,11 +76,16 @@ export class FakeModels implements AiModelAccess {
   constructor(options: FakeModelsOptions = {}) {
     this.label = options.label ?? "fake models";
     this.#defaults = options.defaults ?? { categorize: "fake/categorize", summarize: "fake/summarize", draft: "fake/draft" };
+    this.#draftChoices = options.draftChoices ?? [];
     this.kinds = { ...options.kinds };
   }
 
   defaults(_connection: AiConnection): Record<AiJob, string> {
     return { ...this.#defaults };
+  }
+
+  draftChoices(_connection: AiConnection): AiModelChoice[] {
+    return structuredClone(this.#draftChoices);
   }
 
   open(credentials: AiCredentials): AiModels {

@@ -32,6 +32,8 @@ export interface FieldOptions {
   placeholder?: string;
   maxlength?: number;
   className?: string;
+  /** Values the browser offers to fill in, with their names; any other may be typed. */
+  suggestions?: Array<[value: string, name: string]>;
 }
 
 /** A labelled text input, with its hint and its error tied to it for screen readers. */
@@ -43,7 +45,9 @@ ${o.hint ? html`<p class="hint" id="${o.id}-hint">${o.hint}</p>` : ""}
 <input type="${o.type ?? "text"}" id="${o.id}" name="${o.name}" value="${o.type === "password" ? "" : (o.value ?? "")}"${flag("required", o.required)}${
     o.autocomplete ? html` autocomplete="${o.autocomplete}"` : ""}${o.inputmode ? html` inputmode="${o.inputmode}"` : ""}${
     o.placeholder ? html` placeholder="${o.placeholder}"` : ""}${o.maxlength ? html` maxlength="${o.maxlength}"` : ""}${
+    o.suggestions?.length ? html` list="${o.id}-list"` : ""}${
     described ? html` aria-describedby="${described}"` : ""}${o.error || o.invalid ? html` aria-invalid="true"` : ""}>
+${o.suggestions?.length ? html`<datalist id="${o.id}-list">${o.suggestions.map(([value, name]) => html`<option value="${value}">${name}</option>`)}</datalist>` : ""}
 ${o.error ? html`<p class="field-error" id="${o.id}-error">${o.error}</p>` : ""}
 </div>`;
 }

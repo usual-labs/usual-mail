@@ -1,8 +1,8 @@
 # Drafted answers
 
 Part of [the contract](contract.md). A person asks, and the server's AI writes the answer to a mail: from its
-conversation, from what they typed, and in the way they write (the owner's order of 2026-12-23, since 0.4.0). The shapes
-are in `core/src/drafting.ts`.
+conversation, from what they typed or said aloud, and in the way they write (the owner's order of 2026-12-23, since
+0.4.0; answers said aloud since 0.6.0, the owner's order of 2026-12-31). The shapes are in `core/src/drafting.ts`.
 
 **Nothing is saved and nothing is sent.** The server gives the words to the app that asked, which puts them in front of
 the person. They become a draft of the person's once kept, and go out only when the person sends them
@@ -16,8 +16,11 @@ here.
 - **`threadId`**, and `messageId` when a certain message is to be answered. By default it is the newest one from
   somebody else. Under a message the inbox wrote itself the draft is a **nudge**: a short mail that asks for the answer
   it never got.
-- **`points`:** what the person typed so far, at most 4,000 characters. All of it is said in the answer, in full
+- **`points`:** what the person typed so far, or said, at most 4,000 characters. All of it is said in the answer, in full
   sentences, and it counts above every other rule.
+- **`spoken: true`:** they said `points` aloud, and their device wrote it down. What comes is loose thoughts, in the order
+  they came, with words the device misheard ([below](#what-they-said-aloud)). A server older than 0.6.0 refuses the
+  field, so an app sends it only where `ServerInfo.spokenDrafts` is true, and else the same words as if they were typed.
 - **`tz`:** the person's time zone, for what "tomorrow" means. The server's by default.
 
 Any mail a person can see may be answered this way, done mail and mail in Screening too. A one-time code and mail in the
@@ -42,6 +45,19 @@ along. [What leaves the server](contract-ai.md#what-leaves-the-server) has the w
 The model answers only what the mails or the person's own words say. Where it needs something only they know, it leaves
 a gap in square brackets that names it: "[price]". Where they are asked to agree or to come, it writes as if they will
 and says so under `check`; money, and a day that has passed by now, are never agreed to that way.
+
+## What they said aloud
+
+The server never hears anything: the device turns the voice into words, and only the words are sent. With `spoken`, the
+model is told that a machine wrote them down as the person spoke:
+
+- It writes what they mean, in good order, without fillers, false starts and what they took back: "Thursday, no, Friday"
+  is Friday.
+- A word that makes no sense, or a name close to one in the messages, is what sounds like it and fits.
+- An amount in another currency than the messages name is in theirs, and `check` says so ("The price is in euros.").
+  Apple's recognizer writes "twelve hundred euros" as "$1,200" on a device set to the United States.
+- What they say to the writer and not to the reader ("keep it short", "answer in German") is how to write it, and never
+  stands in the answer.
 
 ## How they write
 
@@ -85,6 +101,11 @@ settings](contract-ai.md#jobs-and-settings)) until a draft works again. Drafts a
 
 ## In an app
 
+- **Reply listens first** (since 0.6.0): the person says what they want to answer, the device writes it down, and the AI
+  writes the mail from it, for them to read, change and send. Where the server's AI writes no answers, the device can't
+  listen, or the person turned that off, Reply opens the empty answer as before.
+- **Nothing goes out while loose words stand there:** Send waits until the AI has written them out, or the person has
+  stopped it.
 - **Typing wins.** An answer that comes after the person went on typing waits beside their words, and takes their place
   only when they say so.
 - **What stood there comes back** with Undo, as long as the answer hasn't been changed.

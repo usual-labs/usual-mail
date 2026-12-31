@@ -1,6 +1,6 @@
 // The demo's drafted answers (docs/contract-drafting.md): written by hand for the sample's mail that waits for one, the
 // way a model is asked to write them, so what the apps show can be tried without an AI account. Mail that isn't here,
-// and words the person typed, get the fake models' guess (../drafting/fake.ts).
+// and words the person typed or said, get the fake models' guess (../drafting/fake.ts).
 
 import type { ObjectRequest } from "../ai/models.ts";
 
@@ -88,7 +88,7 @@ export function demoDraft(request: Pick<ObjectRequest, "instructions" | "data">)
   const written = DEMO_DRAFTS[(first.subject ?? "").replace(/^(?:re|aw|fwd?):\s*/i, "")];
   if (!written) return null;
   const { others = {}, ...draft } = written;
-  if (!request.instructions.includes("What they typed themselves")) return draft;
+  if (!/What they typed themselves|this is what they said/.test(request.instructions)) return draft;
   // The last thing they asked for, when it is one of the answers offered instead.
   const asked = Object.keys(others).find((words) => request.instructions.includes(`${words}"\n`));
   return asked ? others[asked]! : null;

@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import type { AiCredentials } from "@usualmail/core";
+import type { AiConnection, AiCredentials } from "@usualmail/core";
 import { conversationRequest, detailsRequest, eventRequest } from "../src/ai/prompt.ts";
 import { translationRequest } from "../src/translating/prompt.ts";
 import { askRequest } from "../src/search/ask-words.ts";
@@ -62,17 +62,31 @@ describe("defaults", () => {
   test("a decision model on the gateway for categorizing, each provider's smallest for summaries, one that writes for drafts", () => {
     const access = sdkModelAccess();
     assert.deepEqual(access.defaults({ kind: "gateway", gateway: "vercel" }), DEFAULT_MODELS.vercel);
-    assert.deepEqual(access.defaults({ kind: "direct", provider: "openai" }), { categorize: "gpt-6-luna", summarize: "gpt-6-luna", draft: "gpt-6.2-sol" });
+    assert.deepEqual(access.defaults({ kind: "direct", provider: "openai" }), { categorize: "gpt-6-luna", summarize: "gpt-6-luna", draft: "gpt-6.1-terra" });
     assert.deepEqual(access.defaults({ kind: "direct", provider: "anthropic" }), { categorize: "claude-haiku-5-5", summarize: "claude-haiku-5-5", draft: "claude-sonnet-5-6" });
-    assert.deepEqual(DEFAULT_MODELS.vercel, { categorize: "liquid/d1.2", summarize: "anthropic/claude-haiku-5.5", draft: "anthropic/claude-sonnet-5.6" });
+    assert.deepEqual(DEFAULT_MODELS.vercel, { categorize: "liquid/d1.2", summarize: "anthropic/claude-haiku-5.5", draft: "openai/gpt-6.1-terra" });
   });
 
   test("on OpenRouter one language model does both jobs on mail", () => {
     assert.deepEqual(sdkModelAccess().defaults({ kind: "gateway", gateway: "openrouter" }), {
       categorize: "anthropic/claude-haiku-5.5",
       summarize: "anthropic/claude-haiku-5.5",
-      draft: "anthropic/claude-sonnet-5.6",
+      draft: "openai/gpt-6.1-terra",
     });
+  });
+
+  test("the models offered for drafting: the default first, each once, named as that service names them", () => {
+    const access = sdkModelAccess();
+    for (const connection of [
+      { kind: "gateway", gateway: "vercel" }, { kind: "gateway", gateway: "openrouter" }, { kind: "direct", provider: "openai" }, { kind: "direct", provider: "anthropic" },
+    ] satisfies AiConnection[]) {
+      const offered = access.draftChoices!(connection);
+      assert.equal(offered[0]!.model, access.defaults(connection).draft, JSON.stringify(connection));
+      for (const field of ["model", "name"] as const) assert.equal(new Set(offered.map((choice) => choice[field])).size, offered.length);
+      for (const { model } of offered) assert.equal(model.includes("/"), connection.kind === "gateway", model);
+      offered.pop();
+      assert.notEqual(access.draftChoices!(connection).length, offered.length, "a caller's changes stay its own");
+    }
   });
 });
 

@@ -2891,7 +2891,12 @@
       {
         "job": "draft",
         "model": null,
-        "defaultModel": "example/text-1"
+        "defaultModel": "example/text-1",
+        "choices": [
+          { "model": "example/text-1", "name": "Example One" },
+          { "model": "example/text-2", "name": "Example Two" },
+          { "model": "example/text-small-1", "name": "Example Small" }
+        ]
       }
     ],
     "paused": false,

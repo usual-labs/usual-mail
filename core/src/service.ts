@@ -449,8 +449,8 @@ export interface MailService {
   /** Deleting a `queued` draft cancels its send (a person only). */
   deleteDraft(caller: Caller, id: Id): Promise<void>;
   /**
-   * An answer to a message, written by the server's AI from its conversation, what the person typed and how they write
-   * in that inbox (docs/contract-drafting.md). Person only. Nothing is saved, sent or recorded. Whatever the AI does,
+   * An answer to a message, written by the server's AI from its conversation, what the person typed or said and how they
+   * write in that inbox (docs/contract-drafting.md). Person only. Nothing is saved, sent or recorded. Whatever the AI does,
    * it answers: an empty `text` says it wrote nothing, and `ai` and `detail` say why. `conflict` for a one-time code and
    * for mail in the trash, `not_found` for a message a blocked sender wrote, `rate_limited` beyond 20 a minute per device.
    */

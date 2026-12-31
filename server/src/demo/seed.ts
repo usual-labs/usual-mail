@@ -32,7 +32,8 @@ const DRAFT_MS = 1_200;
 /** Fake models whose defaults are the sample's, so the settings say what the sample says. No real model is called. */
 export function demoModels(sample: SampleData, draftMs = DRAFT_MS): FakeModels {
   const defaults = Object.fromEntries(sample.ai.jobs.map((job) => [job.job, job.defaultModel || `example/${job.job}`])) as Record<AiJob, string>;
-  const models = new FakeModels({ label: "demo (fake models)", defaults });
+  const draftChoices = sample.ai.jobs.find((job) => job.job === "draft")?.choices ?? [];
+  const models = new FakeModels({ label: "demo (fake models)", defaults, draftChoices });
   const guess = models.extract;
   models.extract = async (request) => {
     if (request.name !== "answer") return guess(request);

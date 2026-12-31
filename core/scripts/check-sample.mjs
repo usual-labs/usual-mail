@@ -230,10 +230,15 @@ need(ai.jobs.map((job) => job.job).join() === AI_JOBS.join(), `ai.jobs: not one 
 const modelOf = new Map();
 for (const job of ai.jobs) {
   const where = `ai.jobs ${job.job}`;
-  sameKeys(job, ["job", "model", "defaultModel"], where);
+  sameKeys(job, ["job", "model", "defaultModel", ...(job.job === "draft" ? ["choices"] : [])], where);
   need(job.model === null || (typeof job.model === "string" && job.model.length > 0), `${where}.model`);
   need(typeof job.defaultModel === "string" && (job.defaultModel.length > 0) === ai.credentialsSet,
     `${where}.defaultModel: set exactly while a connection is`);
+  if (job.choices) {
+    for (const choice of job.choices) sameKeys(choice, ["model", "name"], `${where}.choices`);
+    need(job.choices[0].model === job.defaultModel, `${where}.choices: the default comes first`);
+    need(new Set(job.choices.map((choice) => choice.model)).size === job.choices.length, `${where}.choices: each once`);
+  }
   modelOf.set(job.job, job.model ?? job.defaultModel);
 }
 // No history setting since 2026-11-18: the AI works through all synced mail; the first sync's window decides how much.

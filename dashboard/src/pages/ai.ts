@@ -123,7 +123,8 @@ ${postForm(
       name: job,
       label: JOB_NAMES[job],
       value: o?.values[job] ?? setting?.model ?? "",
-      autocomplete: "off",
+      // Some browsers offer no suggestions where filling in is off.
+      ...(setting?.choices ? { suggestions: setting.choices.map((choice) => [choice.model, choice.name]) } : { autocomplete: "off" }),
       hint: setting?.defaultModel ? `Empty uses the server's default: ${setting.defaultModel}.` : "Empty uses the server's default.",
       // Only drafting has trouble of its own: the other jobs' is the AI's state, above.
       ...(setting?.problem && { error: `It didn't answer last time. ${setting.problem}` }),

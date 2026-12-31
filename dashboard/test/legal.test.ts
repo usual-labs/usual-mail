@@ -45,7 +45,7 @@ describe("the home page, privacy policy and terms", () => {
     assert.match(text, /it keeps the sender's address and unsubscribe address or page until the mailbox is removed/);
     assert.doesNotMatch(text, /keeps the thread's subject/);
     assert.match(text, /When its owner searches in a sentence, only that sentence goes there\./);
-    assert.match(text, /When its owner asks for a draft of an answer, the server sends the same service what that conversation says, a few mails its owner sent from the same mailbox \(so the draft reads like them\), and what its owner typed\./);
+    assert.match(text, /When its owner asks for a draft of an answer, the server sends the same service what that conversation says, a few mails its owner sent from the same mailbox \(so the draft reads like them\), and what its owner typed or said\. The app turns speech into words on its owner's own device: no recording reaches this server or that service\./);
     assert.match(text, /through Browser Use, which is sent only the sender's page and the inbox's address/);
   });
 

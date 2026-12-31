@@ -36,6 +36,7 @@ import {
   TypeValidationError,
   type LanguageModel,
 } from "ai";
+import { draftChoices } from "./choices.ts";
 import { AiServiceError, NO_USAGE, retryAfterMs, scrubKey, unfitWords, unlistedWords, unstructuredWords, type AiAnswer, type AiModelAccess, type AiModels, type AiObjectAnswer, type AiUsageReport, type ChoiceRequest, type ObjectRequest, type TextRequest } from "./models.ts";
 
 // The SDK logs warnings to the console by default; this server logs nothing about AI requests.
@@ -49,14 +50,15 @@ globalThis.AI_SDK_LOG_WARNINGS = false;
  * (2026-12-03) reaches language models, so Claude Haiku 5.5 does both there, as with Anthropic's own key: it is on
  * OpenRouter's list with structured output, at Anthropic's own price (never tried with a real key).
  *
- * Drafting an answer (2026-12-24) takes each service's middle model instead: it runs once per press, its words go out
- * under the person's name, and a draft costs about one US cent there (US$2 a million tokens in, US$10 out, on both
- * gateways' public lists that day, structured output included). Never tried with a real key.
+ * Drafting an answer takes a model that writes well instead: it runs once per press, and its words go out under the
+ * person's name. GPT-6.1 Terra where the key reaches it, the owner's choice of 2026-12-31 (US$1 a million tokens in, US$5
+ * out, on both gateways' public lists that day, structured output included: about half a US cent a draft); with
+ * Anthropic's own key its middle model, as since 2026-12-24. Never tried with a real key.
  */
 export const DEFAULT_MODELS: Record<AiGateway | AiProvider, Record<AiJob, string>> = {
-  vercel: { categorize: "liquid/d1.2", summarize: "anthropic/claude-haiku-5.5", draft: "anthropic/claude-sonnet-5.6" },
-  openrouter: { categorize: "anthropic/claude-haiku-5.5", summarize: "anthropic/claude-haiku-5.5", draft: "anthropic/claude-sonnet-5.6" },
-  openai: { categorize: "gpt-6-luna", summarize: "gpt-6-luna", draft: "gpt-6.2-sol" },
+  vercel: { categorize: "liquid/d1.2", summarize: "anthropic/claude-haiku-5.5", draft: "openai/gpt-6.1-terra" },
+  openrouter: { categorize: "anthropic/claude-haiku-5.5", summarize: "anthropic/claude-haiku-5.5", draft: "openai/gpt-6.1-terra" },
+  openai: { categorize: "gpt-6-luna", summarize: "gpt-6-luna", draft: "gpt-6.1-terra" },
   anthropic: { categorize: "claude-haiku-5-5", summarize: "claude-haiku-5-5", draft: "claude-sonnet-5-6" },
 };
 
@@ -75,6 +77,7 @@ export function sdkModelAccess(options: SdkAccessOptions = {}): AiModelAccess {
   return {
     label: "AI SDK",
     defaults: (connection) => ({ ...DEFAULT_MODELS[serviceKey(connection)] }),
+    draftChoices,
     open: (credentials) => openModels(credentials, options),
   };
 }

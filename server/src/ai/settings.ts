@@ -77,6 +77,7 @@ export async function readAiSettings(ctx: Ctx): Promise<AiSettings> {
   const row = await loadState(ctx);
   const set = row.aiCredentials !== null && row.aiService !== null;
   const defaults = set ? ctx.models.defaults(row.aiService!) : null;
+  const choices = set ? ctx.models.draftChoices?.(row.aiService!) : undefined;
   const browserAgent = readBrowserAgent(row);
   return {
     ...(set && { connection: structuredClone(row.aiService!) }),
@@ -85,6 +86,7 @@ export async function readAiSettings(ctx: Ctx): Promise<AiSettings> {
       job,
       model: row.aiModels[job] ?? null,
       defaultModel: defaults?.[job] ?? "",
+      ...(job === "draft" && choices?.length && { choices }),
       ...(job === "draft" && row.aiDraftProblem && { problem: row.aiDraftProblem }),
     })),
     services: structuredClone([...AI_SERVICE_CHOICES]),

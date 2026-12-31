@@ -408,6 +408,7 @@ export class MailServer implements MailService {
       tasks: true,
       answers: true,
       drafting: true,
+      spokenDrafts: true,
       translating: true,
       senderMail: true,
       ruleMatches: true,

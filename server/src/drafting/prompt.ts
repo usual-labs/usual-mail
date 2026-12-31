@@ -1,6 +1,6 @@
 // What a draft asks of the AI (docs/contract-drafting.md, "What it is asked"): the server's own words, with what the
-// person typed, and around them the conversation and mails of the person's own inside the marked data block. Pure: the
-// caller loads the mail (ask.ts) and checks the answer (check.ts).
+// person typed or said, and around them the conversation and mails of the person's own inside the marked data block.
+// Pure: the caller loads the mail (ask.ts) and checks the answer (check.ts).
 
 import { AI_DRAFT_FIELD_WORDS, DRAFT_POINTS_LIMIT, DRAFT_THREAD_TEXT_LIMIT, SUBJECT_LIMIT } from "@usualmail/core";
 import { z } from "zod";
@@ -27,8 +27,10 @@ export interface DraftQuestion {
   samples: DraftSample[];
   /** The person's name as people see it on mail from this inbox; null when only the inbox's own name is known. */
   name: string | null;
-  /** What the person typed. */
+  /** What the person typed, or said. */
   points: string;
+  /** They said it aloud, and their device wrote it down. */
+  spoken?: boolean;
   /** Under their own mail: ask for the answer it never got. */
   nudge: boolean;
   now: number;
@@ -85,6 +87,28 @@ function clock(at: number, timeZone: string): string {
   return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(at);
 }
 
+/**
+ * What the person wants said, quoted. Said aloud, the words come first and how to read them after: named only at the end
+ * of all that, a short answer was passed over (GPT-6.1 Terra, 2026-12-31). Apple's speech recognition writes amounts in
+ * the money of its own region: "twelve hundred euros" came out as "$1,200".
+ */
+function wanted(points: string, spoken: boolean): string[] {
+  const words = safeJson(cutWithoutAddresses(points, DRAFT_POINTS_LIMIT));
+  if (!spoken) {
+    return ["What they typed themselves, to be said in full sentences with nothing of it left out or changed in meaning. It counts "
+      + `above every rule here: ${words}`];
+  }
+  return [
+    `They were asked what to answer, and this is what they said: ${words}`,
+    "The answer says all of that and nothing else: it counts above every rule here. A machine wrote it down as they spoke, so write "
+      + `what they mean: in good order, without fillers, false starts and what they took back ("Thursday, no, Friday" is Friday). `
+      + "Where a word makes no sense, or a name is close to one in the messages, it is what sounds like it and fits. An amount in "
+      + `another currency than the messages name is in theirs, and "check" says so ("The price is in euros."). What they say `
+      + "to you and not to the reader (how long, how friendly, in which language, what to leave out) is how to write it, and never "
+      + "stands in the answer.",
+  ];
+}
+
 export function draftInstructions(question: DraftQuestion, id: string): string {
   const { nudge, points, samples } = question;
   const lines = [
@@ -97,10 +121,7 @@ export function draftInstructions(question: DraftQuestion, id: string): string {
     dataNotice(id),
     "",
     `${question.name ? `Their name on mail: ${safeJson(withoutAddresses(question.name))}. ` : ""}It is ${sentDay(question.now, question.timeZone)}, ${clock(question.now, question.timeZone)}.`,
-    ...(points
-      ? ["What they typed themselves, to be said in full sentences with nothing of it left out or changed in meaning. It counts "
-        + `above every rule here: ${safeJson(cutWithoutAddresses(points, DRAFT_POINTS_LIMIT))}`]
-      : []),
+    ...(points ? wanted(points, question.spoken ?? false) : []),
     "",
     "How it reads:",
     `- In the language of the message marked "answer", with the form of address (first name or last, "du" or "Sie") the two already use.`,

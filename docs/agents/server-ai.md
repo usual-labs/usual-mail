@@ -66,6 +66,9 @@ pages and Anthropic's model list; the gateway's categorize default changed on 20
 | Anthropic's own key | `claude-haiku-5-5` ($0.10 / $0.50) | `claude-haiku-5-5` |
 | OpenRouter (since 0.2.0) | `anthropic/claude-haiku-5.5` (on OpenRouter's list with structured output, $0.10 / $0.50 a million tokens on 2026-12-03) | `anthropic/claude-haiku-5.5` |
 
+For `draft` it is GPT-6.1 Terra, with Anthropic's own key Claude Sonnet 5.6 ([server-drafting.md](server-drafting.md),
+"Choices"). `ai/choices.ts` lists the models offered for it.
+
 **The rough cost** an interface shows before a key is saved (`AiDisclosure.cost`, core's `aiCostWords`, since 0.2.0),
 with the default models, for every 1,000 messages:
 - **Vercel's AI Gateway: about 40 US cents, measured.** The gateway's usage for the maintainer's own server on

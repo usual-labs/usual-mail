@@ -62,7 +62,9 @@ test("a key is tested for drafting too, then a draft is one request on its own m
 
   const saved = await server.call("PATCH", "/v1/ai", { credentials: { kind: "direct", provider: "anthropic", apiKey: KEY } }, token);
   assert.equal(saved.status, 200, JSON.stringify(saved.body));
-  assert.deepEqual(saved.body.jobs[2], { job: "draft", model: null, defaultModel: "claude-sonnet-5-6" });
+  const { choices, ...setting } = saved.body.jobs[2];
+  assert.deepEqual(setting, { job: "draft", model: null, defaultModel: "claude-sonnet-5-6" });
+  assert.deepEqual(choices[0], { model: "claude-sonnet-5-6", name: "Claude Sonnet 5.6" });
   assert.equal((await server.call("GET", "/v1/ai/status", undefined, token)).body.state, "working");
 
   says = "Hi Dana,\n\nThursday at 10 works.\n\nAna";

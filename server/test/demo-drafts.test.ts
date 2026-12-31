@@ -37,10 +37,10 @@ after(async () => {
   close();
 });
 
-async function ask(subject: string, points?: string): Promise<{ draft: DemoDraft & { gaps: string[] }; sentRead: number }> {
+async function ask(subject: string, points?: string, spoken?: boolean): Promise<{ draft: DemoDraft & { gaps: string[] }; sentRead: number }> {
   clock.advance(4_000); // Under the limit of drafts in a minute.
   const { id } = sample.threads.find((thread) => thread.subject === subject)!;
-  const { text, check, instead, gaps, sentRead, ai } = await server.askDraft(person, { threadId: id, ...(points && { points }) });
+  const { text, check, instead, gaps, sentRead, ai } = await server.askDraft(person, { threadId: id, ...(points && { points }), ...(spoken && { spoken }) });
   assert.equal(ai, "working");
   return { draft: { answer: text, check, instead, gaps }, sentRead };
 }
@@ -61,4 +61,6 @@ test("what the person types themselves gets the stand-in's answer, which ends as
   const typed = await ask("Contract renewal for 2027", "tell her we need a week");
   assert.equal(typed.draft.answer, "Hi Dana,\n\nTell her we need a week.", "the other mails this inbox sent have no sign-off");
   assert.ok(typed.sentRead >= 1, "the sample's own sent mail is read for how they write");
+  const said = await ask("Contract renewal for 2027", "tell her we need a week", true);
+  assert.equal(said.draft.answer, typed.draft.answer, "said aloud, it isn't the answer written for that mail either");
 });

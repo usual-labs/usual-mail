@@ -70,6 +70,19 @@ describe("every inbox's mail, once a key is set", () => {
     assert.deepEqual((await t.server.aiSettings(t.person)).jobs.map((job) => job.model), ["gpt-6-luna", null, null]);
   });
 
+  test("models are offered for drafting once a key is set; one of them or any other may be chosen, and null goes back", async () => {
+    const offered = [{ model: "fake/draft", name: "Fake" }, { model: "fake/other", name: "Other" }];
+    t.models.draftChoices = () => offered;
+    const jobs = async () => (await t.server.aiSettings(t.person)).jobs;
+    assert.deepEqual((await jobs()).map((job) => job.choices), [undefined, undefined, undefined], "nothing to choose from without a key");
+    await t.server.updateAiSettings(t.person, { credentials: gateway() });
+    assert.deepEqual((await jobs()).map((job) => job.choices), [undefined, undefined, offered]);
+    for (const model of ["fake/other", "example/of-their-own", null]) {
+      const { jobs } = await t.server.updateAiSettings(t.person, { models: { draft: model } });
+      assert.deepEqual([jobs[2]!.model, jobs[2]!.defaultModel, jobs[2]!.choices], [model, "fake/draft", offered]);
+    }
+  });
+
   test("removing the credentials stops all processing and keeps nothing secret", async () => {
     await t.server.updateAiSettings(t.person, { credentials: gateway() });
     await t.server.whenIdle();

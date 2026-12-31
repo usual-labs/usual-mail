@@ -35,6 +35,8 @@ describe("the AI page", () => {
     assert.match(text, /Empty uses the server's default: example\/decision-1\./);
     assert.match(body, /id="ai-model-summarize" name="summarize" value="example\/text-small-2"/);
     assert.match(body, /<label for="ai-model-draft">Draft answers<\/label>[\s\S]*id="ai-model-draft" name="draft" value=""/);
+    assert.match(body, /name="draft"[^>]* list="ai-model-draft-list"[^>]*>\s*<datalist id="ai-model-draft-list"><option value="example\/text-1">Example One<\/option>/, "the models the server offers");
+    assert.equal(body.match(/<datalist/g)?.length, 1, "for drafts alone");
     assert.doesNotMatch(body, /historyDays|ai-history|Older than the history/);
     assert.match(body, /type="password" id="ai-key" name="apiKey" value="" required autocomplete="off"/);
     // The key form shows what saving a key sends, and to whom, before its button: core's words, for the service shown.

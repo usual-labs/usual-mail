@@ -3,7 +3,7 @@
 // a service and brings the answer back. `sdk.ts` does that with the AI SDK; `fake.ts` stands in for it in tests, in
 // demo mode and behind the development-only switch. No tools are ever given to a model.
 
-import type { AiConnection, AiCredentials, AiJob } from "@usualmail/core";
+import type { AiConnection, AiCredentials, AiJob, AiModelChoice } from "@usualmail/core";
 import type { ZodType } from "zod";
 
 /** One choice among labelled options, about the data. Decision models answer it directly; language models through structured output limited to the options. */
@@ -148,6 +148,8 @@ export interface AiModelAccess {
   readonly label: string;
   /** The server's default model for each job on this connection. */
   defaults(connection: AiConnection): Record<AiJob, string>;
+  /** The models a person is offered for drafting on this connection, the default first. */
+  draftChoices?(connection: AiConnection): AiModelChoice[];
   /** Models reached with these credentials. Nothing is sent until a request is made. */
   open(credentials: AiCredentials): AiModels;
 }

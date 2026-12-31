@@ -285,6 +285,7 @@ export const DraftAskSchema = v.strictObject({
   threadId: id,
   messageId: v.optional(id),
   points: v.optional(v.pipe(v.string(), v.maxLength(DRAFT_POINTS_LIMIT, `What you want said is at most ${DRAFT_POINTS_LIMIT} characters`))),
+  spoken: v.optional(v.boolean()),
   tz: v.optional(v.pipe(v.string(), v.maxLength(64))),
 });
 

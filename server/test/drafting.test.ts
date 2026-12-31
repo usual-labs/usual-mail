@@ -103,6 +103,17 @@ describe("what is asked", () => {
     assert.match(asked()[0]!.instructions, /It is Monday 2026-11-16, 18:30\./);
   });
 
+  test("what they said aloud is asked about as such, and stands in the answer", async () => {
+    await t.aiOn();
+    const thread = await mail("Offer", "Is the price all right?");
+    const draft = await ask(thread, { points: "yes the price is fine", spoken: true });
+    assert.match(asked().at(-1)!.instructions, /this is what they said: "yes the price is fine"\nThe answer says all of that/);
+    assert.match(draft.text, /Yes the price is fine\./);
+    await ask(thread, { points: "yes the price is fine", spoken: false });
+    assert.match(asked().at(-1)!.instructions, /What they typed themselves[^\n]*"yes the price is fine"/);
+    assert.equal((await t.server.info()).spokenDrafts, true, "an app sends the mark only to a server that says so");
+  });
+
   test("a mail without words is answered only from what they typed", async () => {
     await t.aiOn();
     const thread = await mail("Scan", "");

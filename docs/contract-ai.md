@@ -8,8 +8,9 @@ and the same day by the owner's request for payment details on receipts and invo
 owner's decision that more kinds of mail than one-time codes skip Screening, through one more question at the gate;
 amended 2026-11-28 by the owner's request for the newest one-time code in the apps' header, found without a model;
 amended 2026-12-01 by the owner's request for a pill that opens a sign-in link; amended 2026-12-05 by the owner's Tasks,
-read with the summary, and the corrections log; amended 2026-12-24 by answers drafted when a person asks, a third job; amended 2026-12-29 by a mail translated when a
-person asks, and a conversation's gist, written with its summary).
+read with the summary, and the corrections log; amended 2026-12-24 by answers drafted when a person asks, a third job;
+amended 2026-12-29 by a mail translated when a person asks, and a conversation's gist, written with its summary; amended
+2026-12-31 by answers said aloud, and the models offered for drafting).
 Shapes are in
 `core/src/ai.ts` and `core/src/ai-usage.ts`, and what leaves the server, in numbers and in the words a person is shown,
 in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail are on the contract's main page.
@@ -59,6 +60,11 @@ in `core/src/ai-words.ts`; the words, lists, actions and the sorting of new mail
 - **Models.** Each job uses the model the person chose (`model`) or, when that is null, the server's default for the
   current connection (`defaultModel`). The server chooses the defaults and may change them in a later version; the
   settings show them to the person. Model ids are as the service names them.
+- **Models to choose from** (`AiJobSetting.choices`, since 0.6.0): for `draft` the server names a few models that write
+  well on the current connection, each with its id and the name people know it by, its default first
+  (`server/src/ai/choices.ts`). An interface offers them, and any other model by its id. The default for drafting is
+  GPT-6.1 Terra on both gateways and with OpenAI's own key (the owner's choice of 2026-12-31), and Claude Sonnet 5.6 with
+  Anthropic's.
 - **The kinds of model each job needs.** On Vercel's AI Gateway, `categorize` needs a decision model (it goes through
   the gateway's decision API) and the others a language model. On OpenRouter and with a provider's own key every job
   uses a language model, categorizing through structured output; on OpenRouter a model must be one its list offers
@@ -256,9 +262,10 @@ answer is kept), and the answer's cost with the answer (`usage.include`); no hea
   asks for one, and only then: the subject; what the messages of that conversation say, without the mail quoted under
   them, at most 8,000 characters in all, each with its sender's name and day as for a summary; up to eight mails the
   person sent from the same inbox, only what they wrote in them, at most 4,000 characters in all; and beside them the
-  name people see on their mail, the date and time, and what they typed. Links are cut and addresses replaced as for a
-  summary, in what they typed too. It may be about a done thread, as a recent receipt's details are
-  (`AI_SENT_WORDS.draft`, `AI_DRAFT_FIELD_WORDS`).
+  name people see on their mail, the date and time, and what they typed or said (since 0.6.0: as words, which their
+  device made of it; no recording reaches the server). Links are cut and addresses replaced as for a summary, in their
+  own words too. It may be about a done thread, as a recent receipt's details are (`AI_SENT_WORDS.draft`,
+  `AI_DRAFT_FIELD_WORDS`).
 
 - **To translate it** (since 0.5.0, [a mail in the person's language](contract-translating.md#what-it-is-asked)): only when
   a person asks for a mail in their language, and only then: the subject (at most 1,000 characters) and the text of that
@@ -318,8 +325,8 @@ mail that isn't done, newest first, and recent receipts and invoices that are. F
 the server asks it for companies that don't collect what they receive (not zero retention). `cost` (since 0.2.0) is what
 the AI costs with the server's default models, `AI_COST_ESTIMATE_CENTS` (`aiCostWords`): about 40 US cents for every
 1,000 messages on Vercel's AI Gateway, measured on one person's mail (the maintainer's server) in December 2026, and an
-estimate of 50 to 80 elsewhere, where one language model does both jobs on mail; drafts come on top, about one cent each
-with the default model by its list price, not measured; never a promise: the person's account at the service shows what
+estimate of 50 to 80 elsewhere, where one language model does both jobs on mail; drafts come on top, half a cent to one
+cent each with the default model by its list price, not measured; never a promise: the person's account at the service shows what
 it really costs. An interface shows it with the rest. A missing, doubled or unknown service is `invalid`. The command,
 the dashboard and the apps all show what it answers, so their words can't differ.
 

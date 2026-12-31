@@ -75,6 +75,18 @@ describe("the request", () => {
     assert.equal(/z+/.exec(long)![0].length, DRAFT_POINTS_LIMIT);
   });
 
+  test("what they said aloud comes first, quoted and cut at its limit, then how to read what a machine heard", () => {
+    const words = draftInstructions(ask({ points: "um tell Diana \"yes\"\nno wait Friday", spoken: true }), "id");
+    assert.match(words, /this is what they said: "um tell Diana \\"yes\\"\\nno wait Friday"\nThe answer says all of that and nothing else: it counts above every rule here\./);
+    assert.match(words, /fillers, false starts and what they took back[^\n]*a name is close to one in the messages[^\n]*never stands in the answer\./);
+    assert.match(words, /An amount in another currency than the messages name is in theirs, and "check" says so/);
+    assert.ok(!words.includes("What they typed themselves"), "one or the other");
+    const long = draftInstructions(ask({ points: "z".repeat(DRAFT_POINTS_LIMIT + 500), spoken: true }), "id");
+    assert.equal(/z+/.exec(long)![0].length, DRAFT_POINTS_LIMIT);
+    assert.equal(draftInstructions(ask({ spoken: true }), "id"), draftInstructions(ask(), "id"), "nothing said: nothing said of it");
+    assert.match(draftInstructions(ask({ points: "write to dana@lumen.example", spoken: true }), "id"), /"write to \[address\]"/);
+  });
+
   test("the day and the hour where the person is, and their name when it is known", () => {
     assert.match(draftInstructions(ask(), "id"), /Their name on mail: "Ana Lima"\. It is Monday 2026-11-16, 09:30\./);
     assert.match(draftInstructions(ask({ timeZone: "Europe/Berlin", name: null }), "id"), /^It is Monday 2026-11-16, 10:30\.$/m);

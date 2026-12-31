@@ -185,7 +185,8 @@ shows each address in a monospace box (its scheme quieter) with a Copy button:
   button "Save the key and send every inbox's mail to …". The form carries the service the page showed, so the yes is
   to that service. It sends `updateAiSettings({ credentials })` and goes back to `/ai` ("From now on every inbox's
   mail goes to the AI"). A refusal is shown with the key taken out (`•••`). Nothing keeps the key.
-- **Models** (`POST /ai/models`): one field per job, empty for the server's default (its id shown as the hint). Only
+- **Models** (`POST /ai/models`): one field per job, empty for the server's default (its id shown as the hint). For
+  drafts the browser offers the models the server names (`AiJobSetting.choices`, a `datalist`; since 0.6.0). Only
   what changed is sent, since saving a model tests it at once. An id with spaces is refused before sending.
 - **No history setting** (since 2026-11-18): the History card and `POST /ai/history` are gone (that address is 404).
   The Status card says in one line what the AI works through: all synced mail that isn't done, newest first, and how

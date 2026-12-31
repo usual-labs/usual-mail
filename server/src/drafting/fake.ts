@@ -25,7 +25,7 @@ export function guessDraft(request: Pick<ObjectRequest, "instructions" | "data">
   const nudge = answered?.from === "you";
   const them = nudge ? items.find((item) => item.from && item.from !== "you")?.from : answered?.from;
   const greeting = them && them !== "someone" ? `Hi ${them.split(" ")[0]},` : "Hello,";
-  const points = quoted(request.instructions, /nothing of it left out or changed in meaning\. It counts above every rule here: /);
+  const points = quoted(request.instructions, /nothing of it left out or changed in meaning\. It counts above every rule here: |this is what they said: /);
   const name = quoted(request.instructions, /Their name on mail: /) || "[name]";
   // They sign off as in the newest of their own mails that has a sign-off; not at all when none has.
   const yours = items.flatMap((item) => item.yours ?? []);

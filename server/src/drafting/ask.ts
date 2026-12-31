@@ -71,6 +71,7 @@ export async function askDraft(ctx: Ctx, caller: Caller, input: DraftAskInput): 
     samples,
     name: knownName(inbox),
     points,
+    spoken: given.spoken ?? false,
     nudge: answered.outgoing,
     now: ctx.now(),
     timeZone: zone,
