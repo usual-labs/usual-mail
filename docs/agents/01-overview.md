@@ -660,8 +660,12 @@ or swiped, the writing screens in the apps' own look, seen mail dimmed on Home, 
 Forward. **Migration 0039** (`threads.gist`, and one trigger written again); going back to 0.4.0 and forward again was
 tried on one store. No independent review this time. The apps' TestFlight builds are in [apps-phone.md](apps-phone.md).
 
-0.6.0 (2026-12-31) bumps the same places for a reply by voice, which the owner ordered that day (under "Implemented
-today"), with models to choose from for writing it, GPT-6.1 Terra unless a person chooses. No migration.
+0.6.0 (2026-12-31, released as `v0.6.0`, `8fe2c44` on `main`; its image
+`sha256:7d0d4bb27734211dacd298dff2e40a1783dc664fa18c33b13070ab9c0a123e53` for amd64 and arm64, tagged `0.6.0`, `0.6`
+and `latest`, its provenance verified with `gh attestation verify`; the release carries the notarized Mac download,
+`UsualMail-0.6.0.zip`, build 202612311743) bumps the same places for a reply by voice, which the owner ordered that day
+(under "Implemented today"), with models to choose from for writing it, GPT-6.1 Terra unless a person chooses. No
+migration. No independent review. The apps' TestFlight builds are in [apps-phone.md](apps-phone.md).
 
 ## Layout
 
@@ -695,24 +699,24 @@ docs/        contract.md (the entry point) and its pages (contract-*.md), self-h
 
 ## Checks
 
-Run on 2026-12-29 on this Mac for 0.5.0, on `122acfa` and `d8ff114`, with the version commit `c174e90` after them (only
-versions and a note; the command's and the connector's checks, the server's build and its smoke test run again on it). Its
-run of `.github/workflows/checks.yml` on `main` passed all eleven jobs, the server's at the second try
-([server-checks.md](server-checks.md)): each TypeScript part and the relay on Ubuntu, `mail/` against real IMAP servers in
-Docker in a job of its own, and the Docker quick start from nothing. It runs on every pull request and every push to
-`main`. The apps are checked on a Mac only.
+Run on 2026-12-31 on this Mac for 0.6.0, before the version commit `8fe2c44` (only versions and a note); after it the
+command's, the connector's, the dashboard's, the relay's and the design's checks, the server's build and its smoke test
+once more, and Cloudflare's on an export of it. Its run of `.github/workflows/checks.yml` on `main` passed all eleven
+jobs at the first try: each TypeScript part and the relay on Ubuntu, `mail/` against real IMAP servers in Docker in a job
+of its own, and the Docker quick start from nothing. It runs on every pull request and every push to `main`. The apps are
+checked on a Mac only.
 
 | Part | Command | Last result |
 |---|---|---|
-| `core/` | `npm install && npm run check` | 2026-12-29 (0.5.0): type check clean; sample.json consistent; the agent prompt matches its doc |
-| root (Cloudflare) | `npm install && npm run check:cloudflare` (each part's own `npm install` first for development); `npx wrangler deploy --dry-run` builds without deploying | 2026-12-29 (0.5.0): both Cloudflare type checks clean; 112 workerd tests pass; `--dry-run` 6,475.50 KiB (1,501.16 KiB gzipped) with 40 migrations (0039 in) |
-| `server/` | `npm install && npm run check` (`npm install` in `mail/` first) | 2026-12-29 (0.5.0): both type checks clean; 2,791 tests (2,785 pass, 6 skipped); the build and the bundle's smoke test pass ([server-checks.md](server-checks.md)). The tests with a time limit fail when the Mac is busy and pass alone |
-| `mail/` | `npm install && npm run check` (`USUAL_MAIL_SKIP_DOCKER=1` skips the Docker probe) | 2026-12-29 (0.5.0): type check clean; 988 tests (973 pass, 15 skipped by design); GreenMail and Dovecot in Docker on GitHub |
-| `cli/` | `npm install && npm run check`; `npm run build` writes `dist/usual-mail.mjs` | 2026-12-29 (0.5.0): type check clean; 218 tests pass |
-| `mcp/` | `npm install && npm run check` | 2026-12-29 (0.5.0): design file current; both type checks clean; 153 tests pass |
-| `dashboard/` | `npm install && npm run check` | 2026-12-29 (0.5.0): assets current; both type checks clean; 272 tests pass |
-| `design/` | `npm install && npm run build && npm run check`, then `npm run check:swift` and `npm run check:ios` | 2026-12-29 (0.5.0): `npm run check` current (120 generated files), 38 tests pass; the Swift checks not re-run |
-| `apps/` | `apps/scripts/check.sh` (`--fast` skips the Mac and iPhone builds). Keep the Mac unlocked: one test uses the Keychain | 2026-12-29 (0.5.0): lint clean, `UsualMailKit`'s tests and `UsualMailUI`'s 1,198 pass, each in one process; both builds. Beside other work a few timing-bound UI tests can fail ([apps-tests.md](apps-tests.md)) |
+| `core/` | `npm install && npm run check` | 2026-12-31 (0.6.0): type check clean; sample.json consistent; the agent prompt matches its doc |
+| root (Cloudflare) | `npm install && npm run check:cloudflare` (each part's own `npm install` first for development); `npx wrangler deploy --dry-run` builds without deploying | 2026-12-31 (0.6.0): both Cloudflare type checks clean; 112 workerd tests pass; `--dry-run` 6,478.32 KiB (1,502.12 KiB gzipped) with 40 migrations (0039 in) |
+| `server/` | `npm install && npm run check` (`npm install` in `mail/` first) | 2026-12-31 (0.6.0): both type checks clean; 2,795 tests (2,789 pass, 6 skipped); the build and the bundle's smoke test pass ([server-checks.md](server-checks.md)). The tests with a time limit fail when the Mac is busy and pass alone |
+| `mail/` | `npm install && npm run check` (`USUAL_MAIL_SKIP_DOCKER=1` skips the Docker probe) | 2026-12-31 (0.6.0): type check clean; 988 tests (973 pass, 15 skipped by design); GreenMail and Dovecot in Docker on GitHub |
+| `cli/` | `npm install && npm run check`; `npm run build` writes `dist/usual-mail.mjs` | 2026-12-31 (0.6.0): type check clean; 218 tests pass |
+| `mcp/` | `npm install && npm run check` | 2026-12-31 (0.6.0): design file current; both type checks clean; 153 tests pass |
+| `dashboard/` | `npm install && npm run check` | 2026-12-31 (0.6.0): assets current; both type checks clean; 272 tests pass |
+| `design/` | `npm install && npm run build && npm run check`, then `npm run check:swift` and `npm run check:ios` | 2026-12-31 (0.6.0): `npm run check` current (120 generated files), 38 tests pass; the Swift checks not re-run |
+| `apps/` | `apps/scripts/check.sh` (`--fast` skips the Mac and iPhone builds). Keep the Mac unlocked: one test uses the Keychain | 2026-12-31 (0.6.0): lint clean, `UsualMailKit`'s 1,121 tests pass in one process and `UsualMailUI`'s 1,244 one at a time (`swift test --no-parallel`, ten minutes); both builds. Beside other work a few timing-bound UI tests can fail ([apps-tests.md](apps-tests.md)) |
 
 Docker Desktop runs `mail/`'s mail servers (GreenMail, Dovecot). On 2026-12-03 an image built from the release's code
 ran the Compose quick start there: unclaimed, the first visitor on this Mac may claim it; a proxy header, a foreign

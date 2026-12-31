@@ -463,6 +463,10 @@ Welcome, its copy untouched (seen 2026-11-24). Signed again, it opens on Home; d
   202612301213, "Upload succeeded" for both; whether App Store Connect finished processing them wasn't looked at. Two
   earlier rounds failed, since Xcode had no Apple Account to use ([known-issues.md](known-issues.md), Open). The second
   round's archives were sound, so once Xcode was signed in only `testflight.sh`'s export was run again, for both at once.
+- **The builds with 0.6.0** (uploaded 2026-12-31, from `8fe2c44`, the commit tagged `v0.6.0`): iPhone 202612311747 and
+  Mac 202612311754, after a `--check` of the Mac's; both uploads went through, and whether App Store Connect finished
+  processing them wasn't looked at. They are the first that ask for the microphone
+  ([apps-speaking.md](apps-speaking.md)).
 
 ## How to check
 

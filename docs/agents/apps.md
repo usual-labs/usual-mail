@@ -489,7 +489,10 @@ source=Notarized Developer ID"; the same kind of zip, on the release with its ch
 `3f84ab4a9f002d4649f356610565a339478c61e5e39c761fc0570651607491fd`). The cask moved to 0.4.0 (`158d3c7`), checked the
 same way. For 0.5.0 (2026-12-30) from `c174e90`, the commit tagged `v0.5.0`: build 202612292233, notarized and accepted as before
 (SHA-256 `5c91bf981f21b556f393b96fc0a0a208f15baa0ed2021dd23d6ec8c7b29472f5`), fetched back from the release and checked;
-the cask moved to 0.5.0 (`d2bcbc0`), `brew style` passed.
+the cask moved to 0.5.0 (`d2bcbc0`), `brew style` passed. For 0.6.0 (2026-12-31) from `8fe2c44`, the commit tagged
+`v0.6.0`: build 202612311743, notarized and accepted, its signature allowing the microphone
+(`com.apple.security.device.audio-input`; SHA-256 `4c298417938318dcd2bfa7f0b88c3051dad51e6b1aa5ae8cf5e1a7c4560c365e`),
+fetched back from the release and checked; the cask moved to 0.6.0 (`dac48cf`), `brew style` passed.
 
 Earlier check runs are in [apps-tests.md](apps-tests.md).
 
