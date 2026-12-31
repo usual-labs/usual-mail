@@ -67,6 +67,8 @@ final class SampleServer: HTTPTransport {
         /// Whether `GET /v1/info` says the AI writes answers, what it was asked, and what it answers, in order; a plain
         /// numbered answer once these run out.
         var drafting = false
+        /// Whether it is a server since 0.6.0, which is told that an answer was said aloud.
+        var spokenDrafts = false
         var draftAsks: [DraftAskInput] = []
         var draftAnswers: [DraftAskResult] = []
         /// Whether it says the AI translates mail, what it was asked, by message, and what it answers.
@@ -264,11 +266,10 @@ final class SampleServer: HTTPTransport {
             let (code, link) = state.withLock { ($0.recentCode, $0.recentLink) }
             return .json(RecentCodeAnswer(code: code, link: link, now: data.now))
         } else if route("GET v1/info") != nil {
-            let (owner, providers, most, alerts, drafting, translating, bulk, agents) = state.withLock {
+            let (owner, providers, most, alerts, drafting, spokenDrafts, translating, bulk, agents) = state.withLock {
                 (
-                    $0.ownerInfo, $0.providers, $0.maxFilesBytes, $0.alerts.raises, $0.drafting, $0.translating,
-                    $0.bulk,
-                    $0.agents.info
+                    $0.ownerInfo, $0.providers, $0.maxFilesBytes, $0.alerts.raises, $0.drafting, $0.spokenDrafts,
+                    $0.translating, $0.bulk, $0.agents.info
                 )
             }
             return .json(
@@ -276,7 +277,8 @@ final class SampleServer: HTTPTransport {
                     name: "usual-mail", version: bulk ? "0.4.0" : "0.1.0", apiVersion: 1, owner: owner,
                     providers: providers,
                     sending: SendingInfo(maxFilesBytes: most), alerts: alerts ? true : nil,
-                    drafting: drafting ? true : nil, translating: translating ? true : nil,
+                    drafting: drafting ? true : nil, spokenDrafts: spokenDrafts ? true : nil,
+                    translating: translating ? true : nil,
                     senderMail: bulk ? true : nil, ruleMatches: bulk ? true : nil,
                     agents: agents, papers: bulk ? true : nil))
         } else if let reply = try ownerReply(method: method, parts: parts, body: body) {

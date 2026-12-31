@@ -36,6 +36,9 @@ Going through mail with one key at a time on the Mac, with Gmail's letters (0.4.
   menus' shortcuts stay.
 - **Where to find them:** ?, Help › Keyboard Shortcuts, Settings, and each control's tooltip ("Archive (E)").
 - **The Message menu** (⌘R, ⇧⌘R, ⇧⌘F) answers the marked row as well as the open mail.
+- **While a reply is said** (0.6.0; [apps-speaking.md](apps-speaking.md)) its card has the keys: Return has it written,
+  Space pauses and goes on, Esc closes it. J, K, the arrows and the page keys still move the mail behind it; the other
+  letters do nothing.
 
 ## How it holds together
 

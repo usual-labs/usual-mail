@@ -14,6 +14,10 @@ on-device copy and the store the Mac screens read. The screens are in [apps.md](
   `ProviderKind.outlook`, `Connection.outlook`.
 - **Drafted answers** (0.4.0; [apps-drafting.md](apps-drafting.md)): `Models/Drafting.swift`,
   `Compose/ComposeModel+Drafting.swift`, `Compose/ReplySession.swift`, `AiJob.draft` and `AiJobSetting.problem`.
+- **A reply by voice** (0.6.0; [apps-speaking.md](apps-speaking.md)): the folder `Speaking/` (`Speaking`, one reply being
+  said; `SpeechListener`, what hears it, and the device's own, `DeviceListener` with `Microphone`; `SpokenLanguage`),
+  `ComposeModel.say`, `MailStore.startsSpoken`, `ServerInfo.spokenDrafts`, and `Store/DraftModelSetup.swift` with
+  `AiJobSetting.choices`, the model that writes the answers.
 - **Answers owed** (0.4.0; [apps-answers.md](apps-answers.md)): `Models/Answers.swift` (`AnswerOwedBy`), the lists read
   with a refresh (`ServerFetch`, `MailLists.answers(owedBy:inbox:)`), the copy's column (migration `v6`),
   `MailStore.hasAnswers`, `ActionInput.noAnswer`, and the composer's nudge (`ComposeTarget.nudge`, `newest`).

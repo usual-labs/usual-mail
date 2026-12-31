@@ -53,16 +53,19 @@ public final class BrowserAgentSetup {
         self.step = step
         refusal = nil
         defer { self.step = .idle }
-        let shown = store.problem?.id
-        if await store.updateAiSettings(patch) { return true }
-        refusal = takeProblem(since: shown) ?? otherwise
-        return false
+        refusal = await store.changeAiSettings(patch, otherwise: otherwise)
+        return refusal == nil
     }
+}
 
-    /// The store's words for a refusal it reported since `shown`, taken from it, since the setting shows them.
-    private func takeProblem(since shown: UUID?) -> String? {
-        guard let problem = store.problem, problem.id != shown else { return nil }
-        store.dismissProblem()
+extension MailStore {
+    /// Changes the server's AI for a setting that itself says why it couldn't: those words, in the server's where it gave
+    /// any, which then show nowhere else. Nil once it is done.
+    func changeAiSettings(_ patch: AiSettingsPatch, otherwise: String) async -> String? {
+        let shown = problem?.id
+        if await updateAiSettings(patch) { return nil }
+        guard let problem, problem.id != shown else { return otherwise }
+        dismissProblem()
         return problem.message
     }
 }

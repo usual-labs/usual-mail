@@ -178,6 +178,9 @@ public struct ServerInfo: Codable, Hashable, Sendable {
     /// True: this server's AI writes an answer when the person asks for one (docs/contract-drafting.md). Nil from one
     /// before 0.4.0: the composer doesn't offer it there. Whether the AI is set up is in its status.
     public var drafting: Bool?
+    /// True: an answer may be asked for with what the person said aloud (`DraftAskInput.spoken`). Nil from a server
+    /// before 0.6.0, which takes what they said as if they had typed it.
+    public var spokenDrafts: Bool?
     /// True: this server's AI translates a mail when the person asks for it (docs/contract-translating.md). Nil from one
     /// before 0.5.0: the mail page doesn't offer it there. Whether the AI is set up is in its status.
     public var translating: Bool?
@@ -199,8 +202,8 @@ public struct ServerInfo: Codable, Hashable, Sendable {
         name: String, version: String, apiVersion: Int, googleSignIn: GoogleSignInInfo? = nil, owner: OwnerInfo? = nil,
         providers: [ProviderKind]? = nil, tasks: Bool? = nil, sending: SendingInfo? = nil, alerts: Bool? = nil,
         microsoftSignIn: MicrosoftSignInInfo? = nil, answers: Bool? = nil, drafting: Bool? = nil,
-        translating: Bool? = nil, senderMail: Bool? = nil, ruleMatches: Bool? = nil, agents: AgentsInfo? = nil,
-        papers: Bool? = nil
+        spokenDrafts: Bool? = nil, translating: Bool? = nil, senderMail: Bool? = nil, ruleMatches: Bool? = nil,
+        agents: AgentsInfo? = nil, papers: Bool? = nil
     ) {
         self.name = name
         self.version = version
@@ -214,6 +217,7 @@ public struct ServerInfo: Codable, Hashable, Sendable {
         self.microsoftSignIn = microsoftSignIn
         self.answers = answers
         self.drafting = drafting
+        self.spokenDrafts = spokenDrafts
         self.translating = translating
         self.senderMail = senderMail
         self.ruleMatches = ruleMatches

@@ -47,6 +47,11 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
   - UI, in windows far off screen: `ChosenGroundTests` (the mark, by its pixels), `KeyScrollerTests` (pages, ends, a
     second press on the way, a hand taking over, SwiftUI's own scroll) and `KeyedWindowTests` (the real pages driven by
     key events). The last two take 80 seconds.
+- **A reply by voice** (2026-12-31; [apps-speaking.md](apps-speaking.md)): the tests are listed there. **A view hears
+  nothing in a test,** clicked or not: it has `NoListener` unless an app's scene says `.hearsSpeech()`. A test that wants
+  to be heard gives `FakeListener` (Kit) or `HeardListener` (UI) and says the words itself. The real recognizer is tried
+  on sound files only, with `USUAL_MAIL_SPEECH_TESTS=1 swift test --filter DeviceListenerTests` in the Kit; it may fetch
+  a language from Apple.
 - **Translations and short titles** (2026-12-29; [apps-translating.md](apps-translating.md)): `TranslationTests` in the
   Kit, `TranslationViewTests` in the UI.
 - **Drafted answers** (2026-12-24; [apps-drafting.md](apps-drafting.md)): `DraftingTests` (what is asked, typing wins,

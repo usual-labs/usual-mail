@@ -12,6 +12,7 @@
     struct MailWindow: View {
         let session: AppSession
         @Environment(MailStore.self) private var store
+        @Environment(\.speechListener) private var listener
         /// The window is the key window of the app in front.
         @Environment(\.appearsActive) private var appearsActive
         /// Given only in the sample a person looks around in, whose marker leaves it (`SampleMarker`).
@@ -45,6 +46,15 @@
         @State private var searchFocus = 0
         /// The window's size, for the tone of what lies on the wallpaper.
         @State private var windowSize = CGSize.zero
+        /// The reply being said aloud, and how tall its card is.
+        @State private var spoken: SpokenReplies
+        @State private var spokenHeight: CGFloat = 0
+
+        /// `spoken`: the tests' own.
+        init(session: AppSession, spoken: SpokenReplies? = nil) {
+            self.session = session
+            _spoken = State(initialValue: spoken ?? SpokenReplies())
+        }
 
         typealias Stage = MailStage
 
@@ -97,17 +107,25 @@
                         bar(namesSettingsTabs: SettingsTab.showsNames(cardWidth: layout.center, at: textSize))
                             .zIndex(1)
                         Card {
-                            // In the sample, the lists end above its marker.
-                            content.safeAreaPadding(.bottom, sampleExit == nil ? 0 : SampleMarker.room(at: textSize))
+                            // What lies over its foot hides no last line.
+                            content.safeAreaPadding(.bottom, footRoom)
                         }
                         .overlay(alignment: .bottom) {
                             VStack(spacing: 8) {
                                 SendStrip()
                                 UndoStrip()
                                 SampleMarker()
+                                SpokenReplyCard(spoken: spoken)
+                                    .onGeometryChange(for: CGFloat.self) {
+                                        $0.size.height
+                                    } action: {
+                                        spokenHeight = $0
+                                    }
+                                    .padding(.horizontal, 16)
                             }
                             .trackpadSwipeShield()
                             .padding(.bottom, 20)
+                            .animation(Motion.move, value: spoken.reply == nil)
                         }
                     }
                     .frame(width: layout.center)
@@ -150,6 +168,7 @@
             .modifier(RulesInWindow(nav: $nav))
             .modifier(PapersInWindow())
             .environment(\.compose, compose)
+            .environment(spoken)
             .environment(\.answerAll, answerAll)
             .environment(\.railWindow, windowSize)
             // For what the modifiers above open over the window.
@@ -161,9 +180,10 @@
             }
             .task(id: store.hasLoadedFromDisk) {
                 guard store.hasLoadedFromDisk else { return }
-                if let target = LaunchOptions.current.compose { compose?(target) }
+                if let target = LaunchOptions.current.compose, store.canWrite { openComposer(target) }
                 if LaunchOptions.current.answersAll { answerAll?(ToReplyList(store.lists, inbox: nil).mine(in: store)) }
             }
+            .task(id: store.draftsAnswers) { await spoken.getReady(for: store, by: listener) }
             .environment(drag)
             .background {
                 // ⌘K: search, its field ready.
@@ -207,21 +227,32 @@
             }
         }
 
-        /// Opens a composer; nil where nothing can be written. A mail that is being answered in the window for answering
-        /// one by one, or went out from there and was taken back, shows there.
+        /// Writes a mail, a reply by voice first (`SpokenReplies`); nil where nothing can be written.
         private var compose: ComposeAction? {
             guard store.canWrite else { return nil }
-            let open = openWindow
-            return ComposeAction { target in
-                guard let session = ComposeDesk.shared.session else { return open(id: ComposeWindow.id, value: target) }
-                Task {
-                    if await session.take(target) {
-                        open(id: AnswersWindow.id)
-                    } else {
-                        open(id: ComposeWindow.id, value: target)
-                    }
+            return ComposeAction { spoken.ask($0, in: store, by: listener, open: openComposer) }
+        }
+
+        /// Opens a composer. A mail that is being answered in the window for answering one by one, or went out from there
+        /// and was taken back, shows there.
+        private func openComposer(_ target: ComposeTarget) {
+            guard let session = ComposeDesk.shared.session else {
+                return openWindow(id: ComposeWindow.id, value: target)
+            }
+            Task {
+                if await session.take(target) {
+                    openWindow(id: AnswersWindow.id)
+                } else {
+                    openWindow(id: ComposeWindow.id, value: target)
                 }
             }
+        }
+
+        /// How much of the card's foot is covered as long as it is: by the sample's marker, or a reply being said.
+        private var footRoom: CGFloat {
+            max(
+                sampleExit == nil ? 0 : SampleMarker.room(at: textSize),
+                spoken.reply == nil ? 0 : spokenHeight + 32)
         }
 
         /// Opens that window, or brings it forward.

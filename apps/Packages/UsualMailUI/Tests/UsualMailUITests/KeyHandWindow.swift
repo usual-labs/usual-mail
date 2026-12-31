@@ -24,6 +24,8 @@ final class KeyHandWindow {
     var writes = true
     /// The server lists a month's receipts.
     var savesPapers = true
+    /// The reply being said aloud.
+    var spoken: SpokenReplies?
     /// The page can still be scrolled.
     var hasMore = true
     /// What moved the page, and nil for each time it was held still.
@@ -56,7 +58,7 @@ final class KeyHandWindow {
         KeyHand(
             nav: Binding(get: { self.nav }, set: { self.nav = $0 }), store: store, cursor: cursor, picks: picks,
             desk: desk,
-            letters: letters, compose: writes ? ComposeAction { self.composed.append($0) } : nil,
+            letters: letters, compose: writes ? ComposeAction { self.composed.append($0) } : nil, spoken: spoken,
             openPapers: savesPapers ? OpenPapersAction { self.papers.append($0) } : nil,
             act: { self.done.append(($0, $1)) }, openSearch: { self.searches += 1 }, beep: { self.beeps += 1 })
     }

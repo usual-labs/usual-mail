@@ -13,6 +13,9 @@
 	     where they say, "Save As…" on a mail's file (UsualMailUI's FileDesk). -->
 	<key>com.apple.security.files.user-selected.read-write</key>
 	<true/>
+	<!-- Hears the person say what to answer (UsualMailKit's DeviceListener), once they allowed it. -->
+	<key>com.apple.security.device.audio-input</key>
+	<true/>
 	<!-- "Save to Downloads" on a mail's file (UsualMailUI's FileDesk). -->
 	<key>com.apple.security.files.downloads.read-write</key>
 	<true/>

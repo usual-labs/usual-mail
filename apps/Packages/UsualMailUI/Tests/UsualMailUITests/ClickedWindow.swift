@@ -51,7 +51,7 @@ final class ClickedWindow {
     }
 
     enum Key {
-        case enter, escape, tab, down
+        case enter, escape, tab, space, down
         /// ⌘Return.
         case send
     }
@@ -80,13 +80,14 @@ final class ClickedWindow {
             case .enter, .send: ("\r", 36)
             case .escape: ("\u{1b}", 53)
             case .tab: ("\t", 48)
+            case .space: (" ", 49)
             case .down: (String(Character(Unicode.Scalar(NSDownArrowFunctionKey)!)), 125)
             }
         let flags: NSEvent.ModifierFlags =
             switch key {
             case .send: .command
             case .down: [.function, .numericPad]
-            case .enter, .escape, .tab: []
+            case .enter, .escape, .tab, .space: []
             }
         return try #require(
             NSEvent.keyEvent(

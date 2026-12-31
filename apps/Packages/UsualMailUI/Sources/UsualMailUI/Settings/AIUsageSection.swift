@@ -2,13 +2,13 @@ import SwiftUI
 import UsualMailKit
 
 /// The Service section's rows in Settings: the service the AI reaches, then a row per job with the model it runs on, and
-/// under it why the job can't work, when it alone can't.
+/// under it why the job can't work, when it alone can't. A job whose model is chosen here has its own (`RepliesSection`).
 struct AISettingsRows: View {
     let settings: AiSettings
 
     var body: some View {
         SettingsView.words(AIWords.connection(settings))
-        ForEach(settings.jobs, id: \.job) { setting in
+        ForEach(settings.jobs.filter { $0.choices == nil }, id: \.job) { setting in
             SettingsView.row(AIWords.job(setting.job), value: AIWords.model(setting))
             if let problem = setting.problem { SettingsView.words(problem) }
         }

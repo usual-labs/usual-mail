@@ -12,6 +12,7 @@
     struct PhoneWindow: View {
         let session: AppSession
         @Environment(MailStore.self) private var store
+        @Environment(\.speechListener) private var listener
         @Environment(\.scenePhase) private var scenePhase
         /// The stack showing, what each holds (the mail stack's profile among it), and search over it.
         @State private var nav = LaunchOptions.current.navigation
@@ -39,6 +40,8 @@
         @State private var composing: ComposeTarget?
         /// The mails being answered one by one, in a sheet too.
         @State private var answering: ReplySession?
+        /// The reply being said aloud, whose card stands in the place of the row at the card's foot.
+        @State private var spoken = SpokenReplies()
         /// Which set of tabs the row at the card's foot shows (`TabSet`): the one holding the page the app opens on.
         @State private var tabSets = TabSets(opening: LaunchOptions.current.navigation)
 
@@ -59,7 +62,11 @@
             .background { Wallpaper().ignoresSafeArea() }
             .animation(Motion.move, value: stage)
             .environment(\.senderPictures, store.senderPictures)
-            .environment(\.compose, store.canWrite ? ComposeAction { composing = $0 } : nil)
+            // A reply is said first (`SpokenReplies`).
+            .environment(
+                \.compose,
+                store.canWrite ? ComposeAction { spoken.ask($0, in: store, by: listener) { composing = $0 } } : nil
+            )
             .environment(
                 \.answerAll,
                 store.canWrite ? AnswerAllAction { answering = ReplySession($0, store: store) } : nil
@@ -71,6 +78,8 @@
                 AlertDesk.shared.take(store)
             }
             .task { await store.start() }
+            .environment(spoken)
+            .task(id: store.draftsAnswers) { await spoken.getReady(for: store, by: listener) }
             .task(id: store.hasLoadedFromDisk) {
                 guard store.hasLoadedFromDisk, store.canWrite else { return }
                 if let target = LaunchOptions.current.compose { composing = target }
@@ -136,14 +145,23 @@
                         SendStrip()
                         UndoStrip()
                         SampleMarker()
-                        WindowBar(
-                            nav: $nav, screeningCount: screeningCount, namesSettingsTabs: false, compact: true,
-                            dots: news.dots(
-                                in: store.lists, inbox: nav.profile, now: store.now,
-                                except: nav.showsTabs ? nav.mailPlace.tab : nil, tasks: store.hasTasks),
-                            tabSet: tabSets.shown(on: nav), turn: { tabSets.turn(on: nav) },
-                            back: back, act: { action, threadID in act(action, on: threadID) })
+                        ZStack(alignment: .bottom) {
+                            let speaks = spoken.reply != nil
+                            WindowBar(
+                                nav: $nav, screeningCount: screeningCount, namesSettingsTabs: false, compact: true,
+                                dots: news.dots(
+                                    in: store.lists, inbox: nav.profile, now: store.now,
+                                    except: nav.showsTabs ? nav.mailPlace.tab : nil, tasks: store.hasTasks),
+                                tabSet: tabSets.shown(on: nav), turn: { tabSets.turn(on: nav) },
+                                back: back, act: { action, threadID in act(action, on: threadID) }
+                            )
+                            .reveal(!speaks)
+                            .disabled(speaks)
+                            .accessibilityHidden(speaks)
+                            SpokenReplyCard(spoken: spoken)
+                        }
                     }
+                    .animation(Motion.move, value: spoken.reply == nil)
                     .padding(.horizontal, PhoneLayout.barMargin)
                 }
                 // Settings' preview of the background blurs against the screen, and the top row's ink takes the tone of

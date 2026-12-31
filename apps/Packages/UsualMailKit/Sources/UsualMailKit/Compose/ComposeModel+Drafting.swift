@@ -13,16 +13,18 @@ public struct Drafting: Hashable, Sendable {
         /// How many of the person's own mails it read for how they write.
         public let sentRead: Int
         let gaps: [String]
-        /// What the person asked it to say, if they typed anything.
+        /// What the person asked it to say, if anything, and whether they said that aloud.
         let points: String?
+        public let spoken: Bool
 
-        init(_ result: DraftAskResult, points: String?) {
+        init(_ result: DraftAskResult, points: String?, spoken: Bool) {
             text = result.text
             check = result.check
             instead = result.instead
             sentRead = result.sentRead
             gaps = result.gaps
             self.points = points
+            self.spoken = spoken
         }
     }
 
@@ -30,12 +32,15 @@ public struct Drafting: Hashable, Sendable {
     struct Step: Hashable, Sendable {
         let body: String
         let answer: Answer?
+        let spoken: Bool
     }
 
     /// True while the AI writes.
     public internal(set) var isWriting = false
     /// What stood there when it was asked: its answer takes the place of that, and of nothing typed since.
     var asked = ""
+    /// Whether the words that stand there were said aloud and not written out yet (`ComposeModel.say`).
+    public internal(set) var spoken = false
     /// The answer the words came from. The person may have changed them since (`ComposeModel.isAsDrafted`).
     public internal(set) var answer: Answer?
     /// One that came while the person went on typing: it waits beside their words until they take it.
@@ -69,8 +74,32 @@ extension ComposeModel {
     /// other answers it offered (`Drafting.Answer.instead`). What the person types meanwhile stays: the answer then
     /// waits beside it (`Drafting.ready`).
     public func draftAnswer(instead wish: String? = nil) {
+        askForAnswer(instead: wish)
+    }
+
+    /// Takes what the person said aloud into the answer, after what stands there, and has the AI write all of it out. Where
+    /// it can't, their words stay; and so they do without `writesOut`.
+    public func say(_ words: String, writesOut: Bool = true) {
+        let words = words.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard phase == .writing, !words.isEmpty else { return }
+        stopDrafting()
+        let before = Drafting.Step(body: body, answer: drafting.answer, spoken: drafting.spoken)
+        let standing = body.trimmingCharacters(in: .whitespacesAndNewlines)
+        body = standing.isEmpty ? words : "\(standing)\n\n\(words)"
+        drafting.spoken = true
+        guard writesOut else { return }
+        // Undo goes back to what stood there; to their own words when that was nothing.
+        askForAnswer(back: standing.isEmpty ? nil : before)
+    }
+
+    /// Whether what the person said is being written out: until then only their loose words stand there, and none of them
+    /// go out.
+    public var isWritingOut: Bool { drafting.spoken && isBeingReplaced }
+
+    private func askForAnswer(instead wish: String? = nil, back: Drafting.Step? = nil) {
         guard phase == .writing, canDraft, !drafting.isWriting, let threadId else { return }
         let said = isAsDrafted ? drafting.answer?.points : body.trimmingCharacters(in: .whitespacesAndNewlines)
+        let spoken = isAsDrafted ? drafting.answer?.spoken == true : drafting.spoken
         let points = [said, wish].compactMap(\.self).filter { !$0.isEmpty }.joined(separator: "\n")
         guard points.utf16.count <= DraftAskInput.maxPoints else {
             problem = Self.tooMuchToDraftFrom
@@ -82,6 +111,7 @@ extension ComposeModel {
         drafting.isWriting = true
         let input = DraftAskInput(
             threadId: threadId, messageId: inReplyToMessageId, points: points.isEmpty ? nil : points,
+            spoken: spoken && !points.isEmpty && store.serverInfo?.spokenDrafts == true ? true : nil,
             tz: TimeZone.current.identifier)
         asking = Task { [weak self, client = store.client] in
             let result: Result<DraftAskResult, any Error>
@@ -91,11 +121,13 @@ extension ComposeModel {
                 result = .failure(error)
             }
             guard !Task.isCancelled else { return }
-            self?.take(result, points: input.points)
+            self?.take(result, points: input.points, spoken: spoken, back: back)
         }
     }
 
-    private func take(_ result: Result<DraftAskResult, any Error>, points: String?) {
+    private func take(
+        _ result: Result<DraftAskResult, any Error>, points: String?, spoken: Bool, back: Drafting.Step?
+    ) {
         asking = nil
         drafting.isWriting = false
         switch result {
@@ -104,13 +136,13 @@ extension ComposeModel {
         case .success(let result) where result.text.isEmpty:
             problem = result.detail ?? Self.noDraft
         case .success(let result):
-            let answer = Drafting.Answer(result, points: points)
+            let answer = Drafting.Answer(result, points: points, spoken: spoken)
             // Typing wins.
             guard body == drafting.asked else {
                 drafting.ready = answer
                 return
             }
-            use(answer)
+            use(answer, back: back)
             cameUp = store.now
         }
     }
@@ -128,10 +160,12 @@ extension ComposeModel {
         use(ready)
     }
 
-    private func use(_ answer: Drafting.Answer) {
-        drafting.earlier.append(Drafting.Step(body: body, answer: drafting.answer))
+    private func use(_ answer: Drafting.Answer, back: Drafting.Step? = nil) {
+        drafting.earlier.append(
+            back ?? Drafting.Step(body: body, answer: drafting.answer, spoken: drafting.spoken))
         drafting.ready = nil
         drafting.answer = answer
+        drafting.spoken = false
         drafting.gaps += answer.gaps.filter { !drafting.gaps.contains($0) }
         body = answer.text
     }
@@ -146,6 +180,7 @@ extension ComposeModel {
     public func undoDraft() {
         guard canUndoDraft, let step = drafting.earlier.popLast() else { return }
         drafting.answer = step.answer
+        drafting.spoken = step.spoken
         drafting.ready = nil
         body = step.body
     }

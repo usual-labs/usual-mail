@@ -32,6 +32,7 @@ struct UsualMailPhoneApp: App {
             }
             // The design is light glass over a light wallpaper; a dark version comes later.
             .preferredColorScheme(.light)
+            .hearsSpeech()
         }
     }
 

@@ -2,9 +2,9 @@ import Foundation
 
 extension ComposeModel {
     /// Whether Send can be pressed: there is someone to send to, or something typed that may be them, and an answer says
-    /// something or carries a file.
+    /// something or carries a file. Not while what the person said is being written out.
     public var canSend: Bool {
-        phase == .writing && inboxId != nil && !isEmptyAnswer
+        phase == .writing && inboxId != nil && !isEmptyAnswer && !isWritingOut
             && (!recipients.isEmpty || typed.values.contains { !$0.trimmingCharacters(in: .whitespaces).isEmpty })
     }
 
@@ -30,7 +30,7 @@ extension ComposeModel {
     @discardableResult
     public func send(at date: Date? = nil) async -> Bool {
         // The sample's clock stands still, and nothing is sent there.
-        guard phase == .writing, !isEmptyAnswer, store.isSample || !comesTooSoon() else { return false }
+        guard phase == .writing, !isEmptyAnswer, !isWritingOut, store.isSample || !comesTooSoon() else { return false }
         if let replaced, store.now.timeIntervalSince(replaced.at) < Self.justReplaced { return stay(replaced.words) }
         stopDrafting()
         for field in Field.allCases where !takeTyped(in: field) {

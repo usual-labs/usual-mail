@@ -33,6 +33,7 @@ struct ReadingView: View {
         let latest = detail.flatMap(MailPage.latestIncoming)
         page(thread: thread, detail: detail, latest: latest, inbox: inbox)
             .scrollPosition($scroll)
+            .modifier(EndStaysInSight(scroll: $scroll))
             .onChange(of: headerDetails) { _, opened in
                 guard opened != nil else { return }
                 // The very top, not the details' own: a few points further would draw the bar's edge over them.

@@ -168,6 +168,19 @@ public struct AiCredentials: Encodable, Hashable, Sendable {
     }
 }
 
+/// A model to choose for a job (`AiModelChoice` in core).
+public struct AiModelChoice: Codable, Hashable, Sendable {
+    /// Its id, as the service names it.
+    public var model: String
+    /// The name people know it by: "GPT-6.1 Terra".
+    public var name: String
+
+    public init(model: String, name: String) {
+        self.model = model
+        self.name = name
+    }
+}
+
 /// One job's model.
 public struct AiJobSetting: Codable, Hashable, Sendable {
     public var job: AiJob
@@ -178,19 +191,25 @@ public struct AiJobSetting: Codable, Hashable, Sendable {
     /// Why this job didn't work the last time, in words a person can act on, when that stops nothing else: only drafting
     /// has one. Trouble with the other jobs stops all of the AI's work, so the status says it (`AiStatus`).
     public var problem: String?
+    /// Models worth choosing between for this job, the default first: only drafting has them. Nil without a connection,
+    /// and from a server before 0.6.0. Any other id the service knows may be set too.
+    public var choices: [AiModelChoice]?
 
-    public init(job: AiJob, model: String? = nil, defaultModel: String, problem: String? = nil) {
+    public init(
+        job: AiJob, model: String? = nil, defaultModel: String, problem: String? = nil, choices: [AiModelChoice]? = nil
+    ) {
         self.job = job
         self.model = model
         self.defaultModel = defaultModel
         self.problem = problem
+        self.choices = choices
     }
 
     /// The model the job runs on: the chosen one, or the server's default.
     public var effectiveModel: String { model ?? defaultModel }
 
     private enum Key: String, CodingKey {
-        case job, model, defaultModel, problem
+        case job, model, defaultModel, problem, choices
     }
 
     public func encode(to encoder: any Encoder) throws {
@@ -199,6 +218,7 @@ public struct AiJobSetting: Codable, Hashable, Sendable {
         try container.encode(model, forKey: .model)  // `null` for the default, as core writes it
         try container.encode(defaultModel, forKey: .defaultModel)
         try container.encodeIfPresent(problem, forKey: .problem)
+        try container.encodeIfPresent(choices, forKey: .choices)
     }
 }
 

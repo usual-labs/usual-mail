@@ -13,6 +13,8 @@ struct KeyHand {
     var taskRows = TaskRowIndex()
     var letters = true
     var compose: ComposeAction? = nil
+    /// The reply being said aloud, whose card has the keys while it is there.
+    var spoken: SpokenReplies? = nil
     var openPapers: OpenPapersAction? = nil
     /// Does something to the open mail, from the list it came from (`MailWindow.act`).
     let act: (ActionInput, String) -> Void
@@ -33,6 +35,10 @@ struct KeyHand {
             }
             return true
         }
+        if let spoken, spoken.reply != nil {
+            hear(press, for: spoken, scroll: scroll)
+            return true
+        }
         let going = desk.takeGoing()
         guard let key = MailKey(press, letters: letters, going: going) else { return false }
         // Held down, a key does its work once, unless it moves.
@@ -43,6 +49,25 @@ struct KeyHand {
         }
         guard let step = KeyStep(key, at: place) else { return false }
         return take(step, scroll: scroll)
+    }
+
+    /// A key while a reply is said: Return has it written, Space stops and goes on, Esc puts it away. Of the others only
+    /// those that move through the mail behind the card do anything.
+    private func hear(_ press: PressedKey, for spoken: SpokenReplies, scroll: (KeyScroll?) -> Bool) {
+        switch press.key {
+        case .return, .space, .escape:
+            // Held down, once.
+            guard !press.repeats else { return }
+            if press.key == .return { return spoken.done() }
+            if press.key == .escape { return spoken.close() }
+            spoken.reply?.speaking.toggle()
+        default:
+            guard let key = MailKey(press, letters: letters), let step = KeyStep(key, at: place) else { return }
+            switch step {
+            case .move, .scroll: _ = take(step, scroll: scroll)
+            default: break
+            }
+        }
     }
 
     /// What a key finds in the window now.

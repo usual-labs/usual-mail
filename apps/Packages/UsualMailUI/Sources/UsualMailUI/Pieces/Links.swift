@@ -18,6 +18,16 @@ enum Links {
         #endif
     }
 
+    /// Where the system keeps whether this app may use the microphone.
+    static var microphoneSettings: URL {
+        #if os(macOS)
+            let pane = "com.apple.settings.PrivacySecurity.extension?Privacy_Microphone"
+            return URL(string: "x-apple.systempreferences:\(pane)")!
+        #else
+            return URL(string: UIApplication.openSettingsURLString)!
+        #endif
+    }
+
     @MainActor
     static func open(_ url: URL) {
         #if os(macOS)

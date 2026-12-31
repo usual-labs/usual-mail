@@ -13,6 +13,10 @@ public final class ComposeDesk {
     /// The mails being answered one by one, in the Mac's window for that (`AnswersWindow`).
     private(set) var session: ReplySession?
     @ObservationIgnored private var kept: [ComposeTarget: ComposeModel] = [:]
+    /// What the person said aloud to answer a mail, until its composer opens.
+    @ObservationIgnored private var said: [ComposeTarget: Said] = [:]
+    /// Why this device doesn't listen to them, once it turned out not to: Reply then opens the composer at once.
+    private(set) var cannotListen: ListeningProblem?
 
     init() {}
 
@@ -21,14 +25,14 @@ public final class ComposeDesk {
         guard self.store !== store else { return }
         self.store = store
         session = nil
-        kept = [:]
+        (kept, said) = ([:], [:])
     }
 
     /// The server is forgotten, or the sample left: nothing can be written.
     func clear() {
         store = nil
         session = nil
-        kept = [:]
+        (kept, said) = ([:], [:])
     }
 
     /// Goes through `items` one by one, unless that is under way already.
@@ -37,10 +41,38 @@ public final class ComposeDesk {
         session = ReplySession(items, store: store)
     }
 
-    /// The composer for `target`: the one that closed unsaved, else a new one. Nil with no store.
+    /// The composer for `target`: the one that closed unsaved, else a new one, with what was said for it. Nil with no
+    /// store.
     func model(for target: ComposeTarget) -> ComposeModel? {
         guard let store else { return nil }
-        return kept.removeValue(forKey: target) ?? ComposeModel(target, store: store)
+        let said = said.removeValue(forKey: target)
+        guard let model = kept.removeValue(forKey: target) else {
+            return ComposeModel(target, store: store, said: said)
+        }
+        if let said { model.say(said.words, writesOut: said.writesOut) }
+        return model
+    }
+
+    /// Gives what the person said to the composer that is open for `target`, or keeps it for the one about to open.
+    func say(_ said: Said, to target: ComposeTarget) {
+        if store?.say(said, to: target) != true { self.said[target] = said }
+    }
+
+    /// Whether something is written or said for `target` that its composer is about to come up with.
+    func holds(_ target: ComposeTarget) -> Bool { kept[target] != nil || said[target] != nil }
+
+    /// Notes whether the device listens, from how listening goes. A Mac may have no microphone at all; an iPhone's is only
+    /// ever busy.
+    func learn(from phase: Speaking.Phase) {
+        switch phase {
+        case .listening: cannotListen = nil
+        case .unable(.refused): cannotListen = .refused
+        case .unable(.unsupported): cannotListen = .unsupported
+        #if os(macOS)
+            case .unable(.noMicrophone): cannotListen = .noMicrophone
+        #endif
+        default: break
+        }
     }
 
     /// Its window or sheet is gone, however that happened: keeps what is written on the server. True when it couldn't,

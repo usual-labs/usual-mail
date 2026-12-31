@@ -9,16 +9,20 @@ struct ReplySessionView: View {
     let session: ReplySession
     let leave: () -> Void
     @Environment(MailStore.self) private var store
-    /// How tall the strips are; the composer leaves them room.
+    /// How tall the strips are, which the composer leaves room for, and the foot they stand over.
     @State private var strips: CGFloat = 0
+    @State private var foot = ComposeFoot.height
 
     var body: some View {
         ZStack {
             Theme.sheet.ignoresSafeArea()
             if let model = session.composer {
-                ComposeView(model: model, session: session, room: strips > 0 ? strips + 2 * Self.gap : 0, leave: leave)
-                    .id(ObjectIdentifier(model))
-                    .transition(.blurReveal)
+                ComposeView(
+                    model: model, session: session, room: strips > 0 ? strips + 2 * Self.gap : 0, footHeight: $foot,
+                    leave: leave
+                )
+                .id(ObjectIdentifier(model))
+                .transition(.blurReveal)
             } else if session.place > 0 {
                 SessionEnd(session: session, leave: leave)
                     .transition(.blurReveal)
@@ -35,8 +39,10 @@ struct ReplySessionView: View {
             } action: {
                 strips = $0
             }
+            .layoutMark(.strips)
             .padding(.horizontal, ComposeView.inset)
-            .padding(.bottom, ComposeFoot.height + Self.gap)
+            .padding(.bottom, foot + Self.gap)
+            .animation(Motion.move, value: foot)
         }
         .onAppear { session.start() }
         // Undo brings back a mail that was put away here.

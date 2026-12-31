@@ -87,6 +87,9 @@ enum Icon: String, CaseIterable, Sendable {
     case draft = "ai-editing"
     /// A mail in the person's language (2026-12-29), drawn from the same free set (`LanguagesIcon`).
     case translate = "languages"
+    // An answer that is said (2026-12-31), drawn from the same free set (`Mic02Icon`, `PauseIcon`).
+    case microphone = "mic-02"
+    case pause
     /// Saving a mail's file (2026-12-23), drawn from the same free set (`Download04Icon`).
     case download = "download-04"
     /// Alerts (2026-12-24): their tab in Settings and a sender's in the mail's menus, drawn from the same free set

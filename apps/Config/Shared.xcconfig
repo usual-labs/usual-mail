@@ -30,6 +30,10 @@ INFOPLIST_KEY_LSApplicationCategoryType = public.app-category.productivity
 ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon
 // macOS asks before the app reaches a server on the home network.
 INFOPLIST_KEY_NSLocalNetworkUsageDescription = Usual Mail connects to your own mail server on your network.
+// Both ask before the app hears a reply that is said; without the first the app would crash there. The second is for the
+// system's older speech recognizer, which the app doesn't use: Apple looks for it in anything built with its Speech.
+INFOPLIST_KEY_NSMicrophoneUsageDescription = Usual Mail listens while you say what to answer, so the AI can write the reply. Your voice becomes words on this device, and no recording is kept or sent.
+INFOPLIST_KEY_NSSpeechRecognitionUsageDescription = Usual Mail writes down what you say you want to answer, on this device.
 
 CODE_SIGN_STYLE = Automatic
 CODE_SIGN_ENTITLEMENTS = Config/UsualMail-macOS.entitlements

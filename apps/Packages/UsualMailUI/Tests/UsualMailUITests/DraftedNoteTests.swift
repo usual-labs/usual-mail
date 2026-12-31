@@ -20,11 +20,12 @@ struct DraftedNoteTests {
     }
 
     private func answer(
-        _ text: String, gaps: [String] = [], check: [String] = [], instead: [String] = [], sentRead: Int = 2
+        _ text: String, gaps: [String] = [], check: [String] = [], instead: [String] = [], sentRead: Int = 2,
+        spoken: Bool = false
     ) -> Drafting.Answer {
         Drafting.Answer(
             DraftAskResult(text: text, gaps: gaps, check: check, instead: instead, sentRead: sentRead, ai: .working),
-            points: nil)
+            points: nil, spoken: spoken)
     }
 
     private func show(_ answer: Drafting.Answer, in model: ComposeModel) {
@@ -48,6 +49,12 @@ struct DraftedNoteTests {
         #expect(
             DraftedWords.source(answer("x", sentRead: 5))
                 == "Drafted from this mail and 5 you sent. Read it before you send it.")
+        #expect(
+            DraftedWords.source(answer("x", sentRead: 0, spoken: true))
+                == "Drafted from what you said and this mail. Read it before you send it.")
+        #expect(
+            DraftedWords.source(answer("x", sentRead: 3, spoken: true))
+                == "Drafted from what you said, this mail and 3 you sent. Read it before you send it.")
     }
 
     @Test func theQuestionNamesWhatIsStillOpen() {

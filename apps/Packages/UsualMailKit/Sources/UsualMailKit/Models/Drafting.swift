@@ -11,6 +11,9 @@ public struct DraftAskInput: Codable, Hashable, Sendable {
     public var messageId: String?
     /// What the person typed so far, or what they want said, in their own words.
     public var points: String?
+    /// True: `points` is what they said aloud, as a machine wrote it down. Only to a server that knows it
+    /// (`ServerInfo.spokenDrafts`): an older one refuses the field.
+    public var spoken: Bool?
     /// The IANA time zone "tomorrow" is read in. Nil: the server's.
     public var tz: String?
 
@@ -18,10 +21,13 @@ public struct DraftAskInput: Codable, Hashable, Sendable {
     /// units).
     public static let maxPoints = 4_000
 
-    public init(threadId: String, messageId: String? = nil, points: String? = nil, tz: String? = nil) {
+    public init(
+        threadId: String, messageId: String? = nil, points: String? = nil, spoken: Bool? = nil, tz: String? = nil
+    ) {
         self.threadId = threadId
         self.messageId = messageId
         self.points = points
+        self.spoken = spoken
         self.tz = tz
     }
 }

@@ -71,6 +71,64 @@ struct ComposeDeskTests {
         #expect(desk.store == nil && desk.model(for: target) == nil)
     }
 
+    // MARK: What was said
+
+    private let answer = ComposeTarget.reply(threadId: "thr_16")
+
+    @Test func whatWasSaidWaitsForItsComposer() async throws {
+        let desk = ComposeDesk()
+        desk.take(try await unreachableStore())
+        #expect(!desk.holds(answer))
+        desk.say(Said("yes gladly"), to: answer)
+        #expect(desk.holds(answer) && !desk.holds(.reply(threadId: "thr_7")))
+        let model = try #require(desk.model(for: answer))
+        #expect(model.said == Said("yes gladly") && !desk.holds(answer))
+        // To one that is there already, at once.
+        await model.open()
+        #expect(model.body == "yes gladly")
+        desk.say(Said("both of us", writesOut: false), to: answer)
+        #expect(model.body == "yes gladly\n\nboth of us" && !desk.holds(answer))
+    }
+
+    @Test func oneThatComesBackTakesItIn() async throws {
+        let desk = ComposeDesk()
+        desk.take(try await unreachableStore())
+        let model = try #require(desk.model(for: answer))
+        await model.open()
+        model.body = "Half a thought"
+        #expect(await desk.closed(model) && desk.holds(answer))
+        desk.say(Said("and the other half", writesOut: false), to: answer)
+        #expect(desk.model(for: answer) === model)
+        #expect(model.body == "Half a thought\n\nand the other half")
+    }
+
+    @Test func anotherServerNeverHearsIt() async throws {
+        let desk = ComposeDesk()
+        desk.take(try await unreachableStore())
+        desk.say(Said("yes gladly"), to: answer)
+        desk.take(try await unreachableStore())
+        #expect(!desk.holds(answer) && desk.model(for: answer)?.said == nil)
+        desk.say(Said("yes gladly"), to: .reply(threadId: "thr_7"))
+        desk.clear()
+        #expect(!desk.holds(.reply(threadId: "thr_7")))
+    }
+
+    @Test func itLearnsWhetherTheDeviceListens() {
+        let desk = ComposeDesk()
+        for problem in [ListeningProblem.refused, .unsupported, .noMicrophone] {
+            desk.learn(from: .unable(problem))
+            #expect(desk.cannotListen == problem)
+        }
+        // What may go better the next time says nothing of the device.
+        desk.learn(from: .starting)
+        #expect(desk.cannotListen == .noMicrophone)
+        desk.learn(from: .listening)
+        #expect(desk.cannotListen == nil)
+        for problem in [ListeningProblem.notFetched, .interrupted, .failed] { desk.learn(from: .unable(problem)) }
+        desk.learn(from: .paused(.interrupted))
+        #expect(desk.cannotListen == nil)
+    }
+
     // MARK: One by one
 
     private let items = [

@@ -28,6 +28,10 @@ extension ComposeModel {
         case .forward: await openForward()
         case .draft: await openDraft()
         }
+        if let said {
+            self.said = nil
+            say(said.words, writesOut: said.writesOut)
+        }
     }
 
     private func openNew() {
@@ -78,6 +82,8 @@ extension ComposeModel {
             _ = await leaving.value
             return phase == .loading ? .leaving : .elsewhere
         }
+        // What the person said goes there too.
+        if let said { other.say(said.words, writesOut: said.writesOut) }
         phase = other.target == target ? .gone(Self.openAlready) : .elsewhere(other.target)
         return .elsewhere
     }

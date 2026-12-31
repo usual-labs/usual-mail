@@ -101,17 +101,21 @@ struct ScrollStaysTests {
         /// Of all its rows, as far as they are laid out or guessed.
         var height: CGFloat { scroll?.documentView?.frame.height ?? 0 }
 
-        /// The person's scroll on a trackpad: only that tells SwiftUI's kept row.
-        func scrollDown(by distance: Int32) async throws {
-            wheel(phase: 1, 0)
-            var left = distance
-            while left > 0 {
-                wheel(phase: 2, -min(left, 37))
-                left -= 37
-                try await pause(.milliseconds(25))
+        /// The person's scroll on a trackpad: only that tells SwiftUI's kept row. On a busy Mac pieces of it get lost, so
+        /// it goes on until the list is there.
+        func scrollDown(by distance: CGFloat) async throws {
+            let goal = offset + distance
+            for _ in 0..<5 where offset < goal {
+                wheel(phase: 1, 0)
+                var left = Int32(goal - offset)
+                while left > 0 {
+                    wheel(phase: 2, -min(left, 37))
+                    left -= 37
+                    try await pause(.milliseconds(25))
+                }
+                wheel(phase: 4, 0)
+                try await pause(.milliseconds(300))
             }
-            wheel(phase: 4, 0)
-            try await pause(.milliseconds(300))
         }
 
         private func wheel(phase: Int64, _ delta: Int32) {

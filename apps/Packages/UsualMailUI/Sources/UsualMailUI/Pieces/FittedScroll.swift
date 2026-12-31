@@ -192,6 +192,8 @@ enum LayoutMark: Hashable, Sendable {
     case detailsMore
     /// The Feed's post header standing at the top of the feed (`FeedPostHeader`).
     case stuckHeader
+    /// The card an answer is said in (`SpeakCard`), and the strips over a reply session's foot (`ReplySessionView`).
+    case speakCard, strips
 }
 
 extension View {

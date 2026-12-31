@@ -65,7 +65,13 @@ public final class ComposeModel: Identifiable {
     public var typed: [Field: String] = [:]
     public var subject = "" { didSet { if subject != oldValue { changed() } } }
     /// The person's own words, plain text.
-    public var body = "" { didSet { if body != oldValue { changed() } } }
+    public var body = "" {
+        didSet {
+            guard body != oldValue else { return }
+            if body.isEmpty { drafting.spoken = false }
+            changed()
+        }
+    }
     /// Whether the answered mail goes along under a reply.
     public var quote = true { didSet { if quote != oldValue { changed() } } }
     /// The draft's files as the server has them.
@@ -130,15 +136,18 @@ public final class ComposeModel: Identifiable {
     @ObservationIgnored var lookup: Task<Void, Never>?
     @ObservationIgnored var opening: Task<Void, Never>?
     @ObservationIgnored var asking: Task<Void, Never>?
+    /// What the person said aloud before it opened (`say`).
+    @ObservationIgnored var said: Said?
     /// Whether the AI's words are worth keeping before the person has changed them. Not in a reply session, which has
     /// them written before the person has seen the mail.
     @ObservationIgnored var keepsUnchangedAnswer = true
     /// How long after the last change it saves; the tests' own.
     @ObservationIgnored var saveDelay: Duration = .seconds(1)
 
-    public init(_ target: ComposeTarget, store: MailStore) {
+    public init(_ target: ComposeTarget, store: MailStore, said: Said? = nil) {
         self.target = target
         self.store = store
+        self.said = said
         kind =
             switch target.kind {
             case .new, .draft: .new

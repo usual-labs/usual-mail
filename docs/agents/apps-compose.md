@@ -3,7 +3,8 @@
 Reply, reply all, forward and new mail on the Mac and the iPhone, files, sending as another address, a signature per
 inbox, sending later and ten seconds to take a send back (0.4.0). What the server does is in [the contract's sending
 page](../contract-sending.md) and [server-sending.md](server-sending.md). The AI's part (Draft, and answering one by
-one) is in [apps-drafting.md](apps-drafting.md).
+one) is in [apps-drafting.md](apps-drafting.md); saying a reply, which is what Reply starts with since 0.6.0, in
+[apps-speaking.md](apps-speaking.md).
 
 ## What a person sees
 
@@ -12,7 +13,8 @@ one) is in [apps-drafting.md](apps-drafting.md).
   next to search button"; until then in the card's bottom corner). From "All inboxes" the composer asks "Who is this
   from?" first, so a mail never goes out from whichever inbox is first.
 - **Answers** (`Answer`): Reply, Reply all (only where it reaches more people than Reply) and Forward at the foot of an
-  open mail, in More, in the Mac's Message menu (⌘R, ⇧⌘R, ⇧⌘F) and first in the Mac's bar. The iPhone's row has room for
+  open mail, in More, in the Mac's Message menu (⌘R, ⇧⌘R, ⇧⌘F) and first in the Mac's bar. Reply and Reply all listen
+  first, where the server's AI can write. The iPhone's row has room for
   its five buttons only (six need 372 points, a 402-wide phone has 370), so there Reply is at the mail's foot and in
   More. None for a sender who still waits in Screening. At the mail's foot they are words alone with their icons, in line
   with the mail's own (`TextButtonLabel`; the owner, 2026-12-29: "transparent background", "no border, be text buttons");

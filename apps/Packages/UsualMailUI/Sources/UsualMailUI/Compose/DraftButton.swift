@@ -61,7 +61,8 @@ private struct DraftButtonLabel: View {
 }
 
 /// Under the words the AI wrote: the places it left open, what it decided for the person, the other answers it would
-/// write, and what it wrote from, with the way back. An answer that came while the person was typing waits here.
+/// write, and what it wrote from, with the way back. An answer that came while the person was typing waits here. And
+/// while it writes from what the person said, that it does.
 struct DraftedNote: View {
     let model: ComposeModel
     /// Puts the cursor on a place left open.
@@ -72,7 +73,11 @@ struct DraftedNote: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
-            if model.drafting.ready != nil {
+            if model.isWritingOut {
+                line(DraftedWords.writingOut, link: nil) {}
+                    .padding(.vertical, 8)
+                    .transition(.blurReveal)
+            } else if model.drafting.ready != nil {
                 line(DraftedWords.ready, link: "Use it", action: model.useReadyAnswer)
                     .transition(.blurReveal)
             } else if let answer = model.drafting.answer, !model.body.isEmpty {
@@ -175,6 +180,7 @@ private struct InsteadLabel: View {
 /// The words about an answer the AI wrote.
 enum DraftedWords {
     static let ready = "The answer you asked for is ready."
+    static let writingOut = "Writing your answer from what you said…"
 
     /// What Draft does now: on the empty page, with the person's words, and with its own.
     @MainActor
@@ -185,13 +191,18 @@ enum DraftedWords {
 
     /// What it was written from. The AI reads mails the person sent for how they write.
     static func source(_ answer: Drafting.Answer) -> String {
-        let read =
+        let sent: String? =
             switch answer.sentRead {
-            case 0: "this mail"
-            case 1: "this mail and one you sent"
-            default: "this mail and \(answer.sentRead) you sent"
+            case 0: nil
+            case 1: "one you sent"
+            default: "\(answer.sentRead) you sent"
             }
-        return "Drafted from \(read). Read it before you send it."
+        let read = [answer.spoken ? "what you said" : nil, "this mail", sent].compactMap(\.self)
+        return "Drafted from \(list(read)). Read it before you send it."
+    }
+
+    private static func list(_ words: [String]) -> String {
+        words.formatted(.list(type: .and).locale(Locale(identifier: "en_GB")))
     }
 
     /// What VoiceOver says when the AI has written.
@@ -212,6 +223,6 @@ enum DraftedWords {
     static func stillOpenDetail(_ gaps: [String]) -> String {
         gaps.count == 1
             ? "It would go out as it stands in your mail."
-            : "\(gaps.formatted(.list(type: .and).locale(Locale(identifier: "en_GB")))) would go out as they stand in your mail."
+            : "\(list(gaps)) would go out as they stand in your mail."
     }
 }

@@ -24,7 +24,8 @@ Models, the API client, the on-device copy (SQLite through GRDB), the live event
 screens show: described in [apps-kit.md](apps-kit.md). Writing, on both sides: [apps-compose.md](apps-compose.md). A
 mail's files: [apps-files.md](apps-files.md). Alerts, with the iPhone's notification extension:
 [apps-alerts.md](apps-alerts.md). To reply's lists of answers owed: [apps-answers.md](apps-answers.md). Answers the AI
-writes, and answering one by one: [apps-drafting.md](apps-drafting.md). Going through mail by key, on the Mac:
+writes, and answering one by one: [apps-drafting.md](apps-drafting.md). Saying a reply:
+[apps-speaking.md](apps-speaking.md). Going through mail by key, on the Mac:
 [apps-keys.md](apps-keys.md). Several mails at once, and a sender's page: [apps-bulk.md](apps-bulk.md). "Always do this
 for this sender", and Settings' page of rules: [apps-rules.md](apps-rules.md). The person's agents, and connecting
 Claude or ChatGPT: [apps-agents.md](apps-agents.md). A month's receipts and invoices as one folder:

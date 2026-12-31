@@ -12,11 +12,13 @@ struct ComposeView: View {
     @Bindable var model: ComposeModel
     /// The reply session it is a mail of.
     var session: ReplySession? = nil
-    /// Room over the foot for the session's strips.
+    /// Room over the foot for the session's strips, and how tall the foot is, which they stand over.
     var room: CGFloat = 0
+    var footHeight: Binding<CGFloat> = .constant(ComposeFoot.height)
     /// Closes the window or the sheet: the mail is saved, sent or thrown away.
     let leave: () -> Void
     @Environment(MailStore.self) private var store
+    @Environment(\.speechListener) private var listener
     @Environment(\.dynamicTypeSize) private var textSize
     @Environment(\.stacksLines) private var stacks
     @FocusState private var focus: ComposeFocus?
@@ -24,16 +26,12 @@ struct ComposeView: View {
     /// Whether a session's composer shows its people and subject, which the mail over it says already.
     @State private var showsAddress = false
     @State private var asks = false
-    @State private var question = Question.throwAway
+    @State private var question = ComposeQuestion.throwAway
     @State private var dropping = false
     @State private var height: CGFloat = 0
-
-    /// What the composer asks before something is lost, or goes out unfinished.
-    enum Question: Hashable {
-        case throwAway, unsaved
-        /// Sending, now or at a time, with places the AI left open.
-        case open([String], at: Date?)
-    }
+    /// The answer being said aloud, in a card in the foot's place.
+    @State private var speaking: Speaking?
+    @AppStorage(SpokenLanguage.key) private var language = ""
 
     #if os(iOS)
         static let inset: CGFloat = 16
@@ -44,6 +42,8 @@ struct ComposeView: View {
     var body: some View {
         VStack(spacing: 0) {
             ComposeBand(model: model, session: session, close: close) { send() }
+                .disabled(speaking != nil)
+                .opacity(speaking == nil ? 1 : 0.4)
             content
         }
         .background { ComposeGround(inbox: model.inbox) }
@@ -54,7 +54,10 @@ struct ComposeView: View {
         .onChange(of: model.phase) { _, phase in
             // A session goes on instead.
             if phase == .finished, session == nil { leave() }
+            // Sent on another device meanwhile, or taken over by another composer.
+            if phase != .writing { hush() }
         }
+        .onDisappear { speaking?.cancel() }
         .onChange(of: focus) { old, _ in
             // Leaving a line of people makes chips of what was typed there.
             guard case .people(let field) = old else { return }
@@ -62,11 +65,15 @@ struct ComposeView: View {
             model.clearSuggestions()
         }
         .onChange(of: model.drafting) { old, new in
+            #if os(macOS)
+                // Their words are written out: it is there to be read and changed.
+                if old.spoken, old.isWriting, !new.isWriting, focus == nil, speaking == nil { focus = .body }
+            #endif
             guard let words = DraftedWords.news(from: old, to: new) else { return }
             AccessibilityNotification.Announcement(words).post()
         }
         .background { shortcuts }
-        .alert(title, isPresented: $asks, presenting: question) { question in
+        .alert(question.title, isPresented: $asks, presenting: question) { question in
             switch question {
             case .throwAway:
                 Button("Throw away", role: .destructive) { Task { await model.discard() } }
@@ -82,24 +89,12 @@ struct ComposeView: View {
             Button("Keep writing", role: .cancel) {
                 if case .open(let gaps, _) = question { OpenGap.select(gaps[0]) }
             }
-        } message: { question in
-            switch question {
-            case .throwAway: Text(verbatim: "Its words and files are gone for good.")
-            case .unsaved: Text(verbatim: unsavedWords)
-            case .open(let gaps, _): Text(verbatim: DraftedWords.stillOpenDetail(gaps))
-            }
+        } message: {
+            Text(verbatim: $0.detail(model.saved))
         }
     }
 
-    private var title: String {
-        switch question {
-        case .throwAway: "Throw this mail away?"
-        case .unsaved: "This mail isn't saved"
-        case .open(let gaps, _): DraftedWords.stillOpen(gaps)
-        }
-    }
-
-    private func ask(_ question: Question) {
+    private func ask(_ question: ComposeQuestion) {
         self.question = question
         asks = true
     }
@@ -157,10 +152,13 @@ struct ComposeView: View {
                     .transition(.blurReveal)
             }
             Color.clear.frame(height: room)
-            Rectangle().fill(Theme.cardRule).frame(height: 1)
-            ComposeFoot(model: model, send: { send(at: $0) }, discard: discard) {
-                if hasKeyboard { focus = nil }
+            foot.onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                footHeight.wrappedValue = $0
             }
+            // The page gives way to what the person says.
+            .layoutPriority(1)
         }
         .padding(.horizontal, Self.inset)
         .onGeometryChange(for: CGFloat.self) {
@@ -173,6 +171,7 @@ struct ComposeView: View {
         .animation(Motion.move, value: hasKeyboard)
         .animation(Motion.move, value: room)
         .animation(Motion.move, value: model.files)
+        .animation(Motion.move, value: speaking == nil)
         .overlay {
             if dropping {
                 RoundedRectangle(cornerRadius: 12)
@@ -201,6 +200,21 @@ struct ComposeView: View {
                 .accessibilityHidden(true)
             }
         #endif
+    }
+
+    /// The buttons, or the card that listens, with the keys that go with it.
+    @ViewBuilder private var foot: some View {
+        if let speaking {
+            SpokenAnswerCard(model: model, speaking: speaking, room: height, close: hush).transition(.blurReveal)
+        } else {
+            VStack(spacing: 0) {
+                Rectangle().fill(Theme.cardRule).frame(height: 1)
+                ComposeFoot(model: model, send: { send(at: $0) }, discard: discard, speak: speak) {
+                    if hasKeyboard { focus = nil }
+                }
+            }
+            .transition(.opacity)
+        }
     }
 
     /// What lies between the notes on top and the foot.
@@ -241,7 +255,11 @@ struct ComposeView: View {
         SessionMail(model: model, folded: hasKeyboard, height: height * SessionMail.share) { focus = nil }
     }
 
-    @ViewBuilder private var underWords: some View {
+    private var underWords: some View {
+        VStack(alignment: .leading, spacing: 0) { notes }.disabled(speaking != nil)
+    }
+
+    @ViewBuilder private var notes: some View {
         // The words have the room while they are written; an answer that waits is one line.
         if !hasKeyboard || model.drafting.ready != nil {
             DraftedNote(model: model) { gap in
@@ -327,7 +345,7 @@ struct ComposeView: View {
                 }
             }
         }
-        .disabled(model.phase != .writing)
+        .disabled(isStill)
         .animation(Motion.leave, value: folds)
     }
 
@@ -351,9 +369,12 @@ struct ComposeView: View {
                 }
             }
             .frame(minHeight: TextSize.grownInBars(Self.leastWords, at: textSize), maxHeight: .infinity)
-            .disabled(model.phase != .writing)
+            .disabled(isStill)
             .accessibilityLabel("Message")
     }
+
+    /// Whether its fields take no typing now.
+    private var isStill: Bool { model.phase != .writing || speaking != nil }
 
     private func prompt(drafts: Bool) -> some View {
         Text(verbatim: model.drafting.isWriting ? "Writing…" : Self.prompt(model.kind, drafts: drafts))
@@ -387,18 +408,33 @@ struct ComposeView: View {
 
     // MARK: What the person does
 
-    /// Puts the keyboard where writing starts. One that didn't go out is read first, with why, and so is the mail a
-    /// session shows, which the iPhone's keyboard would cover.
+    /// Puts the keyboard where writing starts. One that didn't go out is read first, with why, and so are the mail a
+    /// session shows, which the iPhone's keyboard would cover, and an answer the AI is writing from what was said.
     private func startWriting() {
-        guard model.phase == .writing, model.inboxId != nil, model.failure == nil else { return }
+        guard model.phase == .writing, model.inboxId != nil, model.failure == nil, !model.isWritingOut else { return }
         #if os(iOS)
             guard session == nil else { return }
         #endif
         focus = model.recipients.isEmpty ? .people(.to) : .body
     }
 
+    /// Listens to what the person says, for the AI to write out after what stands here.
+    private func speak() {
+        guard model.canDraft, model.phase == .writing, speaking == nil else { return }
+        focus = nil
+        let speaking = Speaking(listener: listener, language: language, limit: model.roomToSpeak)
+        speaking.begin()
+        self.speaking = speaking
+    }
+
+    /// Closes that, with what was said.
+    private func hush() {
+        speaking?.cancel()
+        speaking = nil
+    }
+
     private func send(at date: Date? = nil) {
-        guard model.canSend else { return }
+        guard model.canSend, speaking == nil else { return }
         let open = model.openGaps
         if open.isEmpty { deliver(at: date) } else { ask(.open(open, at: date)) }
     }
@@ -410,7 +446,8 @@ struct ComposeView: View {
     }
 
     private func close() {
-        // Esc closes the suggestions first.
+        // Esc closes what lies over the page first.
+        if speaking != nil { return hush() }
         if !model.suggestions.isEmpty { return model.clearSuggestions() }
         guard model.phase != .sending else { return }
         Task {
@@ -435,11 +472,6 @@ struct ComposeView: View {
         ask(.throwAway)
     }
 
-    private var unsavedWords: String {
-        guard case .failed(let why) = model.saved else { return "What you wrote is lost if you close it now." }
-        return "\(why)\n\nWhat you wrote is lost if you close it now."
-    }
-
     /// Esc, and on the Mac ⌘W, close it as the x does.
     private var shortcuts: some View {
         ZStack {
@@ -453,50 +485,5 @@ struct ComposeView: View {
         .frame(width: 0, height: 0)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-    }
-}
-
-/// Over a mail that waits for its time: when that is, and the way to change it.
-private struct PlannedNote: View {
-    let date: Date
-    let now: Date
-    let edit: () -> Void
-
-    var body: some View {
-        LineOrStack(spacing: 8) {
-            HStack(spacing: 8) {
-                Icon.sendLater.view()
-                Text(verbatim: "Goes out \(SendWords.day(date, now: now)).")
-                    .sans(ComposeType.field)
-                    .foregroundStyle(Theme.ink)
-            }
-            LineSpacer(minLength: 8)
-            Button(action: edit) { PaperButtonLabel(title: "Change it") }
-                .buttonStyle(PlainControlStyle())
-        }
-        .padding(.leading, 12)
-        .padding(6)
-        .paper(in: RoundedRectangle(cornerRadius: 16))
-        .padding(.top, 12)
-    }
-}
-
-/// Over a mail that didn't go out, or became a draft of its own: why.
-private struct ComposeNote: View {
-    let words: String
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Icon.alert.view(tint: UsualColor.danger)
-                .alignmentGuide(.firstTextBaseline) { $0[.bottom] - 3 }
-            Text(verbatim: words)
-                .sans(ComposeType.field)
-                .foregroundStyle(Theme.ink)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-        }
-        .padding(12)
-        .background(UsualColor.danger.opacity(0.08), in: RoundedRectangle(cornerRadius: 16))
-        .padding(.top, 12)
     }
 }

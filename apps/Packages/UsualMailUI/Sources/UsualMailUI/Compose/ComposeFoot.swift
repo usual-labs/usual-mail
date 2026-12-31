@@ -2,13 +2,15 @@ import SwiftUI
 import UsualMailDesign
 import UsualMailKit
 
-/// The composer's foot: the AI's answer (`DraftButton`), files, when it goes out, throwing it away, whether it is saved,
-/// and on the Mac, Send (the iPhone's is in its band, over the keyboard's reach).
+/// The composer's foot: the AI's answer (`DraftButton`) and saying it aloud, files, when it goes out, throwing it away,
+/// whether it is saved, and on the Mac, Send (the iPhone's is in its band, over the keyboard's reach).
 struct ComposeFoot: View {
     let model: ComposeModel
     let send: (Date?) -> Void
     /// Nil in a reply session, where a mail is left by going on.
     let discard: (() -> Void)?
+    /// Opens the card that listens (`SpeakCard`).
+    let speak: () -> Void
     /// Before the AI writes.
     let startsDraft: () -> Void
 
@@ -21,6 +23,13 @@ struct ComposeFoot: View {
     var body: some View {
         HStack(spacing: 8) {
             DraftButton(model: model, starts: startsDraft)
+            if model.canDraft {
+                Button(action: speak) { FootIcon(icon: .microphone) }
+                    .buttonStyle(PlainControlStyle())
+                    .tooltip(SpeakWords.answer, edge: .top)
+                    .accessibilityLabel(SpeakWords.answer)
+                    .accessibilityHint("The AI writes it from what you say.")
+            }
             AttachButton(model: model)
             #if os(iOS)
                 SendLaterButton(model: model, send: send)

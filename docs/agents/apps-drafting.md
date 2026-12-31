@@ -2,7 +2,8 @@
 
 An answer the server's AI writes when the person asks, and answering the mails that wait one by one (0.4.0). What is
 asked and checked is the server's ([the contract](../contract-drafting.md), [server-drafting.md](server-drafting.md));
-the composer itself is in [apps-compose.md](apps-compose.md).
+the composer itself is in [apps-compose.md](apps-compose.md). Since 0.6.0 a reply starts with what the person says, and
+the AI writes it out here: [apps-speaking.md](apps-speaking.md).
 
 ## What a person sees
 
@@ -18,7 +19,9 @@ the composer itself is in [apps-compose.md](apps-compose.md).
   needed" or "Archive" goes on to the next; ‹ and › (⌘[ and ⌘]) skip and go back; the last page says how it went. A
   second ⌘Return within a second of the next mail, or the key held down, sends nothing.
 - **Reply all** stands at the end of the To line when the answered mail had others in it.
-- **Settings › AI** lists "Draft answers" with its model, and under it why it doesn't work, when it alone doesn't.
+- **Settings › AI › Replies** has the model that writes, to choose from those the server offers or by its id, and under
+  it why it doesn't work, when it alone doesn't (`RepliesSection`, `DraftModelSetup`; since 0.6.0). A model is tried out
+  as it is chosen.
 - **On an older server, or without a key,** Draft isn't there, and the session has empty answers to write in.
 
 ## How it holds together

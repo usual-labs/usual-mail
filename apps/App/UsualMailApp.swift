@@ -36,6 +36,7 @@ struct UsualMailApp: App {
             // The design is light glass over a light wallpaper; a dark version comes later.
             .preferredColorScheme(.light)
             .appTextSize()
+            .hearsSpeech()
         }
         // Pairing links (usualmail://pair, RootView's onOpenURL) come to this window, never a composer's, whether the
         // app was running or a link launched it.
@@ -55,6 +56,7 @@ struct UsualMailApp: App {
             ComposeWindow(target: target)
                 .preferredColorScheme(.light)
                 .appTextSize()
+                .hearsSpeech()
         }
         .handlesExternalEvents(matching: [])
         .windowStyle(.hiddenTitleBar)
@@ -69,6 +71,7 @@ struct UsualMailApp: App {
             AnswersWindow()
                 .preferredColorScheme(.light)
                 .appTextSize()
+                .hearsSpeech()
         }
         .handlesExternalEvents(matching: [])
         .windowStyle(.hiddenTitleBar)

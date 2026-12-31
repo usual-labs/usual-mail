@@ -2,12 +2,12 @@ import SwiftUI
 import UsualMailKit
 
 /// Settings' AI tab, in sections: Service, the service the server's AI reaches and each job's model (`AISettingsRows`);
-/// Status, how it stands and how much it still has to do; Translation, the language a mail is put into when asked, a
-/// setting of this device; Usage, what it used (`AIUsageSection`), asked for while the
-/// tab shows; Agents, the person's own assistants and what each may do and did (`AgentsSection`); then Unsubscribing,
-/// the optional browser agent for a sender's unsubscribe page (`BrowserAgentSection`), whose key it sets after core's
-/// words on what it is sent. It doesn't set the AI key; if it ever does, it must first show the server's disclosure, as
-/// onboarding does.
+/// Status, how it stands and how much it still has to do; Replies, the model that writes them and saying them aloud
+/// (`RepliesSection`); Translation, the language a mail is put into when asked, a setting of this device; Usage, what it
+/// used (`AIUsageSection`), asked for while the tab shows; Agents, the person's own assistants and what each may do and
+/// did (`AgentsSection`); then Unsubscribing, the optional browser agent for a sender's unsubscribe page
+/// (`BrowserAgentSection`), whose key it sets after core's words on what it is sent. It doesn't set the AI key; if it
+/// ever does, it must first show the server's disclosure, as onboarding does.
 struct AITab: View {
     @Environment(MailStore.self) private var store
     @AppStorage(TranslationLanguage.key) private var language = TranslationLanguage.standard
@@ -24,6 +24,7 @@ struct AITab: View {
                     SettingsView.words(SettingsView.aiWords(status))
                 }
             }
+            RepliesSection()
             if store.translatesMail {
                 SettingsView.group(
                     "Translation",
