@@ -660,6 +660,9 @@ or swiped, the writing screens in the apps' own look, seen mail dimmed on Home, 
 Forward. **Migration 0039** (`threads.gist`, and one trigger written again); going back to 0.4.0 and forward again was
 tried on one store. No independent review this time. The apps' TestFlight builds are in [apps-phone.md](apps-phone.md).
 
+0.6.0 (2026-12-31) bumps the same places for a reply by voice, which the owner ordered that day (under "Implemented
+today"), with models to choose from for writing it, GPT-6.1 Terra unless a person chooses. No migration.
+
 ## Layout
 
 ```

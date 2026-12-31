@@ -15,7 +15,7 @@ import { registerThreadTools } from "./tools/threads.ts";
 import { registerTriageTools } from "./tools/triage.ts";
 import { registerViews } from "./ui/views.ts";
 
-export const SERVER_INFO = { name: "usual-mail", title: "Usual Mail", version: "0.5.0" } as const;
+export const SERVER_INFO = { name: "usual-mail", title: "Usual Mail", version: "0.6.0" } as const;
 
 /**
  * Every tool this agent may use: reading, and with a level that allows it in one of its inboxes, drafts and acting

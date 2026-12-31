@@ -307,7 +307,7 @@ export const VIEW_SCRIPT = String.raw`
   if (typeof ResizeObserver === "function") new ResizeObserver(resized).observe(document.documentElement);
 
   request("ui/initialize", {
-    appInfo: { name: "usual-mail-" + view, version: "0.5.0" },
+    appInfo: { name: "usual-mail-" + view, version: "0.6.0" },
     appCapabilities: { availableDisplayModes: ["inline"] },
     protocolVersion: "2026-01-26"
   }).then(function (result) {

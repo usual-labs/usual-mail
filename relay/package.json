@@ -1,6 +1,6 @@
 {
   "name": "@usualmail/relay",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "private": true,
   "license": "AGPL-3.0-only",
   "description": "Hands Usual Mail's sealed alerts to Apple's push service: a Cloudflare Worker that can't read them and keeps nothing.",
