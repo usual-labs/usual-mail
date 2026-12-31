@@ -34,6 +34,10 @@ Which tests guard what in `apps/` (UsualMailKit and UsualMailUI). The apps thems
   (2026-12-25). `waitUntil`, `holds` and `pause` count turns of the main actor instead; what has a time of its own gets
   a long one (`ListCursor(settlesAfter:)`, `UndoStrip(stays:)`); a layout is read without its animations
   (`.unanimated()`). All in `HeldStore.swift`.
+- **When whole runs fail in another test each time,** run them one at a time: `swift test --no-parallel` in
+  `Packages/UsualMailUI`, ten minutes instead of three. On 2026-12-31 three runs of the 1,244 failed one test each: a
+  scroll and a web page's size (both tests wait for them since) and a sheet's height. Each passed alone, and all of them
+  one at a time.
 - **Agents** (2026-12-24; [apps-agents.md](apps-agents.md)), **rules** (2026-12-24; [apps-rules.md](apps-rules.md)) and
   **many mails at once** (2026-12-24; [apps-bulk.md](apps-bulk.md)): the tests are listed there.
 - **The Mac's keys** (2026-12-24; [apps-keys.md](apps-keys.md)):

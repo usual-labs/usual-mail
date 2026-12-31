@@ -117,7 +117,9 @@ struct FeedViewSeenTests {
         let marks = Marks()
         let feed = try await hosted(store, seen, marks: marks)
         defer { feed.close() }
-        // The two new posts, short, whole on the first screen; the last seen one far under it.
+        // The two new posts, short, whole on the first screen; the last seen one far under it. Their web pages are measured
+        // in either order.
+        try await waitFor { seen.place(of: "thr_8") == .endShown }
         #expect(seen.place(of: "thr_8") == .endShown)
         #expect(seen.place(of: "thr_4") == .endShown)
         #expect(seen.place(of: "thr_31") == .ahead)
